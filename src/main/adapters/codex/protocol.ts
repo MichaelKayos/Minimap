@@ -4,6 +4,8 @@ import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import * as v from 'valibot'
 import { parsedJson } from '../../../shared/workflow/repo-config'
+import { codexProbeValues } from '../../../shared/cli-calls/codex'
+import type { CliCalls } from '../../ports/agent-cli'
 
 export const qualified = '0.175.0'
 export type Evidence = 'approval' | 'read-only' | 'blocked'
@@ -87,7 +89,7 @@ function approvals(d: Document) {
     method(d, 'item/fileChange/requestApproval', 'FileChangeRequestApprovalParams', keys)
   )
 }
-export function inspectProtocol(client: unknown, notifications: unknown, server: unknown): Evidence {
+function inspectProtocol(client: unknown, notifications: unknown, server: unknown): Evidence {
   if (!v.is(protocol, client) || !requests(client)) return 'blocked'
   if (
     !v.is(protocol, notifications) ||
@@ -106,13 +108,23 @@ async function document(directory: string, name: string) {
 }
 
 // Lokale Schemaausgabe ohne Zugang, Anfrage an ein Modell oder Lesen von Benutzerthreads.
-export async function probeProtocol(file: string, root: string, env: NodeJS.ProcessEnv): Promise<Evidence> {
+export async function probeProtocol(
+  { prepare }: Pick<CliCalls, 'prepare'>,
+  file: string,
+  root: string
+): Promise<Evidence> {
   const base = resolve(root)
   const path = await mkdtemp(join(base, 'protocol-'))
   if (dirname(path) !== base) return 'blocked'
   try {
-    await promisify(execFile)(file, ['app-server', 'generate-json-schema', '--out', path], {
-      env: { ...env, CODEX_HOME: path },
+    // Das Profil der Probe ist der leere Zielordner, ohne Anmeldung; sie läuft mit dem geprüften Programm.
+    const probe = await prepare('codex.probe', {
+      values: codexProbeValues('schema', path),
+      env: { CODEX_HOME: path, ACCESS_TOKEN: '' }
+    })
+    if ('reason' in probe || probe.program !== file) return 'blocked'
+    await promisify(execFile)(file, [...probe.args], {
+      env: probe.environment,
       cwd: path,
       windowsHide: true,
       timeout: 10000

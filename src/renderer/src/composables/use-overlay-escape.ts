@@ -1,6 +1,6 @@
 import type { PaneId } from '../../../shared/pane'
 import { handlesEscape } from '../preview/escape'
-import { useViewStore } from '../stores/view'
+import { useViewOpenStore } from '../stores/view-open'
 import { useWindowKey } from './use-window-key'
 
 /** Tippt der Nutzer gerade, etwa die Commit-Nachricht in der Git-Leiste? Dann gehört Esc dem Feld. */
@@ -15,9 +15,9 @@ function typing(target: EventTarget | null): boolean {
  * Was darüber liegt, etwa ein Menü oder ein Dialog, nimmt Esc vorher (`useWindowKey`).
  */
 export function useOverlayEscape(pane: () => PaneId): void {
-  const mainView = useViewStore()
+  const mainViewOpen = useViewOpenStore()
   useWindowKey((event) => {
     if (!handlesEscape(event, true) || typing(event.target)) return
-    if (mainView.closeOverlay(pane())) event.preventDefault()
+    if (mainViewOpen.closeOverlay(pane())) event.preventDefault()
   })
 }

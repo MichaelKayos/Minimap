@@ -12,7 +12,7 @@ stage: verify
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 1.1. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 1.1. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Was passiert
 

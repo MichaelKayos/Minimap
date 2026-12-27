@@ -2,9 +2,7 @@ import * as v from 'valibot'
 import { nativeCapabilities } from './native-provider'
 import { identifier, nativeReason, options, profile } from './native-values'
 
-export const instanceId = v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/), v.brand('InstanceId'))
-export const providerTarget = v.strictObject({ instanceId, kind: v.picklist(['terminal', 'native']) })
-export type ProviderTarget = v.InferOutput<typeof providerTarget>
+import { instanceId, providerTarget } from './provider-target'
 
 const terminalOptions = v.strictObject({ model: v.optional(identifier), effort: v.optional(identifier) })
 export type TerminalOptions = v.InferOutput<typeof terminalOptions>

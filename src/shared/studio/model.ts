@@ -10,7 +10,8 @@ import type { Clickdummy } from './clickdummy'
 import type { Prototype, StudioFileReason } from './prototype-file'
 
 /**
- * Ein Prototyp in der Liste. `editable`: gültige Datei der Fassung 1;
+ * Ein Prototyp in der Liste. `editable`: gültige Datei einer Fassung, die die
+ * App kennt (1 oder 2), auch die eines Designsystems (`prototypeKind`, D9);
  * `newer`: mit neuerer Version gespeichert, nur lesen (Name kann fehlen).
  * `version`: der gelesene Stand (SHA-256), gegen den Ändern und Löschen prüfen.
  */

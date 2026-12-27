@@ -10,7 +10,7 @@ import type { HistoryRow } from '../../git-bar/history-rows'
 import type { CommitRead } from '../../stores/git-history'
 import { formatTime, formatWhen } from '../../util/format'
 import AppIcon from '../ui/AppIcon.vue'
-import GitCommitDetails from './GitCommitDetails.vue'
+import GitCommitDetails from '../git-review/GitCommitDetails.vue'
 
 export interface ShownHistoryItem {
   row: HistoryRow
@@ -47,8 +47,10 @@ const t = useMessages()
         :title="item.row.commit.subject"
         @click="emit('toggleCommit', item.row.commit.hash)"
       >
-        <span v-for="ref in item.refs" :key="ref.name" class="ref" :class="ref.kind" :title="ref.title">
-          <span>{{ ref.name }}</span>
+        <span v-if="item.refs.length" class="labels">
+          <span v-for="ref in item.refs" :key="ref.name" class="ref" :class="ref.kind" :title="ref.title">
+            <span>{{ ref.name }}</span>
+          </span>
         </span>
         <span class="subject">
           <template v-if="item.pr">
@@ -87,7 +89,7 @@ const t = useMessages()
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 30px;
+  min-height: 30px;
   padding: 0 4px 0 var(--graph-width);
   border-radius: var(--radius-s);
 }
@@ -104,10 +106,11 @@ const t = useMessages()
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
+  flex-wrap: wrap;
   min-width: 0;
-  height: 30px;
-  padding: 0 4px 0 0;
+  min-height: 30px;
+  padding: 4px 4px 4px 0;
   color: var(--text);
   background: none;
   border: 0;
@@ -120,8 +123,15 @@ const t = useMessages()
   outline-offset: -2px;
 }
 
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px;
+}
+
 .subject {
-  flex: 1;
+  flex: 1 1 6ch;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -144,7 +154,7 @@ const t = useMessages()
   display: inline-flex;
   flex: none;
   align-items: center;
-  max-width: 46%;
+  max-width: 100%;
   height: 18px;
   padding: 0 6px;
   overflow: hidden;

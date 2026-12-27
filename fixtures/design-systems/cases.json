@@ -1,0 +1,40 @@
+{
+  "comment": "Erwarteter Stand der Designsysteme je Fall (design-systems/03); jeder Ordner ist ein kleines Projekt. Ein Ordner, der ausfällt, verhindert die übrigen nicht.",
+  "results": {
+    "valid": {
+      "default": "ds-01m9ka00000000000a",
+      "systems": [
+        { "id": "ds-01m9ka00000000000a", "name": "Kundenportal", "hasPreview": true },
+        { "id": "ds-01m9ka00000000000b", "name": "Marketing", "hasPreview": false }
+      ],
+      "unset": []
+    },
+    "invalid": {
+      "default": null,
+      "systems": [
+        { "id": "ds-01m9kb00000000000a", "name": "Ohne Farben", "invalid": "missing-colors" },
+        { "id": "ds-01m9kb00000000000b", "invalid": "invalid-format" },
+        { "id": "ds-01m9kb00000000000c", "invalid": "conflicted" },
+        { "id": "ds-01m9kb00000000000d", "invalid": "missing-name" },
+        { "id": "ds-01m9kb00000000000e", "name": "Unsicherer Wert", "invalid": "invalid-tokens" },
+        { "id": "ds-01m9kb00000000000f", "invalid": "missing-design" }
+      ],
+      "unset": []
+    },
+    "linked": {
+      "default": null,
+      "systems": [
+        { "id": "ds-01m9kc00000000000a", "name": "Marke", "linkedFile": "brand/DESIGN.md" },
+        { "id": "ds-01m9kc00000000000b", "linkedFile": "fehlt/DESIGN.md", "invalid": "link-missing" },
+        { "id": "ds-01m9kc00000000000c", "invalid": "invalid-link" }
+      ],
+      "unset": [{ "path": "DESIGN.md", "name": "Wurzel" }]
+    },
+    "newer": {
+      "default": "ds-01m9kd00000000000a",
+      "settingsProblem": "newer-version",
+      "systems": [{ "id": "ds-01m9kd00000000000a", "linkedFile": "brand/DESIGN.md", "invalid": "newer-version" }],
+      "unset": []
+    }
+  }
+}

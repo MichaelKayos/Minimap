@@ -1,22 +1,62 @@
 import { computed, ref, onMounted, watch, type Ref } from 'vue'
-import { efforts, models, type ClaudeDefaults, type FolderList } from '../../../shared/new-session'
+import { DEFAULT_PROVIDER_ID } from '../../../shared/agent-provider'
+import {
+  efforts,
+  models,
+  type ClaudeDefaults,
+  type FolderList,
+  type NewSessionChoices
+} from '../../../shared/new-session'
 import type { ProviderOffer } from '../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
 import { targets, sameTarget } from '../../../shared/provider-settings'
+import { offersStartProfile } from '../../../shared/cli-calls/start-profiles'
 import { api } from '../app/api'
 import { useMessages } from './use-i18n'
 import { differsFromStandard, newSessionOptions } from '../sessions/new-session-options'
-import { optionSummary as summarize, type NewSessionInput } from '../sessions/new-session-form'
+import {
+  isProviderBlocked,
+  optionSummary as summarize,
+  providerAvailability,
+  type NewSessionInput
+} from '../sessions/new-session-form'
 import { readableError, type ReadableError } from '../errors/readable-error'
 import { reportError } from '../errors/report-error'
 import { useEnvironmentStore } from '../stores/environment'
 import { useNewSessionStore } from '../stores/new-session'
+import { useStartupStore } from '../stores/startup'
 import type { DialogPreset } from '../sessions/dialog-preset'
+
+function applyProviderChoices(
+  input: NewSessionInput,
+  choices: NewSessionChoices,
+  preferredModel: string | undefined
+): void {
+  input.profile = offersStartProfile(input.providerId, choices.profile) ? choices.profile : ''
+  if (input.providerId === 'gemini') {
+    input.model = preferredModel && !models.some((model) => model === preferredModel) ? preferredModel : ''
+    return
+  }
+  input.model = models.find((model) => model === preferredModel) ?? ''
+}
+
+function applyAgentPreset(input: NewSessionInput, agent: NonNullable<DialogPreset['agent']>): void {
+  if (input.providerId === 'claude') input.profile = 'approval'
+  if (agent.mode === 'configured' && agent.target.kind === 'terminal') {
+    input.model = agent.model
+    input.effort = efforts.find((effort) => effort === agent.effort) ?? ''
+  }
+}
 
 export function useTerminalDraft(
   input: NewSessionInput,
   preset: DialogPreset | undefined,
   offer: Ref<ProviderOffer | undefined>,
-  direct: Ref<boolean>
+  direct: Ref<boolean>,
+  selected: Ref<ProviderTarget | undefined>,
+  native: Ref<boolean>,
+  /** Mehrere Konten zur Wahl (mehrere-konten/08): Ob das erste angemeldet ist, sagt dann nichts über den Start. */
+  severalAccounts: Ref<boolean>
 ) {
   const t = useMessages()
   const environmentName = ref('')
@@ -26,55 +66,78 @@ export function useTerminalDraft(
   const ready = ref(false)
   const failure = ref<ReadableError>()
   const environments = useEnvironmentStore()
+  const startup = useStartupStore()
   /**
-   * Mit Ticket-Vorgabe zählen Ticket und Auftrag: Modell, Aufwand und Rechte
-   * stehen eingeklappt in einer Zeile, die sich aufklappen lässt (workflow-board/38).
+   * Mit Ticket-Vorgabe zählen Ticket und Auftrag: Anbieter, Modell, Aufwand und
+   * Modus/Rechte stehen eingeklappt in einer Zeile, die sich aufklappen lässt (workflow-board/38).
    * Mit einem Prompt aus einer Vorlage ohne Ticket bleiben sie offen.
    */
   const optionsOpen = ref(!preset?.ticket || !!preset.agent)
 
-  /** Werte für `claude`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
+  /** Werte für `claude` und `agy`, in jeder Sprache gleich; nur die Beschriftung folgt ihr. */
   const options = computed(() => {
     const all = newSessionOptions(t.value, defaults.value)
     if (!offer.value || !('value' in offer.value) || direct.value) return all
-    const models = offer.value.value.options.models
-    const model = models.find((item) => item.id === input.model)
+    const offeredModels = offer.value.value.options.models
+    if (input.providerId === 'gemini')
+      return {
+        ...all,
+        geminiModels: [...all.geminiModels, ...offeredModels.map(({ id }) => ({ value: id, label: id }))]
+      }
+    const model = offeredModels.find((item) => item.id === input.model)
     return {
       ...all,
-      models: all.models.filter((item) => !item.value || models.some((offered) => offered.id === item.value)),
+      models: all.models.filter((item) => !item.value || offeredModels.some((offered) => offered.id === item.value)),
       efforts: all.efforts.filter((item) => !item.value || !model || model.efforts.includes(item.value))
     }
   })
 
+  // Die Instanz im gemeinsamen Ziel bestimmt auch die Eingabe für den Session-Start.
+  watch(
+    selected,
+    (target) => {
+      if (!target || target.kind !== 'terminal') return
+      const id = sameTarget(target, targets.gemini) ? 'gemini' : DEFAULT_PROVIDER_ID
+      if (id === input.providerId) return
+      input.providerId = id
+      input.model = ''
+      input.profile = ''
+      input.effort = ''
+      if (preset?.provider === id && preset.model) input.model = preset.model
+      if (preset?.agent?.mode === 'configured' && sameTarget(target, preset.agent.target))
+        applyAgentPreset(input, preset.agent)
+    },
+    { flush: 'sync', immediate: true }
+  )
+
   // Die Einstellungen eines Projekts hängen am Startordner, der Effort auch am
   // Model. Erst wenn die gemerkte Wahl da ist, steht beides fest.
-  watch([ready, () => input.folder, () => input.model], async ([isReady, folder, model], _previous, onCleanup) => {
-    if (!isReady) return
-    let outdated = false
-    onCleanup(() => (outdated = true))
-    defaults.value = {}
-    const found = await api.newSession.claudeDefaults({ folder, model: model || undefined }).catch((error: unknown) => {
-      reportError('Claude-Einstellungen lesen', error)
-      return {}
-    })
-    if (!outdated) defaults.value = found
-  })
+  watch(
+    [ready, () => input.providerId, () => input.folder, () => input.model],
+    async ([isReady, providerId, folder, model], _previous, onCleanup) => {
+      if (!isReady || providerId !== 'claude') {
+        defaults.value = {}
+        return
+      }
+      let outdated = false
+      onCleanup(() => (outdated = true))
+      defaults.value = {}
+      const claudeModel = models.find((item) => item === model)
+      const found = await api.newSession.claudeDefaults({ folder, model: claudeModel }).catch((error: unknown) => {
+        reportError('Claude-Einstellungen lesen', error)
+        return {}
+      })
+      if (!outdated) defaults.value = found
+    }
+  )
 
   async function load(): Promise<void> {
     const [form, environment] = await Promise.all([api.newSession.form(), environments.load()])
     environmentName.value = environment?.name ?? ''
     input.folder = form.choices.folder
-    input.model = form.choices.model ?? ''
+    applyProviderChoices(input, form.choices, preset?.model ?? form.choices.model)
     input.effort = form.choices.effort ?? ''
-    input.permissionMode = form.choices.permissionMode ?? ''
-    if (preset?.agent) {
-      input.permissionMode = 'manual'
-      const config = preset.agent
-      if (config.mode === 'configured' && sameTarget(config.target, targets.background)) {
-        input.model = models.find((model) => model === config.model) ?? ''
-        input.effort = efforts.find((effort) => effort === config.effort) ?? ''
-      }
-    }
+    if (preset?.agent) applyAgentPreset(input, preset.agent)
     ready.value = true
   }
 
@@ -86,37 +149,64 @@ export function useTerminalDraft(
       .catch((error: unknown) => (failure.value = readableError(error)))
   })
 
-  /** Die eingeklappte Zeile: je Einstellung Name und Wahl, „Modell Standard“. */
-  const optionSummary = computed(() => summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort))
-  /** Die gewählte Berechtigung mit ihrer Erklärung für die Zeile unter der Auswahl. */
-  const pickedMode = computed(() =>
-    options.value.permissionModes.find((option) => option.value === input.permissionMode)
+  /** Die eingeklappte Zeile: Anbieter und je Einstellung Name und Wahl. */
+  const optionSummary = computed(() =>
+    summarize(options.value, input, t.value.sessionDialogs.newSession.standardShort, {
+      claude: t.value.providerSettings.claudeShort,
+      gemini: t.value.providerSettings.gemini
+    })
   )
-  /** „Alles erlauben“ bleibt auch eingeklappt rot sichtbar. */
-  /** Starten erst, wenn die Vorgaben gelesen sind und Claude Code bereitsteht. */
-  const invalidChoice = computed(
-    () =>
-      !options.value.models.some((item) => item.value === input.model) ||
-      !options.value.efforts.some((item) => item.value === input.effort)
+  /** Das gewählte Profil mit seiner Warnung (`full`). */
+  const pickedProfile = computed(() =>
+    options.value.profiles[input.providerId].find((option) => option.value === input.profile)
   )
-  const bypass = computed(() => input.permissionMode === 'bypassPermissions')
+  /** Starten erst, wenn die Vorgaben gelesen sind und die Wahl zum Anbieter passt. */
+  const invalidChoice = computed(() => {
+    const models = input.providerId === 'gemini' ? options.value.geminiModels : options.value.models
+    return (
+      !models.some((item) => item.value === input.model) ||
+      !options.value.efforts.some((item) => item.value === input.effort) ||
+      !pickedProfile.value
+    )
+  })
+  const bypass = computed(() => input.profile === 'full')
+  const selectedProviderState = computed(() => {
+    const state = providerAvailability(input.providerId, startup.providerState(input.providerId), startup.sessionBlock)
+    return state === 'signed-out' && severalAccounts.value ? 'ready' : state
+  })
+  const selectedProviderBlocked = computed(() => isProviderBlocked(selectedProviderState.value))
+  const providerStartHint = computed(() => {
+    const state = selectedProviderState.value
+    if (state === 'signed-out' || state === 'unavailable') {
+      return t.value.sessionDialogs.newSession.providerHints[input.providerId][state]
+    }
+    return state === 'checking' ? t.value.sessionDialogs.newSession.providerStates.checking : undefined
+  })
 
   /** Weicht die Wahl im Dialog vom Standard ab, lässt sie sich zurücksetzen (U10). */
   const changed = computed(() =>
     differsFromStandard({
+      providerId: input.providerId,
       folder: input.folder,
       model: input.model || undefined,
       effort: input.effort || undefined,
-      permissionMode: input.permissionMode || undefined
+      profile: input.profile || undefined
     })
   )
+
+  /** Hinweis, Fehler, ungültige Wahl und „Zurücksetzen“ gelten nur für eine Session im Terminal. */
+  const background = computed(() => !native.value && !direct.value)
+  const startHint = computed(() => (background.value ? providerStartHint.value : undefined))
+  const invalidTerminal = computed(() => background.value && invalidChoice.value)
+  const terminalFailure = computed(() => (background.value ? failure.value : undefined))
+  const showReset = computed(() => background.value && changed.value)
 
   /** Zurück auf „Standard“, auch für den Schnellstart: Die gemerkte Wahl ist vergessen. */
   async function reset(): Promise<void> {
     input.folder = ''
     input.model = ''
     input.effort = ''
-    input.permissionMode = ''
+    input.profile = ''
     await useNewSessionStore()
       .resetChoices()
       .catch((error: unknown) => (failure.value = readableError(error)))
@@ -127,13 +217,17 @@ export function useTerminalDraft(
     folders,
     environmentName,
     ready,
-    failure,
     optionSummary,
-    pickedMode,
+    pickedProfile,
+    selectedProviderBlocked,
     invalidChoice,
     bypass,
-    changed,
     reset,
+    background,
+    startHint,
+    invalidTerminal,
+    terminalFailure,
+    showReset,
     optionsOpen
   }
 }

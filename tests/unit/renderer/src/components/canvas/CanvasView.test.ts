@@ -154,7 +154,7 @@ describe('CanvasView', () => {
   })
 
   describe('Vorschauen der Dateiknoten', () => {
-    it('behält die Vorschau einer Datei, wenn das Ereignis der nächsten eintrifft (technik/122)', async () => {
+    it('behält die Vorschau einer Datei, wenn das Ereignis der nächsten eintrifft (architecture/63)', async () => {
       const text = JSON.stringify({
         nodes: [
           { id: 'f1', type: 'file', x: 0, y: 0, width: 100, height: 50, file: 'a.md' },

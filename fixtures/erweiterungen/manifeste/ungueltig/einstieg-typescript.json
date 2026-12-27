@@ -1,0 +1,1 @@
+{ "id": "typescript", "name": "X", "version": "1.0.0", "minAppVersion": "0.1.0", "renderer": "src/renderer.ts", "messages": { "en": {} } }

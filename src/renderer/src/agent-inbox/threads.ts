@@ -1,5 +1,6 @@
 import { managedArtifact } from '../../../shared/agent-inbox/artifacts'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../shared/agent-profiles/model'
 
 import { INBOX_OWNER, openQuestions } from '../../../shared/agent-inbox/questions'
 
@@ -52,6 +53,14 @@ export function referenceLabel(reference: InboxReference): string {
   if (reference.kind === 'ticket' && number && parts.at(-2) === 'issues')
     return `${parts.at(-3) ?? ''} #${number}`.trim()
   return reference.path
+}
+
+/** Die Zeit einer Nachricht, kurz: heute die Uhrzeit, sonst das Datum. Liste der Inbox und Seitenleiste. */
+export function shortTime(timestamp: string, locale: string, now = new Date()): string {
+  const date = new Date(timestamp)
+  const options: Intl.DateTimeFormatOptions =
+    date.toDateString() === now.toDateString() ? { timeStyle: 'short' } : { dateStyle: 'short' }
+  return new Intl.DateTimeFormat(locale, options).format(date)
 }
 
 export function isIncoming(message: InboxMessage): boolean {

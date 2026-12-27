@@ -1,16 +1,17 @@
+import { jsonWindowProfile } from '@src/main/adapters/app-data/window-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { browser } from '@src/shared/contract/browser'
-import { createBrowserStudio, createSourceResolver } from '@src/main/browser'
+import { createGuestTabs, createSourceResolver } from '@src/main/chat-preview'
 import { routeBrowser } from '@src/main/ipc/routes/browser'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { AppData } from '@src/main/ports/app-data'
-import type { Page } from '@src/main/ports/page'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import type { AbsolutePath } from '@src/shared/brands'
 import type { StoredBrowserTabs } from '@src/shared/browser'
 import { fakeCaptureStore } from '@tests/fakes/capture-store'
 import { FAKE_PAGE, fakeBrowserHost } from '@tests/fakes/browser-host'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
-import { fakePage, type FakePage } from '@tests/fakes/page'
+import { fakePage, type FakePage } from '@tests/fakes/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 const root = 'C:/Projekte/kunden' as AbsolutePath
@@ -19,19 +20,20 @@ const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/' } as cons
 function memoryAppData(): AppData {
   const files = new Map<string, Record<string, unknown>>()
   return {
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    read: (file) => files.get(file),
-    readChecked: (file) => ({ ok: true, value: files.get(file) }),
+    read: (file) => ({ ok: true, value: files.get(file) }),
     setKey(file, key, value) {
       const next = { ...files.get(file) }
       if (value === undefined) delete next[key]
       else next[key] = value
       files.set(file, next)
+      return { ok: true }
     },
     update(file, change) {
       const next = change(files.get(file))
-      if (next !== undefined) files.set(file, next as Record<string, unknown>)
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      files.set(file, next as Record<string, unknown>)
+      return { ok: true }
     }
   }
 }
@@ -44,30 +46,33 @@ const roots = new Map([['pr-wt', worktree]])
 
 function setup(options: Parameters<typeof fakeBrowserHost>[0] = {}) {
   const host = fakeBrowserHost(options)
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const watcher = fakeFileWatcher()
   const captureStore = fakeCaptureStore()
   const appData = memoryAppData()
-  const studio = createBrowserStudio({
+  const log = { error: vi.fn() }
+  const studio = createGuestTabs({
     host,
     captureStore,
-    appData,
+    tabStore: jsonWindowProfile(appData, log).tabs,
     scopeOf: scopes.scopeOf,
-    log: { error: vi.fn() },
+    log,
     watcher,
     resolve: createSourceResolver({
       // Fenster 3 zeigt keine Umgebung.
-      environmentOf: (page) => (page.id === 3 ? undefined : root),
+      environmentOf: (page) => (page.id === windowConnectionId(3) ? undefined : root),
       registeredOrigin: async (_environment, origin) => (registered.has(origin) ? {} : undefined),
       fileRoot: async (_environment, prototypeId) => roots.get(prototypeId ?? '') ?? root
     })
   })
   const route = routeHarness<Page>((router) =>
-    routeBrowser(router, studio, { environmentOf: (page) => (page.id === 1 ? ({ path: root } as never) : null) })
+    routeBrowser(router, studio, {
+      environmentOf: (page) => (page.id === windowConnectionId(1) ? ({ path: root } as never) : null)
+    })
   )
   const snapshots = (page: FakePage) =>
     page.send.mock.calls.filter(([channel]) => channel === browser.snapshotChanged.channel).map(([, value]) => value)
-  return { host, scopes, studio, route, snapshots, watcher, captureStore, appData }
+  return { host, scopes, studio, route, snapshots, watcher, captureStore, appData, log }
 }
 
 describe('Browser-Tabs im Hauptprozess', () => {
@@ -79,7 +84,7 @@ describe('Browser-Tabs im Hauptprozess', () => {
     scopes.endScopeOf(owner)
     expect(await opening).toEqual({ reason: 'gone' })
     expect(open).not.toHaveBeenCalled()
-    owner.isDestroyed = () => true
+    owner.isClosed = () => true
     expect(await studio.openTab(owner, { tabId: 'new', source: dev })).toEqual({ reason: 'gone' })
     expect(open).not.toHaveBeenCalled()
     studio.dispose()
@@ -435,7 +440,7 @@ describe('Browser-Tabs im Hauptprozess', () => {
 })
 
 it('bestätigt die Sicherung ohne offenen Tab und weist Schreibfehler und fremde Fassungen ab', async () => {
-  const { route, appData } = setup()
+  const { route, appData, log } = setup()
   const page = fakePage(1)
   const stored: StoredBrowserTabs = {
     tabs: [],
@@ -446,13 +451,13 @@ it('bestätigt die Sicherung ohne offenen Tab und weist Schreibfehler und fremde
   expect(await route.call(browser.save, stored, page)).toBe(true)
   expect(await route.call(browser.restore, undefined, page)).toEqual(stored)
   const empty = { ...stored, draft: null }
-  const write = vi.spyOn(appData, 'update')
-  write.mockImplementationOnce(() => {})
+  const write = vi.spyOn(appData, 'setKey')
+  write.mockReturnValueOnce({ ok: false, reason: 'unsupported-version' })
   expect(await route.call(browser.save, empty, page)).toBe(false)
-  write.mockImplementationOnce(() => {
-    throw new Error('voll')
-  })
+  expect(log.error).not.toHaveBeenCalled()
+  write.mockReturnValueOnce({ ok: false, reason: 'io' })
   expect(await route.call(browser.save, empty, page)).toBe(false)
+  expect(log.error).toHaveBeenCalledExactlyOnceWith('Browser-Tabs merken', 'io')
   expect(await route.call(browser.restore, undefined, page)).toEqual(stored)
   expect(await route.call(browser.save, empty, page)).toBe(true)
   expect(await route.call(browser.restore, undefined, page)).toEqual(empty)

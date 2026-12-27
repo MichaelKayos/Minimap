@@ -1,6 +1,6 @@
 /**
  * Was der Hauptprozess der Oberfläche schickt, gegen den Vertrag geprüft
- * (ADR 0014). Wie, hängt am Build (`OutgoingCheck`, technik/171): In Vitest
+ * (ADR 0014). Wie, hängt am Build (`OutgoingCheck`, testing/29): In Vitest
  * wirft eine Abweichung, damit ein Test scheitert; im Entwicklungs-Build und im
  * E2E-Build geht sie ins Protokoll, und im E2E-Lauf lässt sie die Stufe
  * scheitern (`tests/e2e/run.mjs`); im ausgelieferten Build wird nicht geprüft.

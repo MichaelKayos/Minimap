@@ -1,21 +1,22 @@
 import { terminal } from '../../../shared/contract/terminal'
 import type { SessionId } from '../../../shared/brands'
 import { publish } from '../../page/publish'
-import { WindowPart, type WindowScopes } from '../../page/window-scope'
-import type { Page } from '../../ports/page'
+import { WindowPart, type ConnectionScopes } from '../../page/connection-scope'
+import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { Sessions } from '../../sessions'
 import type { Terminals } from '../../terminal'
+import { windowStillIn } from './window'
 
 interface FocusDependencies {
-  scopes: Pick<WindowScopes, 'scopeOf'>
+  scopes: Pick<ConnectionScopes, 'scopeOf'>
   sessions: Pick<Sessions, 'sessionInEnvironment'>
   registry: Pick<WindowRegistry, 'environmentOf' | 'focusPage' | 'pages'>
   terminals: Pick<Terminals, 'terminalOwner' | 'resumingWindow'>
 }
 
 interface Target {
-  page: Page
+  page: WindowConnection
   showSession: boolean
 }
 
@@ -47,11 +48,11 @@ export function terminalWindowFocus({ scopes, sessions, registry, terminals }: F
 
   async function prepare(
     sessionId: SessionId,
-    asking: Page,
+    asking: WindowConnection,
     includeResuming: boolean
   ): Promise<false | { permit: number }> {
     const sourceScope = scopes.scopeOf(asking)
-    if (!sourceScope.alive || asking.isDestroyed()) return false
+    if (!sourceScope.alive || asking.isClosed()) return false
     const slot = slots.of(sourceScope, () => ({
       latest: 0,
       permit: undefined,
@@ -64,13 +65,12 @@ export function terminalWindowFocus({ scopes, sessions, registry, terminals }: F
     slot.permit = undefined
     const path = registry.environmentOf(asking)?.path
     const target = targetOf(sessionId, includeResuming)
-    if (!path || !target || target.page.id === asking.id || target.page.isDestroyed()) return false
+    if (!path || !target || target.page.id === asking.id || target.page.isClosed()) return false
     const targetScope = scopes.scopeOf(target.page)
     const targetPath = registry.environmentOf(target.page)?.path
     const currentTarget = (): Target | undefined => {
-      if (!sourceScope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== path) return undefined
-      if (!targetScope.alive || target.page.isDestroyed() || registry.environmentOf(target.page)?.path !== targetPath)
-        return undefined
+      if (!sourceScope.alive || !windowStillIn(registry, asking, path)) return undefined
+      if (!targetScope.alive || !windowStillIn(registry, target.page, targetPath)) return undefined
       const current = targetOf(sessionId, includeResuming)
       return current?.page === target.page ? current : undefined
     }
@@ -82,7 +82,7 @@ export function terminalWindowFocus({ scopes, sessions, registry, terminals }: F
       focus() {
         const current = currentTarget()
         if (!current) return false
-        registry.focusPage(current.page.id)
+        registry.focusPage(current.page.pageId)
         if (current.showSession && currentTarget()?.showSession) publish(current.page, terminal.show, sessionId)
         return true
       }
@@ -90,7 +90,7 @@ export function terminalWindowFocus({ scopes, sessions, registry, terminals }: F
     return { permit: id }
   }
 
-  function focus(id: number, asking: Page): boolean {
+  function focus(id: number, asking: WindowConnection): boolean {
     const slot = slots.find(scopes.scopeOf(asking))
     const permit = slot?.permit
     if (!slot || permit?.id !== id) return false

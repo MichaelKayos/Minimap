@@ -10,12 +10,14 @@ import type { PaneId } from '../../../../shared/pane'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 
 const props = defineProps<{ pane: PaneId | undefined }>()
 const view = useViewStore()
+const viewPanes = useViewPanesStore()
 const t = useMessages()
 
-const restoring = computed(() => view.maximized !== undefined && view.maximized === props.pane)
+const restoring = computed(() => viewPanes.maximized !== undefined && viewPanes.maximized === props.pane)
 const label = computed(() => (restoring.value ? t.value.environment.pane.restore : t.value.environment.pane.maximize))
 </script>
 
@@ -26,7 +28,7 @@ const label = computed(() => (restoring.value ? t.value.environment.pane.restore
     class="button quiet square maximize-pane"
     :title="shortcut.titled(label, 'go-maximize')"
     :aria-label="label"
-    @click="view.toggleMaximized(pane)"
+    @click="viewPanes.toggleMaximized(pane)"
   >
     <svg v-if="restoring" class="line-icon small" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M6 2v4H2m8-4v4h4M6 14v-4H2m8 4v-4h4" />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Die Basis jedes `<dialog>` der Oberfläche (technik/137): natives `<dialog>`,
+ * Die Basis jedes `<dialog>` der Oberfläche (user-interface/03): natives `<dialog>`,
  * modal per `showModal`, im Stapel der Overlays angemeldet, solange es da ist.
  * Esc (`cancel`) und das Schließen durch den Browser (`close`) melden `close`.
  * Rahmen, Klassen und Attribute gibt der Nutzer mit; sie landen am `<dialog>`.

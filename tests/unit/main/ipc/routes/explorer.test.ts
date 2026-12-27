@@ -8,10 +8,11 @@ import { absolutePath, type EntryPath } from '@src/shared/brands'
 import { explorer } from '@src/shared/contract/explorer'
 import { routeExplorer } from '@src/main/ipc/routes/explorer'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
-const sender = { id: 1 } as Page
+const sender = fakePage(1)
 let root: string
 let home: OpenEnvironment
 

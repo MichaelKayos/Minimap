@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "id": "pr-01m9kf00000000000c",
+  "name": "Designsystem mit fremder Quelle",
+  "created_at": "2026-12-18T09:10:00Z",
+  "kind": "design-system",
+  "source": { "kind": "file", "path": "docs/muster.html" },
+  "design_system": { "id": "ds-01m9ka00000000000a", "guidance_hash": null }
+}

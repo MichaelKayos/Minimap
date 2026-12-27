@@ -92,7 +92,7 @@ describe('Arbeitsordner aus dem Transkript', () => {
     )
     const data = claudeData(
       { claudeDir: () => home, desktopSessionsDirs: () => [] } as unknown as Parameters<typeof claudeData>[0],
-      { error: vi.fn(), info: vi.fn() },
+      { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
       fakeFileWatcher(),
       {
         listSessions: async () => [

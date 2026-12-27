@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  autopilotEntryOf,
-  autopilotPermissionMode,
-  autopilotTemplate,
-  keptAffected,
-  keptOutput
-} from '@src/shared/autopilot/unattended-start'
+import { autopilotEntryOf, autopilotTemplate, keptAffected, keptOutput } from '@src/shared/autopilot/unattended-start'
 import { targets } from '@src/shared/provider-settings'
 import { autoModeHidden } from '@src/shared/claude/claude-settings'
 import { builtinTemplates } from '@src/shared/workflow/builtin-templates'
@@ -36,26 +30,7 @@ describe('Einstieg der Vorlage nach dem Typ (always-on-agents/03, Q2, Q25)', () 
   })
 })
 
-describe('Berechtigungsmodus des Autopiloten (Q15)', () => {
-  it('ab Werk „Automatisch“', () => {
-    expect(autopilotPermissionMode(undefined, false)).toBe('auto')
-  })
-
-  it('blendet die Claude-Konfiguration auto aus, gilt „Änderungen annehmen“', () => {
-    expect(autopilotPermissionMode(undefined, true)).toBe('acceptEdits')
-    expect(autopilotPermissionMode('auto', true)).toBe('acceptEdits')
-  })
-
-  it('ein anderer gewählter Modus bleibt, auch wenn auto ausgeblendet ist', () => {
-    expect(autopilotPermissionMode('plan', true)).toBe('plan')
-    expect(autopilotPermissionMode('manual', false)).toBe('manual')
-  })
-
-  it('„Alles erlauben“ nie, auch nicht aus einer ungültigen Konfiguration', () => {
-    expect(autopilotPermissionMode('bypassPermissions', false)).toBe('auto')
-    expect(autopilotPermissionMode('bypassPermissions', true)).toBe('acceptEdits')
-  })
-})
+// Das Profil und der Modus des Starts ohne Klick: autopilot-profile.test.ts (cli-aufrufe Q45).
 
 describe('Ob die Claude-Konfiguration auto ausblendet', () => {
   it('disableAutoMode unter permissions oder oben, in jeder Datei', () => {

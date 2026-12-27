@@ -7,7 +7,8 @@
  */
 import { computed, onUnmounted, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { useItemDetail } from '../../composables/use-item-detail'
+import { useNewTabClick } from '../../composables/use-new-tab-click'
+import { useShowAlone } from '../../composables/use-show-alone'
 import { useSidebarDragSource } from '../../composables/use-sidebar-drag-source'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useRightSidebarStore } from '../../stores/right-sidebar'
@@ -27,7 +28,8 @@ const emit = defineEmits<{
 const shells = useShellsStore()
 const dialogs = useDialogsStore()
 const t = useMessages()
-const { focus } = useItemDetail()
+const { focus, openShellInNewTab } = useShowAlone()
+const newTabClick = useNewTabClick()
 const title = computed(() => shells.titleOf(props.shell.id))
 /** Der Startordner relativ zur Umgebung, klein unter dem Titel (terminal/47). */
 const folder = computed(() => shells.folderOf(props.shell.id))
@@ -43,8 +45,16 @@ const openButton = useTemplateRef('openButton')
 watch(slot, (element) => emit('slot', props.shell.id, element ?? undefined), { flush: 'post' })
 onUnmounted(() => emit('slot', props.shell.id, undefined))
 
-async function open(): Promise<void> {
+/** Ein Klick zeigt die Shell im losen Tab, Mod+Klick und Mittelklick in einem neuen (app-rahmen/92). */
+async function open(event?: MouseEvent): Promise<void> {
+  if (event && newTabClick(event)) return openShellInNewTab(props.shell.id)
   if (await shells.show(props.shell.id)) await focus()
+}
+
+function onAuxclick(event: MouseEvent): void {
+  if (event.button !== 1) return
+  event.preventDefault()
+  void open(event)
 }
 
 /** ✕, offen wie beendet: Eine offene Shell fragt, solange in ihr ein Programm läuft (terminal/43). */
@@ -57,7 +67,8 @@ function close(): void {
   <article
     class="tile shell openable has-live"
     :class="shell.state"
-    @click="open"
+    @click="open($event)"
+    @auxclick="onAuxclick"
     @contextmenu.prevent="menu?.openAt($event, shell.id, openButton)"
   >
     <div class="heading">
@@ -69,7 +80,7 @@ function close(): void {
           class="open-session truncate"
           :aria-label="t.environment.shell.openNamed(title)"
           v-bind="sidebarDrag.bind({ shellId: shell.id })"
-          @click.stop="open"
+          @click.stop="open($event)"
         >
           <span>{{ title }}</span>
         </button>

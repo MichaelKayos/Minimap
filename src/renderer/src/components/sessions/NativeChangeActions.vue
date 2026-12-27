@@ -10,7 +10,7 @@ const messages = useMessages()
     v-for="action in actions"
     :key="action"
     type="button"
-    class="button quiet action"
+    class="button quiet action small"
     :data-action="action"
     :disabled="disabled"
     :aria-label="
@@ -24,11 +24,6 @@ const messages = useMessages()
   </button>
 </template>
 <style scoped>
-.action {
-  padding: 2px 6px;
-  min-height: 26px;
-  font-size: var(--text-s);
-}
 .action[data-action='revert']:hover {
   color: var(--red);
 }

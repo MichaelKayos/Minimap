@@ -1,15 +1,19 @@
-import * as v from 'valibot'
-import { transferState } from '../../shared/sessions/native-handoff'
-import { savedDraft } from '../../shared/sessions/native-draft'
-import { name } from '../../shared/contract/values'
+import { randomUUID } from 'node:crypto'
+import type * as v from 'valibot'
 import type { NativeDraft } from '../../shared/contract/native'
-import type { NativeSnapshot } from '../../shared/sessions/native-session'
-import { parentLink } from '../../shared/sessions/native-team'
-import { conversation } from '../../shared/contract/native'
-import type { NativeEvent } from '../../shared/sessions/native-session'
-import { cwd, identifier, nativeReason } from '../../shared/sessions/native-values'
-import { APP_FILES, type AppData } from '../ports/app-data'
-import type { NativeReply } from '../ports/native-agent-provider'
+import { applyNativeEvent, type NativeSnapshot, type NativeEvent } from '../../shared/sessions/native-session'
+import type { parentLink } from '../../shared/sessions/native-team'
+import type { NativeEntry } from '../ports/native-history'
+export type { NativeEntry } from '../ports/native-history'
+/** Das normale Journal behält alle Nachrichten. Nur die zusätzlichen Zeitreihen rollen aus.
+ * Eine einmal aufbewahrte Messung bleibt bis zum Löschen der Session erhalten. */
+export function retainTimings(entry: NativeEntry, keep: boolean) {
+  const history = entry.conversation.history
+  if (keep && history.length) entry.retainedThrough = history.length
+  const index = history.length - 101
+  if (index >= (entry.retainedThrough ?? 0)) delete history[index]!.observed
+  return entry
+}
 
 export interface NativeSeed {
   permitted?: () => boolean
@@ -20,22 +24,29 @@ export interface NativeSeed {
   references?: NativeDraft['references']
   parentLink?: v.InferOutput<typeof parentLink>
 }
-const entry = v.strictObject({
-  kind: v.literal('native'),
-  transfers: v.optional(transferState),
-  environment: cwd,
-  draft: v.optional(v.fallback(v.optional(savedDraft), undefined)),
-  title: v.optional(name),
-  parentLink: v.optional(parentLink),
-  refusals: v.optional(v.array(v.strictObject({ commandId: identifier, reason: nativeReason }))),
-  lastActivity: v.optional(v.number()),
-  folder: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
-  cwd,
-  conversation
-})
-export type NativeEntry = v.InferOutput<typeof entry>
-const file = v.strictObject({ format: v.literal(1), entries: v.array(entry) })
-const newer = v.object({ format: v.pipe(v.number(), v.minValue(2)) })
+/** Der Eintrag einer neu geöffneten Session; aus einer Abspaltung mit Name, Verweis und Entwurf (`seed`). */
+export function newEntry(
+  place: Pick<NativeEntry, 'environment' | 'cwd' | 'folder' | 'conversation'>,
+  mailTools: boolean,
+  seed?: NativeSeed
+): NativeEntry {
+  return {
+    kind: 'native',
+    environment: place.environment,
+    ...(mailTools && { mailTools: true as const }),
+    cwd: place.cwd,
+    folder: place.folder,
+    conversation: place.conversation,
+    lastActivity: Date.now(),
+    ...(seed
+      ? {
+          title: seed.name,
+          ...(seed.parentLink ? { parentLink: seed.parentLink } : {}),
+          draft: { revision: randomUUID(), text: seed.text, quote: '', items: [], references: seed.references ?? [] }
+        }
+      : {})
+  }
+}
 
 /** Der Puffer hält die unveränderten Ereignisse, der Anzeigeverlauf nur kompakte Werkzeugdaten. */
 export function display(event: NativeEvent): NativeEvent {
@@ -50,54 +61,20 @@ export function display(event: NativeEvent): NativeEvent {
   return { ...event, tool: { ...tool, output: { text, truncated: output.truncated || text !== output.text } } }
 }
 
-function validHistory({ snapshot, history }: NativeEntry['conversation']) {
-  let previous = 0
-  const commands = new Set<string>()
-  for (const turn of history) {
-    if (commands.has(turn.commandId)) return false
-    commands.add(turn.commandId)
-    for (const event of turn.events) {
-      if (event.sessionId !== snapshot.sessionId || event.sequence <= previous || event.sequence > snapshot.sequence)
-        return false
-      previous = event.sequence
-    }
+// Ein gespeicherter Lauf beweist nach einem Neustart weder Erfolg noch eine aktuelle Freigabe.
+export function restored(entry: NativeEntry) {
+  const { snapshot } = entry.conversation
+  const last = entry.conversation.history.at(-1)
+  if (snapshot.phase !== 'active' && last?.events.length !== 0) return entry
+  const event = {
+    kind: 'connection-lost' as const,
+    sessionId: snapshot.sessionId,
+    sequence: snapshot.sequence + 1
   }
-  return true
-}
-function consistent(entries: NativeEntry[]) {
-  const ids = new Set<string>()
-  for (const item of entries) {
-    const { snapshot } = item.conversation
-    if (ids.has(snapshot.sessionId) || (!item.folder && item.environment !== item.cwd)) return false
-    ids.add(snapshot.sessionId)
-    if (!validHistory(item.conversation)) return false
+  const next = applyNativeEvent(snapshot, event)
+  if (!('reason' in next)) {
+    last?.events.push(event)
+    entry.conversation.snapshot = next
   }
-  return true
-}
-
-export function nativeStore(data: Pick<AppData, 'readChecked'>): NativeReply<NativeEntry[]> {
-  try {
-    const read = data.readChecked(APP_FILES.nativeSessions)
-    if (!read.ok) return { reason: read.reason === 'io' ? 'storage' : read.reason }
-    if (read.value === undefined) return { value: [] }
-    if (v.is(newer, read.value)) return { reason: 'unsupported-version' }
-    const parsed = v.safeParse(file, read.value)
-    if (!parsed.success || !consistent(parsed.output.entries)) return { reason: 'corrupt' }
-    return { value: parsed.output.entries }
-  } catch {
-    return { reason: 'storage' }
-  }
-}
-
-export function saveNative(data: Pick<AppData, 'update'>, entries: NativeEntry[]): NativeReply<true> {
-  try {
-    let saved = false
-    data.update(APP_FILES.nativeSessions, () => {
-      saved = true
-      return { format: 1, entries }
-    })
-    return saved ? { value: true } : { reason: 'unsupported-version' }
-  } catch {
-    return { reason: 'storage' }
-  }
+  return entry
 }

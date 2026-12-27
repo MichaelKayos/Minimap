@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createSessionOwnership } from '@src/main/providers'
 import { createTerminals } from '@src/main/terminal/terminals'
 import type { HostPlatform } from '@src/main/ports/host-platform'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort, type FakePtyOptions } from '@tests/fakes/pty'
 import { aid, sid } from '@tests/fakes/session-id'
 import type { AttachId } from '@src/shared/claude/claude-cli'
@@ -28,13 +28,18 @@ function world({
   claudeTerminal?: HostPlatform['claudeTerminal']
 } = {}) {
   const ptys = fakePtyPort(options)
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const log = { info: vi.fn() }
   const ownership = createSessionOwnership()
   const terminals = createTerminals({
     ownership,
-    attachSession: (id) =>
-      claudeTerminal?.(['attach', id]) ?? { file: 'claude', args: [], env: {}, startMarker: wrapper ? 'MARKE' : null },
+    attachSession: ({ attachId }) =>
+      claudeTerminal?.(['attach', attachId!]) ?? {
+        file: 'claude',
+        args: [],
+        env: {},
+        startMarker: wrapper ? 'MARKE' : null
+      },
     pty: ptys.port,
     log,
     scopeOf: scopes.scopeOf
@@ -196,7 +201,7 @@ describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
   it('schließt beim Bereichsende das Ergebnis des wartenden Fortsetzens ab', async () => {
     const app = world()
     await app.attach()
-    app.terminals.detachTerminal(sessionId, app.a)
+    app.terminals.close({ kind: 'session', sessionId }, app.a)
     const run = vi.fn(async () => ({}))
     const result = app.terminals.beginResume(sessionId, app.b, run)
     app.scopes.endScopeOf(app.b)
@@ -225,7 +230,7 @@ describe('Schreibfreigabe nach Beendigung (terminal/70)', () => {
   it('gibt einem Beenden vor einem wartenden Fortsetzen Vorrang', async () => {
     const app = world()
     await app.attach()
-    app.terminals.detachTerminal(sessionId, app.a)
+    app.terminals.close({ kind: 'session', sessionId }, app.a)
     const run = vi.fn(async () => ({}))
     const waiting = app.terminals.beginResume(sessionId, app.b, run)
     const held = deferred<typeof stopped>()

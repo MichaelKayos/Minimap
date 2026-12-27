@@ -679,7 +679,7 @@
     "rules": [
       {
         "name": "The Colour Is State Rule",
-        "body": "Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word (\"erledigt\"), and errors and failed writes are `red`.",
+        "body": "Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word (\"erledigt\"), and errors and failed writes are `red`. One exception (worktree-management, decision Q50): a diff, in the Git Bar and in a worktree's view, marks added lines with a faint green ground (`diff-added-bg`) and removed lines with a faint red one (`diff-removed-bg`), in the same low strength. The sign (+/−) and the line numbers stay the first signal, the ground is the second.",
         "section": "colors"
       },
       {

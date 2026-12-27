@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent } from 'vue'
+import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { targets } from '../../../../shared/provider-settings'
-import type { ProviderTarget } from '../../../../shared/sessions/provider-offer'
+import { providerName } from '../../sessions/session-identity'
+import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import AppIcon from '../ui/AppIcon.vue'
-const SessionPreferences = defineAsyncComponent(() => import('./SessionPreferences.vue'))
 const props = defineProps<{
   choices: ProviderTarget[]
   selected: ProviderTarget | undefined
@@ -12,22 +11,20 @@ const props = defineProps<{
   status: string
   keyOf: (target: ProviderTarget) => string
 }>()
-const emit = defineEmits<{ reload: [] }>()
+/** Das Zahnrad: „Neue Session“ schließt und öffnet die Gruppe Anbieter der Seite Einstellungen (app-rahmen/76). */
+const emit = defineEmits<{ settings: [] }>()
 const kind = defineModel<string>({ required: true })
 const t = useMessages()
 const words = computed(() => t.value.providerSettings)
 const providers = computed(() => [...new Set(props.choices.map((item) => item.instanceId))])
 const kinds = computed(() => props.choices.filter((item) => item.instanceId === props.selected?.instanceId))
-const preferences = ref(false)
 const adjusted = ref(false)
 const hint = computed(() => [adjusted.value ? words.value.autoKind : '', props.status].filter(Boolean).join(' '))
 const only = computed(() =>
   providers.value.length === 1 && props.selected ? name(props.selected.instanceId) : undefined
 )
 function name(id: string) {
-  if (id === targets.background.instanceId) return words.value.claude
-  if (id === targets.chat.instanceId) return words.value.codex
-  return id
+  return providerName(id, words.value)
 }
 const provider = computed({
   get: () => props.selected?.instanceId ?? '',
@@ -71,20 +68,12 @@ const provider = computed({
       :title="words.title"
       :aria-label="words.title"
       :disabled="disabled"
-      @click="preferences = true"
+      @click="emit('settings')"
     >
       <AppIcon name="settings" />
     </button>
   </div>
   <small v-if="hint" role="status">{{ hint }}</small>
-  <SessionPreferences
-    v-if="preferences"
-    @keydown.stop
-    @close="
-      preferences = false;
-      emit('reload')
-    "
-  />
 </template>
 <style scoped>
 .target-row {

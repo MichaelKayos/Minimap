@@ -1,5 +1,5 @@
 {
-  "comment": "Erwartetes Ergebnis von readStudio je Beispieldatei (Spike 07). ok: gültig und änderbar; newer: neuere Fassung, nur lesen; conflicted/invalid-*: nur diese Datei fällt aus.",
+  "comment": "Erwartetes Ergebnis von readStudio je Beispieldatei (Spike 07, design-systems/04). ok: gültig und änderbar (Fassung 1 oder 2); newer: neuere Fassung, nur lesen; conflicted/invalid-*: nur diese Datei fällt aus.",
   "results": {
     "broken/an-01m9ja00000000000a.md": {
       "reason": "conflicted"
@@ -39,6 +39,15 @@
     },
     "studio/prototypes/pr-01m9fht620fjwa6c2v.json": {
       "kind": "ok"
+    },
+    "v2/pr-01m9kf00000000000a.json": {
+      "kind": "ok"
+    },
+    "v2/pr-01m9kf00000000000b.json": {
+      "kind": "ok"
+    },
+    "v2/pr-01m9kf00000000000c.json": {
+      "reason": "invalid-fields"
     }
   }
 }

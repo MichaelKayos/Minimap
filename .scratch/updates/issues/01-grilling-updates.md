@@ -6,7 +6,7 @@
 
 **Status:** resolved
 
-Bezug: [Spezifikation](../spec.md), [technik/107](../../technik/issues/107-entscheidung-signieren-vor-veroeffentlichung.md), [release/01](../../release/issues/01-release-stand-festlegen.md), [release/02](../../release/issues/02-pakete-veroeffentlichen.md), [technik/02](../../technik/issues/02-installation-und-start.md).
+Bezug: [Spezifikation](../spec.md), [security/05](../../security/issues/05-entscheidung-signieren-vor-veroeffentlichung.md), [release/01](../../release/issues/01-release-stand-festlegen.md), [release/02](../../release/issues/02-pakete-veroeffentlichen.md), [infrastructure/01](../../infrastructure/issues/01-installation-und-start.md).
 
 ## Abnahmekriterien
 
@@ -16,8 +16,8 @@ Bezug: [Spezifikation](../spec.md), [technik/107](../../technik/issues/107-entsc
 
 ## Answer
 
-Drei Runden am 2026-12-12; die 18 Entscheidungen stehen in der [Spezifikation](../spec.md) unter „Entscheidungen“. Kurz: `electron-updater` mit GitHub-Provider; Windows (NSIS pro Benutzer) und AppImage laden im Hintergrund und installieren beim Beenden oder über „Neu starten und aktualisieren“ nach der Rückfrage beim Beenden; macOS bleibt ad hoc signiert und bekommt nur den Hinweis mit Link, bis `technik/107` eine Developer ID bringt ([ADR 0020](../../../docs/adr/0020-selbst-aktualisieren-mit-electron-updater.md)). Nur Release-Builds prüfen; ruhiger Eintrag im Kopf, keine Benachrichtigung. Der Release-Workflow ist ein eigenes Feature ([release-workflow](../../release-workflow/spec.md)). Kein Clickdummy. Tickets 02–07.
+Drei Runden am 2026-12-12; die 18 Entscheidungen stehen in der [Spezifikation](../spec.md) unter „Entscheidungen“. Kurz: `electron-updater` mit GitHub-Provider; Windows (NSIS pro Benutzer) und AppImage laden im Hintergrund und installieren beim Beenden oder über „Neu starten und aktualisieren“ nach der Rückfrage beim Beenden; macOS bleibt ad hoc signiert und bekommt nur den Hinweis mit Link, bis `security/05` eine Developer ID bringt ([ADR 0020](../../../docs/adr/0020-selbst-aktualisieren-mit-electron-updater.md)). Nur Release-Builds prüfen; ruhiger Eintrag im Kopf, keine Benachrichtigung. Der Release-Workflow ist ein eigenes Feature ([release-workflow](../../release-workflow/spec.md)). Kein Clickdummy. Tickets 02–07.
 
 ## Comments
 
-- 2026-12-12: Die Blockade durch `technik/107` entfiel: Entscheidung 2 legt den Weg ohne Developer ID fest, mit Developer ID ändert sich nur macOS.
+- 2026-12-12: Die Blockade durch `security/05` entfiel: Entscheidung 2 legt den Weg ohne Developer ID fest, mit Developer ID ändert sich nur macOS.

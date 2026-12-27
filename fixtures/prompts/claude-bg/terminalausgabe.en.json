@@ -1,0 +1,7 @@
+[
+  "--bg",
+  "--model=sonnet",
+  "--permission-mode=manual",
+  "--",
+  "[32mgrün[0m\nweiter"
+]

@@ -13,7 +13,7 @@ import type { GitAction, GitActionReason } from './git-actions'
 type CheckoutAfter = Pick<CheckoutStatus, 'conflicts' | 'ahead' | 'behind'> | undefined
 
 /** Aktionen, nach denen Konflikte offen bleiben können (I9, I15). */
-const MAY_CONFLICT = new Set<GitAction['kind']>(['pull', 'continue', 'stash-apply', 'stash-pop'])
+const MAY_CONFLICT = new Set<GitAction['kind']>(['pull', 'continue', 'stash-apply', 'stash-pop', 'revision'])
 
 /**
  * Der Grund, wenn Git mit `exitCode` ungleich 0 endete:
@@ -56,24 +56,6 @@ export function pushRejected(output: string): boolean {
       const [flag, , summary] = line.split('\t')
       return flag === '!' && summary !== undefined && summary.startsWith('[rejected]')
     })
-}
-
-/**
- * Die Pfade der nicht verfolgten Dateien aus
- * `git status --porcelain=v2 --untracked-files=all -z` (Einträge `? <pfad>`).
- * Mit `--untracked-files=all` steht jede Datei einzeln da, nie ein Ordner; nur
- * diese Pfade darf `clean -f` treffen.
- */
-export function untrackedFiles(output: string): Set<string> {
-  const records = output.split('\0')
-  const paths = new Set<string>()
-  for (let index = 0; index < records.length; index++) {
-    const record = records[index]!
-    if (record.startsWith('? ')) paths.add(record.slice(2))
-    // Bei Umbenennung und Kopie folgt der alte Pfad als eigener Eintrag.
-    else if (record.startsWith('2 ')) index++
-  }
-  return paths
 }
 
 /** Die letzte nicht leere Zeile aus dem Terminal, ohne Steuerfolgen und `Done` von `--porcelain`; nur zum Zeigen. */

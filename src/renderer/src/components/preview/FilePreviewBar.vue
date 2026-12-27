@@ -10,12 +10,13 @@ import { appShortcut as shortcut } from '../../app/shortcut'
 import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
 import { usePaneHandle } from '../../composables/use-pane-handle'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import PaneMenu from '../frame/PaneMenu.vue'
 import MaximizeButton from '../frame/MaximizeButton.vue'
 import PaneCloseButton from '../frame/PaneCloseButton.vue'
 import FileGlyph from '../explorer/FileGlyph.vue'
 import SplitSessionButton from '../sessions/SplitSessionButton.vue'
+import WorktreeDiffButton from '../sessions/WorktreeDiffButton.vue'
 import FilePreviewModes from './FilePreviewModes.vue'
 import FilePaneMenu from './FilePaneMenu.vue'
 
@@ -47,8 +48,8 @@ const showSource = defineModel<boolean>('showSource', { required: true })
 const mode = defineModel<'read' | 'split' | 'source'>('mode', { default: 'read' })
 const handle = usePaneHandle(() => props.pane)
 const t = useMessages()
-const mainView = useViewStore()
-const showClose = computed(() => props.split || mainView.canClosePane(props.pane))
+const mainViewPanes = useViewPanesStore()
+const showClose = computed(() => props.split || mainViewPanes.canClosePane(props.pane))
 const showSaveStatus = computed(() => props.markdown && props.editable)
 const saveStatus = computed(() => {
   const labels = t.value.files.editing
@@ -129,6 +130,7 @@ onBeforeUnmount(() => {
           </svg>
         </button>
         <template v-if="!focused">
+          <WorktreeDiffButton :path="path" />
           <SplitSessionButton class="split-action" :pane="pane" />
           <MaximizeButton :pane="pane" />
           <div v-if="markdown" class="compact-pane"><PaneMenu :pane="pane" icon="panel" /></div>
@@ -145,8 +147,17 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 
+/* Name und Pfad in einer Zeile: Der Pfad kürzt zuerst, dann der Name; der Speicherstand bleibt ein Wort. */
 .file-label {
+  display: flex;
   flex: 1 1 125px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -164,9 +175,10 @@ onBeforeUnmount(() => {
 
 .path-line {
   display: flex;
+  flex: 0 1000 auto;
   gap: 4px;
   min-width: 0;
-  margin: 3px 0 0;
+  margin: 0;
   color: var(--muted);
   font-size: var(--text-s);
   white-space: nowrap;
@@ -210,10 +222,27 @@ onBeforeUnmount(() => {
   padding: 0;
 }
 
+/* Die Knöpfe bleiben in der Zeile; erst unter 280 px brechen sie um, statt aus dem Feld zu laufen. */
+.bar:not(.document-bar) .preview-actions {
+  flex-shrink: 0;
+}
+
+/*
+ * Bricht die Zeile hier um, halten die Knöpfe 4 px Abstand zum Rand. In einer Zeile passt das noch in die
+ * 40 px der Kopfzeile, weil „Zurück“ so niedrig wird wie die übrigen Knöpfe (29 px).
+ */
 @container (max-width: 280px) {
   .bar {
-    gap: 5px 8px;
-    padding: 8px;
+    gap: 4px 8px;
+    padding: 4px 8px;
+  }
+
+  .back {
+    min-height: 29px;
+  }
+
+  .bar:not(.document-bar) .preview-actions {
+    flex-shrink: 1;
   }
 }
 
@@ -248,6 +277,11 @@ onBeforeUnmount(() => {
   justify-self: end;
 }
 
+/* Im Dokument bleibt der Pfad sichtbar: Er kürzt mit dem Namen, nicht vor ihm. */
+.document-bar .path-line {
+  flex-shrink: 1;
+}
+
 .document-bar [role='status'] {
   flex: none;
   color: var(--text);
@@ -278,6 +312,7 @@ onBeforeUnmount(() => {
 @container (width < 740px) {
   .document-bar {
     grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 4px;
   }
 
   .document-bar .modes {

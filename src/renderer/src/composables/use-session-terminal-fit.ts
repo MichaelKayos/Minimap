@@ -1,5 +1,5 @@
 import { onScopeDispose, watch } from 'vue'
-import { useViewStore } from '../stores/view'
+import { useViewPanesStore } from '../stores/view-panes'
 import { fitScheduler, type TerminalSizing } from '../terminal/terminal-sizing'
 
 /** Höchstens `ms` lang: bis die Schrift geladen ist und ein Bild lang die Größe gleich bleibt. */
@@ -25,7 +25,7 @@ export function useSessionTerminalFit(
   current: () => boolean,
   sizing: TerminalSizing
 ): () => void {
-  const view = useViewStore()
+  const viewPanes = useViewPanesStore()
   function fitCurrent(): void {
     if (current()) fit()
   }
@@ -39,7 +39,7 @@ export function useSessionTerminalFit(
   }
 
   watch(
-    () => view.dividerMoving,
+    () => viewPanes.dividerMoving,
     (moving) => {
       if (moving || !resized) return
       resized = false
@@ -54,7 +54,7 @@ export function useSessionTerminalFit(
   })
 
   return () => {
-    if (!view.dividerMoving) return scheduled.request(fullscreen())
+    if (!viewPanes.dividerMoving) return scheduled.request(fullscreen())
     resized = true
     whileMoving ??= setTimeout(() => {
       whileMoving = undefined

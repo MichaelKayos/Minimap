@@ -2,7 +2,6 @@ import type { inboxAlerts as German } from '../de/inbox-alerts'
 export const inboxAlerts: typeof German = {
   title: 'Minimap · Inbox',
   count: (n) => (n === 1 ? 'One new notification' : n + ' new notifications'),
-  delivery: 'Delivery',
   enabled: 'Desktop notifications',
   events: 'Events',
   kinds: {
@@ -13,5 +12,8 @@ export const inboxAlerts: typeof German = {
     completed: 'Completed tasks',
     message: 'New messages'
   },
+  quiet: 'Quiet hours',
+  from: 'Quiet hours from',
+  to: 'Quiet hours to',
   failed: 'Could not save settings.'
 }

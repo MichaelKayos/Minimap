@@ -75,7 +75,6 @@ li {
 }
 input {
   margin: 6px 0 0 2px;
-  accent-color: var(--accent);
 }
 textarea {
   flex: 1;

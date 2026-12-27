@@ -21,12 +21,22 @@ export const handoffIdSchema = studioIdOf('ho')
 export const noteIdSchema = studioIdOf('an')
 export const prototypeIdSchema = studioIdOf('pr')
 
-export const handoffRecordSchema = v.object({
+/** Ein „Übernehmen“-Auftrag (design-systems/09): Designsystem und der Hash, für den er ging. */
+const applySchema = v.object({
+  designSystem: v.pipe(
+    v.string(),
+    v.check((value) => isStudioId('ds', value))
+  ),
+  guidanceHash: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),
+  applied: v.optional(v.boolean())
+})
+
+const recordFields = v.object({
   id: handoffIdSchema,
   prototype: prototypeIdSchema,
   session: sessionIdSchema,
   run: v.optional(v.pipe(v.string(), v.maxLength(200))),
-  notes: v.pipe(v.array(noteIdSchema), v.minLength(1), v.maxLength(MAX_HANDOFF_ITEMS)),
+  notes: v.pipe(v.array(noteIdSchema), v.maxLength(MAX_HANDOFF_ITEMS)),
   state: v.picklist(HANDOFF_STATES),
   path: v.pipe(v.string(), v.maxLength(2000)),
   where: v.picklist(['session', 'window']),
@@ -54,8 +64,16 @@ export const handoffRecordSchema = v.object({
     undefined
   ),
   // Neu mit design-studio/20, ebenso nachsichtig.
-  checks: v.fallback(v.optional(v.pipe(v.array(checkEvidenceSchema), v.maxLength(MAX_CHECKS))), undefined)
+  checks: v.fallback(v.optional(v.pipe(v.array(checkEvidenceSchema), v.maxLength(MAX_CHECKS))), undefined),
+  // Neu mit design-systems/09: Was nicht passt, gilt als nicht gesetzt.
+  apply: v.fallback(v.optional(applySchema), undefined)
 })
+
+/** Ein Auftrag hat Rückmeldungen, oder er ist ein „Übernehmen“-Auftrag ohne. */
+export const handoffRecordSchema = v.pipe(
+  recordFields,
+  v.check(({ notes, apply }) => notes.length > 0 || apply !== undefined)
+)
 
 const textOf = (max: number) => v.pipe(v.string(), v.maxLength(max))
 

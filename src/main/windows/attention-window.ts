@@ -16,9 +16,9 @@ type Effects = { dock: Dock; log: Pick<Logger, 'info'> }
 
 interface WindowAttention {
   sessions: readonly Session[]
-  inbox: readonly string[]
+  plugin: readonly string[]
   waiting?: ReadonlySet<string> | undefined
-  receivedInbox: boolean
+  receivedPlugin: boolean
 }
 
 export function createAttention({ setBaseTitle }: Pick<WindowTitles, 'setBaseTitle'>) {
@@ -26,20 +26,20 @@ export function createAttention({ setBaseTitle }: Pick<WindowTitles, 'setBaseTit
 
   function updateDock(host: PlatformId, dock: Dock, bounce: boolean): void {
     if (!signalsFor(host).dock) return
-    const uniqueInbox = new Set<string>()
+    const uniquePlugin = new Set<string>()
     let total = 0
-    for (const { waiting, inbox } of values.values()) {
-      total += (waiting?.size ?? 0) - inbox.length
-      for (const id of inbox) uniqueInbox.add(id)
+    for (const { waiting, plugin } of values.values()) {
+      total += (waiting?.size ?? 0) - plugin.length
+      for (const id of plugin) uniquePlugin.add(id)
     }
-    total += uniqueInbox.size
+    total += uniquePlugin.size
     dock(total ? String(total) : '', bounce)
   }
 
   function stateFor(host: PlatformId, pageId: number, window: AttentionWindow, dock: Dock): WindowAttention {
     const current = values.get(pageId)
     if (current) return current
-    const state: WindowAttention = { sessions: [], inbox: [], receivedInbox: false }
+    const state: WindowAttention = { sessions: [], plugin: [], receivedPlugin: false }
     values.set(pageId, state)
     window.on('focus', () => {
       if (signalsFor(host).flashFrame) window.flashFrame(false)
@@ -60,7 +60,7 @@ export function createAttention({ setBaseTitle }: Pick<WindowTitles, 'setBaseTit
     { dock, log }: Effects
   ): void {
     const signals = signalsFor(host)
-    const { waiting, alert } = attentionOf(state.waiting, state.sessions, window.isFocused(), state.inbox)
+    const { waiting, alert } = attentionOf(state.waiting, state.sessions, window.isFocused(), state.plugin)
     state.waiting = waiting
     setBaseTitle(pageId, window, windowTitle(name, waiting.size))
     if (signals.overlayIcon)
@@ -84,7 +84,7 @@ export function createAttention({ setBaseTitle }: Pick<WindowTitles, 'setBaseTit
     display(host, pageId, window, name, state, effects)
   }
 
-  function showInboxAttention(
+  function showPluginAttention(
     host: PlatformId,
     pageId: number,
     window: AttentionWindow,
@@ -95,11 +95,11 @@ export function createAttention({ setBaseTitle }: Pick<WindowTitles, 'setBaseTit
   ): void {
     if (window.isDestroyed()) return
     const state = stateFor(host, pageId, window, effects.dock)
-    state.inbox = [...new Set(ids.map((id) => JSON.stringify([root, id])))]
-    if (!state.receivedInbox && state.waiting) state.waiting = new Set([...state.waiting, ...state.inbox])
-    state.receivedInbox = true
+    state.plugin = [...new Set(ids.map((id) => JSON.stringify([root, id])))]
+    if (!state.receivedPlugin && state.waiting) state.waiting = new Set([...state.waiting, ...state.plugin])
+    state.receivedPlugin = true
     display(host, pageId, window, name, state, effects)
   }
 
-  return { showAttention, showInboxAttention }
+  return { showAttention, showPluginAttention }
 }

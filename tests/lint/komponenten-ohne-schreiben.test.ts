@@ -1,6 +1,6 @@
-// Komponenten ändern nichts am Backend (technik/138): Jeder `api.<Bereich>.<Name>` in
+// Komponenten ändern nichts am Backend (architecture/77): Jeder `api.<Bereich>.<Name>` in
 // einer Komponente ist verboten, außer den Einträgen, die der Vertrag als lesend
-// markiert (`reads: true`, technik/172). Es gibt keine Ausnahmeliste (technik/146).
+// markiert (`reads: true`, architecture/95). Es gibt keine Ausnahmeliste (architecture/79).
 // Die Fälle kommen aus dem Vertrag, damit ein neuer Eintrag nicht unbemerkt durchgeht.
 import { describe, expect, it } from 'vitest'
 import { contract } from '../../src/shared/contract'
@@ -34,7 +34,7 @@ const entries = Object.entries(contract as Record<string, Area>).flatMap(([area,
 const reading = entries.filter((entry) => entry.reads).map(({ area, name }) => `${area}.${name}`)
 const tolerated = reading
 
-describe('Komponenten ändern nichts am Backend (technik/138)', { timeout: 60_000 }, () => {
+describe('Komponenten ändern nichts am Backend (architecture/77)', { timeout: 60_000 }, () => {
   it('meldet einen ändernden Aufruf in einer Komponente', async () => {
     expect(await flagged(component, 'api.workflow.createTicket({})')).toBe(true)
     expect(await flagged(component, 'api.sessions.archive(id)')).toBe(true)

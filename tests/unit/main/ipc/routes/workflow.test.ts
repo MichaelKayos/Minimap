@@ -1,3 +1,4 @@
+import { workflowStores } from '@tests/fakes/workflow-profile'
 import { join } from 'node:path'
 import type * as v from 'valibot'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,8 +11,7 @@ import { saveWorkflowConfig, workflowDefaults } from '@src/main/workflow/config-
 import { readTicketImage, ticketImageToOpen } from '@src/main/workflow/images'
 import { resolveRoot } from '@src/main/workflow/read'
 import { checkReference } from '@src/main/workflow/entries'
-import type { Page } from '@src/main/ports/page'
-import { fakeAppData } from '@tests/fakes/app-data'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness, type RouteHarness } from '@tests/support/route-harness'
 import { config, content, contentsOf, saved, sentTo, settle, titles, windowOf, type FakeWindow } from './workflow-fakes'
@@ -75,7 +75,7 @@ vi.mock('@src/main/workflow/templates', () => ({
   seedBuiltinTemplates: mocks.seedBuiltinTemplates,
   planBuiltinTemplates: vi.fn()
 }))
-/** Die Wächter des Boards, ersetzt: Die Zuhörer merkt sich der Test (technik/165, 170). */
+/** Die Wächter des Boards, ersetzt: Die Zuhörer merkt sich der Test (reliability/10, architecture/94). */
 const board = {
   state: {},
   watch: {
@@ -104,7 +104,7 @@ const call = <E extends Parameters<RouteHarness<Page>['call']>[0]>(
   entry: E,
   input: v.InferInput<E['input']>,
   folder = '/ost'
-): Promise<OutputOf<E>> => route.call(entry, input, { environment: folder } as unknown as Page)
+): Promise<OutputOf<E>> => route.call(entry, input, { kind: 'window', environment: folder } as unknown as Page)
 
 let following: { dispose(): void }
 
@@ -125,7 +125,7 @@ beforeEach(() => {
     files,
     images: { forPage: () => ({}) },
     board,
-    appData: fakeAppData(),
+    ...workflowStores(),
     appFiles: { file: (...parts: string[]) => ['/profil', ...parts].join('/') },
     registry: {
       // Das Fenster, das fragt, trägt den Ordner im Feld `environment`; `workflow.show` sieht keine Umgebung.
@@ -138,7 +138,7 @@ beforeEach(() => {
     log: mocks.log
   } as unknown as WorkflowParts
   route = routeHarness<Page>((router) => routeWorkflow(router, parts))
-  // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (technik/165).
+  // Die Zuhörer entstehen im Zusammenbau, nicht in den Routen (reliability/10).
   following = followWorkflow(parts)
 })
 
@@ -463,7 +463,7 @@ describe('Wächter der Vorlagen (Änderung von außen)', () => {
   })
 })
 
-describe('Zuhörer des Boards (technik/165)', () => {
+describe('Zuhörer des Boards (reliability/10)', () => {
   it('entstehen nicht in den Routen: routeWorkflow allein meldet nichts an', () => {
     state.templatesListener = undefined
     state.configListener = undefined
@@ -471,7 +471,7 @@ describe('Zuhörer des Boards (technik/165)', () => {
       routeWorkflow(router, {
         files,
         board,
-        appData: fakeAppData(),
+        ...workflowStores(),
         appFiles: { file: (name: string) => name },
         registry: { environmentOf: () => null, environmentPages: () => [] },
         log: mocks.log

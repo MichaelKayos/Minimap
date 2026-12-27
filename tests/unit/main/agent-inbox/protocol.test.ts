@@ -2,7 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { toJsonSchema } from '@valibot/to-json-schema'
 import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
-import { readMessage, readProfile, readThread, readDocument } from '@src/main/agent-inbox/markdown'
+import { readMessage, readThread, readDocument } from '@src/main/agent-inbox/markdown'
+import { readProfile } from '@src/main/agent-profiles'
 import { inboxProtocolV2 } from '@src/shared/agent-inbox/protocol'
 
 const fixture = (name: string) => readFileSync(`fixtures/agent-inbox/${name}`, 'utf8')

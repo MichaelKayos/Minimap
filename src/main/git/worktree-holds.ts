@@ -10,29 +10,10 @@
 import type { SessionId } from '../../shared/brands'
 import { blocked, heldAtAll, worktreeHolds, type EndFree, type WorktreeHolds } from '../../shared/git/worktree-holds'
 import { cwdMatches, sameFolder, type PathPlatform } from '../../shared/path-containment'
-import type { Session } from '../../shared/session'
+import type { WorktreeActivity } from '../ports/git-worktrees'
 
-/** Was die Sessions im Worktree braucht: die Sessions der Umgebung und was die Terminals gerade starten oder fortsetzen. */
-interface SessionActivity {
-  sessions: {
-    environmentSessions(
-      environmentPath: string,
-      options: { fresh: boolean }
-    ): Promise<readonly Pick<Session, 'id' | 'worktree' | 'location' | 'status'>[]>
-  }
-  terminals: { isStartingIn(folder: string): boolean; isResuming(sessionId: string): boolean }
-}
-
-/** Was „ist eine Shell im Worktree offen?“ braucht: die Startordner der Shells, die noch nicht beendet sind. */
-interface ShellActivity {
-  terminals: { shellFolders(): readonly string[] }
-}
-
-/** Alles, was den Worktree hält, und wie Minimap eine freie Session beendet (`EndFree`). */
-export type WorktreeActivity = SessionActivity &
-  ShellActivity & {
-    end(sessionId: SessionId): Promise<EndFree>
-  }
+/** Was den Worktree hält; der Typ steht im Port `Git` (architecture/134). */
+export type { WorktreeActivity } from '../ports/git-worktrees'
 
 /**
  * Was den Worktree `path` gerade hält, frisch gelesen: seine Sessions (derselbe
@@ -42,7 +23,7 @@ export type WorktreeActivity = SessionActivity &
  */
 export function holdsIn(
   environmentPath: string,
-  { sessions, terminals }: SessionActivity & ShellActivity,
+  { sessions, terminals }: Pick<WorktreeActivity, 'sessions' | 'terminals'>,
   platform: PathPlatform
 ): (path: string) => Promise<WorktreeHolds> {
   return async (path) => {
@@ -62,7 +43,7 @@ export function holdsIn(
  */
 export function usedIn(
   environmentPath: string,
-  { sessions, terminals }: SessionActivity & ShellActivity,
+  { sessions, terminals }: Pick<WorktreeActivity, 'sessions' | 'terminals'>,
   platform: PathPlatform
 ): (path: string) => Promise<boolean> {
   return async (path) => {

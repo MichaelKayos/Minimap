@@ -32,24 +32,23 @@ const read = toolUse('r', 'Read', { file_path: '/repo/a.txt' })
 const denial = { tool_name: 'Edit', tool_use_id: 'e', tool_input: edit.input }
 const line = (data: unknown) => JSON.stringify(data) + '\n'
 
-function setup(profile: 'read-only' | 'approval' = 'read-only', shell = false) {
+function setup(profile: 'read-only' | 'approval' = 'read-only', shell = false, agentApi = false) {
   const trace: string[] = []
   const calls: v.InferOutput<typeof tool>[] = []
-  const initialized = vi.fn(() => {
-    trace.push('init')
-  })
-  const control = vi.fn((_data: unknown) => {
-    trace.push('control')
-  })
-  const result = vi.fn(() => {
-    trace.push('result')
-  })
+  const initialized = vi.fn(() => trace.push('init'))
+  const control = vi.fn((_data: unknown) => trace.push('control'))
+  const result = vi.fn(() => trace.push('result'))
   const denied = vi.fn((_id: string) => false)
+  const serverMissing = vi.fn()
   const send = vi.fn()
   const stop = vi.fn()
+  const consumption = vi.fn()
   const output = readOutput(session_id, send, stop, {
+    consumption,
     profile,
     shell,
+    agentApi,
+    serverMissing,
     initialized,
     control,
     result,
@@ -63,9 +62,44 @@ function setup(profile: 'read-only' | 'approval' = 'read-only', shell = false) {
   function write(...items: unknown[]) {
     for (const item of items) output.read(line(item))
   }
-  return { output, write, send, stop, initialized, control, result, calls, trace, denied }
+  return { output, write, send, stop, initialized, control, result, calls, trace, denied, serverMissing, consumption }
 }
+it('übernimmt nur Kosten und Tokenzahlen des bestätigten Ergebnisses', () => {
+  const { write, output, consumption } = setup()
+  write(init, {
+    ...terminal,
+    usage: { input_tokens: 30, output_tokens: 15 },
+    total_cost_usd: 0.012,
+    modelUsage: { demo: { costUSD: 0.012 } }
+  })
+  expect(consumption).not.toHaveBeenCalled()
+  expect(output.end(exit)).toEqual({ kind: 'completed' })
+  expect(consumption).toHaveBeenCalledWith(30, 15, 0.012, { calls: [], models: [{ model: 'demo', costUSD: 0.012 }] })
+})
 const bashInit = { ...editInit, tools: [...editInit.tools, 'Bash'] }
+it('misst nur abgeschlossene Modellaufrufe und verwirft Unteragenten und fremde Preise', () => {
+  const { write, output, consumption } = setup()
+  const stream = (type: string, model: string, parent_tool_use_id: string | null = null) => ({
+    type: 'stream_event',
+    session_id,
+    parent_tool_use_id,
+    event: { type, message: { model } }
+  })
+  write(
+    init,
+    stream('message_start', 'demo'),
+    stream('message_start', 'child', 'sub'),
+    stream('message_stop', 'child', 'sub'),
+    stream('message_stop', 'demo'),
+    stream('message_start', 'open'),
+    { ...terminal, usage: { input_tokens: 30, output_tokens: 15 }, modelUsage: { demo: { costUSD: -1 }, bad: 'bad' } }
+  )
+  expect(output.end(exit)).toEqual({ kind: 'completed' })
+  expect(consumption).toHaveBeenCalledWith(30, 15, undefined, {
+    calls: [{ model: 'demo', at: expect.any(Number), duration: expect.any(Number) }],
+    models: []
+  })
+})
 it('erkennt die abgelaufene Anmeldung nur bei einem bestätigten CLI-Fehler', () => {
   const result = 'Failed to authenticate: OAuth session expired and could not be refreshed'
   const failed = setup()
@@ -211,6 +245,46 @@ it('verweigert fremde Sessions, unerwartete Werkzeuge, API-Schlüssel und MCP vo
     expect(send).not.toHaveBeenCalled()
     expect(output.end(exit)).toEqual({ kind: 'connection-lost' })
   }
+})
+it('mit dem Server minimap: nur er und seine Werkzeuge beim init, ein Aufruf als Werkzeug (agenten-zugriff/11)', () => {
+  const minimapInit = {
+    ...init,
+    tools: [...init.tools, 'mcp__minimap__view_show'],
+    mcp_servers: [{ name: 'minimap', status: 'connected' }]
+  }
+  const { write, output, calls, initialized } = setup('read-only', false, true)
+  const show = toolUse('v', 'mcp__minimap__view_show', {})
+  write(minimapInit, assistant(show), toolResult('v'), terminal)
+  expect(initialized).toHaveBeenCalledOnce()
+  expect(output.end(exit)).toEqual({ kind: 'completed' })
+  expect(calls.map(({ action, status, target }) => [action, status, target])).toEqual([
+    ['other', 'running', 'mcp__minimap__view_show'],
+    ['other', 'completed', 'mcp__minimap__view_show']
+  ])
+  for (const patch of [
+    { mcp_servers: [{ name: 'fremd', status: 'connected' }] },
+    { mcp_servers: [{ name: 'minimap' }, { name: 'minimap' }] },
+    { tools: [...init.tools, 'mcp__fremd__x'] }
+  ]) {
+    const refused = setup('read-only', false, true)
+    refused.write({ ...minimapInit, ...patch }, terminal)
+    expect(refused.initialized).not.toHaveBeenCalled()
+  }
+  const without = setup()
+  without.write(minimapInit, terminal)
+  expect(without.initialized).not.toHaveBeenCalled()
+})
+it('fehlt minimap im init (etwa unter --safe-mode), läuft der Turn und meldet das Fehlen (agenten-zugriff/11)', () => {
+  const missing = setup('read-only', false, true)
+  missing.write(init, terminal)
+  expect(missing.initialized).toHaveBeenCalledOnce()
+  expect(missing.serverMissing).toHaveBeenCalledOnce()
+  const present = setup('read-only', false, true)
+  present.write({ ...init, mcp_servers: [{ name: 'minimap', status: 'connected' }] }, terminal)
+  expect(present.serverMissing).not.toHaveBeenCalled()
+  const without = setup()
+  without.write(init, terminal)
+  expect(without.serverMissing).not.toHaveBeenCalled()
 })
 it('verknüpft Aufrufe und Antworten über die Werkzeug-ID und überträgt keinen gelesenen Inhalt', () => {
   const { write, output, calls, trace } = setup()

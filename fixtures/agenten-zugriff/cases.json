@@ -1,0 +1,365 @@
+{
+  "about": "Fälle für accessFor() aus src/shared/agent-api/access.ts (agenten-zugriff/07). Ein Aufrufer ist ein eigener Agent (minimap-agent mit agentId) oder ein fremder Client (external mit client); jeder Zugriff hängt an agent:<id> oder client:<id> und an einer Umgebung. required ist die Stufe der Operation, environment die Umgebung des Fensters, pageIncluded der Schalter „Seite mitsenden“ dieses Fensters. Zeiten in Millisekunden, until 'app' heißt bis zum Ende der App. Pfade nach POSIX. expect ist entweder { ok: true, level } oder { reason, askable }; askable heißt, das Register legt eine offene Anfrage an.",
+  "cases": [
+    {
+      "note": "Eigener Agent liest die Ansicht ohne Erteilung (Q2)",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [],
+      "expect": { "ok": true, "level": "view" }
+    },
+    {
+      "note": "Eigener Agent mit Session erbt die Ansicht des Agenten",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "sessionId": "s-1", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [],
+      "expect": { "ok": true, "level": "view" }
+    },
+    {
+      "note": "„Seite mitsenden“ aus: kein eigener Agent liest die Ansicht dieses Fensters, und es gibt keine Anfrage",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": false,
+      "now": 1000,
+      "records": [],
+      "expect": { "reason": "no-access", "askable": false }
+    },
+    {
+      "note": "„Seite mitsenden“ aus gilt auch mit erteiltem Sehen",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": false,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "agent:minimap", "environment": "/u", "level": "see", "until": "app" }
+      ],
+      "expect": { "reason": "no-access", "askable": false }
+    },
+    {
+      "note": "Fremder Client hat ohne Erteilung nichts, auch keine Ansicht (Q2); eine Anfrage hilft",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "„Seite mitsenden“ betrifft nur eigene Agenten: fremder Client mit erteiltem Zugriff liest weiter",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "mcp-http", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": false,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "view", "until": 5000 }
+      ],
+      "expect": { "ok": true, "level": "view" }
+    },
+    {
+      "note": "Eigener Agent braucht für Sehen eine Erteilung",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Sehen schließt Ansicht ein",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "see", "until": 2000 }
+      ],
+      "expect": { "ok": true, "level": "see" }
+    },
+    {
+      "note": "Steuern schließt Sehen und Ansicht ein",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "control", "until": "app" }
+      ],
+      "expect": { "ok": true, "level": "control" }
+    },
+    {
+      "note": "Ansicht reicht nicht für Sehen",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "view", "until": "app" }
+      ],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Fenster einer anderen Umgebung: outside-scope, auch mit erteiltem Zugriff dort",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/v",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/v", "level": "see", "until": "app" }
+      ],
+      "expect": { "reason": "outside-scope", "askable": false }
+    },
+    {
+      "note": "Eigener Agent sieht auch ohne Erteilung kein Fenster einer anderen Umgebung",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "view",
+      "environment": "/v",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [],
+      "expect": { "reason": "outside-scope", "askable": false }
+    },
+    {
+      "note": "Ein Zugriff in einer anderen Umgebung gilt hier nicht",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/v", "level": "see", "until": "app" }
+      ],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Der Zugriff eines anderen Clients gilt nicht, auch nicht bei gleichem Namen in der Oberfläche",
+      "caller": { "kind": "external", "client": "codex-2", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "see", "until": "app" }
+      ],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Der Zugriff eines Agenten gilt nicht für einen Client mit derselben Kennung",
+      "caller": { "kind": "external", "client": "minimap", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "agent:minimap", "environment": "/u", "level": "see", "until": "app" }
+      ],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Offene Anfrage: access-pending, keine zweite Anfrage",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [{ "state": "pending", "holder": "client:codex-1", "environment": "/u", "level": "see" }],
+      "expect": { "reason": "access-pending", "askable": false }
+    },
+    {
+      "note": "Offene Anfrage für Ansicht deckt Sehen nicht: eine neue Anfrage hilft",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [{ "state": "pending", "holder": "client:codex-1", "environment": "/u", "level": "view" }],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Frist um, das Register hat noch nicht beendet: access-expired",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 901000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "see", "until": 901000 }
+      ],
+      "expect": { "reason": "access-expired", "askable": true }
+    },
+    {
+      "note": "Eine Millisekunde vor der Frist gilt der Zugriff noch",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 900999,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "see", "until": 901000 }
+      ],
+      "expect": { "ok": true, "level": "see" }
+    },
+    {
+      "note": "Abgelaufen beendet: access-expired, eine Anfrage hilft",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "expired" }
+      ],
+      "expect": { "reason": "access-expired", "askable": true }
+    },
+    {
+      "note": "Widerrufen: access-revoked, keine Anfrage von selbst",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "revoked" }
+      ],
+      "expect": { "reason": "access-revoked", "askable": false }
+    },
+    {
+      "note": "Abgelehnt: no-access, keine Anfrage von selbst, auch nicht für eine niedrigere Stufe",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "control", "ending": "declined" }
+      ],
+      "expect": { "reason": "no-access", "askable": false }
+    },
+    {
+      "note": "Abgelehnt für Sehen: eine Anfrage für Steuern kommt trotzdem",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "control",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "declined" }
+      ],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Nach dem Widerruf neu erteilt: der laufende Zugriff gilt",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "revoked" },
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "see", "until": 2000 }
+      ],
+      "expect": { "ok": true, "level": "see" }
+    },
+    {
+      "note": "Widerrufen, dann abgelaufen: das letzte Ende zählt",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "revoked" },
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "expired" }
+      ],
+      "expect": { "reason": "access-expired", "askable": true }
+    },
+    {
+      "note": "Widerrufen mit offener neuer Anfrage: access-pending",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "client:codex-1", "environment": "/u", "level": "see", "ending": "revoked" },
+        { "state": "pending", "holder": "client:codex-1", "environment": "/u", "level": "see" }
+      ],
+      "expect": { "reason": "access-pending", "askable": false }
+    },
+    {
+      "note": "Widerruf von Sehen nimmt eigenem Agenten die Ansicht nicht",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "ended", "holder": "agent:minimap", "environment": "/u", "level": "see", "ending": "revoked" }
+      ],
+      "expect": { "ok": true, "level": "view" }
+    },
+    {
+      "note": "Steuern, während der Nutzer mit Eingabe arbeitet: user-active (Q8)",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "control",
+      "environment": "/u",
+      "pageIncluded": true,
+      "userActive": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "control", "until": "app" }
+      ],
+      "expect": { "reason": "user-active", "askable": false }
+    },
+    {
+      "note": "Sehen wartet nicht auf den Nutzer",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u" },
+      "required": "see",
+      "environment": "/u",
+      "pageIncluded": true,
+      "userActive": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "control", "until": "app" }
+      ],
+      "expect": { "ok": true, "level": "control" }
+    },
+    {
+      "note": "Steuern ohne Erteilung bei aktivem Nutzer: zuerst fehlt die Erteilung",
+      "caller": { "kind": "minimap-agent", "agentId": "minimap", "environment": "/u" },
+      "required": "control",
+      "environment": "/u",
+      "pageIncluded": true,
+      "userActive": true,
+      "now": 1000,
+      "records": [],
+      "expect": { "reason": "no-access", "askable": true }
+    },
+    {
+      "note": "Umgebung mit Schrägstrich am Ende ist dieselbe",
+      "caller": { "kind": "external", "client": "codex-1", "connection": "cli", "environment": "/u/" },
+      "required": "view",
+      "environment": "/u",
+      "pageIncluded": true,
+      "now": 1000,
+      "records": [
+        { "state": "granted", "holder": "client:codex-1", "environment": "/u", "level": "view", "until": "app" }
+      ],
+      "expect": { "ok": true, "level": "view" }
+    }
+  ]
+}

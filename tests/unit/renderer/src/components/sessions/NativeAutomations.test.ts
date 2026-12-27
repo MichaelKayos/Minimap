@@ -3,6 +3,8 @@ import { parse } from 'valibot'
 import { flushPromises } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import { nativeSnapshot } from '@src/shared/sessions/native-session'
+import { contract } from '@src/shared/contract'
+import { instanceId } from '@src/shared/sessions/provider-target'
 import { automation } from '@src/shared/sessions/native-automation'
 import { newDraft } from '@src/renderer/src/sessions/native-queue'
 import { targets } from '@src/shared/provider-settings'
@@ -54,7 +56,7 @@ async function setup(existing = true) {
           .fn()
           .mockResolvedValue({ value: { repository: 'demo/app', branch: 'work', base: 'main', bases: ['main'] } })
       },
-      providers: { targets: vi.fn().mockResolvedValue([targets.chat, targets.background]) }
+      providers: { targets: vi.fn().mockResolvedValue([targets.chat, targets.claudeChat, targets.background]) }
     }
   })
   await flushPromises()
@@ -105,6 +107,37 @@ it('fordert eine ausdrückliche Auswahl von Anbieter und Umfang und bindet Ände
   expect(api.native.start).not.toHaveBeenCalled()
   wrapper.unmount()
 })
+it('bindet einen neuen Auftrag an das Standardkonto des Ordners (mehrere-konten/08)', async () => {
+  const { wrapper, api } = await setup(false)
+  api.answer(contract.providers.preferences, () => ({
+    value: {
+      primary: targets.background,
+      folder: null,
+      last: null,
+      remember: false,
+      disabled: [],
+      file: null,
+      policy: null,
+      account: parse(instanceId, 'claude'),
+      folderAccount: parse(instanceId, 'claude:arbeit')
+    }
+  }))
+  await wrapper.get('.new').trigger('click')
+  await flushPromises()
+  await wrapper.get('select').setValue('agent')
+  await wrapper.get('.choices select').setValue('claude')
+  await flushPromises()
+  expect(api.native.connection).toHaveBeenCalledExactlyOnceWith('claude:arbeit')
+  await wrapper.get('textarea').setValue('Prüfen')
+  await wrapper.get('input').setValue(true)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(api.native.automation).toHaveBeenCalledWith(
+    expect.objectContaining({ config: expect.objectContaining({ providerId: 'claude:arbeit' }) })
+  )
+  wrapper.unmount()
+})
+
 it('zeigt den Zielzweig vor einer CI-Prüfung und verwendet nur die gewählte Quelle', async () => {
   const { wrapper, api } = await setup()
   await wrapper.get('.controls button:nth-child(3)').trigger('click')
@@ -148,5 +181,19 @@ it('meldet eine ausstehende Entscheidung und beendet das Abonnement mit der Umge
   expect(store.revision).toBe(1)
   scope.stop()
   expect(api.listeners('native.automationNotice')).toBe(0)
+  wrapper.unmount()
+})
+it('nennt an einer wartenden Prüfung das ausgeschaltete Konto statt des Termins (mehrere-konten/23)', async () => {
+  const { wrapper, api } = await setup()
+  api.native.automations.mockResolvedValue({ value: [{ ...sample, hold: 'account-off' }] })
+  await wrapper.get('header button').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('article').text()).toContain('Konto in diesem Projekt aus')
+  expect(wrapper.get('article').text()).not.toContain('Jetzt')
+  api.native.automation.mockResolvedValue({ reason: 'account-off' })
+  const pause = wrapper.findAll('.controls button').find((item) => item.text() === 'Pausieren')!
+  await pause.trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('Konto in diesem Projekt aus')
   wrapper.unmount()
 })

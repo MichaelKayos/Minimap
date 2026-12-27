@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { evaluateCondition, parseCondition, templateReferences } from '@src/shared/workflows/bindings'
+import { evaluateCondition, fillReferences, parseCondition, templateReferences } from '@src/shared/workflows/bindings'
 
 describe('Begrenzte Ausdrücke im Workflow', () => {
   it('erkennt nur vollständige Platzhalter und lässt Markdown stehen', () => {
@@ -28,5 +28,36 @@ describe('Begrenzte Ausdrücke im Workflow', () => {
     expect(evaluateCondition('vars.n != 2', new Map())).toEqual({ reason: 'invalidReference' })
     expect(evaluateCondition('vars.n == 2', new Map([['vars.n', '2']]))).toEqual({ reason: 'typeMismatch' })
     expect(evaluateCondition('script()', new Map())).toEqual({ reason: 'invalidCondition' })
+  })
+})
+
+describe('fillReferences (cli-aufrufe/35)', () => {
+  const values = new Map([
+    ['start.feature', 'Board'],
+    ['vars.n', '{{vars.m}}'],
+    ['vars.m', '3'],
+    ['review.ok', 'false']
+  ])
+  const resolve = (name: string) => {
+    const value = values.get(name)
+    return value === undefined ? ({ reason: 'unknown' } as const) : { value }
+  }
+
+  it('füllt start.*, vars.* und Ausgaben der Knoten in einem Durchgang, Leerraum in den Klammern zählt nicht', () => {
+    expect(fillReferences('**{{ start.feature }}** {{vars.n}} {{review.ok}}', resolve)).toEqual({
+      text: '**Board** {{vars.m}} false'
+    })
+  })
+
+  it('unbekannt heißt kein Start; der erste Grund zählt', () => {
+    expect(fillReferences('{{vars.x}} {{start.feature}}', resolve)).toEqual({ reason: 'unknown' })
+    const invalid = (name: string) => (name === 'vars.a' ? ({ reason: 'invalid' } as const) : resolve(name))
+    expect(fillReferences('{{vars.a}} {{vars.x}}', invalid)).toEqual({ reason: 'invalid' })
+  })
+
+  it('Vorlagenvariablen und unvollständige Paare sind kein gültiger Knotentext', () => {
+    expect(fillReferences('{{branch}}', resolve)).toEqual({ reason: 'syntax' })
+    expect(fillReferences('{{start.feature', resolve)).toEqual({ reason: 'syntax' })
+    expect(fillReferences('ohne Platzhalter', resolve)).toEqual({ text: 'ohne Platzhalter' })
   })
 })

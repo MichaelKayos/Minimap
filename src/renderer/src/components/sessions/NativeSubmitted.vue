@@ -15,7 +15,7 @@ const props = defineProps<{
   cwd?: string | undefined
 }>()
 const messages = useMessages()
-const open = useOpenFile()
+const open = useOpenFile({ fromTerminal: true })
 const environment = useEnvironmentStore()
 const folder = computed(() => {
   const root = environment.environment?.path
@@ -39,7 +39,7 @@ const items = computed(() =>
     <li v-for="(item, index) in items" :key="index">
       <button
         v-if="item.file"
-        class="button quiet"
+        class="button quiet small"
         type="button"
         :title="messages.nativeChat.previewFile + ' · ' + item.label"
         @click="open(item.file.path, item.file.target)"
@@ -77,12 +77,11 @@ button {
   display: flex;
   align-items: center;
 }
-button {
+/* Schmaler als `.button.small`: Der Verweis steht wie ein Link im Text. */
+.button {
   gap: 4px;
-  min-height: 26px;
   padding: 2px 4px;
   color: var(--accent);
-  font-size: inherit;
 }
 button :deep(svg) {
   flex: none;

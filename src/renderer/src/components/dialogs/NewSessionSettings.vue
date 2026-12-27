@@ -1,22 +1,28 @@
 <script setup lang="ts">
 /**
- * Modell, Aufwand und Rechte im Dialog „Neue Session“; `''` steht für „Standard“.
- * Was die gewählten Rechte tun, steht darunter, „Alles erlauben“ in Rot.
+ * Anbieterspezifische Start-Optionen im Dialog „Neue Session“; `''` steht für „Standard“.
+ * Modell, Aufwand und das Profil des Starts (cli-aufrufe/31, Q16): die Profile des Wegs des Anbieters mit den Namen
+ * aus dem Katalog, `full` mit seiner Warnung in Rot.
  */
-import type { Effort, Model, PermissionMode } from '../../../../shared/new-session'
+import { computed } from 'vue'
+import type { AgentProviderId } from '../../../../shared/agent-provider'
+import type { ProfileId } from '../../../../shared/cli-calls/types'
+import type { Effort, SessionModel } from '../../../../shared/new-session'
 import { useMessages } from '../../composables/use-i18n'
 import type { NewSessionOptions, Option } from '../../sessions/new-session-options'
 
-defineProps<{
+const props = defineProps<{
+  providerId: AgentProviderId
   options: NewSessionOptions
-  pickedMode: Option<PermissionMode> | undefined
+  pickedProfile: Option<ProfileId> | undefined
   bypass: boolean
 }>()
-const model = defineModel<Model | ''>('model', { required: true })
+const model = defineModel<SessionModel | ''>('model', { required: true })
 const effort = defineModel<Effort | ''>('effort', { required: true })
-const permissionMode = defineModel<PermissionMode | ''>('permissionMode', { required: true })
+const profile = defineModel<ProfileId | ''>('profile', { required: true })
 
 const t = useMessages()
+const modelOptions = computed(() => (props.providerId === 'gemini' ? props.options.geminiModels : props.options.models))
 </script>
 
 <template>
@@ -25,7 +31,7 @@ const t = useMessages()
       <label class="field">
         <span class="caption">{{ t.sessionDialogs.newSession.model }}</span>
         <select v-model="model">
-          <option v-for="option in options.models" :key="option.value" :value="option.value">
+          <option v-for="option in modelOptions" :key="option.value" :value="option.value">
             {{ option.label }}
           </option>
         </select>
@@ -40,18 +46,16 @@ const t = useMessages()
       </label>
     </div>
 
-    <!-- Eine Zeile über die ganze Breite; was die Wahl tut, steht darunter, „Alles erlauben“ in Rot. -->
+    <!-- Eine Zeile über die ganze Breite; bei `full` steht die Warnung darunter, in Rot. -->
     <label class="field">
       <span class="caption">{{ t.sessionDialogs.newSession.permissionMode }}</span>
-      <select v-model="permissionMode" aria-describedby="permission-mode-note">
-        <option v-for="option in options.permissionModes" :key="option.value" :value="option.value">
+      <select v-model="profile" aria-describedby="permission-mode-note">
+        <option v-for="option in options.profiles[providerId]" :key="option.value" :value="option.value">
           {{ option.label }}
         </option>
       </select>
-      <small v-if="pickedMode?.value" id="permission-mode-note" class="mode-note" :class="{ danger: bypass }">
-        <code>{{ pickedMode.value }}</code>
-        {{ pickedMode.explanation }}
-        <template v-if="pickedMode.warning">{{ pickedMode.warning }}.</template>
+      <small v-if="pickedProfile?.warning" id="permission-mode-note" class="mode-note" :class="{ danger: bypass }">
+        {{ pickedProfile.warning }}
       </small>
     </label>
   </div>
@@ -73,11 +77,6 @@ const t = useMessages()
 .mode-note {
   color: var(--muted);
   font-size: var(--text-s);
-}
-
-.mode-note code {
-  margin-right: 4px;
-  font: var(--text-s) var(--mono);
 }
 
 .mode-note.danger {

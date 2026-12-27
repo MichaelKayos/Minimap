@@ -47,7 +47,7 @@ watch(
       class="text-field nodrag nopan nowheel"
       :class="{ halted: !canEdit }"
       :readonly="!canEdit"
-      :aria-label="t.files.canvas.edit.textField"
+      :aria-label="t.canvas.edit.textField"
       spellcheck="false"
       @input="context.edit.typed()"
       @blur="context.edit.end()"

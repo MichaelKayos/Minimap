@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -6,7 +7,8 @@ import { absolutePath, type AbsolutePath } from '@src/shared/brands'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { createAppData } from '@src/main/adapters/app-data'
 import { projectSetup } from '@src/main/agent-inbox/project-setup'
-import { readMessage, readProfile, readThread } from '@src/main/agent-inbox/markdown'
+import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
+import { readProfile } from '@src/main/agent-profiles'
 import type { InboxSetupCommand } from '@src/shared/agent-inbox/project-setup'
 
 describe('Optionale Inbox-Einrichtung', { timeout: 30000 }, () => {
@@ -15,13 +17,7 @@ describe('Optionale Inbox-Einrichtung', { timeout: 30000 }, () => {
   let selected: boolean
   const id = 'a3ce7880-842f-452a-8da5-8e1ae8ee30c1'
   const run = (command: InboxSetupCommand) =>
-    projectSetup(
-      files,
-      createAppData((name) => join(dir, name)),
-      { root, id },
-      command,
-      () => selected
-    )
+    projectSetup(files, jsonInbox(createAppData((name) => join(dir, name))), { root, id }, command, () => selected)
   const preview = async () => {
     const plan = await run({ action: 'preview' })
     if ('reason' in plan || plan.state !== 'preview') throw new Error('Vorschau fehlt')

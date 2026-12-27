@@ -11,7 +11,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -27,7 +27,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u"
           },
           "effects": [
@@ -192,7 +192,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": []
@@ -306,7 +306,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -378,7 +378,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -450,7 +450,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "s",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": [
             {
@@ -465,7 +465,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": []
@@ -498,7 +498,7 @@
             "type": "resume-begin",
             "resume": 2,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -513,7 +513,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "s",
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u"
           },
           "effects": [
@@ -603,7 +603,7 @@
             "type": "resume-begin",
             "resume": 3,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -623,7 +623,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "andere",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": [
             {
@@ -638,7 +638,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": []
@@ -685,7 +685,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -700,7 +700,7 @@
             "type": "resume-begin",
             "resume": 2,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -715,7 +715,7 @@
             "type": "resume-begin",
             "resume": 3,
             "sessionId": "s",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": [
             {
@@ -740,7 +740,7 @@
             "event": {
               "type": "attach",
               "sessionId": "s",
-              "owner": 2,
+              "owner": "window-2",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -774,7 +774,7 @@
             "type": "resume-begin",
             "resume": 4,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -794,7 +794,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -827,7 +827,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "s",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": [
             {
@@ -878,7 +878,7 @@
             "event": {
               "type": "attach",
               "sessionId": "s",
-              "owner": 1,
+              "owner": "window-1",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -923,7 +923,7 @@
             "event": {
               "type": "detach",
               "sessionId": "s",
-              "owner": 1
+              "owner": "window-1"
             }
           },
           "effects": [
@@ -957,7 +957,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1010,7 +1010,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -1129,7 +1129,7 @@
           "event": {
             "type": "start-begin",
             "start": 1,
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u",
             "platform": "posix"
           },
@@ -1151,7 +1151,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -1165,7 +1165,7 @@
         {
           "event": {
             "type": "window-gone",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -1204,7 +1204,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "s",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -1293,7 +1293,7 @@
             "type": "attach-begin",
             "attempt": 3,
             "sessionId": "neu",
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u"
           },
           "effects": [
@@ -1314,7 +1314,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "s",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -1327,7 +1327,7 @@
         {
           "event": {
             "type": "window-gone",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1336,7 +1336,7 @@
             "type": "resume-begin",
             "resume": 2,
             "sessionId": "s",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": [
             {
@@ -1361,7 +1361,7 @@
             "type": "resume-begin",
             "resume": 3,
             "sessionId": "s",
-            "owner": 2
+            "owner": "window-2"
           },
           "effects": [
             {
@@ -1382,7 +1382,7 @@
             "event": {
               "type": "attach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -1427,7 +1427,7 @@
             "event": {
               "type": "detach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "movedTo": "neu"
             }
           },
@@ -1462,7 +1462,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -1583,7 +1583,7 @@
             "event": {
               "type": "attach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -1628,7 +1628,7 @@
             "event": {
               "type": "detach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "movedTo": "neu"
             }
           },
@@ -1663,7 +1663,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -1778,7 +1778,7 @@
           "event": {
             "type": "start-begin",
             "start": 1,
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u",
             "platform": "posix"
           },
@@ -1789,7 +1789,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": []
@@ -1823,7 +1823,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "neu",
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u"
           },
           "effects": [
@@ -1861,7 +1861,7 @@
           "event": {
             "type": "start-begin",
             "start": 1,
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u/unter",
             "platform": "posix"
           },
@@ -1871,7 +1871,7 @@
           "event": {
             "type": "start-begin",
             "start": 2,
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/anderswo",
             "platform": "posix"
           },
@@ -1881,7 +1881,7 @@
           "event": {
             "type": "start-begin",
             "start": 3,
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u",
             "platform": "posix"
           },
@@ -1892,7 +1892,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "a",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": []
@@ -1902,7 +1902,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "b",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u/unter/tiefer"
           },
           "effects": []
@@ -1912,7 +1912,7 @@
             "type": "attach-begin",
             "attempt": 3,
             "sessionId": "c",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -1921,7 +1921,7 @@
             "type": "attach-begin",
             "attempt": 4,
             "sessionId": "d",
-            "owner": 3,
+            "owner": "window-3",
             "environment": "/anderswo"
           },
           "effects": []
@@ -1978,7 +1978,7 @@
           "event": {
             "type": "start-begin",
             "start": 1,
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/repo.worktrees/x",
             "platform": "posix"
           },
@@ -1989,7 +1989,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "a",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/repo",
             "folders": [
               "/repo.worktrees/x"
@@ -2001,7 +2001,7 @@
           "event": {
             "type": "start-begin",
             "start": 2,
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/repo",
             "platform": "posix",
             "folders": [
@@ -2015,7 +2015,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "b",
-            "owner": 3,
+            "owner": "window-3",
             "environment": "/repo.worktrees/y"
           },
           "effects": []
@@ -2025,7 +2025,7 @@
             "type": "attach-begin",
             "attempt": 3,
             "sessionId": "c",
-            "owner": 3,
+            "owner": "window-3",
             "environment": "/anderswo",
             "folders": [
               "/anderswo.worktrees/z"
@@ -2074,7 +2074,7 @@
           "event": {
             "type": "start-begin",
             "start": 1,
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u",
             "platform": "posix"
           },
@@ -2086,7 +2086,7 @@
             "event": {
               "type": "attach",
               "sessionId": "neu",
-              "owner": 1,
+              "owner": "window-1",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -2131,7 +2131,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "neu",
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u"
           },
           "effects": [
@@ -2153,7 +2153,7 @@
             "event": {
               "type": "attach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -2197,7 +2197,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "neu",
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u"
           },
           "effects": [
@@ -2274,7 +2274,7 @@
             "event": {
               "type": "detach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "movedTo": "neu"
             }
           },
@@ -2363,7 +2363,7 @@
           "event": {
             "type": "start-begin",
             "start": 1,
-            "owner": 1,
+            "owner": "window-1",
             "environment": "/u",
             "platform": "posix"
           },
@@ -2385,7 +2385,7 @@
             "type": "terminal",
             "event": {
               "type": "shell-open",
-              "owner": 1,
+              "owner": "window-1",
               "shellId": "a",
               "size": {
                 "cols": 80,
@@ -2417,7 +2417,7 @@
         {
           "event": {
             "type": "window-gone",
-            "owner": 1,
+            "owner": "window-1",
             "reload": true
           },
           "effects": [
@@ -2428,7 +2428,7 @@
               "ms": 60000
             },
             {
-              "kind": "shell-away",
+              "kind": "away",
               "pty": 1
             }
           ]
@@ -2438,7 +2438,7 @@
             "type": "attach-begin",
             "attempt": 2,
             "sessionId": "neu",
-            "owner": 2,
+            "owner": "window-2",
             "environment": "/u"
           },
           "effects": [
@@ -2452,7 +2452,7 @@
         {
           "event": {
             "type": "window-gone",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -2483,7 +2483,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "beenden",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -2593,7 +2593,7 @@
             "type": "attach-begin",
             "attempt": 1,
             "sessionId": "beenden",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -2682,7 +2682,7 @@
             "event": {
               "type": "attach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "size": {
                 "cols": 80,
                 "rows": 24
@@ -2727,7 +2727,7 @@
             "event": {
               "type": "detach",
               "sessionId": "alt",
-              "owner": 1,
+              "owner": "window-1",
               "movedTo": "neu"
             }
           },
@@ -2762,7 +2762,7 @@
             "type": "resume-begin",
             "resume": 1,
             "sessionId": "neu",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": []
         },
@@ -2850,7 +2850,7 @@
             "type": "resume-begin",
             "resume": 2,
             "sessionId": "neu",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -2882,7 +2882,7 @@
             "type": "resume-begin",
             "resume": 3,
             "sessionId": "neu",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {
@@ -2931,7 +2931,7 @@
             "type": "resume-begin",
             "resume": 4,
             "sessionId": "neu",
-            "owner": 1
+            "owner": "window-1"
           },
           "effects": [
             {

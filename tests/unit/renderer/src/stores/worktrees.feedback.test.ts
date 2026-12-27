@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
+import { useWorktreeManagementStore } from '@src/renderer/src/stores/worktree-management'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
@@ -136,8 +137,8 @@ describe('Fehler an den Worktrees erreichen den Nutzer', () => {
   })
 
   it('scheitert das Öffnen eines Ordners, sagt es ein Hinweis', async () => {
-    api.git.openFolder.mockRejectedValue(new Error('weg'))
-    await useWorktreesStore().openFolder('/repo.worktrees/a')
+    api.worktrees.openFolder.mockRejectedValue(new Error('weg'))
+    await useWorktreeManagementStore().openFolder('/repo.worktrees/a')
     expect(useNoticesStore().notice?.text).toBe('Der Ordner ließ sich nicht öffnen.')
   })
 

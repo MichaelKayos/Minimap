@@ -1,6 +1,6 @@
 /**
  * Regeln für „Änderungen verwerfen“ in der Git-Leiste (git-integration/06, I4, I5):
- * Trennung in verfolgte (`restore`) und nicht verfolgte (`clean -f`) Dateien,
+ * Trennung in verfolgte (`restore`) und nicht verfolgte (gesperrt) Dateien,
  * Titel, Sessions-Hinweis und Fehlergrund als Wort. Reines Modul ohne `vue` und ohne Store.
  */
 import type { GitActionReason } from '../../../shared/git/git-actions'
@@ -53,4 +53,8 @@ export function discardOutcomeText(reason: GitActionReason, gitMessage?: string)
   const { gitActions, gitDiscard } = m()
   const word = gitDiscard.outcome(gitActions.reasons[reason])
   return gitMessage ? `${word} — ${gitMessage}` : word
+}
+
+export function canConfirmDiscard(selection: { untracked: string[]; proof?: string } | undefined, busy: boolean) {
+  return !!selection && !busy && (!selection.untracked.length || !!selection.proof)
 }

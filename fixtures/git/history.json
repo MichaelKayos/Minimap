@@ -199,6 +199,26 @@
       }
     },
     {
+      "name": "Betreff über zwei Zeilen: Die zweite bleibt in der Nachricht, samt Einzug (Nachricht aufgezeichnet, sonst von Hand)",
+      "run": {
+        "stdout": "86573a36e0cea75568a18d72597c229b797877d7\u0000\u0000Ada\u00001796910800\u0000Zwei\nZeilen Betreff\n\nRumpf\n\n  eingerückt\n\u0000",
+        "exitCode": 0
+      },
+      "expected": {
+        "hash": "86573a36e0cea75568a18d72597c229b797877d7",
+        "parents": [],
+        "author": "Ada",
+        "time": 1796910800000,
+        "subject": "Zwei",
+        "body": "Zeilen Betreff\n\nRumpf\n\n  eingerückt"
+      }
+    },
+    {
+      "name": "ohne git (von Hand)",
+      "run": { "reason": "missing" },
+      "expected": null
+    },
+    {
       "name": "unbekannter Commit (von Hand)",
       "run": {
         "stdout": "",

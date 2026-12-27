@@ -1,7 +1,3 @@
-.review-draft {
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
 form {
   --input-gap: 12px;
   padding: var(--input-gap) 11px 8px;
@@ -41,13 +37,11 @@ textarea {
   max-height: min(12lh, 24vh);
   overflow-y: auto;
 }
-textarea::placeholder,
-.quote {
+textarea::placeholder {
   color: var(--composer-label);
   opacity: 1;
 }
-.actions,
-.quote {
+.actions {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -55,8 +49,40 @@ textarea::placeholder,
 }
 .actions {
   margin-top: var(--input-gap);
+  flex-wrap: wrap;
 }
-.actions .button {
+form :deep(.mail-recipients) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  overflow: auto;
+  max-height: 120px;
+  padding: 2px;
+}
+form :deep(.mail-recipients .button) {
+  max-width: 100%;
+  padding: 4px 6px;
+}
+form :deep(.mail-recipients .button:last-child) {
+  margin-left: auto;
+}
+.actions .send.preview {
+  width: auto;
+  border-radius: var(--radius-m);
+  padding: 0 10px;
+}
+.actions :deep(.button.granted) {
+  color: var(--accent);
+}
+@container (max-width:650px) {
+  .actions :deep(.sessions-menu span),
+  .actions :deep(.mail-grant span) {
+    display: none;
+  }
+}
+/* Nur die Knöpfe der Leiste; ein Menü daraus (NativePopover) behält seine eigenen Maße. */
+.actions :deep(.button:not(.native-popover *)) {
   color: var(--composer-label);
   font-size: var(--text-s);
   padding: 0 5px;
@@ -70,7 +96,7 @@ textarea::placeholder,
   color: var(--text);
   background: var(--composer-control);
 }
-.actions :deep(svg) {
+.actions :deep(svg:not(.native-popover *)) {
   width: 14px;
   height: 14px;
   stroke-width: 1.75;
@@ -98,15 +124,6 @@ textarea::placeholder,
 .actions .add {
   margin-right: auto;
 }
-.quote span {
-  flex: 1;
-}
-.quote .button {
-  max-width: 100%;
-  min-height: 28px;
-  padding: 3px 6px;
-  font-size: var(--text-m);
-}
 p {
   margin: 4px;
   color: var(--red);
@@ -118,9 +135,6 @@ p {
   }
   form {
     padding-inline: 7px;
-  }
-  .quote {
-    flex-wrap: wrap;
   }
 }
 @container (max-width:335px) {

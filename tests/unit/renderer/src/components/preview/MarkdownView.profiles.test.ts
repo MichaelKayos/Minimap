@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import MarkdownView from '@src/renderer/src/components/preview/MarkdownView.vue'
-import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown-message'
 import { runJob } from '@src/renderer/src/preview/run-job'
 
 const hint = '> [!WARNING]- <script>Test</script>\n> Inhalt'
@@ -106,5 +106,21 @@ describe('Markdown je Ansicht', () => {
     expect(result.html).toContain('<strong>Warnung</strong>')
     expect(result.blocks).toBeUndefined()
     expect(result.html).not.toContain('data-source-block')
+  })
+
+  it('hängt im Chat nur den Zuwachs an und ersetzt sonst den Inhalt (native-agent-sessions/55)', async () => {
+    const first = renderMessageMarkdown('# Titel', 'de').trimEnd()
+    const { wrapper } = mountWithApp(MarkdownView, { props: { html: first, context: { profile: 'chat' } } })
+    const title = wrapper.get('h1').element
+    await wrapper.setProps({ html: first + '\n' + renderMessageMarkdown('Absatz', 'de').trimEnd() })
+    expect(wrapper.get('h1').element).toBe(title)
+    expect(wrapper.get('p').text()).toBe('Absatz')
+    // Zurück zur ersten Fassung: Dann steht nur sie da, nicht der angehängte Rest.
+    await wrapper.setProps({ html: first })
+    expect(wrapper.find('p').exists()).toBe(false)
+    await wrapper.setProps({ html: renderMessageMarkdown('Anders', 'de') })
+    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.get('p').text()).toBe('Anders')
+    wrapper.unmount()
   })
 })

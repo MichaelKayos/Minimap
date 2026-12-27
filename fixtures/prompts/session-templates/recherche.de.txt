@@ -1,0 +1,3 @@
+/research Kläre die offene Frage zu .scratch/anmeldung/issues/01-login.md anhand von Primärquellen.
+
+Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe .scratch/anmeldung/spec.md heran. Halte Befunde und offene Punkte in der Spezifikation oder im Ticket fest.

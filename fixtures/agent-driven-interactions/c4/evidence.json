@@ -1,0 +1,60 @@
+{
+  "about": "Ticket 52: freigegebene lokale Kopien zum Modell aus architecture.json (Revision 144876501fae93eecd6e66617303f6fe1cf01ada) mit vorgegebenen Belegen. scope nennt, was der Nutzer freigegeben hat; files die Zeilenzahl je Datei der Kopie; changed die seit einer Revision geänderten Pfade.",
+  "copies": {
+    "current": {
+      "revision": "144876501fae93eecd6e66617303f6fe1cf01ada",
+      "scope": ["src/main/ipc/", "src/main/sessions/native-answers.ts", "src/main/adapters/", "src/renderer/"],
+      "files": [
+        { "path": "src/renderer/src/components/sessions/NativeDecision.vue", "lines": 140 },
+        { "path": "src/main/ipc/routes/native.ts", "lines": 310 },
+        { "path": "src/main/sessions/native-answers.ts", "lines": 90 },
+        { "path": "src/main/adapters/claude-native/decisions.ts", "lines": 200 }
+      ]
+    },
+    "later": {
+      "revision": "b7c0d1e2f3a4",
+      "scope": ["src/main/ipc/", "src/main/sessions/native-answers.ts", "src/main/adapters/", "src/renderer/"],
+      "files": [
+        { "path": "src/renderer/src/components/sessions/NativeDecision.vue", "lines": 140 },
+        { "path": "src/main/ipc/routes/native.ts", "lines": 310 },
+        { "path": "src/main/sessions/native-answers.ts", "lines": 95 },
+        { "path": "src/main/adapters/claude-native/decisions.ts", "lines": 260 }
+      ],
+      "changed": {
+        "since": "144876501fae93eecd6e66617303f6fe1cf01ada",
+        "paths": ["src/main/sessions/native-answers.ts", "src/main/adapters/claude-native/decisions.ts"]
+      }
+    },
+    "laterWithoutDiff": {
+      "revision": "b7c0d1e2f3a4",
+      "scope": ["src/"],
+      "files": [
+        { "path": "src/renderer/src/components/sessions/NativeDecision.vue", "lines": 140 },
+        { "path": "src/main/ipc/routes/native.ts", "lines": 310 }
+      ]
+    }
+  },
+  "expected": {
+    "current": {
+      "evidenced": ["chat", "main", "route", "answers", "entry", "send"],
+      "assumption": ["user", "mini", "cli", "service", "host", "runtime", "ui1", "host1", "claude1"],
+      "unchecked": ["verify"],
+      "missing": ["adapter"],
+      "stale": []
+    },
+    "later": {
+      "evidenced": ["chat", "main", "route"],
+      "assumption": ["user", "mini", "cli", "service", "host", "runtime", "ui1", "host1", "claude1"],
+      "unchecked": ["verify"],
+      "missing": [],
+      "stale": ["answers", "adapter", "entry", "send"]
+    },
+    "laterWithoutDiff": {
+      "evidenced": [],
+      "assumption": ["user", "mini", "cli", "service", "host", "runtime", "ui1", "host1", "claude1"],
+      "unchecked": [],
+      "missing": ["answers", "adapter", "entry", "verify", "send"],
+      "stale": ["chat", "main", "route"]
+    }
+  }
+}

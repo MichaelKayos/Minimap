@@ -1,4 +1,4 @@
-// Kein fester Inline-Stil aus Skript in der Oberfläche (codebase-quality/87): `staticStyle` in eslint.config.js.
+// Kein fester Inline-Stil aus Skript in der Oberfläche (user-interface/13): `staticStyle` in eslint.config.js.
 // Berechnete Werte, das Leeren und Custom Properties bleiben erlaubt.
 import { describe, expect, it } from 'vitest'
 import { findings, probe } from './proben'

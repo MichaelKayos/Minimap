@@ -5,9 +5,16 @@
  * einer Datei im Konflikt (`@@@`): Dort zählt nur die neue Seite. Fälle in
  * `fixtures/git/diff-lines.json`.
  */
+import type { GitPatch } from './git-bar'
 
 /** So viele Bytes eines Diffs gehen höchstens an die Seite; was darüber liegt, fehlt mit `truncated`. */
 export const MAX_PATCH_BYTES = 1_000_000
+
+/** So viele Zeilen zeigt der Diff aus der Ansicht eines Worktrees höchstens (worktree-management/30). */
+export const MAX_DIFF_LINES = 5_000
+
+/** Was `git diff` statt der Zeilen einer Binärdatei sagt, für eine nicht verfolgte Datei, die `git` nicht kennt. */
+export const BINARY_PATCH = 'Binary files /dev/null and b/file differ\n'
 
 type DiffLineKind = 'added' | 'removed' | 'context'
 
@@ -90,4 +97,32 @@ export function addedFilePatch(text: string): string {
   if (text === '') return ''
   const lines = text.replace(/\r?\n$/, '').split(/\r?\n/)
   return `@@ -0,0 +1,${lines.length} @@\n${lines.map((line) => `+${line}`).join('\n')}\n`
+}
+
+/** Wie viele Zeilen dazukamen und weggingen. */
+export function countedLines(view: DiffView): { added: number; removed: number } {
+  const kinds = view.hunks.flatMap((hunk) => hunk.lines.map((line) => line.kind))
+  return {
+    added: kinds.filter((kind) => kind === 'added').length,
+    removed: kinds.filter((kind) => kind === 'removed').length
+  }
+}
+
+/** Wo die ersten `count` Zeilen enden; hat der Text weniger, sein Ende. */
+function endOfLines(text: string, count: number): number {
+  let end = 0
+  for (let line = 0; line < count; line++) {
+    const at = text.indexOf('\n', end)
+    if (at < 0) return text.length
+    end = at + 1
+  }
+  return end
+}
+
+/** Höchstens `MAX_PATCH_BYTES` Zeichen, bis zum Ende der letzten ganzen Zeile, und höchstens `maxLines` Zeilen. */
+export function cappedPatch(patch: string, maxLines?: number): GitPatch {
+  let end = patch.length
+  if (end > MAX_PATCH_BYTES) end = patch.lastIndexOf('\n', MAX_PATCH_BYTES - 1) + 1 || MAX_PATCH_BYTES
+  if (maxLines !== undefined) end = Math.min(end, endOfLines(patch, maxLines))
+  return { patch: patch.slice(0, end), truncated: end < patch.length }
 }

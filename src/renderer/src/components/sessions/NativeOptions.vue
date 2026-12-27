@@ -4,19 +4,36 @@ import { ShieldCheck } from '@lucide/vue'
 import type { Draft } from '../../sessions/native-queue'
 import type { NativeDraft } from '../../../../shared/contract/native'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
-import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
+import type { SessionId } from '../../../../shared/brands'
+import type { OptionsState } from '../../sessions/native-options'
 import { useNativeOptions, type OptionKind } from '../../composables/use-native-options'
 import { useMessages } from '../../composables/use-i18n'
 import { menuToggleKey } from '../../menus/menu-keyboard'
+import { providerName } from '../../sessions/session-identity'
 import NativeProviderMark from './NativeProviderMark.vue'
 import NativeOptionMenu from './NativeOptionMenu.vue'
-const props = defineProps<{ capabilities: NativeCapabilities; snapshot: NativeSnapshot; draft: Draft; busy: boolean }>()
+const props = defineProps<{
+  sessionId: SessionId
+  capabilities: NativeCapabilities
+  snapshot: OptionsState
+  draft: Draft
+  busy: boolean
+}>()
 const emit = defineEmits<{ opening: [] }>()
 const options = defineModel<NativeDraft['options']>({ required: true })
 const messages = useMessages()
 const t = computed(() => messages.value.nativeOptions)
-const { effortLabel, profileLabel, hasEffort, choose, menu } = useNativeOptions(props, options)
+const { effortLabel, profileLabel, hasEffort, choose, menu, pending, confirmFull, cancelFull } = useNativeOptions(
+  props,
+  options
+)
 const modelName = computed(() => [options.value.model, effortLabel.value].filter(Boolean).join(' · '))
+// Der Anzeigename des Anbieters, nicht seine Kennung („Ollama“ statt „ollama“).
+const selectionTitle = computed(() =>
+  [providerName(props.snapshot.providerId, messages.value.providerSettings), t.value.selection, modelName.value].join(
+    ' · '
+  )
+)
 const opened = shallowRef<{ kind: Exclude<OptionKind, 'effort'>; anchor: HTMLElement; last: boolean }>()
 const panelId = useId()
 function trigger(kind: Exclude<OptionKind, 'effort'>) {
@@ -27,6 +44,8 @@ function trigger(kind: Exclude<OptionKind, 'effort'>) {
     if (event instanceof KeyboardEvent && !menuToggleKey(event.key)) return
     event.preventDefault()
     emit('opening')
+    // Jedes Öffnen oder Schließen am Knopf verwirft eine offene Bestätigung (cli-aufrufe/40).
+    cancelFull()
     opened.value = expanded
       ? undefined
       : { kind, anchor, last: event instanceof KeyboardEvent && event.key === 'ArrowUp' }
@@ -39,8 +58,18 @@ function trigger(kind: Exclude<OptionKind, 'effort'>) {
     onKeydown: toggle
   }
 }
+// Wartet die Wahl auf ihre Bestätigung, bleibt das Menü offen; Schließen bricht sie ab (cli-aufrufe/40).
 function select(kind: OptionKind, key: string) {
   choose(kind, key)
+  if (!pending.value) opened.value = undefined
+}
+function confirm() {
+  confirmFull()
+  opened.value?.anchor.focus({ preventScroll: true })
+  opened.value = undefined
+}
+function dismiss() {
+  cancelFull()
   opened.value = undefined
 }
 </script>
@@ -48,7 +77,7 @@ function select(kind: OptionKind, key: string) {
   <div class="native-options">
     <button
       type="button"
-      class="button quiet access"
+      class="button quiet access small"
       :disabled="busy"
       :aria-label="t.access + ' · ' + profileLabel"
       :title="t.access + ' · ' + profileLabel"
@@ -58,10 +87,10 @@ function select(kind: OptionKind, key: string) {
     </button>
     <button
       type="button"
-      class="button quiet selection"
+      class="button quiet selection small"
       :disabled="busy"
       :aria-label="t.model + ' · ' + modelName"
-      :title="[snapshot.providerId, t.selection, modelName].join(' · ')"
+      :title="selectionTitle"
       v-bind="trigger('selection')"
     >
       <NativeProviderMark :provider="snapshot.providerId" /><span>{{ options.model }}</span> <span
@@ -80,7 +109,9 @@ function select(kind: OptionKind, key: string) {
       :wide="opened.kind === 'access'"
       :groups="opened.kind === 'selection' && hasEffort ? [menu('selection'), menu('effort')] : [menu(opened.kind)]"
       @select="select"
-      @dismiss="opened = undefined"
+      @confirm="confirm"
+      @cancel="cancelFull"
+      @dismiss="dismiss"
       ><NativeProviderMark :provider="snapshot.providerId"
     /></NativeOptionMenu>
   </div>
@@ -97,9 +128,7 @@ function select(kind: OptionKind, key: string) {
   min-width: 0;
   gap: 4px;
   padding: 0 4px;
-  font-size: var(--text-s);
   color: var(--composer-label);
-  min-height: 26px;
 }
 .native-options > .selection {
   margin-left: auto;

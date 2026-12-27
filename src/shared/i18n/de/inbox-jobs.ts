@@ -1,3 +1,5 @@
+import { agentMessages } from './agent-messages'
+
 export const inboxJobs = {
   search: 'Aufträge durchsuchen',
   continuation: 'Fortsetzung',
@@ -15,6 +17,7 @@ export const inboxJobs = {
   resolve: 'Als gescheitert abschließen',
   confirmEnd: 'Die Ausführung ist nachweislich beendet',
   confirm: 'Neu zuweisen und bisherigen Empfänger benachrichtigen',
+  again: 'Erneut beauftragen',
   missing: 'Keine weiteren Empfänger',
   pending: 'Veröffentlichung ausstehend',
   action: {
@@ -24,14 +27,7 @@ export const inboxJobs = {
     ask: 'Rückfrage',
     reassign: 'Neu zuweisen'
   },
-  outcome: {
-    resolve: 'Ende bestätigt',
-    complete: 'Erledigt',
-    decline: 'Abgelehnt',
-    block: 'Blockiert',
-    ask: 'Rückfrage',
-    reassign: 'Weitergegeben'
-  },
+  outcome: agentMessages.jobOutcome,
   state: {
     queued: 'Wartet',
     claimed: 'Übernommen',

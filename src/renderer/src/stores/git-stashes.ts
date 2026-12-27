@@ -4,11 +4,9 @@ import type { GitAction, GitActionOutcome, GitActionReason } from '../../../shar
 import type { GitBarReason } from '../../../shared/git/git-bar'
 import type { Stash, StashFiles } from '../../../shared/git/stashes'
 import { api } from '../app/api'
-import { m } from '../composables/use-i18n'
 import { reportError } from '../errors/report-error'
-import { normalizeStashMessage, sessionsGuardText, stashLabel } from '../git-bar/stash-rows'
+import { normalizeStashMessage } from '../git-bar/stash-rows'
 import { latest } from '../util/latest'
-import { useDialogsStore } from './dialogs'
 import { useGitActionsStore } from './git-actions'
 import { useGitBarStore } from './git-bar'
 import { useGitWorkingStore } from './git-working'
@@ -31,14 +29,19 @@ interface StashOutcome {
 /**
  * „Stashes“ in der Git-Leiste (git-integration/10, I15): Liste der Stashes,
  * geöffneter Stash mit seinen Dateien, und die schreibenden Aktionen Anlegen,
- * Anwenden, Anwenden und entfernen sowie Löschen mit den Rückfragen nach I4/I15.
+ * Anwenden, Pop und Drop. Zur Auswahl gehört auch die angezeigte Liste.
  */
 export const useGitStashesStore = defineStore('git-stashes', () => {
   const read = shallowRef<StashesRead>({ kind: 'reading' })
-  const selected = shallowRef<{ hash: string; read: StashFilesRead }>()
+  const selected = shallowRef<{ hash: string; index: number; proof?: string; read: StashFilesRead }>()
   const outcome = shallowRef<StashOutcome>()
   const nextList = latest()
   const nextFiles = latest()
+
+  function isSelected(stash: Pick<Stash, 'hash' | 'index' | 'proof'>): boolean {
+    const current = selected.value
+    return current?.hash === stash.hash && current.index === stash.index && current.proof === stash.proof
+  }
 
   /** Liest die Stashes neu; der alte Stand bleibt bis zur Antwort. */
   async function load(): Promise<void> {
@@ -53,22 +56,25 @@ export const useGitStashesStore = defineStore('git-stashes', () => {
     }
     if (!current()) return
     read.value = answer
-    if (
-      selected.value &&
-      (answer.kind !== 'read' || !answer.stashes.some((one) => one.hash === selected.value?.hash))
-    ) {
+    if (selected.value && (answer.kind !== 'read' || !answer.stashes.some(isSelected))) {
+      nextFiles()
       selected.value = undefined
     }
   }
 
   /** Öffnet die Dateien eines Stashes oder schließt sie, wenn er schon offen ist. */
-  async function toggleStash(stash: Pick<Stash, 'hash' | 'untracked'>): Promise<void> {
+  async function toggleStash(stash: Pick<Stash, 'hash' | 'index' | 'untracked' | 'proof'>): Promise<void> {
     const current = nextFiles()
-    if (selected.value?.hash === stash.hash) {
+    if (isSelected(stash)) {
       selected.value = undefined
       return
     }
-    selected.value = { hash: stash.hash, read: { kind: 'reading' } }
+    selected.value = {
+      hash: stash.hash,
+      index: stash.index,
+      ...(stash.proof && { proof: stash.proof }),
+      read: { kind: 'reading' }
+    }
     let answer: StashFilesRead
     try {
       const result = await api.gitBar.stashFiles({ hash: stash.hash, untracked: stash.untracked })
@@ -79,7 +85,13 @@ export const useGitStashesStore = defineStore('git-stashes', () => {
       reportError('Dateien eines Stashes lesen', error)
       answer = { kind: 'failed', reason: 'git' }
     }
-    if (current()) selected.value = { hash: stash.hash, read: answer }
+    if (current())
+      selected.value = {
+        hash: stash.hash,
+        index: stash.index,
+        ...(stash.proof && { proof: stash.proof }),
+        read: answer
+      }
   }
 
   /** Legt einen Stash mit optionaler Nachricht an (`stash push -u`). */
@@ -100,60 +112,36 @@ export const useGitStashesStore = defineStore('git-stashes', () => {
     return result
   }
 
-  /** Fragt bei laufenden Sessions im Ordner nach, bevor ein Stash Dateien ändert (I4). */
-  async function guardStashSessions(stash: Stash, kind: 'stash-apply' | 'stash-pop'): Promise<boolean> {
+  /** Der Listenplatz allein kann inzwischen eine andere Änderung bezeichnen. */
+  async function apply(
+    stash: Stash,
+    kind: 'stash-apply' | 'stash-pop' | 'stash-drop' = 'stash-apply'
+  ): Promise<GitActionOutcome> {
     const actions = useGitActionsStore()
-    if (!actions.needsGuard({ kind, index: stash.index })) return true
-    const sessions = await actions.sessionsInFolder()
-    if (sessions.length === 0) return true
-    const texts = m().gitStashes
-    return useDialogsStore().confirm({
-      title: kind === 'stash-apply' ? texts.applyQuestion(stash.index) : texts.popQuestion(stash.index),
-      body: sessionsGuardText(sessions),
-      action: kind === 'stash-apply' ? texts.apply : texts.pop,
-      name: 'git-stash-guard'
-    })
-  }
-
-  /** Wendet einen Stash an (`stash-apply` oder `stash-pop`); fragt bei Sessions im Ordner nach (I4). */
-  async function applyOrPop(stash: Stash, kind: 'stash-apply' | 'stash-pop'): Promise<GitActionOutcome> {
-    if (!(await guardStashSessions(stash, kind))) return { ok: false, reason: 'cancelled' }
+    const action: GitAction = {
+      kind,
+      index: stash.index,
+      hash: stash.hash,
+      ...(kind !== 'stash-apply' && stash.proof && { proof: stash.proof })
+    }
+    if (kind !== 'stash-drop' && !(await actions.preflight(action))) return { ok: false, reason: 'cancelled' }
     outcome.value = undefined
-    const result = await useGitActionsStore().run({ kind, index: stash.index })
+    const result = await actions.run(action)
+    if (!result.ok && result.reason === 'cancelled') return result
     if (!result.ok) {
       outcome.value = { reason: result.reason, gitMessage: result.gitMessage }
-    } else if (kind === 'stash-pop' && selected.value?.hash === stash.hash) {
+      if (kind === 'stash-apply' && result.reason === 'refused') {
+        nextFiles()
+        selected.value = undefined
+        void load()
+      }
+    }
+    if (kind !== 'stash-apply') {
+      nextFiles()
       selected.value = undefined
     }
-    if (result.ok || result.reason === 'conflict') {
-      void Promise.all([load(), useGitWorkingStore().load()])
-    }
-    return result
-  }
-
-  const apply = (stash: Stash): Promise<GitActionOutcome> => applyOrPop(stash, 'stash-apply')
-  const pop = (stash: Stash): Promise<GitActionOutcome> => applyOrPop(stash, 'stash-pop')
-
-  /** Löscht einen Stash nach deutlicher Rückfrage (I15). */
-  async function drop(stash: Stash): Promise<GitActionOutcome> {
-    const actions = useGitActionsStore()
-    const dialogs = useDialogsStore()
-    const texts = m().gitStashes
-    const confirmed = await dialogs.confirm({
-      title: texts.dropQuestion(stash.index),
-      body: texts.dropBody(stash.index, stashLabel(stash)),
-      action: texts.dropAction,
-      destructive: true,
-      name: 'git-stash-drop'
-    })
-    if (!confirmed) return { ok: false, reason: 'cancelled' }
-    outcome.value = undefined
-    const result = await actions.run({ kind: 'stash-drop', index: stash.index })
-    if (result.ok) {
-      if (selected.value?.hash === stash.hash) selected.value = undefined
-      void load()
-    } else {
-      outcome.value = { reason: result.reason, gitMessage: result.gitMessage }
+    if (kind !== 'stash-apply' || result.ok || result.reason === 'conflict') {
+      await Promise.all([load(), useGitWorkingStore().load()])
     }
     return result
   }
@@ -171,5 +159,5 @@ export const useGitStashesStore = defineStore('git-stashes', () => {
     outcome.value = undefined
   }
 
-  return { read, selected, outcome, load, toggleStash, create, apply, pop, drop, clearOutcome, clear }
+  return { read, selected, outcome, load, toggleStash, create, apply, isSelected, clearOutcome, clear }
 })

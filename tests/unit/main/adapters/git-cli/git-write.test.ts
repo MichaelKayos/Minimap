@@ -16,18 +16,17 @@ describe('gitCliOn: schreibende Befehle der Git-Leiste (ADR 0022)', () => {
   it.each<[string, (cli: GitCli) => Promise<unknown>, string[]]>([
     ['stage', (cli) => cli.stage('/repo', ['a.ts']), ['--literal-pathspecs', 'add', '--', 'a.ts']],
     ['unstage', (cli) => cli.unstage('/repo', ['a.ts']), ['--literal-pathspecs', 'restore', '--staged', '--', 'a.ts']],
-    ['commit', (cli) => cli.commit('/repo', 'Nachricht'), ['commit', '-m', 'Nachricht']],
-    ['amend', (cli) => cli.amend('/repo'), ['commit', '--amend', '--no-edit']],
     ['switchBranch', (cli) => cli.switchBranch('/repo', 'side'), ['switch', '--no-guess', 'side']],
     ['createBranch', (cli) => cli.createBranch('/repo', 'neu'), ['switch', '--no-track', '-c', 'neu']],
     ['trackBranch', (cli) => cli.trackBranch('/repo', 'origin', 'x'), ['switch', '--track', 'origin/x']],
     ['deleteLocalBranch', (cli) => cli.deleteLocalBranch('/repo', 'x', true), ['branch', '-D', '--', 'x']],
     ['restoreFiles', (cli) => cli.restoreFiles('/repo', ['a']), ['--literal-pathspecs', 'restore', '--', 'a']],
-    ['cleanFiles', (cli) => cli.cleanFiles('/repo', ['n']), ['--literal-pathspecs', 'clean', '-f', '--', 'n']],
     ['stashPush', (cli) => cli.stashPush('/repo', 'main'), ['stash', 'push', '-u', '-m', 'main']],
-    ['stashApply', (cli) => cli.stashApply('/repo', 1), ['stash', 'apply', 'stash@{1}']],
-    ['stashPop', (cli) => cli.stashPop('/repo', 0), ['stash', 'pop', 'stash@{0}']],
-    ['stashDrop', (cli) => cli.stashDrop('/repo', 2), ['stash', 'drop', 'stash@{2}']],
+    [
+      'stashApply',
+      (cli) => cli.stashApply('/repo', 'a'.repeat(40)),
+      ['--no-replace-objects', 'stash', 'apply', 'a'.repeat(40)]
+    ],
     ['abortOperation', (cli) => cli.abortOperation('/repo', 'merge'), ['merge', '--abort']],
     [
       'continueOperation',
@@ -42,7 +41,7 @@ describe('gitCliOn: schreibende Befehle der Git-Leiste (ADR 0022)', () => {
   it('ein unsicherer Name oder Pfad startet kein git und ergibt refused', async () => {
     const { run, calls } = await called(async (cli) => [
       await cli.switchBranch('/repo', '-f'),
-      await cli.cleanFiles('/repo', ['.']),
+      await cli.restoreFiles('/repo', ['.']),
       await cli.stage('/repo', [])
     ])
     expect(calls).toEqual([])
@@ -52,9 +51,9 @@ describe('gitCliOn: schreibende Befehle der Git-Leiste (ADR 0022)', () => {
 
 describe('fakeGitCli: schreibende Befehle', () => {
   it('ohne Angabe fehlt git; mit Angabe antwortet er und merkt sich den Aufruf', async () => {
-    expect(await fakeGitCli().commit('/r', 'm')).toEqual({ reason: 'missing' })
-    const cli = fakeGitCli({ stashPop: gitOutput('', 1) })
-    expect(await cli.stashPop('/r', 0)).toEqual(gitOutput('', 1))
-    expect(cli.calls).toEqual([{ command: 'stashPop', args: ['/r', 0] }])
+    expect(await fakeGitCli().stashPush('/r', 'm')).toEqual({ reason: 'missing' })
+    const cli = fakeGitCli({ stashApply: gitOutput('', 1) })
+    expect(await cli.stashApply('/r', 'a'.repeat(40))).toEqual(gitOutput('', 1))
+    expect(cli.calls).toEqual([{ command: 'stashApply', args: ['/r', 'a'.repeat(40)] }])
   })
 })

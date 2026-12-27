@@ -2,6 +2,7 @@
 // node-pty enthält: dieselbe Version wie in package.json, das native Modul und
 // das mitgelieferte ConPTY. Ohne ConPTY laufen Terminals mit dem eingebauten.
 // Dazu das Addon für das Job-Objekt (terminal/25); ohne es enden Prozessbäume nicht ganz.
+// Dazu die Handyseite von Remote Control im asar-Archiv.
 // Und ripgrep für die Textsuche außerhalb des asar-Archivs (suche/06), das dort mit `--version` startet.
 //
 // `node scripts/package/check-win-package.mjs [Ordner der entpackten App]`
@@ -12,6 +13,7 @@ import {
   inboxPackageProblems,
   jobObjectProblem,
   nodePtyVersionProblem,
+  phonePageProblem,
   ripgrepProblem,
   ripgrepProgram,
   ripgrepRunProblem
@@ -23,7 +25,10 @@ const nodePty = join(unpacked, 'resources', 'app.asar.unpacked', 'node_modules',
 const prebuilds = join(nodePty, 'prebuilds', 'win32-x64')
 
 const problems = inboxPackageProblems(join(unpacked, 'resources'), 'minimap-inbox.exe')
+problems.push(...inboxPackageProblems(join(unpacked, 'resources'), 'minimap.exe'))
 const wanted = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['node-pty']
+const phonePage = phonePageProblem(join(unpacked, 'resources'))
+if (phonePage) problems.push(phonePage)
 const versionProblem = nodePtyVersionProblem(nodePty, wanted)
 if (versionProblem) problems.push(versionProblem)
 
@@ -45,7 +50,7 @@ const ripgrep =
   ripgrepRunProblem(ripgrepProgram(join(unpacked, 'resources'), 'win32-x64'), 'win32-x64')
 if (ripgrep) problems.push(ripgrep)
 
-// Electron-Fuses des Programms (technik/102).
+// Electron-Fuses des Programms (security/03).
 const exe = join(unpacked, 'Minimap.exe')
 if (existsSync(exe)) problems.push(...fuseProblems(exe))
 else problems.push(`Im Paket fehlt ${exe}`)

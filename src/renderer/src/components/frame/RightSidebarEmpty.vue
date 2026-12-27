@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, ref, useId, useTemplateRef } from 'vue'
 import type { Session } from '../../../../shared/session'
 import { useMessages } from '../../composables/use-i18n'
 import { sessionStatusWord, titleOf } from '../../sessions/status'
@@ -11,6 +11,8 @@ import LoadingNotice from '../ui/LoadingNotice.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 
 const props = defineProps<{ sessions: Session[] }>()
+/** Der Composer zieht den ganzen Chat-Baukasten nach; er lädt erst mit der leeren Leiste. */
+const RightSidebarComposer = defineAsyncComponent(() => import('./RightSidebarComposer.vue'))
 const t = useMessages()
 const sidebar = useRightSidebarStore()
 const shells = useShellsStore()
@@ -52,51 +54,54 @@ defineExpose({
 </script>
 
 <template>
-  <div class="empty-sidebar">
-    <div ref="actions" class="empty-actions" role="group" :aria-label="words.label">
-      <button
-        v-if="runningSessions.length"
-        type="button"
-        class="icon-button"
-        :aria-label="words.runningSession"
-        :title="words.runningSession"
-        aria-haspopup="dialog"
-        @click="picker = 'session'"
-      >
-        <AppIcon name="app" />
-      </button>
-      <button
-        v-if="runningTerminals.length"
-        type="button"
-        class="icon-button"
-        :aria-label="words.existingTerminal"
-        :title="words.existingTerminal"
-        aria-haspopup="dialog"
-        @click="picker = 'terminal'"
-      >
-        <AppIcon name="terminal" />
-      </button>
-      <button
-        type="button"
-        class="icon-button create-session"
-        :aria-label="t.sessionDialogs.newSession.native.newTerminalSession"
-        :title="t.sessionDialogs.newSession.native.newTerminalSession"
-        :disabled="sidebar.starting"
-        @click="sidebar.createSession()"
-      >
-        <AppIcon name="appPlus" />
-      </button>
-      <button
-        type="button"
-        class="icon-button"
-        :aria-label="t.environment.shell.newTerminal"
-        :title="t.environment.shell.newTerminal"
-        @click="sidebar.createShell()"
-      >
-        <AppIcon name="terminalPlus" />
-      </button>
+  <div class="empty-body">
+    <div class="empty-sidebar">
+      <div ref="actions" class="empty-actions" role="group" :aria-label="words.label">
+        <button
+          v-if="runningSessions.length"
+          type="button"
+          class="icon-button"
+          :aria-label="words.runningSession"
+          :title="words.runningSession"
+          aria-haspopup="dialog"
+          @click="picker = 'session'"
+        >
+          <AppIcon name="app" />
+        </button>
+        <button
+          v-if="runningTerminals.length"
+          type="button"
+          class="icon-button"
+          :aria-label="words.existingTerminal"
+          :title="words.existingTerminal"
+          aria-haspopup="dialog"
+          @click="picker = 'terminal'"
+        >
+          <AppIcon name="terminal" />
+        </button>
+        <button
+          type="button"
+          class="icon-button create-session"
+          :aria-label="t.sessionDialogs.newSession.native.newTerminalSession"
+          :title="t.sessionDialogs.newSession.native.newTerminalSession"
+          :disabled="sidebar.starting"
+          @click="sidebar.createSession()"
+        >
+          <AppIcon name="appPlus" />
+        </button>
+        <button
+          type="button"
+          class="icon-button"
+          :aria-label="t.environment.shell.newTerminal"
+          :title="t.environment.shell.newTerminal"
+          @click="sidebar.createShell()"
+        >
+          <AppIcon name="terminalPlus" />
+        </button>
+      </div>
+      <LoadingNotice v-if="sidebar.starting" :label="t.environment.pane.starting" />
     </div>
-    <LoadingNotice v-if="sidebar.starting" :label="t.environment.pane.starting" />
+    <RightSidebarComposer />
   </div>
   <Teleport v-if="picker" to="body">
     <ModalDialog
@@ -130,14 +135,18 @@ defineExpose({
 </template>
 
 <style scoped>
+.empty-body,
 .empty-sidebar {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
+}
+
+.empty-sidebar {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  min-height: 0;
   padding: 8px;
 }
 

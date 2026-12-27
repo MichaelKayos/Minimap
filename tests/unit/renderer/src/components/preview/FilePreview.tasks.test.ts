@@ -34,6 +34,10 @@ describe('Aufgaben in der Datei (dateien/56)', () => {
     await wrapper.get('[data-mode=split]').trigger('click')
     const editor = await sourceEditor(wrapper)
     editor.dispatch({ changes: { from: editor.state.doc.length, insert: '!' } })
+    // Die geteilte Ansicht rendert die neue Fassung asynchron (renderMarkdownFile); bis dahin sind die Kästchen der
+    // alten gesperrt. Unter Last war sie nach einem flushPromises noch nicht da (infrastructure/27): Der Test wartet auf die
+    // vier Kästchen der neuen Fassung, frei zum Klicken.
+    await vi.waitFor(() => expect(wrapper.findAll<HTMLInputElement>(boxes)[1]?.element.disabled).toBe(false))
     await flushPromises()
     const second = wrapper.findAll<HTMLInputElement>(boxes)[1]!
     expect(second.element.disabled).toBe(false)

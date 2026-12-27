@@ -26,7 +26,7 @@ it('prüft Modell und Ordner vor dem Anlegen des Worktrees', async () => {
   expect(await startTicketUnattended(deps, environment, TICKET, { model: 'opus' })).toEqual(denied)
   expect(form).not.toHaveBeenCalled()
   expect(await startTicketUnattended(deps, environment, TICKET, { model: 'sonnet' })).toEqual(denied)
-  expect(allowed).toHaveBeenCalledWith(environment, worktree, 'sonnet')
+  expect(allowed).toHaveBeenCalledWith(environment, worktree, 'sonnet', undefined)
   expect(create).not.toHaveBeenCalled()
   expect(cli).not.toHaveBeenCalled()
 })
@@ -104,4 +104,17 @@ it('beendet bei einem Widerruf unmittelbar vor dem CLI-Aufruf die Reservierung',
   })
   expect(cli).not.toHaveBeenCalled()
   expect(dispose).toHaveBeenCalledOnce()
+})
+
+it('prüft Gemini vor dem Worktree und weicht bei einer Ablehnung nicht auf Claude aus', async () => {
+  const cli = vi.fn<ClaudeProcess['runClaude']>(started)
+  const { deps, form } = startDependencies(cli)
+  const allowed = vi.fn((_root: string, _cwd?: string, _model?: string, id?: string) => id !== 'gemini')
+  deps.terminalAllowed = allowed
+  expect(await startTicketUnattended(deps, environment, TICKET, { provider: 'gemini', model: 'gemini-demo' })).toEqual(
+    denied
+  )
+  expect(allowed).toHaveBeenCalledWith(environment, environment, 'gemini-demo', 'gemini')
+  expect(form).not.toHaveBeenCalled()
+  expect(cli).not.toHaveBeenCalled()
 })

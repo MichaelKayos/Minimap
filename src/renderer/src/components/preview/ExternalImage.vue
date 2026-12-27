@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { imageAddress } from '../../../../shared/external-image'
+import { imageAddress, withImageDecision, type ImageDecision } from '../../../../shared/external-image'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import type { RemoteTarget } from '../../composables/use-document-images'
@@ -23,16 +23,14 @@ const phase = ref<'ask' | 'loading' | 'ready' | 'blocked' | 'failed' | 'type' | 
 const once = ref(false)
 let generation = 0
 
-function remember(decision: 'allow' | 'block' | undefined, domain = host.value) {
+/** Ohne Entscheidung fällt der Host weg, ein leerer Ordner ganz (`withImageDecision`, wie „Entfernen“ in den Einstellungen). */
+function remember(decision: ImageDecision | undefined, domain = host.value) {
   if (!root.value) return
-  const domains = { ...rules.value }
-  if (decision) domains[domain] = decision
-  else delete domains[domain]
-  const all = { ...settings.values.markdownImageAccess }
-  if (Object.keys(domains).length) all[root.value] = domains
-  else delete all[root.value]
   once.value = false
-  settings.set('markdownImageAccess', all)
+  settings.set(
+    'markdownImageAccess',
+    withImageDecision(settings.values.markdownImageAccess, root.value, domain, decision)
+  )
 }
 
 async function load() {

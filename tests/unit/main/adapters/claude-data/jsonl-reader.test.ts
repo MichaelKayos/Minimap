@@ -50,6 +50,7 @@ describe('Fehlertoleranz', () => {
       model: 'claude-opus-5-5',
       origin: 'app',
       lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+      lastMessageAt: Date.parse('2026-11-28T18:18:47.293Z'),
       recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.']
     })
   })
@@ -172,6 +173,7 @@ describe('Model', () => {
       model: 'claude-opus-5-5',
       origin: 'app',
       lastMessage: 'API Error: 500',
+      lastMessageAt: Date.parse('2026-11-28T18:18:47.293Z'),
       recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.', 'API Error: 500']
     })
   })
@@ -198,6 +200,7 @@ describe('Aus der Datei lesen', () => {
     model: 'claude-opus-5-5',
     origin: 'app',
     lastMessage: 'Ich habe die Datei gelesen. Der Test ist grün.',
+    lastMessageAt: Date.parse('2026-11-28T18:18:47.293Z'),
     recentMessages: ['Ich habe die Datei gelesen. Der Test ist grün.']
   }
 
@@ -213,7 +216,10 @@ describe('Aus der Datei lesen', () => {
     })
     const filler = Array<string>(2000).fill(lines.userToolResult)
     const file = fileWith('lang.jsonl', transcript(lines.assistantText, big, ...filler, big))
-    expect(await readTranscriptSummary(file)).toEqual(expected)
+    expect(await readTranscriptSummary(file)).toEqual({
+      ...expected,
+      lastMessageAt: Date.parse('2026-11-28T18:18:32.011Z')
+    })
   })
 
   it('liefert nichts, wenn die Datei fehlt oder leer ist', async () => {
@@ -268,6 +274,15 @@ describe('Job einer Session im Hintergrund', () => {
     expect(
       summarizeTranscript(transcript(JSON.stringify({ ...answer, sessionKind: undefined }))).background
     ).toBeUndefined()
+  })
+})
+
+describe('Zeit des letzten Beitrags (workflows/74)', () => {
+  it('zählt nur, was Mensch oder Agent sagten, nicht die eigene Zusammenfassung von Claude Code', () => {
+    const recap = JSON.stringify({ type: 'system', subtype: 'away_summary', timestamp: '2026-11-28T18:25:00.000Z' })
+    const at = (...entries: string[]) => summarizeTranscript(transcript(...entries)).lastMessageAt
+    expect(at(lines.assistantText, lines.systemLine, recap)).toBe(Date.parse('2026-11-28T18:18:47.293Z'))
+    expect(at(lines.assistantText, recap, lines.userString)).toBe(Date.parse('2026-11-28T18:18:54.059Z'))
   })
 })
 

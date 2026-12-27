@@ -1,4 +1,4 @@
-import { getCurrentInstance, onMounted, onScopeDispose, watch } from 'vue'
+import { effectScope, getCurrentInstance, onMounted, onScopeDispose, watch } from 'vue'
 
 /** Tasten am Fenster gehen über `useWindowKey`: Es fragt den Stapel der Overlays. */
 type KeyEvent = 'keydown' | 'keyup' | 'keypress'
@@ -15,7 +15,7 @@ function whenMounted(add: () => void): void {
 }
 
 /**
- * Ein Zuhörer an `window` oder `document` (technik/179), der einzige Weg dorthin neben
+ * Ein Zuhörer an `window` oder `document` (architecture/100), der einzige Weg dorthin neben
  * `useWindowKey` (Lint). Abgemeldet wird mit dem Besitzer: dem Scope der Komponente oder
  * des Stores, in dem der Aufruf steht. Das Ziel als Name: Beim Rendern ohne DOM gibt es keins.
  */
@@ -46,7 +46,7 @@ export function useDomEvent(
 }
 
 /**
- * Ruft `tick` alle `ms` Millisekunden (technik/179), mit `when` nur, solange es gilt.
+ * Ruft `tick` alle `ms` Millisekunden (architecture/100), mit `when` nur, solange es gilt.
  * Endet mit dem Besitzer wie `useDomEvent`.
  */
 export function useInterval(tick: () => void, ms: number, when: () => boolean = () => true): void {
@@ -64,4 +64,11 @@ export function useInterval(tick: () => void, ms: number, when: () => boolean = 
     { immediate: true }
   )
   onScopeDispose(stop)
+}
+
+/** `useInterval` mit eigenem Ende statt dem des Besitzers: für einen Takt, den sein Aufrufer beendet (`poll` der API v1). */
+export function ownInterval(tick: () => void, ms: number): () => void {
+  const scope = effectScope(true)
+  scope.run(() => useInterval(tick, ms))
+  return () => scope.stop()
 }

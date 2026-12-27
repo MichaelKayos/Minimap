@@ -1,3 +1,4 @@
+import { useGitCheckoutStore } from '@src/renderer/src/stores/git-checkout'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -110,4 +111,13 @@ describe('GitConflictDock (git-integration/09)', () => {
     expect(alert.text()).toContain('Vormerken')
     expect(alert.attributes('title')).toBe('index.lock')
   })
+})
+
+it('zeigt den tatsächlichen Merge-Betreff und sperrt Fortsetzen schon vor der Dateiliste', async () => {
+  const { wrapper } = mountDock('merge', [])
+  useGitCheckoutStore().checkout = { operation: 'merge', changes: 0, ahead: 0, behind: 0, conflicts: 1 }
+  await wrapper.setProps({ state: { ...makeState([]), mergeSubject: 'Merge main into topic' } })
+  expect(wrapper.get('.merge-message').text()).toBe('Merge main into topic')
+  expect(wrapper.get('[data-action="continue"]').attributes('disabled')).toBeDefined()
+  expect(wrapper.get('[data-action="claude"]').attributes('disabled')).toBeDefined()
 })

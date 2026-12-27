@@ -1,5 +1,5 @@
 // Schreibweisen, die `no-restricted-imports` und `no-restricted-properties` früher
-// durchließen (codebase-quality/66): `import('…')`, Typimporte, das globale Objekt
+// durchließen (quality/29): `import('…')`, Typimporte, das globale Objekt
 // (`globalThis.open`, `window.navigator.clipboard`), bloße Modulnamen, Node-Globals
 // in shared und ein Alias für `app`. Jeder Fall prüft den Text, als stünde er in
 // der genannten echten Datei, auch in einer .vue-Datei.
@@ -20,7 +20,7 @@ const nodeModules = (allowedModules.node.paths ?? []).filter((name) =>
   /^(fs|path|child_process)(\/promises)?$/.test(name)
 )
 
-describe('Lücken der Import- und Globals-Regeln (codebase-quality/66)', { timeout: 30_000 }, () => {
+describe('Lücken der Import- und Globals-Regeln (quality/29)', { timeout: 30_000 }, () => {
   describe('import() und Typimporte', () => {
     it.each([
       ['electron', "export const x = import('electron')", /electron steht im Hauptprozess/],

@@ -2,6 +2,9 @@
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import type { useNativeHandoff } from '../../composables/use-native-handoff'
+import { scopeHeading } from '../../sessions/native-handoff-scope'
+import NativeContextChoice from './NativeContextChoice.vue'
+
 const props = defineProps<{ form: ReturnType<typeof useNativeHandoff> }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeHandoff)
@@ -19,8 +22,14 @@ const {
   label,
   snippets,
   append,
-  restore
+  appendContext,
+  restore,
+  context,
+  scope,
+  candidates,
+  words
 } = props.form
+const { chosen, shown, options, mode } = context
 const search = ref('')
 const matches = computed(() =>
   sourceFiles.value.filter((item) => item.toLowerCase().includes(search.value.toLowerCase())).slice(0, 40)
@@ -43,12 +52,28 @@ const matches = computed(() =>
         <option v-for="item in folders" :key="item.key" :value="item.key">{{ item.path }}</option>
       </select></label
     >
+    <NativeContextChoice v-model="chosen" :label="t.workContext" :none="t.withoutContext" :options="options" />
+    <p v-if="chosen && shown" class="context-state" role="status">
+      {{ t.contextVersion(shown.title, shown.revision) }} · {{ t.contextModes[mode] }}
+      <button v-if="mode === 'text'" class="button quiet small insert" type="button" @click="appendContext">
+        {{ t.contextText }}
+      </button>
+    </p>
+    <p v-else-if="chosen && shown === null" class="context-state" role="status">{{ t.contextEmpty }}</p>
     <div class="snippets">
       <button v-for="item in snippets" :key="item.label" class="button quiet" type="button" @click="append(item.text)">
         {{ item.label }}
       </button>
     </div>
     <label>{{ t.text }}<textarea v-model="text" rows="5" /></label>
+    <details v-if="candidates.length" class="scope">
+      <summary>{{ t.scope }} ({{ scope.length }})</summary>
+      <div class="list">
+        <label v-for="item in candidates" :key="item.key"
+          ><input type="checkbox" v-model="scope" :value="item.key" />{{ scopeHeading(item, words) }}</label
+        >
+      </div>
+    </details>
     <details>
       <summary>{{ t.files }} ({{ files.length }})</summary>
       <p>{{ t.paths }}</p>

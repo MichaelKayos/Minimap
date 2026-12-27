@@ -4,6 +4,9 @@
  */
 import { childEntry, ROOT_ENTRY, sessionIdFrom, type EntryPath, type SessionId } from '../brands'
 import type { FileProblem } from '../file-problem'
+import type { InferOutput } from 'valibot'
+import type { CheckPlan } from './check-plan'
+import type { reportedEvidence } from './evidence'
 
 /** Die Status des lokalen Trackers (docs/agents/triage-labels.md), dazu `claimed` und `resolved`. */
 export const triageStatuses = [
@@ -60,6 +63,11 @@ export interface WorkflowEpic {
   title: string
   /** Ein Satz ohne Markdown, leer ohne Beschreibung. */
   description: string
+  /**
+   * Die Priorität seiner Features (workflow-board/60): Feature-IDs in ihrer
+   * Reihenfolge, nur Reihenfolge; dazu gehört ein Feature allein über `epic:`.
+   */
+  features: string[]
 }
 
 /** Was die App je Umgebung speichert. */
@@ -88,6 +96,8 @@ export interface WorkflowConfig {
   boardPrompt: string
   /** Die Epics in der Reihenfolge der Übersicht. */
   epics: WorkflowEpic[]
+  /** Die Priorität der Features ohne Epic (workflow-board/60), als Feature-IDs. */
+  looseFeatures: string[]
   /**
    * Voreinstellung (worktree-management/05): Neue Sessions starten in einem
    * neuen Worktree, wenn Ticket und Feature keinen haben. Ab Werk aus.
@@ -114,7 +124,7 @@ export const REPO_CONFIG_PATH = childEntry(ROOT_ENTRY, '.minimap', 'workflow.jso
 export const REPO_CONFIG_VERSION = 1
 
 /**
- * Die Session-IDs aus `sessions:` im Frontmatter (technik/186): ohne Doppelte,
+ * Die Session-IDs aus `sessions:` im Frontmatter (architecture/102): ohne Doppelte,
  * als Marke über das Schema; was keine ID ist, fällt weg.
  */
 export function sessionIdsIn(values: readonly string[]): SessionId[] {
@@ -144,10 +154,12 @@ export interface TicketSection {
 export interface Criterion {
   checked: boolean
   label: string
+  plan?: CheckPlan | undefined
+  evidence?: InferOutput<typeof reportedEvidence>[] | undefined
 }
 
 export interface Ticket {
-  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (technik/187). */
+  /** Relativ zur Umgebung, identifiziert die Karte; markiert beim Lesen (architecture/103). */
   path: EntryPath
   /** Ordnername des Features. */
   feature: string
@@ -162,6 +174,8 @@ export interface Ticket {
   statusText: string
   /** Spalten-ID aus dem Frontmatter. */
   stage: string
+  /** Direkter Verweis auf eine Definition im Produktmodell derselben Umgebung. */
+  studio?: string
   /** Abhängigkeiten: `04` im selben Feature, `sessions/28` in einem anderen (siehe `blockerId`). */
   blockedBy: string[]
   criteria: Criterion[]
@@ -191,7 +205,7 @@ export interface Ticket {
 export interface Feature {
   /** Ordnername. */
   id: string
-  /** Ordner relativ zur Umgebung; markiert beim Lesen (technik/187). */
+  /** Ordner relativ zur Umgebung; markiert beim Lesen (architecture/103). */
   path: EntryPath
   title: string
   description: string
@@ -208,6 +222,11 @@ export interface Feature {
    * `WorkflowConfig.epics` gibt, sagt `featureEpic` (`epics.ts`).
    */
   epic: string
+  /** Verweise der spec.md auf Produktideen, auch auf noch fehlende Dateien. */
+  ideas?: string[]
+  studio?: string
+  /** Das Feature „Ohne Feature“ (`imported_bucket: "without-feature"` in `spec.md`, releases/09). */
+  withoutFeature?: true
   /**
    * Sessions, die am Feature selbst hängen (`sessions:` im Frontmatter von
    * `spec.md`, sessions/54), ohne Doppelte; leer ohne die Zeile.
@@ -215,12 +234,26 @@ export interface Feature {
   sessions: SessionId[]
   /** Kennzeichen des gelesenen `spec.md`, leer ohne sie: für Bearbeiten ohne Überschreiben. */
   specHash: string
+  /**
+   * Für den Autopilot markiert (always-on-agents/20, Q86, Q93): `autopilot: true`
+   * im Frontmatter von `spec.md`. Ohne die Zeile, ohne `spec.md` und bei jedem
+   * anderen Wert aus. Der Wächter holt nur Tickets markierter Features.
+   */
+  autopilot: boolean
+  /** Als Fastlane markiert (workflows/87): `fastlane: true`, gelesen wie `autopilot`. */
+  fastlane: boolean
 }
+
+/** Die Markierungen eines Features: je ein Schlüssel im Frontmatter seiner `spec.md`, an nur mit bloßem `true`. */
+export const FEATURE_MARKS = ['autopilot', 'fastlane'] as const
+export type FeatureMark = (typeof FEATURE_MARKS)[number]
 
 /** Warum der Basisordner nicht gelesen werden kann. */
 export type RootProblem = 'invalid' | 'outside' | 'missing' | 'not-folder' | 'unreadable'
 
 export interface WorkflowSnapshot {
+  /** Lokaler Eintritt in die Prüfspalte je Ticketpfad (Millisekunden). */
+  reviewSince?: Record<string, number> | undefined
   root: string
   problem?: RootProblem | undefined
   features: Feature[]
@@ -235,15 +268,19 @@ export interface WorkflowSnapshot {
   doneInMain?: string[] | undefined
 }
 
-/** Ein Stand, wie er ans Fenster geht: `revision` zählt je Fenster hoch, ein größerer Wert ist neuer (technik/149). */
+/** Ein Stand, wie er ans Fenster geht: `revision` zählt je Fenster hoch, ein größerer Wert ist neuer (architecture/82). */
 export type PublishedWorkflowSnapshot = WorkflowSnapshot & { revision: number }
 
-/** Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. */
-export type TicketChange =
+/**
+ * Eine Änderung an einem Ticket, die der Hauptprozess auf den aktuellen Stand anwendet. Die schmale Fassung der API v1
+ * ist `TicketChange` in `extension-api/api.ts` (erweiterungen/34).
+ */
+export type BoardTicketChange =
   | { kind: 'stage'; stage: string }
   /** `label` sagt, welches Kriterium gemeint ist; die Stelle allein kann sich verschoben haben. */
   | { kind: 'criterion'; index: number; label: string; checked: boolean }
-  | { kind: 'addCriterion'; label: string }
+  | { kind: 'criterionPlan'; index: number; label: string; plan: CheckPlan | null }
+  | { kind: 'addCriterion'; label: string; plan?: CheckPlan | undefined }
   | { kind: 'removeCriterion'; index: number; label: string }
   /** Status `resolved`; der bisherige bleibt in `resolved_from` für `reopen`. */
   | { kind: 'resolve' }
@@ -314,6 +351,12 @@ export type FeatureEditResult =
 
 /** Ergebnis von „Features zuordnen“: je Feature, was mit seiner `spec.md` geschah. */
 export interface EpicAssignment {
+  feature: string
+  result: FeatureEditResult
+}
+
+/** Ergebnis beim Schalten einer Markierung (`FeatureMark`): je Feature, was mit seiner `spec.md` geschah. */
+export interface FeatureMarkWrite {
   feature: string
   result: FeatureEditResult
 }

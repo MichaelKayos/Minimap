@@ -1,35 +1,16 @@
-import * as v from 'valibot'
+import type * as v from 'valibot'
+import type { policies } from '../../ports/workflow-profile'
 import type { AbsolutePath } from '../../../shared/brands'
-import { usageSchema, type WorkflowUsage, type TaskEffect } from '../../../shared/workflows/effects'
-import { APP_FILES, type AppData } from '../../ports/app-data'
+import { stillValid } from '../../../shared/workflows/confirmation'
+import { type WorkflowUsage, type TaskEffect } from '../../../shared/workflows/effects'
+import type { WorkflowProfile } from '../../ports/workflow-profile'
 
-const text = v.pipe(v.string(), v.nonEmpty())
-const grant = v.strictObject({ file: text, keys: v.array(text), testRun: v.optional(text) })
-const entry = v.strictObject({
-  runId: text,
-  nodeId: text,
-  revision: v.pipe(v.number(), v.safeInteger()),
-  invocationId: v.pipe(v.number(), v.safeInteger()),
-  estimate: v.optional(usageSchema),
-  measured: v.optional(usageSchema)
-})
-const secret = v.strictObject({ name: text, ciphertext: text })
-const ledger = v.strictObject({
-  environment: text,
-  grants: v.array(grant),
-  secrets: v.array(secret),
-  entries: v.array(entry)
-})
-const storage = v.strictObject({ projects: v.array(ledger) })
-type Ledger = v.InferOutput<typeof ledger>
-type Entry = v.InferOutput<typeof entry>
+type Ledger = v.InferOutput<typeof policies>['projects'][number]
+type Entry = Ledger['entries'][number]
 type LedgerReason = 'unavailable' | 'budget' | 'duplicate' | 'denied' | 'changed'
-const file = APP_FILES.workflowPolicy
 
-function decode(value: unknown, environment: AbsolutePath) {
-  const parsed = v.safeParse(storage, value === undefined ? { projects: [] } : value)
-  if (!parsed.success) return undefined
-  const { projects } = parsed.output
+function decode(value: { projects: Ledger[] } | undefined, environment: AbsolutePath) {
+  const projects = value?.projects ?? []
   if (new Set(projects.map((p) => p.environment)).size !== projects.length) return undefined
   let project = projects.find((p) => p.environment === environment)
   if (!project) {
@@ -70,17 +51,16 @@ export function conflict(ledger: Ledger, entry: Entry, effect: TaskEffect): Ledg
   return undefined
 }
 
-export function createLedger(data: AppData, environment: AbsolutePath) {
+export function createLedger(data: WorkflowProfile, environment: AbsolutePath) {
   function read() {
-    const result = data.readChecked(file)
-    if (!result.ok) return undefined
+    const result = data.policy.read()
+    if ('reason' in result) return undefined
     return decode(result.value, environment)?.project
   }
   function update(change: (project: Ledger) => LedgerReason | undefined): { ok: true } | { reason: LedgerReason } {
     let status: { ok: true } | { reason: LedgerReason } = { reason: 'unavailable' }
     try {
-      if (!data.readChecked(file).ok) return status
-      data.update(file, (current) => {
+      const saved = data.policy.change((current) => {
         const store = decode(current, environment)
         if (!store) return undefined
         const reason = change(store.project)
@@ -91,7 +71,7 @@ export function createLedger(data: AppData, environment: AbsolutePath) {
         status = { ok: true }
         return { projects: store.projects }
       })
-      return status
+      return saved === 'saved' || saved === 'unchanged' ? status : { reason: 'unavailable' }
     } catch {
       return { reason: 'unavailable' }
     }
@@ -138,7 +118,15 @@ export function createLedger(data: AppData, environment: AbsolutePath) {
 
 export function permitted(ledger: Ledger, file: string, keys: string[], testRun?: string) {
   const granted = ledger.grants.find((item) => item.file === file && item.testRun === testRun)
-  return !!granted && keys.length > 0 && keys.every((key) => granted.keys.includes(key))
+  if (!granted) return false
+  const { expiresAt } = granted
+  return (
+    'ok' in
+    stillValid(
+      { target: granted.file, rights: granted.keys, expiresAt },
+      { target: file, rights: keys, now: Date.now() }
+    )
+  )
 }
 export function ciphertext(ledger: Ledger, name: string) {
   return ledger.secrets.find((secret) => secret.name === name)?.ciphertext

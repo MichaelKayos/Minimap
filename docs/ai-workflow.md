@@ -1,5 +1,7 @@
 # Mein AI-Workflow
 
+> Erfahrungsbericht. Für aktuelle Rollen, Prüfungen und Übergaben gelten der [Wertstrom](wertstrom.md) und die [Ticketregeln](agents/issue-tracker.md). Für Codex gibt es eine [Arbeitsanleitung](agents/codex.md).
+
 So ist Minimap entstanden: **Ich entscheide, die Agenten klären, bauen und prüfen.** Alles, was dabei entschieden oder festgestellt wird, landet als Markdown im Repo. So kann jede neue Session dort weitermachen, wo die letzte aufgehört hat.
 
 Dieses Dokument beschreibt den Ablauf, wie er tatsächlich lief, einschließlich der Stellen, an denen er nachgebessert werden musste (Abschnitt „Was nicht rund lief“).

@@ -7,7 +7,6 @@ import type { CommitSuggestOutcome } from '@src/shared/git/commit-suggest'
 import type { GitAction } from '@src/shared/git/git-actions'
 import type { WorkingChange, WorkingState } from '@src/shared/git/working-changes'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
-import { useGitCheckoutStore } from '@src/renderer/src/stores/git-checkout'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import GitCommitField from '@src/renderer/src/components/git-bar/GitCommitField.vue'
 
@@ -23,7 +22,9 @@ const stagedFile = (path: string): WorkingChange => ({
   unstaged: null
 })
 
+const review = { head: HEAD, branch: 'main', location: '1'.repeat(64), stamp: '2'.repeat(64) }
 const stateOf = (overrides: Partial<WorkingState> = {}): WorkingState => ({
+  review,
   head: HEAD,
   branch: 'main',
   upstream: 'origin/main',
@@ -67,7 +68,7 @@ describe('GitCommitField (git-integration/05)', () => {
 
     await main.trigger('click')
     await flushPromises()
-    expect(ranActions(api)).toEqual([{ kind: 'commit', message: 'Leiste: Commit-Feld' }])
+    expect(ranActions(api)).toEqual([{ kind: 'commit', manual: true, review, message: 'Leiste: Commit-Feld' }])
     expect((textarea.element as HTMLTextAreaElement).value).toBe('')
     expect(api.gitBar.workingState).toHaveBeenCalled()
     expect(api.gitBar.history).toHaveBeenCalled()
@@ -90,61 +91,43 @@ describe('GitCommitField (git-integration/05)', () => {
     await textarea.setValue('Schnell-Commit')
     await textarea.trigger('keydown', { key: 'Enter', ctrlKey: true })
     await flushPromises()
-    expect(ranActions(api)).toEqual([{ kind: 'commit', message: 'Schnell-Commit' }])
+    expect(ranActions(api)).toEqual([{ kind: 'commit', manual: true, review, message: 'Schnell-Commit' }])
   })
 
-  it('der Pfeil öffnet das Menü mit Commit, „Commit & Push“ und Amend; „Commit & Push“ committet und pusht', async () => {
+  it.each(['git-commit-push', 'git-amend'])('das Menü startet %s mit der angezeigten Auswahl', async (id) => {
+    const { wrapper, api } = mountField()
+    await wrapper.get('textarea.commit-message').setValue('Änderung')
+    await wrapper.get('.commit-actions .more').trigger('click')
+    const button = wrapper.get('[data-command="' + id + '"]')
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    await button.trigger('click')
+    await flushPromises()
+    expect(ranActions(api)).toEqual([
+      id === 'git-amend'
+        ? { kind: 'amend', review, message: 'Änderung' }
+        : { kind: 'commit', manual: true, review, message: 'Änderung', publish: {} }
+    ])
+  })
+
+  it('Amend behält ohne Nachricht den alten Text und braucht einen Elternstand', async () => {
     const { wrapper, api } = mountField()
     await wrapper.get('.commit-actions .more').trigger('click')
-    const menu = wrapper.get('[role="menu"]')
-    expect(menu.findAll('[role="menuitem"]').map((item) => item.attributes('data-command'))).toEqual([
-      'git-commit',
-      'git-commit-push',
-      'git-amend'
-    ])
-    expect(menu.get('[data-command="git-commit-push"]').attributes('aria-disabled')).toBe('true')
-    await menu.get('[data-command="git-commit-push"]').trigger('click')
-    expect(api.gitActions.run).not.toHaveBeenCalled()
-
-    await wrapper.get('textarea.commit-message').setValue('Änderung')
-    await menu.get('[data-command="git-commit-push"]').trigger('click')
+    await wrapper.get('[data-command="git-amend"]').trigger('click')
     await flushPromises()
-    expect(ranActions(api)).toEqual([{ kind: 'commit', message: 'Änderung' }, { kind: 'push' }])
-    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
-  })
-
-  it('Amend ist mit vorgemerkten Dateien auch ohne Nachricht aktiv, ohne HEAD aber gesperrt', async () => {
-    const { wrapper } = mountField(stateOf({ head: null }))
+    expect(ranActions(api)).toEqual([{ kind: 'amend', review }])
+    await wrapper.setProps({ state: stateOf({ head: null }) })
     await wrapper.get('.commit-actions .more').trigger('click')
     expect(wrapper.get('[data-command="git-amend"]').attributes('aria-disabled')).toBe('true')
-
-    await wrapper.setProps({ state: stateOf({ head: HEAD }) })
-    expect(wrapper.get('[data-command="git-amend"]').attributes('aria-disabled')).toBeUndefined()
   })
 
-  it('Amend auf einem gepushten Commit fragt vorher mit „Force Push“ nach', async () => {
-    const { wrapper, api } = mountField()
-    useGitCheckoutStore().checkout = { changes: 2, conflicts: 0, ahead: 0, behind: 0, operation: null }
-    const dialogs = useDialogsStore()
-
-    await wrapper.get('.commit-actions .more').trigger('click')
-    await wrapper.get('[data-command="git-amend"]').trigger('click')
-    await flushPromises()
-
-    expect(dialogs.question?.title).toBe('Gepushten Commit ändern?')
-    expect(dialogs.question?.body).toContain('Force Push')
-    expect(dialogs.question?.destructive).toBe(true)
-
-    dialogs.answer(false)
-    await flushPromises()
+  it('ohne bestätigten Stand bleibt der Auftrag gesperrt', async () => {
+    const state = stateOf()
+    delete state.review
+    const { wrapper, api } = mountField(state)
+    await wrapper.get('textarea.commit-message').setValue('Änderung')
+    expect(wrapper.text()).toContain('erneut prüfen')
+    await wrapper.get('textarea.commit-message').trigger('keydown', { key: 'Enter', ctrlKey: true })
     expect(api.gitActions.run).not.toHaveBeenCalled()
-
-    await wrapper.get('.commit-actions .more').trigger('click')
-    await wrapper.get('[data-command="git-amend"]').trigger('click')
-    await flushPromises()
-    dialogs.answer(true)
-    await flushPromises()
-    expect(ranActions(api)).toEqual([{ kind: 'amend' }])
   })
 
   it('zeigt ein Scheitern als Wort mit Git-Meldung im Tooltip', async () => {

@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeUse } from '@src/main/git/worktree-use'
 import { createWorktreeRemoval } from '@src/main/git/worktree-removal'
@@ -44,11 +45,14 @@ function setup({
     deleteBranch: gitOutput('')
   })
   const appData = {
-    read: () => ({ '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } } }),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: () => ({
+      ok: true,
+      value: { '/repo': { [WORKTREE]: { owner: { kind: 'none' }, base: 'main', commitsOn: BRANCH } } }
+    }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
-  const memory = createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  const memory = createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
   const paths = ['/repo', WORKTREE, ...(gitFile ? [`${WORKTREE}/.git`] : [])]
   const use = createWorktreeUse('posix')
   const sources = {

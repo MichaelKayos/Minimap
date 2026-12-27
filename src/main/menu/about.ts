@@ -1,8 +1,10 @@
 /** Für „Über Minimap“: was `claude --version` über sich sagt. */
 import type { ShellResult } from '../ports/claude-cli'
+import type { Refused } from '../../shared/file-problem'
+import type { StartRefusal } from '../../shared/cli-calls/types'
 
-/** „2.1.4 (Claude Code)“ → „2.1.4“. Ohne Erfolg oder ohne Versionsnummer `null`. */
-export function claudeVersionOf({ stdout, exitCode }: ShellResult): string | null {
-  if (exitCode !== 0) return null
-  return /\d+\.\d+\.\d+[\w.+-]*/.exec(stdout)?.[0] ?? null
+/** „2.1.4 (Claude Code)“ → „2.1.4“. Ohne Erfolg, ohne Versionsnummer oder ohne Start (ein Grund) `null`. */
+export function claudeVersionOf(result: ShellResult | Refused<StartRefusal>): string | null {
+  if ('reason' in result || result.exitCode !== 0) return null
+  return /\d+\.\d+\.\d+[\w.+-]*/.exec(result.stdout)?.[0] ?? null
 }

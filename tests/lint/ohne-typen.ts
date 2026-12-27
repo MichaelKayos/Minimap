@@ -1,13 +1,13 @@
-// ESLint für Tests, die Grenzen an ausgedachten Dateien prüfen (`…/probe.ts`).
-// Die typbasierten Regeln (codebase-quality/65) brauchen eine Datei, die ein
-// tsconfig kennt; eine ausgedachte kennt keins, und ESLint meldete statt der
-// Grenze einen Fehler beim Lesen. Die Grenzen brauchen keine Typen: Hier sind
-// Typinformation und die drei Regeln aus. Sie prüft tests/lint/typbasiert.test.ts.
+// ESLint für ausgedachte Dateien. Die echte Konfiguration schon beim Laden der
+// Suite übernehmen, damit der erste Test nicht selbst Vite und den IPC-Vertrag lädt.
 import { ESLint } from 'eslint'
+import config from '../../eslint.config.js'
 
 export function eslintWithoutTypes(options: ESLint.Options = {}): ESLint {
   return new ESLint({
     cwd: process.cwd(),
+    overrideConfigFile: true,
+    baseConfig: config,
     ...options,
     overrideConfig: {
       files: ['src/**/*.{ts,vue}', 'tests/**/*.ts'],

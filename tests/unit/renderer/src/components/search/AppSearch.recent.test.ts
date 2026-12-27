@@ -16,6 +16,8 @@ import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 
 const opened = (kind: RecentItem['kind'], id: string, openedAt: number): RecentItem => ({ kind, id, openedAt })
@@ -73,7 +75,7 @@ describe('AppSearch: zuletzt verwendet (suche/05)', () => {
 
   it('öffnet einen Eintrag wie ein Klick auf das Element', async () => {
     const mounted = await mountSearch({ items: [opened('file', 'docs/plan.md', 1)] })
-    const showFile = vi.spyOn(useViewStore(), 'showFile').mockResolvedValue()
+    const showFile = vi.spyOn(useViewOpenStore(), 'showFile').mockResolvedValue(true)
     await option(mounted, 'files:docs/plan.md').trigger('click')
     await flushPromises()
     expect(showFile).toHaveBeenCalledWith('docs/plan.md', undefined)
@@ -85,9 +87,11 @@ describe('AppSearch: zuletzt verwendet (suche/05)', () => {
     const target = { pane: 'p2', owner: 0 }
     const mounted = await mountSearch({ items: [opened('file', 'docs/plan.md', 1)], tab: 'files', target })
     const view = useViewStore()
+    const viewPanes = useViewPanesStore()
+    const viewOpen = useViewOpenStore()
     expect(view.restorations).toBe(target.owner)
-    const fillPane = vi.spyOn(view, 'fillPane').mockResolvedValue(true)
-    const showFile = vi.spyOn(view, 'showFile').mockResolvedValue()
+    const fillPane = vi.spyOn(viewPanes, 'fillPane').mockResolvedValue(true)
+    const showFile = vi.spyOn(viewOpen, 'showFile').mockResolvedValue(true)
     await option(mounted, 'files:docs/plan.md').trigger('click')
     await flushPromises()
     expect(fillPane).toHaveBeenCalledExactlyOnceWith('p2', { kind: 'file', path: 'docs/plan.md' })
@@ -139,11 +143,11 @@ describe('AppSearch: zuletzt verwendet (suche/05)', () => {
     const row = option(mounted, 'sessions:s1')
     expect(row.classes()).toContain('faded')
     expect(row.text()).toContain('archiviert')
-    const showDetail = vi.spyOn(useViewStore(), 'showDetail').mockResolvedValue(false)
+    const showAlone = vi.spyOn(useViewOpenStore(), 'showAlone').mockResolvedValue(false)
     await row.trigger('click', { ctrlKey: true })
     await flushPromises()
     // Archiviert ohne Ort öffnet die Session weder hier noch daneben, wie aus ihrer Quelle.
-    expect(showDetail).not.toHaveBeenCalled()
+    expect(showAlone).not.toHaveBeenCalled()
     mounted.wrapper.unmount()
 
     const again = await mountSearch({ items: [opened('ticket', '.scratch/alpha/issues/05-zuletzt.md', 1)] })

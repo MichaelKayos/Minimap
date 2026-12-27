@@ -12,9 +12,9 @@ import type { SessionId } from '../../../shared/brands'
  * Anordnung steht, und ohne eine solche die einzige bedienbare. Ohne Anordnung
  * (Raster, neue Session beim Start) gibt es keine.
  *
- * @param ready die Sessions, deren Terminal in einem Feld steht und dessen
+ * @param ready - die Sessions, deren Terminal in einem Feld steht und dessen
  *   `claude attach` läuft.
- * @param recent die Session, deren Feld zuletzt aktiv war.
+ * @param recent - die Session, deren Feld zuletzt aktiv war.
  */
 export function insertTarget(
   layout: Layout | undefined,

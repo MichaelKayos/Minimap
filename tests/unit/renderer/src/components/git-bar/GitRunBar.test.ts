@@ -133,6 +133,10 @@ describe('GitRunBar und GitActionTerminal (git-integration/08)', () => {
     expect(wrapper.get('.run-line.failed').text()).toContain('Fehlgeschlagen')
     expect(wrapper.get('.run-line.failed').text()).toContain('Commit blieb bestehen')
 
+    sync.failure = { action: { kind: 'push' }, reason: 'rejected' }
+    await flushPromises()
+    expect(wrapper.get('.run-line.failed').text()).toContain('Push abgewiesen')
+    expect(wrapper.get('.run-line.failed').text()).not.toContain('Terminal')
     await wrapper.get('.dismiss').trigger('click')
     await flushPromises()
     expect(wrapper.find('.run-line').exists()).toBe(false)

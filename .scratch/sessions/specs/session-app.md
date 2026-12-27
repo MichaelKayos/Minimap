@@ -39,7 +39,7 @@ Kurzfassung; maßgeblich ist [GLOSSARY.md](../../../GLOSSARY.md).
 
 ## 3. Technik
 
-Quelle: [Technik festlegen](../../technik/issues/01-technik-festlegen.md), bestätigt in [Electron oder Terminal-App?](../../technik/issues/04-electron-oder-terminal-app.md). Warum nicht Tauri: [ADR 0001](../../../docs/adr/0001-electron-statt-tauri.md).
+Quelle: [Technik festlegen](../../architecture/issues/01-technik-festlegen.md), bestätigt in [Electron oder Terminal-App?](../../architecture/issues/03-electron-oder-terminal-app.md). Warum nicht Tauri: [ADR 0001](../../../docs/adr/0001-electron-statt-tauri.md).
 
 | Bereich | Wahl |
 |---|---|
@@ -50,12 +50,12 @@ Quelle: [Technik festlegen](../../technik/issues/01-technik-festlegen.md), best�
 | Explorer | chokidar (Datei-Wächter), Shiki (Code), markdown-it (Markdown) |
 | Tests | Vitest für den JSONL-Leser, mit echten Beispielzeilen, sowie für Zustandslogik ohne Fenster, etwa das Lesen für die Vorschau; wichtige Abläufe der Oberfläche Ende zu Ende in Electron ([Electron automatisiert testen](../../../docs/electron-testing.md)), der Rest von Hand. Erweitert bei [Datei-Vorschau](../../dateien/issues/03-datei-vorschau.md) |
 
-- **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l -i`), damit `PATH`, Aliase und Umgebungsvariablen stimmen. `-i` ist nötig, weil zsh nur dann `~/.zshrc` lädt (ergänzt beim Bau von [Gerüst und Installation](../../technik/issues/05-geruest-und-installation.md)). Ausgaben der Startdateien schneidet der Baustein „Plattform“ weg.
+- **Login-Shell:** `claude` und alle `claude`-Befehle der App laufen in der Login-Shell des Nutzers (macOS `zsh -l -i`), damit `PATH`, Aliase und Umgebungsvariablen stimmen. `-i` ist nötig, weil zsh nur dann `~/.zshrc` lädt (ergänzt beim Bau von [Gerüst und Installation](../../infrastructure/issues/02-geruest-und-installation.md)). Ausgaben der Startdateien schneidet der Baustein „Plattform“ weg.
 - **Keine Hooks:** Die App verändert nichts an der Claude-Konfiguration.
 
 ### 3.1 Bausteine
 
-- **Plattform** ([Installation und Start](../../technik/issues/02-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`), den Ordner mit den Datensätzen der Claude-Desktop-App (Abschnitt 3.2), die Tastenkürzel (Cmd/Strg) und den Namen des Dateimanagers im Explorer (ergänzt beim Bau von [Explorer-Baum](../../dateien/issues/02-explorer-baum.md)). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
+- **Plattform** ([Installation und Start](../../infrastructure/issues/01-installation-und-start.md)): kapselt die Login-Shell (macOS `zsh -l -i`, später PowerShell), den Pfad zu `~/.claude` (Windows später `%USERPROFILE%\.claude`), den Ordner mit den Datensätzen der Claude-Desktop-App (Abschnitt 3.2), die Tastenkürzel (Cmd/Strg) und den Namen des Dateimanagers im Explorer (ergänzt beim Bau von [Explorer-Baum](../../dateien/issues/02-explorer-baum.md)). Sonst nutzt der Code `path` und `os.homedir()`, nie feste Pfade.
 - **Session-Daten** (siehe 3.2).
 - **JSONL-Leser:** eigener, fehlertoleranter Baustein. Das Zeilenformat ist laut Doku intern und kann sich ändern ([Recherche lokale Session-Daten](../issues/01-lokale-session-daten.md)). Fehlt ein Feld, zeigt die Oberfläche „–“.
 - **Terminal:** node-pty-Prozess pro offener Session, angezeigt mit xterm.js.
@@ -98,7 +98,7 @@ Quelle: [Technik festlegen](../../technik/issues/01-technik-festlegen.md), best�
 
 ## 4. Installation und Start
 
-Quelle: [Installation und Start auf dem eigenen Mac](../../technik/issues/02-installation-und-start.md).
+Quelle: [Installation und Start auf dem eigenen Mac](../../infrastructure/issues/01-installation-und-start.md).
 
 - **Name:** Minimap, in `/Applications` und im Dock. Vorerst das Standard-Symbol von Electron.
 - **Paketierung:** electron-builder baut eine `.app` nur für arm64. Keine `.dmg`.
@@ -538,7 +538,7 @@ Punkte, die die Tickets ausdrücklich an die Spezifikation weitergeben. Sie sind
 - **Einstellungs-Schlüssel:** Wie heißen die Schlüssel für Model, Effort und Berechtigungsmodus genau, und in welcher Reihenfolge gelten die Quellen? ([Dialog „Neue Session“](../issues/04-dialog-neue-session.md)). **Geklärt** beim Bau von [Dialog „Neue Session“](../issues/15-dialog-neue-session.md), dort in den Kommentaren.
 - **Feld `finished` in `meta.json`:** nur an 6 Hintergrund-Subagents beobachtet. Prüfen bei Vordergrund-Subagents, fehlgeschlagenen, gestoppten und fortgesetzten Subagents ([Woran erkennt die App den Status eines Subagents?](../issues/08-subagent-status.md)). **Geklärt** beim Bau von [Subagents anzeigen](../issues/21-subagents-anzeigen.md), dort in den Kommentaren.
 - **Umbenennen** ([Wie benennt die App eine Session um?](../issues/07-umbenennen.md)): Überschreibt eine laufende Session einen von außen gesetzten Titel wieder? Läuft `/rename` in einer angehängten Session sofort oder erst nach dem Turn? Testablauf in [research/14-umbenennen.md](../research/session-app/14-umbenennen.md). **Geklärt** beim Bau von [Umbenennen](../issues/20-umbenennen.md), dort in den Kommentaren: ja, spätestens nach dem nächsten Start ihres Prozesses; `/rename` läuft sofort.
-- **Stand beim Planen:** `claude` 2.1.326 aus `/opt/homebrew/bin` ([Installation und Start](../../technik/issues/02-installation-und-start.md)).
+- **Stand beim Planen:** `claude` 2.1.326 aus `/opt/homebrew/bin` ([Installation und Start](../../infrastructure/issues/01-installation-und-start.md)).
 
 ## 12. Nicht in v1
 

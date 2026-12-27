@@ -1,6 +1,6 @@
 /**
  * Eine Oberfläche, die abstürzt, hängt oder nicht lädt, bleibt nicht als leeres
- * oder stummes Fenster stehen (A15, technik/182): Die App protokolliert es und
+ * oder stummes Fenster stehen (A15, security/07): Die App protokolliert es und
  * fragt über dem Fenster, ob sie neu laden soll. Die Sessions laufen im
  * Hauptprozess und in Claude Code weiter; nach dem Neuladen hängen sich die
  * Terminals wieder an.
@@ -8,7 +8,7 @@
 import type { WindowPage } from '../ports/app-windows'
 
 /** Was die Wache von der Seite eines Fensters braucht; die Ereignisse stehen im Port. */
-type WatchedPage = Pick<WindowPage, 'on' | 'reload' | 'isDestroyed'>
+type WatchedPage = Pick<WindowPage, 'on' | 'reload' | 'isClosed'>
 
 interface HealthLog {
   error(operation: string, error: unknown): void
@@ -39,7 +39,7 @@ export function watchPageHealth(
     void ask(trouble)
       .then(
         (answer) => {
-          if (page.isDestroyed()) return
+          if (page.isClosed()) return
           if (answer === 'reload') page.reload()
           else if (answer === 'close') close()
         },

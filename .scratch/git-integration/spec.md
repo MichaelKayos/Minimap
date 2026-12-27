@@ -6,6 +6,35 @@ epic: "early-access-release"
 
 # Git Integration
 
+## Kontrollzentren und Harness-Details
+
+Die [Folgearbeiten nach Priorität](specs/kontrollzentren-folgearbeiten.md) verknüpfen die offenen Aufgaben aus der [Paritätsliste](research/git-control-center/paritaet.md) mit den Tickets für GitHub, Worktrees und die Laufanalyse.
+
+## Welle 4 · Bedienung und unabhängige Abnahme
+
+[Abnahmebericht](specs/welle-4.md), [Prüfauftrag](issues/20-bedienung-und-abnahme.md) und [Entscheidungen D30–D36](specs/korrekturen-2-3.md). Manuelle Aufträge behalten bei ungewissem Ausgang ihre Sicherung. Pushes sind an eine ausgewählte Referenz und die zur Veröffentlichung gehörenden geänderten Commits gebunden. Gehostete Projekte erhalten eine Browseraktion. Die Ausnahmen der Git-Leiste gelten ausschließlich für manuelle Bedienung.
+
+## Welle 3 · Manuell entfernen
+
+[Verwerfen](issues/17-verwerfen.md), [Stash Pop und Drop](issues/18-stash-entfernen.md) und [Remote-Branch löschen](issues/19-remote-branch.md) setzen D27–D29 um. [Gegenproben](specs/welle-3.md) und [ADR 0026](../../docs/adr/0026-manuell-entfernen.md). Direkte Löschung ist nach D34 nur an nachweislich geschützten lokalen Bare-Zielen zulässig.
+
+## Welle 2 · Manuelle Commits und Veröffentlichung
+
+[Commit und Amend](issues/14-commit-amend.md), [Push-Ziele](issues/15-push-ziel.md) und [Commit & Push sowie Force Push](issues/16-publizieren.md) setzen D24–D26 um. [Gegenproben und Ergebnisse](specs/welle-2.md) und [ADR 0025](../../docs/adr/0025-manuell-committen-und-pushen.md).
+
+## Wiederherstellung nach PR #56 · 15. Dezember 2026
+
+Die Bedienung von PR #56 bleibt das Produktziel. [Welle 1](specs/welle-1.md) betrifft die [Git-Voraussetzung](issues/12-git-voraussetzung.md) und [manuelle Freigaben](issues/13-manuelle-freigaben.md). Die Freigabe weiterer Funktionen erfolgt separat.
+
+- **Rechter Seitenbereich, 15.12.2026** · Git wird in `RightSidebarContent` angezeigt. Es gibt rechts nur einen Platz und einen Breitenregler. Der Knopf in der Statusleiste und das Kürzel bleiben. Die frühere separate Git-Spalte aus PR #56 ist durch diese Produktentscheidung abgelöst.
+- **D23** · Git ab 2.45 ist vorläufig Voraussetzung für neue Entwicklungsarbeit. Normale Ordner und Wiederherstellung bleiben möglich.
+- **D24–D26** · Für manuelle Commits sind native Hooks und Signatur vorgesehen. Unerwartete Inhalte vor dem Push erneut bestätigen. Commit & Push und Force Push mit expliziter Lease gehören in Welle 2. Die strengeren Vorgaben für die Automatik bleiben erhalten.
+- **D27** · Neue Dateien einzeln und wiederherstellbar verwerfen. Ein ausgetauschter Ordner darf keine weiteren Dateien verlieren.
+- **D28** · Für manuelles Stash Pop und Drop ist das verbleibende Risiko des nativen Git-Befehls ausdrücklich akzeptiert. Die endgültige Identitätsprüfung unmittelbar vor der Wirkung ist Pflicht. Stimmen Repository, Listenplatz und bestätigtes Objekt nicht mehr überein, abbrechen und neu wählen lassen. Bei einem Konflikt den Eintrag erhalten. Die Zustimmung gilt weder für die Automatik noch für andere Löschvorgänge. Umgesetzt in Welle 3.
+- **D29** · Der Standardbranch des Remotes bleibt geschützt. Die Lease allein sichert nur den Stand der Referenz.
+
+M15–M17 bleiben angehalten.
+
 Erweitert die Git-Leiste aus [git/06](../git/issues/06-git-leiste-mit-verlauf.md) (eigene Leiste ganz rechts, nur lesend; Entscheidungen G1–G5 in [`../git/spec.md`](../git/spec.md)). Grilling in Ticket [01](issues/01-initial-concept.md).
 
 ## Entscheidungen

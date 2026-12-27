@@ -8,6 +8,7 @@ import { useSessionsStore } from './sessions'
 import { useStudioStore } from './studio'
 import { isReadOnly, useTerminalsStore } from './terminals'
 import { useViewStore } from './view'
+import { useViewPanesStore } from './view-panes'
 
 /**
  * Die rechte Seitenleiste folgt dem aktiven Browser-Tab des Studios
@@ -23,6 +24,7 @@ export const useStudioSidebarStore = defineStore('studioSidebar', () => {
   const sessions = useSessionsStore()
   const terminals = useTerminalsStore()
   const view = useViewStore()
+  const viewPanes = useViewPanesStore()
   const following = ref(false)
   /** Zählt die Tabwechsel; die rechte Leiste gibt dabei ab, was sie von Hand hatte. */
   const switches = ref(0)
@@ -36,7 +38,7 @@ export const useStudioSidebarStore = defineStore('studioSidebar', () => {
   )
 
   const inPane = (id: SessionId): boolean =>
-    view.retainedPanes.some(({ content }) => content?.kind === 'session' && content.id === id)
+    viewPanes.retainedPanes.some(({ content }) => content?.kind === 'session' && content.id === id)
   const isHere = (session: Session): boolean => isReadOnly(session) || terminals.openIds.includes(session.id)
 
   const state = computed(() =>

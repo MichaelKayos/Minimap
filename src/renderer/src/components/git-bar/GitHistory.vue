@@ -18,7 +18,7 @@ import { useGitBarStore } from '../../stores/git-bar'
 import { useGitHistoryStore } from '../../stores/git-history'
 import AppIcon from '../ui/AppIcon.vue'
 import GitBarSection from './GitBarSection.vue'
-import GitHistoryGraph from './GitHistoryGraph.vue'
+import GitHistoryGraph from '../git-review/GitHistoryGraph.vue'
 import GitHistoryRow, { type ShownHistoryItem } from './GitHistoryRow.vue'
 
 const props = defineProps<{
@@ -84,7 +84,7 @@ function toggleFirstParent(): void {
         <AppIcon name="collapseAll" />
       </button>
     </template>
-    <p v-if="history.line.length === 0" class="empty">{{ t.gitBar.history.noCommits }}</p>
+    <p v-if="history.line.length === 0" class="empty git-note">{{ t.gitBar.history.noCommits }}</p>
     <div v-else class="history">
       <GitHistoryGraph :rows="rows" :layout="layout" :centers="centers" />
       <ol ref="list" class="commits" :aria-label="t.gitBar.history.label(branch ?? 'HEAD')">
@@ -100,7 +100,7 @@ function toggleFirstParent(): void {
         />
       </ol>
       <div v-if="history.more" class="load-more" :style="{ '--graph-width': graphWidth(0) }">
-        <button type="button" class="button" @click="store.loadMore()">{{ t.gitBar.history.olderLoad }}</button>
+        <button type="button" class="button small" @click="store.loadMore()">{{ t.gitBar.history.olderLoad }}</button>
       </div>
     </div>
   </GitBarSection>
@@ -121,19 +121,6 @@ function toggleFirstParent(): void {
 .load-more {
   display: flex;
   padding: 8px 8px 0 var(--graph-width);
-}
-
-.load-more .button {
-  min-height: 26px;
-  padding: 2px 10px;
-  font-size: var(--text-s);
-}
-
-.empty {
-  margin: 0;
-  padding: 0 22px 4px;
-  color: var(--hidden);
-  font-size: var(--text-s);
 }
 
 .view-toggle {

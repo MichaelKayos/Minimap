@@ -67,7 +67,7 @@ describe('Ablage des Studios (Spike 07, S2, S7, S8)', () => {
       ['newer', 'pr-01m9j9h0k1m2n3p4']
     ])
     expect(read.prototypes[0]).toMatchObject({ name: 'Kundenliste', session: sid('s-1') })
-    expect(read.prototypes[2]).toMatchObject({ name: 'Kundenportal (Storybook)', schemaVersion: 2 })
+    expect(read.prototypes[2]).toMatchObject({ name: 'Kundenportal (Storybook)', schemaVersion: 3 })
     expect(read.problems).toEqual([
       { file: 'pr-01m9ja00000000000c.json', reason: 'conflicted' },
       { file: 'pr-01m9ja00000000000d.json', reason: 'invalid-fields' }

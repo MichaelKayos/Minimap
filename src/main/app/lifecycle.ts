@@ -1,5 +1,5 @@
 /**
- * Die Ressourcen des Hauptprozesses in einer Liste (technik/163): Was der
+ * Die Ressourcen des Hauptprozesses in einer Liste (architecture/89): Was der
  * Zusammenbau anmeldet, bekommt `own()`. Daraus entstehen beide Wege des Abbaus:
  * `dispose()` gibt alles frei, das Jüngste zuerst; `quitSteps()` sind die
  * Schritte beim Beenden der App (`quit-flow.ts`), erst jedes `shutdown()`, dann
@@ -28,7 +28,7 @@ export interface Shutdown {
 
 const hasShutdown = (resource: object): resource is Shutdown => 'shutdown' in resource
 
-/** Die Liste ist ein Bereich (`Scope`); `quitSteps` ist eine Sicht darauf (technik/177). */
+/** Die Liste ist ein Bereich (`Scope`); `quitSteps` ist eine Sicht darauf (architecture/99). */
 class Lifecycle extends Scope<Disposable | Shutdown> {
   /** Die Schritte beim Beenden, so wie die Liste jetzt ist: jedes `shutdown`, zuletzt `dispose`. */
   quitSteps = (): QuitStep[] => {

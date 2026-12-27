@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,11 +8,11 @@ import { unixProcesses, macSmokeProfile, runUnixSmoke } from '../../../scripts/l
 
 vi.mock('node:child_process', async (original) => ({
   ...(await original<object>()),
-  spawn() {
+  spawn: vi.fn(() => {
     const child = Object.assign(new EventEmitter(), { pid: 101, exitCode: 0, signalCode: null })
     queueMicrotask(() => child.emit('spawn'))
     return child
-  },
+  }),
   execFileSync: () => '  102  101 /opt/Minimap Helper'
 }))
 vi.mock('../../../scripts/lib/fuses.mjs', () => ({ fuseProblems: () => [] }))
@@ -27,7 +27,7 @@ vi.mock('../../../scripts/lib/smoke.mjs', async (original) => ({
   }
 }))
 
-describe('Vor dem Start des Unix-Pakets (technik/45)', () => {
+describe('Vor dem Start des Unix-Pakets (infrastructure/11)', () => {
   it('nennt für ein fehlendes Paket den passenden Baubefehl', async () => {
     const missing = join(process.execPath, 'fehlt')
     await expect(runUnixSmoke(missing, false, 'darwin')).rejects.toThrow('npm run build:mac')
@@ -64,7 +64,27 @@ it('meldet den Restprozess aus ps, ohne seiner inzwischen neu vergebenen PID ein
   expect(kill).not.toHaveBeenCalled()
 })
 
-describe('Starttest des macOS-Pakets (technik/45)', () => {
+it('startet unter Linux das AppImage und prüft das Programm darin (release-workflow/02)', async ({
+  onTestFinished
+}) => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+    error.mockRestore()
+  })
+  vi.stubGlobal('process', {
+    ...process,
+    platform: 'linux',
+    exit(code: number) {
+      throw new Error(`Exit ${code}`)
+    }
+  })
+  vi.mocked(spawn).mockClear()
+  await expect(runUnixSmoke(process.execPath, false, 'linux', '/x/Minimap.AppImage')).rejects.toThrow('Exit')
+  expect(vi.mocked(spawn).mock.calls[0]?.[0]).toBe('/x/Minimap.AppImage')
+})
+
+describe('Starttest des macOS-Pakets (infrastructure/11)', () => {
   it('öffnet nur das Testprojekt und findet das nachgebaute claude auch nach dem Login', ({ onTestFinished }) => {
     const work = mkdtempSync(join(tmpdir(), 'minimap smoke-'))
     onTestFinished(() => rmSync(work, { recursive: true, force: true }))
@@ -79,6 +99,7 @@ describe('Starttest des macOS-Pakets (technik/45)', () => {
     expect(JSON.parse(readFileSync(join(profile, 'environments.json'), 'utf8'))).toEqual([
       { path: project, openedAt: expect.any(Number) }
     ])
+    expect(JSON.parse(readFileSync(join(profile, 'settings.json'), 'utf8'))).toMatchObject({ closeButton: 'quit' })
     const fake = join(work, 'bin', 'claude')
     const agents = spawnSync(process.execPath, [fake, 'agents'], { encoding: 'utf8' })
     expect(JSON.parse(agents.stdout)).toMatchObject([{ cwd: project }])

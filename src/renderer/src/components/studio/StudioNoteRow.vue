@@ -151,10 +151,7 @@ function keydown(event: KeyboardEvent): void {
 }
 
 .check input {
-  width: 15px;
-  height: 15px;
   margin: 0;
-  cursor: pointer;
 }
 
 .no {

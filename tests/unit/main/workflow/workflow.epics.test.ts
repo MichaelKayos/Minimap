@@ -1,3 +1,4 @@
+import { jsonBoardConfig } from '@src/main/adapters/app-data/board-config'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -201,7 +202,7 @@ describe('Epics zuordnen (workflow-board/50)', () => {
 
 describe('Einstellungen je Umgebung', () => {
   it('speichert und lädt je Umgebung', async () => {
-    const file = createAppData((name) => join(temp, name))
+    const file = jsonBoardConfig(createAppData((name) => join(temp, name)))
     expect(workflowConfig(file, absolutePath('/a'), 'en').columns[0]!.title).toBe('Inbox')
     saveWorkflowConfig(file, absolutePath('/a'), { ...config, root: 'docs/features' }, 'de')
     expect(workflowConfig(file, absolutePath('/a'), 'de').root).toBe('docs/features')

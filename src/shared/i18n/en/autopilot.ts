@@ -2,20 +2,88 @@ import type { AutopilotMessages } from '../de/autopilot'
 
 export const autopilot: AutopilotMessages = {
   name: 'Autopilot',
+  pr: {
+    settings: 'PR steps and limits',
+    project: 'Project',
+    context: 'Work context',
+    pr: 'Pull request',
+    scope: 'Applies to',
+    save: 'Save',
+    reset: 'Use defaults',
+    draft: 'Check local draft',
+    description: 'Extend description',
+    request: 'Draft review request',
+    agentReview: 'Independent agent review',
+    prepare: 'Prepare task in composer',
+    instructions: {
+      draft:
+        'Check the title, base and scope of the existing local draft. Reuse existing pull requests and do not create another draft.',
+      description: 'Draft an addition to the PR description based on the linked tickets. Preserve all manual content.',
+      request: 'Draft a review request including the goal, manual checks and open questions. Return the draft only.',
+      agentReview:
+        'Independently review changes against requirements. List discrepancies and evidence for each ticket. Do not edit files.',
+      review: 'Check the revision against the Definition of Done and list missing evidence for review.',
+      private: 'Local assessment only. Do not push, publish, approve or merge.'
+    },
+    saved: 'PR settings saved',
+    inherited: 'Inherited',
+    headless: 'Headless autopilot is running',
+    reviewLimit: 'Review limit reached',
+    accountLimit: 'Account limit reached',
+    expired: 'Start window expired',
+    parallel: 'Maximum concurrent starts',
+    startMinutes: 'Start window in minutes',
+    unlinked: 'Session started, check the assignment',
+    preview: 'Check eligibility',
+    single: 'Start ticket',
+    start: 'Start selection',
+    manual: 'Manual',
+    assisted: 'Assisted',
+    automatic: 'Automatic',
+    review: 'Until review',
+    mode: 'Mode',
+    empty: 'No tickets linked',
+    free: 'Free slots',
+    held: 'Not eligible',
+    started: 'Started',
+    failed: 'Start failed',
+    previewOnly: 'Preview only, no launch',
+    unavailable: 'Handoff unavailable',
+    wrongBranch: 'PR branch or checkout unavailable',
+    inactive: 'Work context missing or inactive',
+    busy: 'Folder autopilot enabled or Git busy',
+    stale: 'State changed. Check selection again.',
+    blocked: 'PR or ticket blocked',
+    capacity: 'Not enough free slots',
+    separation: 'Review and merge remain separate decisions'
+  },
+  headlessNote: (marker: string) =>
+    'You are running without a window. If a question remains, do not wait. In the ticket under ## Comments write a new line starting with ' +
+    marker +
+    ' (exactly these words) followed by the question. Commit and push, open or update the draft PR with the question and end the run.',
+  questionNote: (marker: string) =>
+    'If you cannot go on without the user, do not wait. In the ticket under ## Comments write a new line starting with ' +
+    marker +
+    ' (exactly these words) followed by the question and end your turn. The answer comes as the next message.',
+  remoteClaim: 'On another computer',
+  runningHeadless: 'running without a window',
+  syncProblem: { offline: 'offline', dirty: 'unsaved changes', diverged: 'diverged' },
   off: 'off',
   on: 'on',
   paused: 'paused',
-  pausedReason: (count: number) => `${count} starts failed`,
+  cleaned: 'Worktree removed',
+  waitingLimit: (limit: string) => `waiting · ${limit}`,
+  waitingReview: (count: number) => `waiting for review (${count})`,
+  pausedReason: {
+    'start-failures': (count: number) => `${count} starts failed`,
+    'limit-stops': (count: number) => `${count} runs stopped at limit`
+  },
   running: (running: number, concurrency: number) => `${running} of ${concurrency} running`,
   inColumn: (count: number, column: string) => `${count} in ${column}`,
   columnEmpty: (column: string) => `${column} empty`,
   noColumn: {
     'no-target': 'no target column',
     'no-fallback': 'no trigger column'
-  },
-  tabs: {
-    tickets: 'Tickets',
-    settings: 'Settings'
   },
   tickets: {
     stuck: 'Stuck',
@@ -28,7 +96,16 @@ export const autopilot: AutopilotMessages = {
     none: 'None.',
     starting: 'starting',
     fresh: 'just now',
+    stopFailed: (reason: string) => `Limit reached · stop failed · ${reason}`,
+    stopReasons: {
+      busy: 'session busy',
+      elsewhere: 'not in background',
+      'cli-failed': 'Claude reports an error',
+      'path-unsupported': 'not possible from here',
+      unexpected: 'reason unknown'
+    },
     worktreeMissing: 'Worktree missing',
+    toQuestion: 'Go to question',
     output: 'Output',
     retry: 'Start again',
     retrying: 'Starting …',
@@ -37,7 +114,10 @@ export const autopilot: AutopilotMessages = {
       'no-window': 'no window open',
       working: 'session working',
       unknown: 'status unknown',
-      'worktree-missing': 'Worktree missing'
+      diverged: 'diverged',
+      'worktree-missing': 'Worktree missing',
+      workflow: 'held by a workflow',
+      journal: 'workflow run journal unreadable'
     },
     causes: {
       'ticket-unreadable': 'ticket unreadable',
@@ -54,6 +134,20 @@ export const autopilot: AutopilotMessages = {
       'checkout-busy': 'Working directory busy or unavailable. Retry when it is free.',
       'workspace-trust': 'folder not trusted',
       'not-found': 'session not found',
+      'not-installed': 'program missing',
+      'too-large': 'prompt too long',
+      'flag-locked': 'flag locked',
+      'flag-unknown': 'flag unknown',
+      'value-invalid': 'value invalid',
+      'program-incompatible': 'program incompatible',
+      'path-unsupported': 'call unavailable',
+      'account-missing': 'account missing',
+      'account-duplicate': 'duplicate account',
+      'account-unreachable': 'account unreachable',
+      'account-off': 'account off in this project',
+      'project-unknown': 'project of this worktree unknown',
+      'signed-out': 'signed out',
+      'rate-limited': 'limit reached',
       'link-failed': 'could not update ticket'
     },
     open: 'Open',
@@ -64,6 +158,8 @@ export const autopilot: AutopilotMessages = {
     pick: 'Pick up',
     column: 'From column',
     concurrency: 'At once',
+    timeLimit: 'Time limit per run',
+    minutes: (count: number) => `${count} minutes`,
     features: 'Features',
     all: 'All',
     picked: 'Selected',
@@ -91,8 +187,7 @@ export const autopilot: AutopilotMessages = {
     switchOff: 'Turn off',
     resume: 'Resume',
     close: 'Close',
-    discard: 'Discard',
-    apply: 'Apply'
+    settings: 'Settings'
   },
   failed: (error: string) => `That did not work: ${error}`
 }

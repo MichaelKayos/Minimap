@@ -256,7 +256,6 @@
   margin: 0 0.55em 0 -1.55em;
   width: 1em;
   height: 1em;
-  accent-color: var(--accent);
   vertical-align: -0.08em;
 }
 .markdown-view :deep(.footnotes-sep) {

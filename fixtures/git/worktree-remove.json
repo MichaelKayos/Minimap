@@ -4,6 +4,7 @@
     { "name": "sauber, nichts hält", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "offered" },
     { "name": "Commits voraus, nichts hält", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "offered" },
     { "name": "eine Session arbeitet: gesperrt mit Wort", "state": { "kind": "ahead", "commits": 2 }, "baseCheckedOut": true, "sessions": 1, "terminals": 0, "detached": false, "expected": "blocked" },
+    { "name": "fremd gesperrt: gesperrt mit Wort", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "lockedByOther": true, "expected": "blocked" },
     { "name": "ein Terminal offen: gesperrt mit Wort", "state": { "kind": "clean" }, "baseCheckedOut": true, "sessions": 0, "terminals": 1, "detached": false, "expected": "blocked" },
     { "name": "offene Änderungen", "state": { "kind": "dirty" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },
     { "name": "zusammengeführt, Basis im Hauptordner: dafür gibt es „Aufräumen“", "state": { "kind": "merged" }, "baseCheckedOut": true, "sessions": 0, "terminals": 0, "detached": false, "expected": "none" },

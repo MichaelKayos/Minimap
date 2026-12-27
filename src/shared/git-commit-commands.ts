@@ -5,7 +5,7 @@
  */
 import type { Group } from './command-types'
 
-/** Was das Menü über das Commit-Feld weiß (`canCommit`, `canAmend` in `git-bar/commit-rules.ts`). */
+/** Was das Menü über das Commit-Feld weiß (`canCommit` in `git-bar/commit-rules.ts`). */
 interface GitCommitMenuState {
   canCommit: boolean
   canAmend: boolean

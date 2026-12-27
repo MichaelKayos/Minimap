@@ -57,7 +57,7 @@ const STDERR_TAIL = 2_000
 /** Eine Nachricht, die zu einem Terminal gehört. */
 type TerminalMessage = Extract<PtyMessage, { id: number }>
 
-/** So lange wartet `PtyHandle.processes` auf den Helfer. */
+/** So lange wartet `PtyHandle.tree` auf den Helfer. */
 export const PROCESSES_LIMIT_MS = 2_000
 
 /** Ein einzelner Zuhörer: `ptyHandle` meldet sich je Ereignis genau einmal an. */
@@ -109,7 +109,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
 
   /**
    * Fragt den Helfer nach den Prozessen im Job-Objekt eines Terminals
-   * (`PtyHandle.processes`); `undefined`, wenn es geendet hat, sein Helfer
+   * (`PtyHandle.tree`); `undefined`, wenn es geendet hat, sein Helfer
    * nicht mehr läuft oder keine Antwort binnen 2 s kommt.
    */
   function askProcesses(known: {
@@ -339,7 +339,7 @@ export function windowsPty(log: Logger, addon?: string): PtyPort {
           // Was der Helfer meldet, sind schon die Fakten: Er kennt den Vorspann des ConPTY.
           exitOf: (exit) => exit,
           // Aus dem Job-Objekt des Terminals (terminal/25), nur Dateinamen; ohne Addon `undefined` (gilt als „läuft“, terminal/49).
-          processes: () => askProcesses({ id, helper: current, terminal }),
+          tree: () => askProcesses({ id, helper: current, terminal }),
           log
         }
       )

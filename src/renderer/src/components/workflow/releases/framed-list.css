@@ -1,0 +1,13 @@
+/* Eine gerahmte Liste mit Trennlinien, im Release für Umfang, Risiken, Kriterien, Meldungen und „Veröffentlichen …“. */
+.framed-list {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.framed-list > li + li {
+  border-top: 1px solid var(--line);
+}

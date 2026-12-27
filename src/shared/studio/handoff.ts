@@ -71,6 +71,21 @@ export interface HandoffRecord {
   refusals?: { reason: StudioRefusal; at: string }[] | undefined
   /** App-geprüfte Belege aus dem Prüftab während des Laufs, der jüngste zuletzt (design-studio/20, N4). */
   checks?: CheckEvidence[] | undefined
+  /** Ein „Übernehmen“-Auftrag (design-systems/09, D17, D27); dann ohne Rückmeldungen. */
+  apply?: HandoffApply | undefined
+}
+
+/**
+ * Was ein „Übernehmen“-Auftrag übernimmt (design-systems/09, D17, D30): das
+ * Designsystem und der `guidance_hash`, für den er gesendet wurde. Kommt sein
+ * Ergebnis zurück, setzt der Hauptprozess genau diesen Hash am Prototyp, nicht
+ * den dann aktuellen: Eine spätere Änderung bleibt „Designsystem geändert“.
+ * `applied`: Der Hash ist gesetzt oder es gibt nichts mehr zu setzen; nie zweimal.
+ */
+export interface HandoffApply {
+  designSystem: string
+  guidanceHash: string
+  applied?: boolean | undefined
 }
 
 /** Warum ein Auftrag auf dem Dateiweg bleibt (N15): nicht aus dem Studio gestartet, oder dieser Build hat kein Werkzeug. */
@@ -116,6 +131,13 @@ export interface HandoffContent {
   createdAt: string
   instruction: string
   items: HandoffItem[]
+  /**
+   * Die `DESIGN.md` des verknüpften Designsystems, wie die Session sie findet
+   * (`designReferencePath`): Dann steht die Verweiszeile im Text (D12), keine Kopie.
+   */
+  designFile?: string | undefined
+  /** Ein „Übernehmen“-Auftrag (design-systems/09): Anweisung aus dem Katalog, ohne Rückmeldungen. */
+  apply?: boolean | undefined
 }
 
 /** Die Texte der Datei, in der Sprache der App (`studio.handoff.file`). */
@@ -140,6 +162,14 @@ export interface HandoffWords {
   viewport: (width: number, height: number) => string
   /** Der Verweis, den die App ins Terminal tippt (Q10). */
   prompt: (path: string) => string
+  /** Die Verweiszeile auf die `DESIGN.md` eines verknüpften Prototyps (design-systems/09, D12). */
+  designSystem: (path: string) => string
+  /** Neben der Verweiszeile eines gewöhnlichen Auftrags (D16): nur die `--ds-*`-Variablen. */
+  designRule: string
+  /** Die Anweisung eines „Übernehmen“-Auftrags (D21): Datei und Regeln, keine Kopie der `DESIGN.md`. */
+  applyInstruction: (path: string) => string
+  /** Statt `resultHint` an einem „Übernehmen“-Auftrag: Er hat keine Rückmeldungen. */
+  applyHint: string
 }
 
 /** Eine Zeile ohne Zeilenumbrüche: Was in einer Überschrift steht, bleibt dort. */
@@ -170,22 +200,27 @@ function itemText({ no, note }: HandoffItem, words: HandoffWords): string {
  * `prototype`, `created_at`, `items` (je `note` und `revision`); im Text die
  * Anweisung mit der Bitte zu committen, je Rückmeldung eine eingefrorene
  * Kopie und `## Ergebnis` für den Agenten. Aufbau wie das Beispiel unter
- * `fixtures/design-studio/studio/handoffs/`.
+ * `fixtures/design-studio/studio/handoffs/`. Ein verknüpfter Prototyp bekommt
+ * die Verweiszeile auf seine `DESIGN.md` (D12); ein „Übernehmen“-Auftrag
+ * (design-systems/09) hat `items: []` und die Anweisung aus dem Katalog.
  */
 export function handoffText(content: HandoffContent, words: HandoffWords): string {
-  const { id, prototype, createdAt, instruction, items } = content
+  const { id, prototype, createdAt, items, designFile, apply } = content
   const front = [
     '---',
     'schema_version: 1',
     `id: ${id}`,
     `prototype: ${prototype.id}`,
     `created_at: ${createdAt}`,
-    'items:',
-    ...items.flatMap(({ note }) => [`  - note: ${note.id}`, `    revision: ${note.revision}`]),
+    ...(items.length
+      ? ['items:', ...items.flatMap(({ note }) => [`  - note: ${note.id}`, `    revision: ${note.revision}`])]
+      : ['items: []']),
     '---'
   ]
   const name = oneLine(prototype.name)
   const source = sourceText(prototype.source)
+  const instruction = apply && designFile ? words.applyInstruction(designFile) : content.instruction.trim()
+  const notes = items.length ? [`## ${words.notes}`, '', items.map((item) => itemText(item, words)).join('\n')] : []
   return [
     front.join('\n'),
     '',
@@ -193,20 +228,39 @@ export function handoffText(content: HandoffContent, words: HandoffWords): strin
     '',
     source ? words.prototype(name, source) : words.prototypeWithout(name),
     '',
+    // D16: Ein „Übernehmen“ nennt die Regel in seiner Anweisung, ein gewöhnlicher Auftrag neben dem Verweis.
+    ...(designFile ? [words.designSystem(designFile), ...(apply ? [] : [words.designRule]), ''] : []),
     `## ${words.instruction}`,
     '',
-    instruction.trim(),
+    instruction,
     '',
     words.commit,
     '',
-    `## ${words.notes}`,
-    '',
-    items.map((item) => itemText(item, words)).join('\n'),
+    ...notes,
     `## ${words.result}`,
     '',
-    words.resultHint,
+    apply ? words.applyHint : words.resultHint,
     ''
   ].join('\n')
+}
+
+/**
+ * Wie die Session die `DESIGN.md` findet (D12, D33): `designFile` relativ zum
+ * Ordner des Fensters, mit `/`. Arbeitet die Session dort, relativ zu ihrem
+ * Arbeitsordner (`cwdEntry` wie bei `handoffPath`). Arbeitet sie in einem
+ * Worktree, führt `windowFromCwd` (der Ordner des Fensters relativ zu ihrem
+ * Arbeitsordner, mit `/`) dorthin: Sie liest die Leitlinien aus dem Ordner
+ * des Fensters, nicht den Stand ihres Worktrees. Nie ein absoluter Pfad (S5).
+ */
+export function designReferencePath(designFile: string, cwdEntry: string, windowFromCwd?: string): string {
+  const up =
+    windowFromCwd === undefined
+      ? cwdEntry
+          .split('/')
+          .filter(Boolean)
+          .map(() => '..')
+      : windowFromCwd.split('/').filter((part) => part && part !== '.')
+  return [...up, designFile].join('/')
 }
 
 /** Die Anweisung, wie sie gespeichert wird: ohne Leerraum an den Enden, 1–2.000 Zeichen; sonst `undefined`. */

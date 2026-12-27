@@ -1,10 +1,11 @@
 /**
- * Die eine Liste der Ressourcen (technik/163): Abbau und Schritte beim Beenden
+ * Die eine Liste der Ressourcen (architecture/89): Abbau und Schritte beim Beenden
  * entstehen aus `own()`; ein neuer Dienst braucht nichts weiter.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createLifecycle } from '@src/main/app/lifecycle'
-import { createWindowScopes, WindowScope } from '@src/main/page/window-scope'
+import { createConnectionScopes, ConnectionScope } from '@src/main/page/connection-scope'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Eine Ressource, die ins gemeinsame Protokoll schreibt, wann sie endet. */
 function resource(name: string, order: string[]) {
@@ -64,13 +65,13 @@ describe('createLifecycle', () => {
   })
 })
 
-describe('Bereiche der Fenster als Kinder der Liste (technik/177)', () => {
+describe('Bereiche der Fenster als Kinder der Liste (architecture/99)', () => {
   it('endet mit der Liste, vor dem, was die Liste vorher bekam', () => {
     const order: string[] = []
     const lifecycle = createLifecycle({ error: vi.fn() })
     lifecycle.own({ dispose: () => void order.push('pty') })
-    const { scopeOf } = createWindowScopes(vi.fn(), lifecycle)
-    scopeOf({ id: 1, isDestroyed: () => false }).own({ dispose: () => void order.push('terminal') })
+    const { scopeOf } = createConnectionScopes(vi.fn(), lifecycle)
+    scopeOf({ ...fakePage(1), isClosed: () => false }).own({ dispose: () => void order.push('terminal') })
 
     lifecycle.dispose()
 
@@ -83,6 +84,6 @@ describe('Bereiche der Fenster als Kinder der Liste (technik/177)', () => {
 
     expect(lifecycle.quitSteps().map((step) => step.name)).toEqual(['aufzeichnung', 'dispose'])
     // @ts-expect-error Ein Fensterbereich hält nur Disposable.
-    new WindowScope(vi.fn()).own({ name: 'aufzeichnung', shutdown: vi.fn() })
+    new ConnectionScope(vi.fn()).own({ name: 'aufzeichnung', shutdown: vi.fn() })
   })
 })

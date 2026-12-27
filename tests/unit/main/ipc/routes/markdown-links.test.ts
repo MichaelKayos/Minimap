@@ -3,10 +3,11 @@ import { absolutePath, entryPath } from '@src/shared/brands'
 import { search } from '@src/shared/contract/search'
 import { createFileSearch } from '@src/main/explorer'
 import { routeSearch } from '@src/main/ipc/routes/search'
-import { WindowScope } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { ConnectionScope } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 it('liefert lokale Abschnitte, Code, Ordner und Rückverweise ohne externe Zugriffe', async () => {
   const files = memoryFiles({
@@ -17,7 +18,7 @@ it('liefert lokale Abschnitte, Code, Ordner und Rückverweise ohne externe Zugri
     'C.md': '[Extern](https://example.invalid/x)',
     '.minimap/reviews/notes/privat.md': '[[Plan]]'
   })
-  const scope = new WindowScope(vi.fn())
+  const scope = new ConnectionScope(vi.fn())
   const route = routeHarness<Page>((router) =>
     routeSearch(
       router,
@@ -29,7 +30,7 @@ it('liefert lokale Abschnitte, Code, Ordner und Rückverweise ohne externe Zugri
       { startTextSearch: vi.fn(), stopTextSearch: vi.fn() }
     )
   )
-  const sender = { id: 1 } as Page
+  const sender = fakePage(1)
   const path = entryPath('docs/Plan.md')
   expect(await route.call(search.linkExcerpt, { path, heading: 'start' }, sender)).toEqual({
     kind: 'text',

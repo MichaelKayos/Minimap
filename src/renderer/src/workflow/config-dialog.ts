@@ -1,18 +1,15 @@
 /**
- * Regeln von „Workflow konfigurieren“ ohne Vue (Reiter „Workflow“): die
- * Änderungen am Entwurf (Name, Farbe, neue Spalte, Zuordnung), die Prüfung des
- * Basisordners, ob und warum gespeichert werden kann, was ein neuer Stand der
- * Konfiguration bei geändertem Entwurf heißt und die Reiter (Tasten:
- * `util/tabs.ts`).
+ * Regeln des Abschnitts „Workflow › Board“ der Seite Einstellungen ohne Vue (app-rahmen/90, früher der Dialog
+ * „Workflow konfigurieren“): die Änderungen am Entwurf (Name, Farbe, neue Spalte, Zuordnung), die Prüfung des
+ * Basisordners, ob gespeichert werden kann und ob jetzt geschrieben wird, das Zustandswort des Abschnitts und was ein
+ * neuer Stand der Konfiguration bei geändertem Entwurf heißt.
  */
 import { changeResolvedColumn, newColumnId } from '../../../shared/workflow/config'
 import type { ColumnColor, RootProblem, Ticket, TriageStatus, WorkflowConfig } from '../../../shared/workflow/model'
 import { columnColors } from '../../../shared/workflow/model'
 import { relativePath } from '../../../shared/workflow/paths'
+import type { SettingsPageMessages } from '../../../shared/i18n/de/settings-page'
 import { isDirty } from './config-form'
-
-export type ConfigTab = 'workflow' | 'templates'
-export const configTabs: readonly ConfigTab[] = ['workflow', 'templates']
 
 /** Spalten, in denen offene Tickets per `stage` stehen: Sie lassen sich nicht entfernen. */
 export function usedStagesOf(tickets: readonly Pick<Ticket, 'status' | 'stage'>[]): string[] {
@@ -71,7 +68,7 @@ export const isRootError = (problem: RootProblem | undefined): boolean => !!prob
 
 /**
  * Prüft den Basisordner: ohne gültigen Pfad sofort `invalid` (ohne Warten, damit
- * der Dialog es gleich zeigt), sonst fragt `check`; ein Fehler dabei heißt `unreadable`.
+ * der Abschnitt es gleich zeigt), sonst fragt `check`; ein Fehler dabei heißt `unreadable`.
  */
 export function checkedRoot(
   root: string,
@@ -98,10 +95,10 @@ export function canSaveConfig(
 }
 
 /**
- * Warum „Speichern“ nicht geht, neben dem Knopf. Nur Anzeige: Die Regeln stehen
- * in `canSaveConfig`. Während der Prüfung des Ordners schweigt es, sonst flackert es beim Tippen.
+ * Warum der Entwurf nicht geschrieben wird. Nur Anzeige: Die Regeln stehen in `canSaveConfig`. Während der Prüfung
+ * des Ordners schweigt es, sonst flackert es.
  */
-export function saveBlocker(
+function saveBlocker(
   draft: WorkflowConfig | undefined,
   rootChecked: boolean,
   problem: RootProblem | undefined
@@ -112,28 +109,63 @@ export function saveBlocker(
   return undefined
 }
 
+/** Was über das Schreiben des Entwurfs entscheidet (`shouldWrite`). */
+interface WriteState {
+  draft: WorkflowConfig | undefined
+  /** Der Stand, von dem der Entwurf ausging. */
+  base: WorkflowConfig | undefined
+  /** Eine offene Wahl zwischen „Neu laden“ und „Weiter bearbeiten“: Die trifft nur der Nutzer. */
+  conflict: boolean
+  rootChecked: boolean
+  problem: RootProblem | undefined
+  /** Der Abschnitt wird verlassen: Ein noch ungeprüfter Ordner hält nicht auf, der Hauptprozess prüft ihn ohnehin. */
+  leaving: boolean
+}
+
+/** Ob der Abschnitt den Entwurf jetzt schreibt: geändert, ohne offene Wahl und gültig (Entscheidung 4). */
+export function shouldWrite(state: WriteState): boolean {
+  if (!state.draft || state.conflict || !isDirty(state.draft, state.base)) return false
+  const checked = state.rootChecked || state.leaving
+  return canSaveConfig(state.draft, checked, state.rootChecked ? state.problem : undefined)
+}
+
 /**
- * Ein neuer Stand der Konfiguration, während der Dialog offen ist:
+ * Das Zustandswort des Abschnitts Board, leer, wenn alles gespeichert ist: der Fehler des letzten Schreibens, sonst
+ * „Nicht gespeichert“, solange ein ungültiger Wert eine Änderung aufhält. Wo der Wert ungültig ist, sagt das Feld.
+ */
+export function boardStateOf(
+  state: { failure: string | undefined; dirty: boolean } & Pick<WriteState, 'draft' | 'rootChecked' | 'problem'>,
+  words: Pick<SettingsPageMessages, 'notSaved' | 'saveFailed'>
+): { word: string; failed: boolean } | undefined {
+  if (state.failure) return { word: words.saveFailed(state.failure), failed: true }
+  const held = state.dirty && !!saveBlocker(state.draft, state.rootChecked, state.problem)
+  return held ? { word: words.notSaved, failed: false } : undefined
+}
+
+/**
+ * Ein neuer Stand der Konfiguration, während der Abschnitt zu sehen ist:
  * - `ignore`: derselbe Stand;
- * - `rebase`: gleicher Inhalt (etwa nach „Im Repository speichern“): nur der Stand wechselt;
+ * - `rebase`: gleicher Inhalt (etwa nach „Im Repository speichern“) oder während des eigenen Schreibens (`writing`):
+ *   nur der Stand wechselt. Traf das Schreiben auf einen fremden Stand, sagt es das selbst (`saveEffect`);
  * - `reload`: der Entwurf ist unverändert und lädt still neu;
- * - `conflict`: der Entwurf ist geändert; der Dialog fragt.
+ * - `conflict`: der Entwurf ist geändert; der Abschnitt fragt.
  */
 type ConfigArrival = 'ignore' | 'rebase' | 'reload' | 'conflict'
 
 export function arrivalOf(
   next: WorkflowConfig | undefined,
   before: WorkflowConfig | undefined,
-  draftDirty: boolean
+  draftDirty: boolean,
+  writing = false
 ): ConfigArrival {
   if (!next || next === before) return 'ignore'
-  if (!isDirty(next, before)) return 'rebase'
+  if (writing || !isDirty(next, before)) return 'rebase'
   return draftDirty ? 'conflict' : 'reload'
 }
 
-/** Was das Ergebnis des Speicherns dem Dialog sagt. */
+/** Was das Ergebnis des Speicherns dem Abschnitt sagt. */
 type SaveEffect =
-  | { kind: 'close' }
+  | { kind: 'saved' }
   | { kind: 'rootProblem'; problem: RootProblem }
   | { kind: 'conflict' }
   | { kind: 'failure'; message: string }
@@ -144,7 +176,7 @@ export function saveEffect(
     | { kind: 'invalid'; problem: RootProblem }
     | { kind: 'changed' | 'failed'; message: string }
 ): SaveEffect {
-  if (outcome.kind === 'saved') return { kind: 'close' }
+  if (outcome.kind === 'saved') return { kind: 'saved' }
   if (outcome.kind === 'invalid') return { kind: 'rootProblem', problem: outcome.problem }
   if (outcome.kind === 'changed') return { kind: 'conflict' }
   return { kind: 'failure', message: outcome.message }

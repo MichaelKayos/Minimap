@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Im Reiter „Vorlagen“, solange es keine Datei-Vorlage gibt: die Vorgaben als
+ * Im Abschnitt „Workflow › Vorlagen“, solange es keine Datei-Vorlage gibt: die Vorgaben als
  * Dateien anlegen, erst den Ort wählen, dann die Vorschau bestätigen. Den
  * Stand (`choosing`, `plan`) hält der Reiter.
  */
@@ -35,8 +35,7 @@ function seedLine(entry: SeedEntry): string {
 </script>
 
 <template>
-  <section class="seed" aria-labelledby="templates-seed-heading">
-    <p id="templates-seed-heading" class="seed-text">{{ words.builtinOnly }}</p>
+  <section class="seed" :aria-label="words.seed">
     <div v-if="!choosing && !plan">
       <button type="button" class="button" :disabled="busy" @click="emit('choose', true)">{{ words.seed }}</button>
     </div>
@@ -80,7 +79,6 @@ function seedLine(entry: SeedEntry): string {
   border-radius: var(--radius-m);
 }
 
-.seed-text,
 .seed-question {
   margin: 0;
   font-size: var(--text-m);

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { renderMarkdownFile, renderMessageMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMarkdownFile } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown-message'
 import { patchMarkdown } from '@src/renderer/src/preview/markdown-patch'
 
 async function read(text: string, language: 'de' | 'en' = 'de') {

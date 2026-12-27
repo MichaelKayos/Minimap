@@ -3,15 +3,15 @@
  * Datei. Anders als ein Wächter merkt sie so auch, wenn die Datei ersetzt wird,
  * ihr Ordner verschwindet und wiederkommt oder ein Verweis woanders hinzeigt.
  *
- * Bewusst nicht über den Port `FileWatcher` (technik/121): Der folgt einem
+ * Bewusst nicht über den Port `FileWatcher` (performance/01): Der folgt einem
  * Verweis auf dem Weg zur Datei nicht, solange sich an ihr nichts tut, und
  * die Vorschau muss ohnehin das eigene Schreiben der App abwarten. Der
  * Zeitgeber läuft nur, solange eine Vorschau offen ist (höchstens zwei je
  * Fenster), und fragt je Durchgang nur den Stand dieser einen Datei ab;
- * solange sie sich nicht ändert, seltener (`poll`, technik/167).
+ * solange sie sich nicht ändert, seltener (`poll`, architecture/91).
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { preview as contract } from '../../shared/contract/preview'
 import { publish } from '../page/publish'
 import { isMarkdownName, isHtmlFile, type FilePreview, type PreviewUpdate } from '../../shared/explorer'
@@ -25,7 +25,7 @@ import type { PreviewTickets, TicketTarget } from './preview-tickets'
 import { poll } from '../../shared/util/follow'
 import type { Logger } from '../ports/logger'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 /** So oft sieht die App nach der Datei, solange sich etwas ändert. */
@@ -47,7 +47,7 @@ export async function stateOf(
 /**
  * Meldet den Inhalt und danach jede Änderung. Gibt eine Funktion zum Beenden
  * zurück. Nachgesehen wird mit `poll`: alle `checkMs`, und seltener, solange
- * sich nichts ändert (technik/167).
+ * sich nichts ändert (architecture/91).
  */
 export function watchPreview(
   files: EnvironmentFiles,
@@ -145,7 +145,7 @@ interface PreviewWatchParts {
   tickets: Pick<PreviewTickets, 'issueTicket'>
 }
 
-/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (technik/177). */
+/** Die Vorschau je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
 export function createPreviewWatch({ files, images, scopeOf, log, tickets }: PreviewWatchParts) {
   const previews = new WindowPart<PreviewsOfWindow>()
 
@@ -158,7 +158,7 @@ export function createPreviewWatch({ files, images, scopeOf, log, tickets }: Pre
     environmentPath: AbsolutePath,
     slot: PaneId,
     entry: EntryPath | undefined,
-    contents: Page
+    contents: Connection
   ): void {
     const { slots } = nextTurn(contents, slot).window
     slots.get(slot)?.()
@@ -185,7 +185,7 @@ export function createPreviewWatch({ files, images, scopeOf, log, tickets }: Pre
   }
 
   /** Zählt eine Meldung des Feldes; gibt den Bereich des Fensters und die neue Zahl. */
-  function nextTurn(contents: Page, slot: PaneId): { window: PreviewsOfWindow; turn: number } {
+  function nextTurn(contents: Connection, slot: PaneId): { window: PreviewsOfWindow; turn: number } {
     const window = previews.of(scopeOf(contents), () => new PreviewsOfWindow())
     const turn = (window.turns.get(slot) ?? 0) + 1
     window.turns.set(slot, turn)
@@ -198,7 +198,7 @@ export function createPreviewWatch({ files, images, scopeOf, log, tickets }: Pre
    * die Anfrage noch gilt: Hat das Feld inzwischen anderes gemeldet (geschlossen,
    * andere Datei, eine neuere Anfrage), startet sie keinen Wächter mehr.
    */
-  function begin(contents: Page, slot: PaneId): () => boolean {
+  function begin(contents: Connection, slot: PaneId): () => boolean {
     const { window, turn } = nextTurn(contents, slot)
     return () => window.turns.get(slot) === turn
   }

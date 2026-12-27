@@ -13,7 +13,7 @@
  * Geschrieben wird nur die Prototyp-Datei in der Ablage des Fensters (S2, S8).
  */
 import * as v from 'valibot'
-import type { AbsolutePath } from '../../shared/brands'
+import { absolutePathSchema, type AbsolutePath } from '../../shared/brands'
 import type { StudioEntry } from '../../shared/studio/model'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { findClickdummies } from './read'
@@ -23,7 +23,6 @@ import { changePrototype } from './write'
 type Editable = Extract<StudioEntry, { kind: 'editable' }>
 
 /** Der Arbeitsordner einer Session kommt aus ihren gespeicherten Angaben (`Session.worktree`). */
-const rootSchema = v.pipe(v.string(), v.nonEmpty(), v.brand('AbsolutePath'))
 
 interface AdoptionParts {
   files: EnvironmentFiles
@@ -51,7 +50,7 @@ export function createAdoption({ files, sources }: AdoptionParts): Adoption {
   /** Die neuen Clickdummies des Prototyps seit dem ersten Blick; ab jetzt gelten auch sie als gesehen. */
   async function freshOf(environment: AbsolutePath, entry: Editable, taken: Set<string>): Promise<Seen> {
     const { root } = await sources.fileRoot(environment, entry.id)
-    const folder = v.safeParse(rootSchema, root)
+    const folder = v.safeParse(absolutePathSchema, root)
     const found = folder.success ? (await findClickdummies(files, folder.output)).map(({ path }) => path) : []
     const paths = found.filter((path) => !taken.has(path))
     const before = seen.get(entry.id)

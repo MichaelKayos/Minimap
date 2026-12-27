@@ -1,6 +1,6 @@
 /**
  * Port `Diagnostics` mit `contentTracing` und den Prozesswerten von Electron
- * (technik/169): eine Aufzeichnung je Start über das Menü, im Ordner
+ * (architecture/93): eine Aufzeichnung je Start über das Menü, im Ordner
  * `diagnostics` der App-Daten; die ältesten fallen weg.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -42,12 +42,17 @@ export function electronDiagnostics(appFiles: DiagnosticFiles, log: Pick<Logger,
   const crashFolder = (): string => appFiles.file('Crashpad')
 
   /**
-   * Absturzberichte nur lokal (technik/183): Chromium legt sie im Ordner
+   * Absturzberichte nur lokal (reliability/11): Chromium legt sie im Ordner
    * `crashDumps` ab. Ohne `submitURL` und mit `uploadToServer: false` gibt es
    * kein Ziel; nichts verlässt den Rechner. Vor `ready` aufzurufen.
    */
   function startCrashReports(): void {
-    crashReporter.start({ uploadToServer: false })
+    // Im E2E-Bau nicht an den System-Crash-Handler weiterreichen (macOS: ReportCrash/.ips und
+    // „Electron wurde unerwartet beendet“ bei gewollten Absturztests); Crashpad schreibt weiter `.dmp`.
+    crashReporter.start({
+      uploadToServer: false,
+      ...(import.meta.env.MINIMAP_E2E_SEAMS === 'on' ? { ignoreSystemCrashHandler: true } : {})
+    })
     void pruneCrashReports(crashFolder(), CRASH_REPORTS_KEPT).catch((error: unknown) =>
       log.error('crash-reports.prune', error)
     )

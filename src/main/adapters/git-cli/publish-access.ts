@@ -7,7 +7,10 @@ export function git(platform: Pick<HostPlatform, 'runGit'>, check = false): GitC
   return async (cwd, args) => {
     const flags = ['--no-optional-locks', '--no-replace-objects', '--literal-pathspecs', '-c', 'core.fsmonitor=false']
     if (!check) flags.push('-c', 'core.hooksPath=/dev/null')
-    const result = await platform.runGit([...flags, ...args], { cwd, timeoutMs: args.includes('push') ? 60000 : 10000 })
+    const result = await platform.runGit([...flags, ...args], {
+      cwd,
+      timeoutMs: args.includes('push') || args.includes('fetch') ? 60000 : 10000
+    })
     if (!('reason' in result) && result.exitCode === 0) return result.stdout
   }
 }
@@ -44,7 +47,9 @@ async function policy(run: GitCall, cwd: string, push: boolean) {
 async function withoutHooks(common: string) {
   const files = await names(common)
   if (!files) return false
-  const hooks = files.includes('hooks') ? await names(join(common, 'hooks')) : []
+  const folders = files.filter((entry) => entry.toLowerCase() === 'hooks')
+  if (folders.length > 1) return false
+  const hooks = folders[0] ? await names(join(common, folders[0])) : []
   return !!hooks && hooks.every((file) => file.endsWith('.sample'))
 }
 export async function ready(run: GitCall, cwd: string, push: boolean) {
@@ -57,7 +62,7 @@ export async function ready(run: GitCall, cwd: string, push: boolean) {
   return (
     !!state &&
     !state.some((name) =>
-      /^(?:MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|rebase-apply|rebase-merge|sequencer|index.lock|BISECT_START)$/.test(
+      /^(?:MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|rebase-apply|rebase-merge|sequencer|index\.lock|BISECT_START)$/i.test(
         name
       )
     )

@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import type { AbsolutePath } from '../../../shared/brands'
-import type { AppData } from '../../ports/app-data'
+import type { WorkflowProfile } from '../../ports/workflow-profile'
 import type { WorkflowCipher } from '../../ports/workflow-cipher'
 import { createLedger } from './ledger'
 
@@ -34,7 +34,7 @@ function matches(text: string, entry: ReturnType<typeof pattern>) {
   return false
 }
 
-export function createSecretGuard(data: AppData, environment: AbsolutePath, cipher?: WorkflowCipher) {
+export function createSecretGuard(data: WorkflowProfile, environment: AbsolutePath, cipher?: WorkflowCipher) {
   const key = randomBytes(32)
   const patterns = new Map<string, ReturnType<typeof pattern>>()
   const entries = createLedger(data, environment).read()?.secrets

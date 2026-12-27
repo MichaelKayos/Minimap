@@ -1,3 +1,4 @@
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { is } from 'valibot'
@@ -11,7 +12,10 @@ import { inventorySettings } from './inventory-settings'
 
 type Files = Pick<EnvironmentFiles, 'resolve' | 'readText' | 'list'>
 type Location = InventoryRecord['location']
-type Host = Pick<HostPlatform, 'claudeDir' | 'managedSettingsDir'>
+type Host = Pick<HostPlatform, 'managedSettingsDir'> & {
+  /** Der Konfigurationsordner der Instanz; leer: kein Ordner. */
+  claudeDir(instanceId: string): string
+}
 type Roots = { home: string; codex: string }
 const maxBytes = 131072
 const limit = 256
@@ -94,7 +98,7 @@ function local(files: Files, result: Inventory, base: string, source: InventoryR
 }
 async function claude(files: Files, host: Host, result: Inventory, cwd: AbsolutePath) {
   const project = reader(files, result, cwd, 'project')
-  const user = local(files, result, host.claudeDir(), 'user')
+  const user = local(files, result, host.claudeDir(result.provider), 'user')
   const managed = local(files, result, host.managedSettingsDir(), 'managed')
   await project.instruction('CLAUDE.md')
   await project.instruction('CLAUDE.local.md')
@@ -135,7 +139,7 @@ export function nativeInventory(
 ): InventoryReader {
   return async (provider, cwd) => {
     const result: Inventory = { provider, records: [], partial: false }
-    if (provider === 'claude') await claude(files, host, result, cwd)
+    if (isClaudeInstance(provider)) await claude(files, host, result, cwd)
     else if (provider === 'codex') await codex(files, roots, result, cwd)
     else result.partial = true
     return result

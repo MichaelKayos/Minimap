@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
+import { recentChatsFollower } from '@src/renderer/src/composables/use-inbox-frame'
 import { recentOpensFollower } from '@src/renderer/src/composables/use-recent-opens'
 import { useEnvironmentSearchSources } from '@src/renderer/src/composables/use-environment-search-sources'
 import type { SearchHit } from '@src/renderer/src/search/app-search'
@@ -7,6 +8,7 @@ import { useInboxChatOpenStore } from '@src/renderer/src/stores/inbox-chat-open'
 import { useRecentItemsStore } from '@src/renderer/src/stores/recent-items'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useWorkflowNavigationStore } from '@src/renderer/src/stores/workflow-navigation'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { feature, session, snapshot, ticket } from '@tests/unit/builders'
@@ -36,7 +38,7 @@ describe('recentOpensFollower (suche/05, Q24)', () => {
     const { noted, recent } = follow()
     const path = '.scratch/alpha/issues/01-ticket.md'
     useWorkflowStateStore().snapshot = snapshot({ tickets: [ticket({ path, feature: 'alpha' })] })
-    void useViewStore().showFile('docs/plan.md')
+    void useViewOpenStore().showFile('docs/plan.md')
     useWorkflowNavigationStore().openTicket(path)
     useWorkflowNavigationStore().showBoard('alpha')
     expect(noted()).toEqual([
@@ -56,6 +58,8 @@ describe('recentOpensFollower (suche/05, Q24)', () => {
 
   it('zählt einen Chat erst, wenn „Chat öffnen“ die Inbox zeigt (suche/03)', async () => {
     const { noted } = follow()
+    // Den Chat merkt die Inbox selbst, seit sie eine Kern-Erweiterung ist (erweiterungen/08).
+    recentChatsFollower().follow()
     const navigate = vi.spyOn(useViewStore(), 'navigate').mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     await useInboxChatOpenStore().openChat('c1')
     await useInboxChatOpenStore().openChat('c2', 'm1')

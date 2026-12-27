@@ -62,7 +62,7 @@ watch(
         :disabled="busy || !selected.length || reviews.source.value === undefined"
         @click="preparing = true"
       >
-        {{ t.reviewPrompt.prepare }}
+        {{ t.reviewRequest.prepare }}
       </button>
       <span role="status" class="selected-count">{{
         labels.count(visible.length, notes.length, selected.length)

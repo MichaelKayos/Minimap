@@ -11,7 +11,7 @@ import { targetSession } from './workflow-prompt'
 export interface ConsentParts {
   dialog: Pick<DialogHost, 'message'>
   platform: PathPlatform
-  list: Pick<Sessions, 'environmentSessions' | 'isInboxSession' | 'listedAfresh' | 'schedulePush'>
+  list: Pick<Sessions, 'environmentSessions' | 'isHiddenSession' | 'listedAfresh' | 'schedulePush'>
   terminals: Pick<Terminals, 'terminalOwner' | 'beginPrompt' | 'endPrompt' | 'isStopping' | 'terminalForInput'>
 }
 
@@ -32,7 +32,7 @@ export async function resolveSession(parts: ConsentParts, request: PromptRequest
   const id = targetSession(all, request.target)
   const session = all.find((s) => s.id === id)
   if (!session || !inWorkspace(session, request, parts.platform)) return undefined
-  if (await parts.list.isInboxSession(session.id)) return undefined
+  if (await parts.list.isHiddenSession(session.id)) return undefined
   const owner = parts.terminals.terminalOwner(session.id)
   if (owner ? owner.id !== request.page.id || session.location !== 'app' : session.location === 'app') return undefined
   return {
@@ -40,7 +40,8 @@ export async function resolveSession(parts: ConsentParts, request: PromptRequest
     title: session.title,
     cwd: session.cwd,
     location: session.location,
-    lastActivity: session.lastActivity
+    lastActivity: session.lastActivity,
+    account: session.account ?? session.providerId
   }
 }
 
@@ -63,7 +64,7 @@ export async function confirmSession(parts: ConsentParts, request: PromptRequest
     t.reuseTask + ' · ' + runId + ' / ' + nodeId + ' / ' + invocationId,
     t.session + ' · ' + (session.title ? session.title + ' · ' : '') + session.id,
     t.reuseFolder + ' · ' + session.cwd,
-    t.rights + ' · ' + t.choices.full,
+    t.rights + ' · ' + t.levels.full,
     '',
     t.instructions,
     prompt

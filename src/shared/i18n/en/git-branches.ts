@@ -12,10 +12,6 @@ export const gitBranches: GitBranchesMessages = {
   deleteBranchLabel: (name: string) => `Delete ${name}`,
   deleteDisabledCurrent: 'Checked out',
   deleteDisabledWorktree: (name: string) => `In worktree ${name}`,
-  switchQuestion: {
-    title: (branch: string) => `Switch to ${branch}?`,
-    action: 'Switch'
-  },
   stashSwitch: {
     title: (branch: string) => `Switch to ${branch}?`,
     body: (from: string | null) =>
@@ -28,7 +24,7 @@ export const gitBranches: GitBranchesMessages = {
   restoreStash: {
     title: 'Apply stash again?',
     body: (index: number, label: string, branch: string) =>
-      `Apply and drop “${label}” (stash@{${index}}) on “${branch}”?`,
+      `Apply “${label}” (stash@{${index}}) on “${branch}”? After a successful apply the stash will be removed.`,
     action: 'Apply and drop'
   },
   create: {
@@ -64,12 +60,11 @@ export const gitBranches: GitBranchesMessages = {
     checkout: 'Checkout',
     delete: 'Delete',
     defaultLocked: 'Default branch of origin',
-    deleteTitle: (name: string) => `Delete origin/${name}?`,
-    deleteBody: (commitInfo: string, localBranch: string | null) =>
-      localBranch
-        ? `Last commit: ${commitInfo}. Local branch “${localBranch}” stays without upstream.`
-        : `Last commit: ${commitInfo}. The branch will be deleted on origin.`,
-    deleteAction: 'Delete on origin'
+    deleteTitle: (branch: string) => 'Delete origin/' + branch + '?',
+    deleteBody: (tip: string) =>
+      'The remote branch at ' + tip + ' will be deleted. Local branches stay, but lose their upstream target.',
+    manage: 'Manage branches on ',
+    deleteUnavailable: 'Cannot protect the default branch during deletion. Delete on your Git host.'
   },
   outcome: (word: string) => `Branch: ${word}`
 }

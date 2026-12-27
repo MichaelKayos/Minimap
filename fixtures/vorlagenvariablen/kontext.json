@@ -1,0 +1,32 @@
+{
+  "language": "de",
+  "ticket": {
+    "title": "Erstes Ticket",
+    "type": "task",
+    "status": "ready-for-agent",
+    "stage": "",
+    "references": ["docs/architecture.md"],
+    "path": ".scratch/beispiel/issues/01-erstes-ticket.md"
+  },
+  "feature": { "title": "Beispiel", "path": ".scratch/beispiel", "hasSpec": true, "epic": "plattform" },
+  "newFeature": {
+    "title": "Neues Beispiel",
+    "path": ".scratch/neues-beispiel",
+    "description": "Ein Feature zum Zeigen.",
+    "ticket": ".scratch/neues-beispiel/issues/01-erstes-konzept.md"
+  },
+  "epic": {
+    "id": "plattform",
+    "title": "Plattform",
+    "description": "Alles für die Plattform.",
+    "features": [{ "title": "Beispiel", "path": ".scratch/beispiel", "hasSpec": true }]
+  },
+  "file": "@docs/architecture.md",
+  "worktree": { "name": "beispiel-1", "branch": "feature/beispiel", "base": "main" },
+  "setup": { "project": "minimap", "tickets": ".scratch", "section": "## Minimap\n" },
+  "git": { "branch": "feature/beispiel", "base": "main" },
+  "environment": { "name": "minimap", "path": "/projekte/minimap" },
+  "date": "2026-12-21",
+  "provider": "claude",
+  "model": "opus"
+}

@@ -1,6 +1,6 @@
 /**
  * Textform (Zeilenenden und BOM) und Kennzeichen (Hash) einer Datei, an einer
- * Stelle (technik/77). Die App kennt drei Regeln für die Textform; sie
+ * Stelle (architecture/43). Die App kennt drei Regeln für die Textform; sie
  * widersprechen sich in Einzelheiten und bleiben darum als benannte Varianten
  * nebeneinander, mit unverändertem Verhalten:
  *
@@ -114,7 +114,7 @@ export type Sha1OfBytes = (bytes: Uint8Array) => string
 /**
  * SHA-256 eines Textes in UTF-8, hex: das Kennzeichen in `setup.json`
  * (`setupHash`) und heute die `version` des Node-Adapters zum Datei-Port.
- * Workflow, Canvas und Einrichtung vergleichen nur diese `version` (technik/109).
+ * Workflow, Canvas und Einrichtung vergleichen nur diese `version` (architecture/52).
  */
 export type Sha256OfText = (text: string) => string
 

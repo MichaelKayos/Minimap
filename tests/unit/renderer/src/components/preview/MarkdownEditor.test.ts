@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view'
 import { EditorSelection } from '@codemirror/state'
 import { undo, redo } from '@codemirror/commands'
 import { setSearchQuery, SearchQuery, replaceAll, openSearchPanel } from '@codemirror/search'
-import { foldCode, foldedRanges } from '@codemirror/language'
+import { foldCode, foldedRanges, forceParsing } from '@codemirror/language'
 import { mountWithApp } from '@tests/unit/mount'
 import MarkdownEditor from '@src/renderer/src/components/preview/MarkdownEditor.vue'
 
@@ -48,6 +48,8 @@ describe('Markdown-Quelltext (dateien/65)', () => {
     const tools = wrapper.findAll('.source-tools button')
     expect(tools.map((button) => button.attributes('aria-label'))).toEqual(['Suchen', 'Schreibhilfen'])
     for (const tool of tools) expect(tool.attributes('title')).toBe(tool.attributes('aria-label'))
+    // CodeMirror kann nach dem ersten Zeitfenster noch am Syntaxbaum arbeiten.
+    await expect.poll(() => forceParsing(view, view.state.doc.length)).toBe(true)
     expect(foldCode(view)).toBe(true)
     expect(foldedRanges(view.state).size).toBe(1)
     await wrapper.get('input[type=checkbox]').setValue(true)

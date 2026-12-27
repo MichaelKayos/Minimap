@@ -1,4 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
+import { effectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import StudioNotesColumn from '@src/renderer/src/components/studio/StudioNotesColumn.vue'
 import StudioSidebarTabs from '@src/renderer/src/components/studio/StudioSidebarTabs.vue'
@@ -11,6 +12,7 @@ import { browser } from '@src/shared/contract/browser'
 import { emptyGuest } from '@src/shared/browser'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { emptyNotes, type NoteEntry } from '@src/shared/studio/note'
+import type { TargetMatch } from '@src/shared/studio/reanchor'
 import { mountWithApp } from '@tests/unit/mount'
 
 let mounted: { unmount(): void } | undefined
@@ -244,6 +246,45 @@ describe('Zustand der Ziele nach dem Wiederfinden (design-studio/19, C05)', () =
       })
     )
   })
+
+  // agent-driven-interactions/63, Kriterium 5: Nach der Übernahme einer neuen Fassung lädt die Nutzeransicht ein
+  // neues Dokument. Trifft die Markierung dort mehrere Elemente, steht sie als „mehrdeutig“ ohne Marker da.
+  it('eine Markierung, die in der neuen Fassung nicht mehr eindeutig ist, steht als „mehrdeutig“ ohne Marker', async () => {
+    const mountedColumn = await mountColumn()
+    const tabs = useBrowserTabsStore()
+    const anchoring = useStudioAnchoringStore()
+    tabs.follow()
+    const single = note('an-01m9j631vryj1tbam6', { revision: 2, targets: [targets[1]!] })
+    const unique: TargetMatch[] = [{ state: 'attached', hidden: false, candidates: [candidate(2, 'Status')] }]
+    const twice: TargetMatch[] = [
+      { state: 'ambiguous', hidden: false, candidates: [candidate(2, 'Status'), candidate(5, 'Status')] }
+    ]
+    const answers = [unique, twice]
+    mountedColumn.api.answer(browser.reanchor, () => answers.shift() ?? [])
+    const scope = effectScope()
+    scope.run(() => anchoring.follow())
+    mountedColumn.store.snapshot = { ...emptyNotes(2), notes: [single] }
+    const showVersion = async (documentEpoch: number) => {
+      mountedColumn.api.emit('browser.snapshotChanged', {
+        seq: documentEpoch,
+        guest: { ...emptyGuest(tabs.activeId!), documentEpoch, url: 'http://localhost:5173/kunden' }
+      })
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      await flushPromises()
+    }
+    const row = () => mountedColumn.wrapper.get('[data-note-row]').text()
+    // Fassung 1: eindeutig gefunden, mit Marker.
+    await showVersion(1)
+    expect(row()).toContain('Ziel gefunden')
+    expect([...anchoring.markers.keys()]).toEqual([single.id])
+    // Fassung 2 übernommen, neues Dokument: dieselbe Markierung trifft zwei Elemente.
+    await showVersion(2)
+    expect(mountedColumn.api.browser.reanchor).toHaveBeenLastCalledWith(expect.objectContaining({ documentEpoch: 2 }))
+    expect(row()).toContain('mehrdeutig')
+    expect(row()).not.toContain('Ziel gefunden')
+    expect(anchoring.markers.size).toBe(0)
+    scope.stop()
+  })
 })
 
 describe('Rechte Leiste mit Reitern bei 1030 px (N6)', () => {
@@ -253,7 +294,7 @@ describe('Rechte Leiste mit Reitern bei 1030 px (N6)', () => {
     useSidebarStore().windowWidth = 1030
     useSidebarStore().setCollapsed(true)
     useDrawerStore().revealRight()
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await useViewStore().navigate({ type: 'page', kind: 'studio' })
     await flushPromises()
     const tabs = wrapper.findAll('[role="tab"]')
     expect(tabs.map((tab) => tab.text())).toEqual(['Chat', 'Rückmeldungen (3)'])

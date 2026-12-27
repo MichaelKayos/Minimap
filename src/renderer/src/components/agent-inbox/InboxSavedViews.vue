@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useInboxViewStore } from '../../stores/inbox-view'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import type { SavedView } from '../../../../shared/agent-inbox/view-memory'
 import AppIcon from '../ui/AppIcon.vue'
 const emit = defineEmits<{ close: [] }>()
 const memory = useInboxViewStore()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const words = computed(() => t.value.inbox.view)
 const saved = computed(() => memory.state.saved ?? [])
 const prefs = computed(() => memory.preferences)

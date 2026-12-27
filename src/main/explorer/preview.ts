@@ -11,8 +11,7 @@ import {
   previewClassOf,
   type FilePreview
 } from '../../shared/explorer'
-import { readMarkdownDraft } from './markdown-drafts'
-import type { AppData } from '../ports/app-data'
+import type { EditorProfile } from '../ports/editor-profile'
 import { decodeText, stripBom, toLf } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
 import type { ImageOwner } from '../page/image-resources'
@@ -26,14 +25,14 @@ const noPreview = { kind: 'none' } as const
 /** Die Übergabe bezieht sich auf den LF-Text. Ein lokaler Entwurf gilt nur mit unveränderter Dateibasis. */
 export async function reviewSource(
   files: EnvironmentFiles,
-  appData: AppData,
+  editor: EditorProfile,
   root: AbsolutePath,
   path: EntryPath,
   version: string
 ) {
   const disk = await readPreview(files, root, path)
   if (disk.kind !== 'text' || disk.truncated) return null
-  const local = readMarkdownDraft(appData, root, path)
+  const local = editor.readDraft(root, path)
   if ('reason' in local) return null
   if (local.draft && local.draft.baseHash !== disk.hash) return null
   const text = toLf(local.draft?.text ?? disk.text)

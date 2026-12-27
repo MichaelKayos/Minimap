@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readMessage, readProfile, readThread } from '@src/main/agent-inbox/markdown'
+import { readMessage, readThread } from '@src/main/agent-inbox/markdown'
+import { readProfile } from '@src/main/agent-profiles'
 
 const timestamp = '2026-12-11T10:00:00Z'
 const threadId = 'ce5e6404-bd3a-49fd-ae35-140fc9919d6c'
@@ -48,6 +49,14 @@ describe('Dateivertrag der Inbox', () => {
     })
     expect(readMessage(source(message + '\nexpects_response: false'))).toEqual({ reason: 'invalid-frontmatter' })
     expect(readThread(source(thread + '\na: &anchor [eins]\nb: *anchor'))).toEqual({ reason: 'invalid-frontmatter' })
+  })
+
+  // `id` allein las schon die Fassung vor diesem Feld: Eine ältere Version der App behält die Nachricht.
+  it('liest eine dringende Nachricht und eine mit unbekannter Priorität', () => {
+    expect(readMessage(source(message + '\npriority: urgent'))).toMatchObject({ id: messageId, priority: 'urgent' })
+    const unknown = readMessage(source(message + '\npriority: sofort'))
+    expect(unknown).toMatchObject({ id: messageId })
+    expect(unknown).toHaveProperty('priority', undefined)
   })
 
   it('liest einen explizit adressierten Empfänger und weist Systemabsender zurück', () => {

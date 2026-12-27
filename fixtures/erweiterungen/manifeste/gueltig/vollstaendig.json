@@ -1,0 +1,28 @@
+{
+  "id": "ticket-zaehler",
+  "name": "Ticket-Zähler",
+  "version": "1.2.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "main": "dist/main.js",
+  "contributes": {
+    "commands": { "zaehlen": { "title": "count" } },
+    "pages": { "uebersicht": { "title": "overview", "filter": true } },
+    "paneKinds": { "zaehlung": { "files": [".count"] } }
+  },
+  "uses": ["andere"],
+  "events": {
+    "gezaehlt": { "title": "counted", "payload": { "environment": { "type": "id" }, "art": { "type": "choice", "options": ["offen", "alle"] } } },
+    "geleert": { "title": "cleared" }
+  },
+  "settings": {
+    "grenze": { "type": "number", "default": 5, "min": 0, "max": 50, "title": "limit" },
+    "nurOffen": { "type": "boolean", "default": true, "title": "openOnly", "scope": "folder" },
+    "ansicht": { "type": "choice", "default": "liste", "options": ["liste", "raster"], "title": "view" },
+    "praefix": { "type": "string", "default": "", "maxLength": 20, "title": "prefix" }
+  },
+  "messages": {
+    "en": { "count": "Count tickets", "overview": "Ticket count", "limit": "Limit", "openOnly": "Open only", "view": "View", "prefix": "Prefix", "counted": "Tickets counted", "cleared": "Count cleared" },
+    "de": { "count": "Tickets zählen", "overview": "Ticket-Zähler", "limit": "Grenze", "openOnly": "Nur offene", "view": "Ansicht", "prefix": "Präfix", "counted": "Tickets gezählt", "cleared": "Zählung geleert" }
+  }
+}

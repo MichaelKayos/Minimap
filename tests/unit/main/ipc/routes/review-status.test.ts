@@ -1,3 +1,5 @@
+import { jsonEditor } from '@src/main/adapters/app-data/editor-profile'
+import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { mkdir, mkdtemp, realpath, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -10,9 +12,9 @@ import { createAppData } from '@src/main/adapters/app-data'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { routePreview } from '@src/main/ipc/routes/preview'
 import { createSettings } from '@src/main/settings'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import { fakePage } from '@tests/fakes/page'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { fakePage } from '@tests/fakes/connection'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeHarness } from '@tests/support/route-harness'
 
 let home: string
@@ -31,15 +33,22 @@ async function project(name: string) {
   const log = { error: vi.fn(), info: vi.fn() }
   const parts: Parameters<typeof routePreview>[1] = {
     files,
-    appData,
+    editor: jsonEditor(appData),
     log,
-    settings: createSettings({ appData, broadcast: vi.fn(), log }),
-    scopeOf: createWindowScopes(log.error).scopeOf,
+    settings: createSettings({ store: jsonSettings(appData), broadcast: vi.fn(), log }),
+    scopeOf: createConnectionScopes(log.error).scopeOf,
     host: 'win32',
     imageNetwork: async () => ({ reason: 'blocked' as const }),
     previews: { showPreview: vi.fn(), begin: vi.fn() },
     system: {
-      dialog: { message: vi.fn(), chooseFolder: vi.fn(), fatal: vi.fn() },
+      dialog: {
+        message: vi.fn(),
+        chooseFolder: vi.fn(),
+        chooseFile: vi.fn(),
+        chooseSaveFile: vi.fn(),
+        writeChosenFile: vi.fn(),
+        fatal: vi.fn()
+      },
       shell: { openUrl: vi.fn(), openPath: vi.fn(), openFolder: vi.fn(), reveal: vi.fn(), trash: vi.fn() }
     },
     registry: { environmentOf: () => ({ path: root, name }) }

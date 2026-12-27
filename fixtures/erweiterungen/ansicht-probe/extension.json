@@ -1,0 +1,16 @@
+{
+  "id": "ansicht-probe",
+  "name": "Ansicht-Probe",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "contributes": {
+    "paneKinds": {
+      "zaehlung": { "files": [".count"] }
+    }
+  },
+  "messages": {
+    "en": { "name": "View probe", "unreadable": "The count cannot be shown; this is its source." },
+    "de": { "name": "Ansicht-Probe" }
+  }
+}

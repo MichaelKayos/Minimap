@@ -1,56 +1,24 @@
 import { createHash } from 'node:crypto'
 import { stringify } from 'yaml'
 import * as v from 'valibot'
-import type { AbsolutePath, EntryPath } from '../../shared/brands'
-import { profileIdSchema, type AgentProfile } from '../../shared/agent-inbox/model'
+import type { AbsolutePath } from '../../shared/brands'
+import { coversCapability } from '../../shared/agent-provider'
+import { agentProfileFile } from '../../shared/agent-profiles/files'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import {
-  inboxMetadataDir,
-  inboxProfileDir,
-  inboxProfileFile,
   inboxProfileId,
   profileWriteSchema,
   type InboxProfileFields,
-  type InboxProfileOpenResult,
   type InboxProfilePreview,
   type InboxProfileWrite,
   type InboxProfileWriteResult
 } from '../../shared/agent-inbox/profile-edit'
-import type { EnvironmentFiles, Refused } from '../ports/environment-files'
-import { readDocument, readProfile } from './markdown'
+import type { EnvironmentFiles } from '../ports/environment-files'
+import { profileFolder, profileWithId as sameProfile, readAgentProfile } from '../agent-profiles'
+import { readDocument } from './markdown'
 
 type InboxProfileFiles = Pick<EnvironmentFiles, 'kind' | 'makeFolder' | 'readText' | 'update'>
 const limits = { maxBytes: 65_536 }
-
-async function profileFolder(
-  files: InboxProfileFiles,
-  root: AbsolutePath,
-  create: boolean
-): Promise<Refused | undefined> {
-  for (const entry of [inboxMetadataDir, inboxProfileDir]) {
-    const refused = await ensureProfileFolder(files, root, entry, create)
-    if (refused) return refused
-  }
-}
-
-async function ensureProfileFolder(
-  files: InboxProfileFiles,
-  root: AbsolutePath,
-  entry: EntryPath,
-  create: boolean
-): Promise<Refused | undefined> {
-  const kind = await files.kind(root, entry, { follow: false })
-  if (kind === 'folder') return
-  if (typeof kind === 'string') return { reason: kind === 'link' ? 'outside' : 'not-a-file' }
-  if (!create || kind.reason !== 'missing') return kind
-  const made = await files.makeFolder(root, entry)
-  if (typeof made !== 'string') return made
-  if (made === 'exists' && (await files.kind(root, entry, { follow: false })) !== 'folder') return { reason: 'outside' }
-}
-
-function sameProfile(text: string, id: string): AgentProfile | undefined {
-  const profile = readProfile(text)
-  return 'reason' in profile || profile.id !== id ? undefined : profile
-}
 
 function markdownFor(
   fields: InboxProfileFields,
@@ -79,25 +47,6 @@ function markdownFor(
   return `---\n${header}---\n${fields.body}\n`
 }
 
-export async function readEditableInboxProfile(
-  files: InboxProfileFiles,
-  root: AbsolutePath,
-  id: string
-): Promise<InboxProfileOpenResult> {
-  const entry = v.is(profileIdSchema, id) ? inboxProfileFile(id) : undefined
-  if (!entry) return { reason: 'invalid-fields' }
-  const folder = await profileFolder(files, root, false)
-  if (folder) return folder
-  const kind = await files.kind(root, entry, { follow: false })
-  if (typeof kind !== 'string') return kind
-  if (kind !== 'file') return { reason: kind === 'link' ? 'outside' : 'not-a-file' }
-
-  const read = await files.readText(root, entry, limits)
-  if ('reason' in read) return read
-  const profile = sameProfile(read.text, id)
-  return { ok: true, version: read.version, ...(profile ? { profile } : {}) }
-}
-
 function changedProvider(current: AgentProfile | undefined, fields: InboxProfileFields) {
   return current !== undefined && fields.provider !== undefined && current.provider !== fields.provider
 }
@@ -113,11 +62,10 @@ function automaticRoleChanged(current: AgentProfile, fields: InboxProfileFields)
 
 function widerRights(current: AgentProfile | undefined, fields: InboxProfileFields) {
   if (changedProvider(current, fields)) return true
-  const rank = { 'read-only': 0, edit: 1, full: 2 }
   const targets = current?.allowedTargets ?? ['human:owner']
   if (fields.allowedTargets.some((target) => !targets.includes(target))) return true
   if ((current?.provider ?? fields.provider) === 'mailbox') return false
-  if (rank[fields.capabilityProfile] > rank[current?.capabilityProfile ?? 'read-only']) return true
+  if (!coversCapability(current?.capabilityProfile ?? 'read-only', fields.capabilityProfile)) return true
   if (!current || fields.activation !== 'addressed') return false
   return automaticRoleChanged(current, fields)
 }
@@ -153,11 +101,11 @@ export async function previewInboxProfile(
   if (!parsed.success) return { reason: 'invalid-fields' }
   const command = parsed.output
   const id = profileAddress(command)
-  const entry = inboxProfileFile(id)
+  const entry = agentProfileFile(id)
   if (!entry || command.fields.allowedTargets.includes('agent:' + id)) return { reason: 'invalid-fields' }
   let old: string | undefined
   if (command.kind === 'edit') {
-    const opened = await readEditableInboxProfile(files, root, id)
+    const opened = await readAgentProfile(files, root, id)
     if ('reason' in opened) return opened
     const read = await files.readText(root, entry, limits)
     if ('reason' in read) return read
@@ -179,7 +127,7 @@ export async function saveInboxProfile(
   const command = parsed.output
   const fields = command.fields
   const id = profileAddress(command)
-  const entry = inboxProfileFile(id)
+  const entry = agentProfileFile(id)
   if (!entry || fields.allowedTargets.includes(`agent:${id}`)) return { reason: 'invalid-fields' }
   if (Buffer.byteLength(markdownFor(fields, id, 1)) > limits.maxBytes) return { reason: 'too-large' }
 

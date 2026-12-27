@@ -4,7 +4,6 @@ import * as v from 'valibot'
 import {
   sessionStatuses,
   type ArchiveSessionResult,
-  type HistoryEntry,
   type RenameSessionResult,
   type ResumeSessionResult,
   type Session,
@@ -17,6 +16,8 @@ import {
 } from '../session'
 import type { SessionProgress } from '../session-progress'
 import { event, message, none, request, schemaOf } from './define'
+import { sessionHandoverReply, sessionHandoverRequest } from './session-handover'
+import { sessionHistorySchema } from './session-history'
 import { backgroundSessionId, failure, name, requestId, revision, sessionId } from './values'
 
 const menuAction = v.picklist(sessionMenuCommandIds)
@@ -42,6 +43,7 @@ const session = schemaOf<Session>()(
     v.object({
       kind: v.optional(v.picklist(['terminal', 'native'])),
       providerId: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
+      account: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
       accountNumber: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(1))),
       hasNativeDraft: v.optional(v.boolean()),
       historyUnsaved: v.optional(v.boolean()),
@@ -57,11 +59,13 @@ const session = schemaOf<Session>()(
       automatic: v.optional(v.literal(true)),
       hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
       waitingFor: v.optional(v.string()),
+      limitUntil: v.optional(v.number()),
       replaces: v.optional(v.array(sessionId)),
       startedFrom: v.optional(sessionId),
       title: v.optional(v.string()),
       model: v.optional(v.string()),
       lastMessage: v.optional(v.string()),
+      lastMessageAt: v.optional(v.number()),
       recentMessages: v.optional(v.array(v.string())),
       lastTurnInterrupted: v.optional(v.literal(true)),
       subagents: v.optional(
@@ -83,17 +87,9 @@ export const sessionList = schemaOf<SessionList>()(
     revision,
     sessions: v.array(session),
     unavailable: v.optional(v.literal(true)),
+    unreadAccounts: v.optional(v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)))),
     deleted: v.optional(v.array(sessionId))
   })
-)
-
-export const sessionHistorySchema = schemaOf<HistoryEntry[]>()(
-  v.array(
-    v.variant('kind', [
-      v.object({ kind: v.literal('message'), role: v.picklist(['user', 'assistant']), text: v.string() }),
-      v.object({ kind: v.literal('tool'), name: v.string(), subagent: v.boolean() })
-    ])
-  )
 )
 
 const overviews = schemaOf<SessionOverviews>()(
@@ -149,13 +145,18 @@ export const sessions = {
   /** Die Sessions der Umgebung dieses Fensters, nach Startzeit, älteste zuerst. */
   list: request('sessions.list', { in: none, out: sessionList, reads: true }),
   /** Jede neue Liste. `revision` ist derselbe Zähler wie bei `list`. */
-  changed: event('sessions.changed', sessionList),
+  changed: event('sessions.changed', sessionList, { role: 'state' }),
   /** Der Verlauf einer Session aus ihrem Transkript, für die Leseansicht. */
   history: request('sessions.history', { in: sessionId, out: sessionHistorySchema, reads: true }),
+  /**
+   * Die erste Nachricht eines neuen Chats aus dem Auftrag und Teilen dieser Session (remote-control/07). Liest nur; den
+   * Chat öffnet und startet das Fenster danach wie jeden anderen.
+   */
+  handover: request('sessions.handover', { in: sessionHandoverRequest, out: sessionHandoverReply, reads: true }),
   /** Je eine Übersicht für die zuletzt geöffneten Umgebungen. */
   overviews: request('sessions.overviews', { in: none, out: overviews, reads: true }),
   /** Jeder neue Stand der Übersichten. */
-  overviewsChanged: event('sessions.overviews-changed', overviews),
+  overviewsChanged: event('sessions.overviews-changed', overviews, { role: 'state' }),
   /**
    * Setzt eine Session fort, die nirgends läuft. Bei `resumed` hängt dieses
    * Fenster sie danach an. Läuft sie schon im Hintergrund, ist das Ergebnis
@@ -172,13 +173,11 @@ export const sessions = {
     out: stopResult
   }),
   /** Die Rückfrage vor dem Beenden, die dieses Fenster zeigen soll. */
-  stopQuestion: event('sessions.stop-question', stopQuestion),
-  writerQuestion: event('sessions.writer-question', v.object({ requestId, message: v.string(), detail: v.string() })),
-  answerWriter: message('sessions.answer-writer', { in: v.object({ requestId, confirmed: v.boolean() }) }),
+  stopQuestion: event('sessions.stop-question', stopQuestion, { role: 'command' }),
   /** Die Antwort darauf. `confirmed`: Beenden. */
   answerStop: message('sessions.answer-stop', { in: v.object({ requestId, confirmed: v.boolean() }) }),
   /** Wie weit ein Start oder ein Beenden dieses Fensters ist. */
-  progress: event('sessions.progress', progress),
+  progress: event('sessions.progress', progress, { role: 'stream' }),
   /**
    * Gibt der Session einen neuen Namen: in ihrem Terminal in der App mit
    * `/rename`, oder, wenn sie nirgends läuft, über das Agent SDK.
@@ -192,5 +191,9 @@ export const sessions = {
   /** Zeigt das Rechtsklick-Menü einer Kachel. */
   showMenu: message('sessions.show-menu', { in: v.object({ sessionId, entries: menuEntries }), reads: true }),
   /** Was im Rechtsklick-Menü gewählt wurde. */
-  menuChosen: event('sessions.menu-chosen', schemaOf<SessionMenuChoice>()(v.object({ sessionId, action: menuAction })))
+  menuChosen: event(
+    'sessions.menu-chosen',
+    schemaOf<SessionMenuChoice>()(v.object({ sessionId, action: menuAction })),
+    { role: 'command' }
+  )
 }

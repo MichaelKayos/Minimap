@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500">
+  <rect width="1000" height="500" fill="#f6f6f4"/>
+  <g fill="#ffffff" stroke="#55575c" stroke-width="4">
+    <rect x="20" y="100" width="200" height="300" rx="16"/>
+    <rect x="280" y="100" width="200" height="300" rx="16"/>
+    <rect x="540" y="100" width="200" height="300" rx="16"/>
+    <rect x="780" y="100" width="200" height="300" rx="16"/>
+  </g>
+  <g font-family="sans-serif" font-size="30" text-anchor="middle" fill="#22242a">
+    <text x="120" y="260">Agent</text>
+    <text x="380" y="260">MCP</text>
+    <text x="640" y="260">Rahmen</text>
+    <text x="880" y="260">Gast</text>
+  </g>
+  <path d="M220 250 H280 M480 250 H540 M740 250 H780" stroke="#55575c" stroke-width="4"/>
+</svg>

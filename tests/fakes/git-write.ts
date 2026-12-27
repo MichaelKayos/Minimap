@@ -5,19 +5,18 @@
 import type { GitWriteCommands } from '../../src/main/ports/git-write'
 
 export const WRITE_COMMANDS = {
+  interactiveRebase: true,
+  applySelection: true,
+  editRevision: true,
   stage: true,
   unstage: true,
-  commit: true,
-  amend: true,
   switchBranch: true,
   createBranch: true,
   trackBranch: true,
   deleteLocalBranch: true,
   restoreFiles: true,
-  cleanFiles: true,
   stashPush: true,
   stashApply: true,
-  stashPop: true,
   stashDrop: true,
   abortOperation: true,
   continueOperation: true

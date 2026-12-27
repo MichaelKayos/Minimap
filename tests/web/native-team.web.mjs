@@ -26,8 +26,8 @@ for (const width of [1100, 380]) {
 
 test('Eigener Auftrag über das Chat-Menü bleibt bis zur Bestätigung ein Entwurf', async ({ page }) => {
   await page.goto('/?view=native&lang=en&team=1')
-  await page.locator('.session-actions').click()
-  await page.locator('[data-action=team]').click()
+  await page.locator('.native-chat .pane-more').click()
+  await page.locator('[data-command=pane-native-team]').click()
   const team = page.locator('.team')
   await team.getByRole('textbox').fill('Review parser')
   await team.getByRole('button', { name: 'Preview request' }).click()
@@ -35,7 +35,7 @@ test('Eigener Auftrag über das Chat-Menü bleibt bis zur Bestätigung ein Entwu
   await team.getByRole('button', { name: 'Start in a new chat' }).click()
   await expect(team.locator('article')).toContainText('Review parser')
   await page.keyboard.press('Escape')
-  await page.locator('.session-actions').click()
-  await page.locator('[data-action=team]').click()
+  await page.locator('.native-chat .pane-more').click()
+  await page.locator('[data-command=pane-native-team]').click()
   await expect(team.locator('article')).toHaveCount(1)
 })

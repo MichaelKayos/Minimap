@@ -1,0 +1,8 @@
+{
+  "schema_version": 2,
+  "id": "pr-01m9fh5nt0garhjtdh",
+  "name": "Rechnungen",
+  "created_at": "2026-12-18T09:00:00Z",
+  "source": { "kind": "file", "path": ".minimap/studio/rechnungen.html" },
+  "design_system": { "id": "ds-01m9ka00000000000a", "guidance_hash": null }
+}

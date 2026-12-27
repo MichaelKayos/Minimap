@@ -11,12 +11,12 @@ import { studioNotes } from '../../shared/contract/studio-notes'
 import { NOTE_FILE } from '../../shared/studio/note'
 import { follow } from '../../shared/util/follow'
 import { publish } from '../page/publish'
-import { WindowPart, type ScopeOf } from '../page/window-scope'
+import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { Disposable } from '../ports/disposable'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { FileWatch, FileWatcher, WatchEvent } from '../ports/file-watcher'
 import type { Logger } from '../ports/logger'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import { createNotesReader, NOTES_FOLDER, type ReadNotes } from './notes'
 import { switchesEnvironment } from './environment-switch'
 
@@ -49,16 +49,16 @@ class NotesOfWindow implements Disposable {
     read: () => this.read(),
     same: sameNotes,
     publish: (shown, revision) => {
-      if (!this.contents.isDestroyed()) publish(this.contents, studioNotes.snapshot, { ...shown, revision })
+      if (!this.contents.isClosed()) publish(this.contents, studioNotes.snapshot, { ...shown, revision })
     },
     collectMs: NOTES_COLLECT_MS,
     holdMs: HOLD_MS,
     failed: (error) => this.parts.log.error('Rückmeldungen melden', error)
   })
 
-  private readonly contents: Page
+  private readonly contents: Connection
   private readonly parts: NotesWatchParts
-  constructor(contents: Page, parts: NotesWatchParts) {
+  constructor(contents: Connection, parts: NotesWatchParts) {
     this.contents = contents
     this.parts = parts
     this.reader = createNotesReader({ files: parts.files, ...(parts.wait && { wait: parts.wait }) })
@@ -69,11 +69,16 @@ class NotesOfWindow implements Disposable {
     this.environment = environment
     this.watch?.close()
     const folder = join(environment, ...NOTES_FOLDER.split('/'))
-    this.watch = this.parts.watcher.watch(folder, { depth: 0 }, (event: WatchEvent) => {
-      if (event.kind === 'error') this.parts.log.error(`Beobachten von ${folder}`, event.message)
-      else if (event.kind === 'rescan' || (event.kind === 'touched' && countsForNotes(folder, event.path)))
-        this.snapshot.touch()
-    })
+    this.watch = this.parts.watcher.watch(
+      folder,
+      { depth: 0 },
+      (event: WatchEvent) => {
+        if (event.kind === 'error') this.parts.log.error(`Beobachten von ${folder}`, event.message)
+        else if (event.kind === 'rescan' || (event.kind === 'touched' && countsForNotes(folder, event.path)))
+          this.snapshot.touch()
+      },
+      { environment, owner: 'studio.notes' }
+    )
     void this.snapshot.refresh()
   }
 
@@ -98,10 +103,11 @@ class NotesOfWindow implements Disposable {
 /** Die Wächter der Rückmeldungen, einer je Fenster. */
 export function createNotesWatch(parts: NotesWatchParts) {
   const windows = new WindowPart<NotesOfWindow>()
-  const ofWindow = (contents: Page) => windows.of(parts.scopeOf(contents), () => new NotesOfWindow(contents, parts))
+  const ofWindow = (contents: Connection) =>
+    windows.of(parts.scopeOf(contents), () => new NotesOfWindow(contents, parts))
   return {
-    show: (environment: AbsolutePath, contents: Page): void => ofWindow(contents).show(environment),
-    async refresh(contents: Page): Promise<void> {
+    show: (environment: AbsolutePath, contents: Connection): void => ofWindow(contents).show(environment),
+    async refresh(contents: Connection): Promise<void> {
       await windows.find(parts.scopeOf(contents))?.refresh()
     }
   }

@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import type { Refused } from '../../../shared/file-problem'
+import type { TerminalId } from '../../../shared/brands'
 import type { PaneId } from '../../../shared/pane'
+import { isCallRefusal, type CallRefusal } from '../../../shared/cli-calls/types'
 import type { PtyExit, ShellKept, ShellOpened } from '../../../shared/terminal'
 import { cleanShellName } from '../../../shared/terminal/shell-name'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
@@ -10,7 +13,11 @@ import { followCommands } from '../menus/window-commands'
 import { reportError } from '../errors/report-error'
 import { paneOfShell } from '../frame/layout'
 import { shellOf } from '../frame/main-view'
-import { useViewStore, type DropTarget } from './view'
+import { useViewStore } from './view'
+import type { DropTarget } from './view-panes'
+import { useViewTabsStore } from './view-tabs'
+import { useViewPanesStore } from './view-panes'
+import { useViewOpenStore } from './view-open'
 import { m } from '../composables/use-i18n'
 import {
   cleanTitle,
@@ -24,6 +31,7 @@ import {
 } from '../terminal/shell-title'
 import { folderName, shellEndOf, shellIdPrefix, type ShellEnd } from '../terminal/shell-facts'
 import { useEditingStore } from './editing'
+import { usePersonalTargetStore } from './personal-target'
 import { useEnvironmentStore } from './environment'
 
 /**
@@ -58,6 +66,8 @@ export interface ShellEntry {
   name?: string
   /** Sie überstand das Neuladen: Ihr Terminal bekommt zuerst ihren Puffer (terminal/48). */
   fromReload?: true
+  /** Die Kennung ihres Terminals, sobald der Kern sie nennt (`terminal.opened`, terminal/77). */
+  terminalId?: TerminalId
 }
 
 /**
@@ -65,7 +75,7 @@ export interface ShellEntry {
  * wie das Fenster (Fenster-Bereich) und überstehen sein Neuladen: Die neue Seite
  * holt sie zuerst vom Hauptprozess (`restore`), ihre Terminals öffnen sie wieder
  * und bekommen den Puffer (terminal/48). Wohin eine neue kommt, entscheidet die
- * Anordnung (`view.open`, terminal/35).
+ * Anordnung (`viewOpen.open`, terminal/35).
  */
 /** Wo eine neue Shell startet: ein Ordner relativ zur Umgebung oder der Ordner eines Worktrees. */
 type ShellStart = string | { worktree: string }
@@ -86,8 +96,15 @@ function keptStart(folder: string, root: string | undefined): ShellStart | undef
   return root !== undefined && folder !== root ? { worktree: folder } : undefined
 }
 
+/** Der direkte Start einer CLI: Er steht, oder ein Grund mit eigenem Wort (cli-aufrufe/53), sonst `unavailable`. */
+export type DirectStart = { value: true } | Refused<CallRefusal | 'unavailable'>
+const notStarted = { reason: 'unavailable' } as const
+
 export const useShellsStore = defineStore('shells', () => {
   const view = useViewStore()
+  const viewOpen = useViewOpenStore()
+  const viewPanes = useViewPanesStore()
+  const viewTabs = useViewTabsStore()
   const shells = ref<ShellEntry[]>([])
   /** Vor den Nummern dieser Seite: Keine kommt zweimal, solange das Fenster lebt, auch über das Neuladen. */
   const prefix = shellIdPrefix(performance.getEntriesByType('navigation'), performance.timeOrigin)
@@ -105,7 +122,9 @@ export const useShellsStore = defineStore('shells', () => {
   /** Für die Anbieterwahl zählen nur Direktstarts. Gewöhnliche Shells bleiben außen vor. */
   const agentIds = computed(() => shells.value.flatMap(({ agent }) => (agent ? [agent] : [])))
   /** Die Shells in der Anordnung, gezeigt oder behalten: Ihre Kacheln tragen „in der Anordnung“. */
-  const inArrangement = computed(() => new Set(view.arrangementPanes.flatMap(({ content }) => shellOf(content) ?? [])))
+  const inArrangement = computed(
+    () => new Set(viewPanes.arrangementPanes.flatMap(({ content }) => shellOf(content) ?? []))
+  )
 
   function byId(id: string): ShellEntry | undefined {
     return shells.value.find((shell) => shell.id === id)
@@ -189,7 +208,7 @@ export const useShellsStore = defineStore('shells', () => {
    * worktree-management/22).
    */
   function openNew(start?: ShellStart): void {
-    void view.open({ kind: 'shell', shell: create(start) })
+    void viewOpen.open({ kind: 'shell', shell: create(start) })
   }
 
   /**
@@ -205,7 +224,14 @@ export const useShellsStore = defineStore('shells', () => {
 
   /** „Neues Terminal“ für die gezeigte Ansicht (`startHere`). */
   function openHere(): void {
-    openNew(startHere())
+    withStartHere(openNew)
+  }
+
+  function withStartHere(open: (start?: ShellStart) => void) {
+    const explicit = startHere()
+    const personal = usePersonalTargetStore()
+    if ((view.worktree && !personal.isPersonal(view.worktree.path ?? '')) || !personal.managed) return open(explicit)
+    personal.shell(open)
   }
 
   async function startAgent(input: {
@@ -213,11 +239,17 @@ export const useShellsStore = defineStore('shells', () => {
     prompt: string
     folder?: string | undefined
     name?: string | undefined
-  }): Promise<boolean> {
+  }): Promise<DirectStart> {
     const { name, folder, instanceId, prompt } = input
-    const result = await api.shell.startAgent({ instanceId, prompt, ...(folder && { folder }) }).catch(() => undefined)
-    if (!result || 'reason' in result) return false
-    return attachAgent(result.value, name, folder)
+    const choice = folder ? undefined : await usePersonalTargetStore().destination()
+    if (choice === null) return notStarted
+    const location = choice && choice.path !== environment.environment?.path ? { worktree: choice.path } : {}
+    const result = await api.shell
+      .startAgent({ instanceId, prompt, ...location, ...(folder && { folder }) })
+      .catch(() => undefined)
+    if (!result) return notStarted
+    if ('reason' in result) return isCallRefusal(result.reason) ? { reason: result.reason } : notStarted
+    return (await attachAgent(result.value, name, folder)) ? { value: true } : notStarted
   }
   async function attachAgent(
     result: { shellId: string; folder: string; agent: string },
@@ -237,14 +269,16 @@ export const useShellsStore = defineStore('shells', () => {
     }
     if (!byId(id)) shells.value = [...shells.value, entry]
     if (name) rename(id, name)
-    await view.open({ kind: 'shell', shell: id })
+    await viewOpen.open({ kind: 'shell', shell: id })
     return true
   }
 
-  /** Hört auf das Menü der App und den Explorer, solange das Fenster offen ist (terminal/46). */
+  /** Hört auf das Menü der App, den Explorer und den Systemmonitor, solange das Fenster offen ist (terminal/46). */
   const follow = followOnce(() => [
     followCommands({ 'new-terminal': () => openHere() }),
-    api.explorer.onTerminalChosen((folder) => openNew(folder))
+    api.explorer.onTerminalChosen((folder) => openNew(folder)),
+    // „Zeigen“ im Systemmonitor (systemmonitor/02): das Feld der Shell, ein offenes wird aktiv.
+    api.shell.onShow((id) => void (byId(id) && viewOpen.open({ kind: 'shell', shell: id })))
   ])
 
   /**
@@ -254,23 +288,29 @@ export const useShellsStore = defineStore('shells', () => {
    */
   function openAt(target: DropTarget): void {
     if (!view.layout || (target.pane !== 'root' && !view.panes.some(({ id }) => id === target.pane))) return
-    view.splitAt(target, { kind: 'shell', shell: create(startHere()) })
+    withStartHere((start) => {
+      if (view.layout && (target.pane === 'root' || view.panes.some((p) => p.id === target.pane)))
+        viewPanes.splitAt(target, { kind: 'shell', shell: create(start) })
+    })
   }
 
   /** „Neues Terminal“ im leeren Feld: Die Shell füllt genau dieses Feld. */
   function openInto(pane: PaneId): void {
-    fillWithShell(pane, startHere())
+    withStartHere((start) => fillWithShell(pane, start))
   }
 
-  /** Die neue Shell füllt das leere, nicht gesperrte Feld `pane`; ohne `start` im Hauptordner. */
+  /**
+   * Die neue Shell füllt das leere, nicht gesperrte Feld `pane` des vorderen Tabs, wie „Daneben“ nur in der
+   * gezeigten Anordnung; ohne `start` im Hauptordner.
+   */
   function fillWithShell(pane: PaneId, start: ShellStart | undefined): void {
-    if (!view.arrangementPanes.some(({ id, content, locked }) => id === pane && !content && !locked)) return
-    void view.fillPane(pane, { kind: 'shell', shell: create(start) })
+    if (!view.panes.some(({ id, content, locked }) => id === pane && !content && !locked)) return
+    void viewPanes.fillPane(pane, { kind: 'shell', shell: create(start) })
   }
 
-  /** Ein Klick auf die Kachel zeigt die Shell in der Detailansicht. */
+  /** Ein Klick auf die Kachel zeigt die Shell allein im losen Tab, oder ihren Tab, wenn sie schon in einem steht. */
   function show(id: string): Promise<boolean> {
-    return view.showDetail({ kind: 'shell', shell: id })
+    return viewOpen.showAlone({ kind: 'shell', shell: id })
   }
 
   /** Was der Hauptprozess beim Öffnen antwortet: Shell und Startordner, oder warum keine startet. */
@@ -284,6 +324,11 @@ export const useShellsStore = defineStore('shells', () => {
     if (name) api.shell.rename({ shellId: id, name })
   }
 
+  /** Der Kern nennt die Kennung ihres Terminals: Schließen geht ab jetzt über `terminal.close`. */
+  function terminalOpened(id: string, terminalId: TerminalId): void {
+    if (byId(id) && byId(id)?.terminalId !== terminalId) change(id, { terminalId })
+  }
+
   /** Die erste Ausgabe ist da: Die Shell ist verbunden. */
   function connected(id: string): void {
     if (byId(id)?.connected === false) change(id, { connected: true })
@@ -295,7 +340,7 @@ export const useShellsStore = defineStore('shells', () => {
   }
 
   /**
-   * Die Shell endete von selbst (`shell.exit`): mit Code 0 verschwinden Kachel
+   * Die Shell endete von selbst (`terminal.exit`): mit Code 0 verschwinden Kachel
    * und Feld, sonst bleiben sie mit dem Zustand als Wort (Entscheidung 8 und 10).
    */
   function exited(id: string, exit: PtyExit): void {
@@ -305,14 +350,13 @@ export const useShellsStore = defineStore('shells', () => {
   }
 
   /**
-   * Kachel und Feld der Shell gehen: Ohne Teilung zeigt das Fenster wieder,
-   * was davor war; aus der Anordnung hinter dem Raster fällt sie ebenso.
+   * Kachel und Feld der Shell gehen: Ohne Teilung zeigt der lose Tab wieder,
+   * was davor war, ein Workspace-Tab ein leeres Feld; aus den Tabs dahinter fällt sie ebenso.
    */
   function remove(id: string): void {
     const pane = paneOf(id)
-    if (pane !== undefined && !view.keepMissing([pane]))
-      void view.navigate(view.isSplit ? { type: 'close', pane } : { type: 'leave' })
-    view.refreshParked((content) => (shellOf(content) === id ? undefined : content))
+    if (pane !== undefined && !viewPanes.keepMissing([pane])) void view.navigate({ type: 'drop-pane', pane })
+    viewTabs.refreshHidden((content) => (shellOf(content) === id ? undefined : content))
     shells.value = shells.value.filter((shell) => shell.id !== id)
     sentNumbers.delete(id)
   }
@@ -340,7 +384,7 @@ export const useShellsStore = defineStore('shells', () => {
   /** Die Shells, deren Schließen gerade fragt: Ein zweiter Klick fragt nicht noch einmal. */
   const closing = new Set<string>()
   const isLocked = (id: string): boolean =>
-    view.retainedPanes.some(({ content, locked }) => locked && shellOf(content) === id)
+    viewPanes.retainedPanes.some(({ content, locked }) => locked && shellOf(content) === id)
 
   /**
    * „Terminal schließen“ (terminal/43): Die
@@ -354,7 +398,10 @@ export const useShellsStore = defineStore('shells', () => {
     try {
       if (shell.state === 'open' && !(await agreesToClose(id))) return
       if (!byId(id) || isLocked(id)) return
-      api.shell.close({ shellId: id })
+      // Ohne Kennung (noch beim Öffnen) über die Nummer: `forget` bricht das Öffnen ab und beendet, was schon läuft.
+      const { terminalId } = byId(id)!
+      if (terminalId) api.terminal.close({ terminalId })
+      else api.shell.forget({ shellId: id })
       remove(id)
     } finally {
       closing.delete(id)
@@ -379,9 +426,9 @@ export const useShellsStore = defineStore('shells', () => {
     const pane = paneOf(id)
     if (pane !== undefined) {
       void view.navigate({ type: 'replace', pane, content })
-      view.activate(pane)
+      viewPanes.activate(pane)
     }
-    view.refreshParked((kept) => (shellOf(kept) === id ? content : kept))
+    viewTabs.refreshHidden((kept) => (shellOf(kept) === id ? content : kept))
   }
 
   /**
@@ -490,13 +537,14 @@ export const useShellsStore = defineStore('shells', () => {
     openNew,
     startAgent,
     attachAgent,
-    startHere,
+    withStartHere,
     openHere,
     openAt,
     follow,
     openInto,
     show,
     opened,
+    terminalOpened,
     connected,
     ended,
     exited,

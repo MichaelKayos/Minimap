@@ -36,7 +36,7 @@ describe('NewSessionDialog', () => {
     // Session-Art, Modell, Effort, Berechtigungsmodus und Worktree.
     expect(html).toContain('class="session-kind"')
     expect(html.match(/<select/g)).toHaveLength(5)
-    expect(html).toContain('<option value="bypassPermissions">Alles erlauben</option>')
+    expect(html).toContain('<option value="full">Ohne Rückfragen</option>')
     expect(html).not.toContain('id="permission-mode-note"')
     expect(html).toContain('<textarea rows="4" autofocus>')
     expect(html).toContain(
@@ -60,6 +60,7 @@ describe('NewSessionDialog', () => {
     )
     expect(html).toContain(
       '<button type="button" class="options-summary" aria-controls="new-session-options" aria-expanded="false">\n' +
+        '<span class="summary-item">\n<span class="caption">Anbieter</span> <span class="summary-value">Claude</span> </span>\n' +
         '<span class="summary-item">\n<span class="caption">Modell</span> <span class="summary-value">Standard</span> </span>\n' +
         '<span class="summary-item">\n<span class="caption">Aufwand</span> <span class="summary-value">Standard</span> </span>\n' +
         '<span class="summary-item">\n<span class="caption">Rechte</span> <span class="summary-value">Standard</span> </span>\n' +

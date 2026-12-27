@@ -25,6 +25,7 @@ export const MAX_STASH_FILES = 500
  * Nachricht („WIP on …“). `time` in Millisekunden.
  */
 export interface Stash {
+  proof?: string
   index: number
   hash: string
   untracked: string | null

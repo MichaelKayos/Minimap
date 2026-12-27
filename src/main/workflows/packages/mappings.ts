@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import type { AbsolutePath } from '../../../shared/brands'
-import { profileIdSchema } from '../../../shared/agent-inbox/model'
+import { profileIdSchema } from '../../../shared/agent-profiles/model'
 import type { ImportRequest, ImportSummary } from '../../../shared/contract/workflows'
 import { secretName } from '../../../shared/workflows/effects'
 import { portable } from '../../../shared/workflows/portable'

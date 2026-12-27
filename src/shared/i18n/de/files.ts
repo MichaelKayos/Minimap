@@ -93,94 +93,6 @@ export const files = {
     openInBrowser: 'Im Browser öffnen',
     dismissLink: 'Schließen'
   },
-  /** Die Canvas-Ansicht (`components/canvas`). */
-  canvas: {
-    label: 'Canvas',
-    loading: 'Canvas wird gelesen …',
-    invalidAtStart: 'Diese Datei ist keine gültige Canvas. Hier steht der Quelltext.',
-    tooLarge: 'Die Canvas ist zu groß für die Darstellung. Hier steht der Anfang des Quelltexts.',
-    fileLoading: 'Wird gelesen …',
-    noPreview: 'Keine Vorschau in der Canvas.',
-    openFile: (name: string) => `${name} öffnen`,
-    openLink: (host: string) => (host ? `${host} im Browser öffnen` : 'Im Browser öffnen'),
-    imageBroken: 'Das Bild ließ sich nicht anzeigen.',
-    edit: {
-      toolbar: 'Canvas bearbeiten',
-      addText: 'Text',
-      addTextTitle: 'Textknoten anlegen (auch per Doppelklick auf die Fläche)',
-      addFile: 'Datei',
-      addFileTitle: 'Datei als Knoten einfügen',
-      addLink: 'Link',
-      addLinkTitle: 'Link als Knoten einfügen',
-      addGroup: 'Gruppe',
-      addGroupTitle: 'Gruppe anlegen',
-      linkField: 'Adresse des Links',
-      linkPlaceholder: 'https://…',
-      linkConfirm: 'Einfügen',
-      linkCancel: 'Abbrechen',
-      linkInvalid: 'Nur Adressen mit http:// oder https:// sind möglich.',
-      textField: 'Text des Knotens',
-      styleBar: 'Stil der Auswahl',
-      color: 'Farbe',
-      noColor: 'Keine Farbe',
-      colors: ['Rot', 'Orange', 'Gelb', 'Grün', 'Cyan', 'Violett'],
-      shape: 'Form',
-      border: 'Rahmen',
-      align: 'Ausrichtung',
-      path: 'Linie',
-      arrow: 'Spitze',
-      fromEnd: 'Anfang',
-      toEnd: 'Ende',
-      pathfinding: 'Wegfindung',
-      groupLabel: 'Name der Gruppe',
-      edgeLabel: 'Beschriftung der Kante',
-      flip: 'Richtung umdrehen',
-      remove: 'Löschen',
-      ends: { none: 'Keine', arrow: 'Pfeil' },
-      shapes: {
-        rectangle: 'Rechteck',
-        pill: 'Kapsel',
-        diamond: 'Raute',
-        parallelogram: 'Parallelogramm',
-        circle: 'Kreis',
-        'predefined-process': 'Vordefinierter Ablauf',
-        document: 'Dokument',
-        database: 'Datenbank'
-      },
-      borders: { solid: 'Durchgezogen', dashed: 'Gestrichelt', dotted: 'Gepunktet', invisible: 'Unsichtbar' },
-      aligns: { left: 'Links', center: 'Mitte', right: 'Rechts' },
-      paths: {
-        solid: 'Durchgezogen',
-        'long-dashed': 'Lang gestrichelt',
-        'short-dashed': 'Kurz gestrichelt',
-        dotted: 'Gepunktet'
-      },
-      arrows: {
-        triangle: 'Dreieck',
-        'triangle-outline': 'Dreieck, hohl',
-        'thin-triangle': 'Dreieck, schmal',
-        'halved-triangle': 'Halbes Dreieck',
-        diamond: 'Raute',
-        'diamond-outline': 'Raute, hohl',
-        circle: 'Kreis',
-        'circle-outline': 'Kreis, hohl',
-        blunt: 'Stumpf'
-      },
-      pathfindings: { bezier: 'Kurve', direct: 'Gerade', square: 'Eckig', 'a-star': 'Eckig, umgehend' },
-      overwritten: (what: string, more: number) =>
-        `Änderung an „${what}“${more > 0 ? ` und ${more} weiteren` : ''} wurde von außen überschrieben.`,
-      undoOverwritten: 'Rückgängig',
-      dismiss: 'Schließen',
-      invalid:
-        'Die Datei ist von außen ungültig geworden. Die Ansicht bleibt stehen, gespeichert wird erst, wenn sie wieder gültig ist.',
-      deleted: 'Die Datei wurde gelöscht oder umbenannt. Deine Änderungen bleiben hier stehen.',
-      restore: 'Wiederherstellen',
-      close: 'Schließen',
-      saveFailed: (reason: string) => `Speichern gescheitert: ${reason}`,
-      retry: 'Erneut versuchen',
-      discard: 'Die Änderungen an der Canvas ließen sich nicht speichern. Änderungen verwerfen?'
-    }
-  },
   /** Bearbeiten in der Vorschau: Speichern, Änderungen von außen, Rückfragen. */
   /** Löschen im Explorer (dateien/24). */
   deleting: {
@@ -310,6 +222,8 @@ export const files = {
     keepMine: 'Meine Fassung behalten',
     saveFailed: (reason: string) => `Das Speichern ist fehlgeschlagen: ${reason}`,
     unsaved: (name: string) => `„${name}“ hat ungespeicherte Änderungen.`,
+    unsavedMany: (names: readonly string[]) =>
+      `${names.map((name) => `„${name}“`).join(', ')} haben ungespeicherte Änderungen.`,
     unsavedDetail: 'Speichern oder verwerfen?',
     changedOutside: (name: string) => `„${name}“ wurde außerhalb geändert.`,
     changedOutsideDetail: 'Speichern überschreibt die Änderungen von außen.',
@@ -323,23 +237,20 @@ export const files = {
   comparison,
   markdown,
   reading: {
-    /** Der Ort, am Anfang des Bereichs über dem Verlauf. Kein Statuswort: „läuft“ ist ein Status. */
+    /** Unter dem Verlauf, an der Stelle des Eingabefelds; darunter der Ort. */
+    readOnly: 'Nur lesen',
     place: {
       terminal: 'Im Terminal',
       desktop: 'In der Claude-Desktop-App',
-      vscode: 'In VS Code'
+      vscode: 'In VS Code',
+      background: 'Im Hintergrund',
+      ended: 'Beendet'
     },
-    /** Was die App hier kann, solange die Session woanders läuft. */
-    readOnly: 'Du liest mit, schreiben geht nur dort.',
-    howTakeOver: 'Wie übernehmen?',
-    /** Um `<code>/bg</code>` herum. */
-    takeOverBefore: 'Tippe im Terminal',
-    takeOverAfter:
-      'oder drücke dort bei leerer Eingabe ←. Danach erscheint die Session hier von selbst, als dieselbe Session.',
-    /** Nach `<code>/bg</code>` im Knopf. */
-    copy: 'kopieren',
+    /** Nach `<code>/bg</code>`, statt des Orts. */
     copied: 'Kopiert. Füge es im Terminal ein.',
-    /** Am Ende des Verlaufs, nach dem Wort für *braucht dich*. */
+    /** Über einer offenen Frage am Ende des Verlaufs. */
+    questions: (count: number): string => (count === 1 ? 'Frage' : 'Fragen'),
+    /** Darunter: Minimap zeigt sie nur. */
     answerThere: 'Antworte dort, wo sie läuft.',
     toEnd: 'Zum Ende',
     /** Eine Zeile eingeklappter Werkzeug-Aufrufe. */

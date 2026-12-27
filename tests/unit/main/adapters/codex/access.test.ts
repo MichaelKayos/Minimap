@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createAccess, type Authorized, type Registration } from '@src/main/adapters/codex/access'
-import { planEnvironment } from '@src/main/adapters/codex/process'
+import { codexCalls } from '@tests/fakes/codex-calls'
 
 const grant = { access: 'access', refresh: 'refresh', identity: 'identity', expires: 1 }
 const registered = { host: 'urn:uuid:708435cb-59f9-4c62-9aa3-f98104ac9981', client: 'client', account: 'account' }
@@ -24,10 +24,10 @@ function setup(initial: Registration) {
 
 it('übernimmt keinen geerbten API-Schlüssel und startet ohne Abo nicht', async () => {
   const { access, renew } = setup(registered)
-  expect(planEnvironment('home', 'token', { Path: 'bin', OPENAI_API_KEY: 'key', CODEX_API_KEY: 'key' })).toEqual({
-    Path: 'bin',
-    CODEX_HOME: 'home',
-    ACCESS_TOKEN: 'token'
+  const environment = () => ({ Path: 'bin', OPENAI_API_KEY: 'key', CODEX_API_KEY: 'key' })
+  const env = { CODEX_HOME: 'home', ACCESS_TOKEN: 'token' }
+  expect(await codexCalls({ environment }).prepare('codex.probe', { values: {}, env })).toMatchObject({
+    environment: { Path: 'bin', ...env }
   })
   expect(await access.current()).toEqual({ reason: 'signed-out' })
   expect(renew).not.toHaveBeenCalled()

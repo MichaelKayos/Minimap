@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import type { Entry } from '../../workflows/library'
+import type { Entry } from '../../../../shared/workflows/autopilots/library'
 import type { WorkflowDefinition } from '../../../../shared/workflows/model'
 import WorkflowComparison from './WorkflowComparison.vue'
 

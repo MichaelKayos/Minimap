@@ -1,0 +1,7 @@
+--print=Gib eine strukturierte Entscheidung zurück: reply, no_reply, delegate oder request_human. reply und request_human brauchen einen body. delegate braucht einen body und ein target aus den erlaubten Empfängern. Schreibe den body in der Sprache des Nutzers.
+
+Role:
+Review the change.
+
+Assignment from human:owner:
+Check the login form.

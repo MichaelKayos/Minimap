@@ -1,0 +1,6 @@
+{"type":"session_meta","payload":{"id":"root","timestamp":"2026-01-01T00:00:00Z","cwd":"/repo","git":{"branch":"topic","repository_url":"https://example.org/a.git"}}}
+{"type":"turn_context","payload":{"model":"a"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:01:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":70,"output_tokens":10,"reasoning_output_tokens":5}}}}
+{"type":"event_msg","timestamp":"2026-01-01T00:02:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":70,"output_tokens":10}}}}
+{"type":"turn_context","payload":{"model":"b"}}
+{"type":"event_msg","timestamp":"2026-01-01T00:03:00Z","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":150,"cached_input_tokens":90,"output_tokens":18}}}}

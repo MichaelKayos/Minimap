@@ -5,6 +5,7 @@ import type { NativeCapabilities } from '../../../../shared/sessions/native-prov
 import { queueActions } from '../../composables/use-native-draft'
 import { useMessages } from '../../composables/use-i18n'
 import { canPrepare, enqueue, canSteer, type Draft } from '../../sessions/native-queue'
+import { isUnattended } from '../../../../shared/sessions/native-values'
 const props = defineProps<{
   draft: Draft
   active: Extract<NativeSnapshot, { phase: 'active' }>
@@ -16,7 +17,7 @@ const t = computed(() => messages.value.nativeChat.queue)
 const actions = inject(queueActions, null)
 const draft = props.draft
 const canAdd = computed(() => props.ready && canPrepare(draft, props.capabilities))
-const canQueue = computed(() => draft.options?.profile !== 'workspace')
+const canQueue = computed(() => !draft.options || !isUnattended(draft.options.profile))
 const full = computed(() => draft.queue.items.length >= 50)
 
 const failed = ref(false)
@@ -46,7 +47,7 @@ function add() {
     <button
       v-if="canRedirect"
       type="button"
-      class="button quiet steer"
+      class="button quiet steer small"
       :disabled="!ready"
       :title="t.steerStatus"
       @click="steer"
@@ -57,7 +58,7 @@ function add() {
     <button
       v-else-if="canQueue"
       type="button"
-      class="button quiet enqueue"
+      class="button quiet enqueue small"
       :disabled="!canAdd"
       :title="t.hint"
       @click="add"
@@ -71,10 +72,5 @@ function add() {
 <style scoped>
 .steer.button {
   color: var(--accent);
-}
-.button {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: inherit;
 }
 </style>

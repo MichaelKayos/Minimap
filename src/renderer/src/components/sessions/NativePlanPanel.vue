@@ -75,12 +75,17 @@ function discard() {
         />
       </ol>
       <div v-if="!disabled" class="controls">
-        <button type="button" class="button quiet add-step" :disabled="plan.steps.length >= maxPlanSteps" @click="add">
+        <button
+          type="button"
+          class="button quiet add-step small"
+          :disabled="plan.steps.length >= maxPlanSteps"
+          @click="add"
+        >
           <Plus :size="13" aria-hidden="true" />{{ t.add }}
         </button>
         <button
           type="button"
-          class="button quiet discard"
+          class="button quiet discard small"
           :title="t.dismiss"
           :aria-label="t.dismiss"
           @click="confirm = true"
@@ -90,12 +95,12 @@ function discard() {
       </div>
       <div v-if="confirm" class="controls">
         <span>{{ t.discard }}</span>
-        <button type="button" class="button quiet" @click="confirm = false">{{ t.cancel }}</button>
-        <button type="button" class="button danger" @click="discard">{{ t.dismiss }}</button>
+        <button type="button" class="button quiet small" @click="confirm = false">{{ t.cancel }}</button>
+        <button type="button" class="button danger small" @click="discard">{{ t.dismiss }}</button>
       </div>
       <div v-else-if="hint" class="controls">
         <span>{{ hint }}</span>
-        <button v-if="canStart" type="button" class="button primary implement" @click="emit('implement')">
+        <button v-if="canStart" type="button" class="button primary implement small" @click="emit('implement')">
           {{ t.implement }}
         </button>
       </div>
@@ -164,9 +169,6 @@ ol {
   margin-top: 5px;
 }
 .button {
-  padding: 3px 6px;
-  min-height: 26px;
-  font-size: inherit;
   gap: 4px;
 }
 </style>

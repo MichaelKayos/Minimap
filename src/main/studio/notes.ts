@@ -12,7 +12,7 @@ import { isStudioId } from '../../shared/studio/ids'
 import { NOTE_FILE, type NoteEntry, type NoteProblem } from '../../shared/studio/note'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { readNoteText } from './note-file'
-import { STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
 
 export const NOTES_FOLDER = childEntry(STUDIO_FOLDER, 'notes')
 

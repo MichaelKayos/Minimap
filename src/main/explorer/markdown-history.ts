@@ -1,14 +1,7 @@
-import { createHash, randomUUID } from 'node:crypto'
-import * as v from 'valibot'
+import { randomUUID } from 'node:crypto'
 import type { AbsolutePath } from '../../shared/brands'
-import {
-  localVersion,
-  versionText,
-  type LocalVersion,
-  type HistoryAction,
-  type HistoryReply
-} from '../../shared/markdown-history'
-import type { AppData, HistoryFile, HistoryIndex } from '../ports/app-data'
+import { type LocalVersion, type HistoryAction, type HistoryReply } from '../../shared/markdown-history'
+import type { EditorProfile, VersionHistory } from '../ports/editor-profile'
 
 interface Limits {
   enabled: boolean
@@ -16,7 +9,6 @@ interface Limits {
   perFile: number
   bytes: number
 }
-const catalog = v.strictObject({ entries: v.array(localVersion), pending: v.array(v.pipe(v.string(), v.uuid())) })
 const unavailable = { reason: 'unavailable' } as const
 const missing = { reason: 'missing' } as const
 
@@ -39,55 +31,6 @@ function retain(entries: LocalVersion[], limits: Limits, now: number) {
     used += entry.bytes
     return true
   })
-}
-
-/** Der Index enthält nur Metadaten. Eine einzelne Version braucht genau eine weitere JSON-Datei. */
-function filesOf(data: AppData, root: AbsolutePath) {
-  const folder = createHash('sha256').update(root).digest('hex')
-  const index: HistoryIndex = `markdown-history/${folder}/index.json`
-  const file = (id: string): HistoryFile => `markdown-history/${folder}/v-${id}.json`
-
-  function read() {
-    const current = data.inspect(index)
-    if (current.kind === 'missing') return []
-    if (current.kind !== 'read') return undefined
-    const parsed = v.safeParse(catalog, current.value['catalog'])
-    if (!parsed.success) return undefined
-    const { entries, pending } = parsed.output
-    if (pending.length) {
-      if (pending.some((id) => entries.some((entry) => entry.id === id))) return undefined
-      if (!purge(entries, pending)) return undefined
-    }
-    return entries
-  }
-
-  function purge(entries: LocalVersion[], pending: string[]) {
-    for (const id of pending) if (data.removeHistoryVersion(file(id))) return false
-    data.setKey(index, 'catalog', { entries, pending: [] })
-    return true
-  }
-
-  function commit(previous: LocalVersion[], entries: LocalVersion[]) {
-    const retained = new Set(entries)
-    const pending = previous.filter((entry) => !retained.has(entry)).map((entry) => entry.id)
-    if (!pending.length && previous.length === entries.length) return true
-    // Ein Abbruch zwischen Index und Löschung wird beim nächsten Zugriff aufgeholt.
-    data.setKey(index, 'catalog', { entries, pending })
-    return !pending.length || purge(entries, pending)
-  }
-
-  function load(id: string) {
-    const current = data.inspect(file(id))
-    if (current.kind !== 'read') return undefined
-    const parsed = v.safeParse(versionText, current.value['text'])
-    return parsed.success ? parsed.output : undefined
-  }
-  function store(previous: LocalVersion[], id: string, text: string) {
-    // Solange der neue Eintrag noch nicht im Index steht, ist er nur eine angefangene Sicherung.
-    data.setKey(index, 'catalog', { entries: previous, pending: [id] })
-    data.setKey(file(id), 'text', text)
-  }
-  return { read, commit, load, store }
 }
 
 type Action = HistoryAction | { action: 'automatic'; path: string; text: string }
@@ -114,7 +57,7 @@ function prepare(request: Extract<Action, { action: 'name' | 'restore' | 'automa
   return { body, entry }
 }
 
-function selectVersion(files: ReturnType<typeof filesOf>, entries: LocalVersion[], request: Action) {
+function selectVersion(files: VersionHistory, entries: LocalVersion[], request: Action) {
   if (!('id' in request)) return { entries }
   const item = entries.find((entry) => entry.id === request.id && entry.path === request.path)
   if (!item) return missing
@@ -128,9 +71,15 @@ function canReplace(request: Extract<Action, { action: 'checkpoint' }>, current:
   return request.kind !== 'handoff' || !current?.notes?.length || !!request.notes?.length
 }
 
-function runAction(data: AppData, root: AbsolutePath, request: Action, limits: Limits, now: number): HistoryReply {
+function runAction(
+  history: EditorProfile['history'],
+  root: AbsolutePath,
+  request: Action,
+  limits: Limits,
+  now: number
+): HistoryReply {
   const { path, action } = request
-  const files = filesOf(data, root)
+  const files = history(root)
   const previous = files.read()
   if (!previous) return unavailable
   const selection = selectVersion(files, retain(previous, limits, now), request)
@@ -147,17 +96,21 @@ function runAction(data: AppData, root: AbsolutePath, request: Action, limits: L
     const { body, entry } = prepare(request, now)
     entries = retain([entry, ...entries], limits, now)
     if (!entries.includes(entry)) return { reason: 'full' }
-    files.store(previous, entry.id, body)
+    if (!files.store(previous, entry.id, body)) return unavailable
   }
   if (!files.commit(previous, entries)) return unavailable
   const result = { entries: entries.filter((entry) => entry.path === path) }
   return text === undefined ? result : { ...result, text }
 }
 
-export function createMarkdownHistory(data: AppData, limits: () => Limits, clock: () => number = Date.now) {
+export function createMarkdownHistory(
+  history: EditorProfile['history'],
+  limits: () => Limits,
+  clock: () => number = Date.now
+) {
   function run(root: AbsolutePath, request: Action): HistoryReply {
     try {
-      return runAction(data, root, request, limits(), clock())
+      return runAction(history, root, request, limits(), clock())
     } catch {
       return unavailable
     }

@@ -11,7 +11,7 @@ import {
   watchEffect
 } from 'vue'
 import { api } from '../../app/api'
-import { fileReasonText } from '../../../../shared/file-problem'
+import { useDiagramExport } from '../../composables/use-diagram-export'
 import { useMessages } from '../../composables/use-i18n'
 import { useEditingStore } from '../../stores/editing'
 import { diagramParts, diagramPicture } from '../../preview/diagram-picture'
@@ -39,41 +39,8 @@ watch(
   },
   { flush: 'post' }
 )
-const feedback = ref('')
-const format = ref<'svg' | 'png'>()
-const name = ref(labels.value.defaultName)
-const problem = ref('')
-const busy = ref(false)
 const title = useId()
 let disposed = false
-
-watchEffect(() => {
-  props.block.setAttribute('data-tone', tone.value)
-  props.block.toggleAttribute('data-source', source.value)
-  if (code) code.hidden = !source.value
-  svg.style.display = source.value ? 'none' : ''
-})
-async function copy() {
-  const result = await api.clipboard.writeText(code?.textContent ?? '').catch(() => undefined)
-  feedback.value = result?.ok ? labels.value.copied : labels.value.failed
-}
-function close() {
-  if (viewer.value) URL.revokeObjectURL(viewer.value.url)
-  viewer.value = undefined
-}
-onBeforeUnmount(() => {
-  disposed = true
-  close()
-})
-async function enlarge() {
-  if (busy.value) return
-  busy.value = true
-  const image = await diagramPicture(svg, labels.value.diagram).catch(() => undefined)
-  busy.value = false
-  if (!image) feedback.value = labels.value.failed
-  else if (disposed) URL.revokeObjectURL(image.url)
-  else viewer.value = image
-}
 
 async function png() {
   const image = await diagramPicture(svg, labels.value.diagram)
@@ -84,37 +51,35 @@ async function png() {
     URL.revokeObjectURL(image.url)
   }
 }
+const { busy, run, feedback, format, name, problem, copy, ask, save } = useDiagramExport(() => props.path, {
+  png,
+  parts: () => diagramParts(svg),
+  exportDiagram: (request) => edits.exportDiagram(request),
+  writeText: () => api.clipboard.writeText(code?.textContent ?? '').catch(() => undefined),
+  disposed: () => disposed
+})
 
-function ask(kind: 'svg' | 'png') {
-  format.value = kind
-  problem.value = ''
-  feedback.value = ''
+watchEffect(() => {
+  props.block.setAttribute('data-tone', tone.value)
+  props.block.toggleAttribute('data-source', source.value)
+  if (code) code.hidden = !source.value
+  svg.style.display = source.value ? 'none' : ''
+})
+function close() {
+  if (viewer.value) URL.revokeObjectURL(viewer.value.url)
+  viewer.value = undefined
 }
-async function save() {
-  if (!props.path || busy.value || !format.value) return
-  const base = { path: props.path, name: name.value.trim() }
-  busy.value = true
-  try {
-    const data = format.value === 'png' ? await png() : undefined
-    if (disposed || props.path !== base.path) return
-    const result =
-      format.value === 'svg'
-        ? await edits.exportDiagram({ ...base, format: 'svg', parts: diagramParts(svg) })
-        : data
-          ? await edits.exportDiagram({ ...base, format: 'png', data })
-          : { reason: 'invalid' as const }
-    if ('reason' in result) {
-      problem.value =
-        result.reason === 'invalid' ? labels.value.failed : fileReasonText(result.reason, messages.value.failures.file)
-      return
-    }
-    feedback.value = labels.value.saved(result.path)
-    format.value = undefined
-  } catch {
-    problem.value = labels.value.failed
-  } finally {
-    busy.value = false
-  }
+onBeforeUnmount(() => {
+  disposed = true
+  close()
+})
+function enlarge() {
+  void run(async () => {
+    const image = await diagramPicture(svg, labels.value.diagram).catch(() => undefined)
+    if (!image) feedback.value = labels.value.failed
+    else if (disposed) URL.revokeObjectURL(image.url)
+    else viewer.value = image
+  })
 }
 </script>
 <template>

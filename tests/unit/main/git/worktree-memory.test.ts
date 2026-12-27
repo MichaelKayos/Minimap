@@ -1,16 +1,33 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
 import type { PathPlatform } from '@src/shared/path-containment'
 import { fakeAppData } from '@tests/fakes/app-data'
+import type { AppData } from '@src/main/ports/app-data'
 
-function memoryOf(stored: unknown, read = () => stored, platform: PathPlatform = 'posix') {
-  const setKey = vi.fn()
+function memoryOf(stored: unknown, readable = true, platform: PathPlatform = 'posix') {
+  const setKey = vi.fn<AppData['setKey']>(() => ({ ok: true }))
   const log = { error: vi.fn() }
-  const appData = fakeAppData({ read, setKey })
-  return { memory: createWorktreeMemory(appData, log, platform), setKey, log }
+  const appData = fakeAppData({
+    read: () =>
+      readable ? { ok: true, value: stored as Record<string, unknown> | undefined } : { ok: false, reason: 'io' },
+    setKey
+  })
+  return { memory: createWorktreeMemory(jsonWorktrees(appData), log, platform), setKey, log }
 }
 
 describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
+  it('merkt den vom Autopiloten angelegten Branch über den Neustart bis zur Wiederverwendung des Pfades', () => {
+    const { memory, setKey } = memoryOf({})
+    const owner = { kind: 'ticket' as const, feature: 'f', number: '01' }
+    const branch = 'minimap/f/01-test'
+    memory.remember('/repo', '/tree', { owner, base: 'main', automaticBranch: branch })
+    const restored = memoryOf({ '/repo': setKey.mock.calls[0]![2] }).memory
+    expect(restored.recall('/repo', '/tree', branch).automaticBranch).toBe(branch)
+    restored.remember('/repo', '/tree', { owner, base: 'main' })
+    expect(restored.recall('/repo', '/tree', branch).automaticBranch).toBeUndefined()
+  })
+
   it('liest je Umgebung und Worktree Besitzer, Basis und den Branch, der Commits voraus hatte', () => {
     const { memory } = memoryOf({
       '/repo': {
@@ -68,11 +85,9 @@ describe('Gedächtnis der Worktrees im Benutzerdatenordner', () => {
   })
 
   it('eine unlesbare Datei gilt als leer und steht im Protokoll', () => {
-    const { memory, log } = memoryOf(undefined, () => {
-      throw new Error('gesperrt')
-    })
+    const { memory, log } = memoryOf(undefined, false)
     expect(memory.recall('/repo', '/wt', 'b')).toEqual({ hadCommits: false })
-    expect(log.error).toHaveBeenCalledWith('worktrees.read', expect.any(Error))
+    expect(log.error).toHaveBeenCalledWith('worktrees.read', 'io')
   })
 
   it('schreibt „hatte Commits“ nur beim ersten Mal je Branch und behält andere Worktrees', () => {
@@ -172,9 +187,7 @@ describe('Port-Block je Worktree (worktree-management/07)', () => {
 
   it('kann die Datei nicht geschrieben werden, gilt der Block bis zum Beenden trotzdem', () => {
     const { memory, setKey, log } = memoryOf({})
-    setKey.mockImplementation(() => {
-      throw new Error('voll')
-    })
+    setKey.mockReturnValue({ ok: false, reason: 'io' })
     expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
     expect(memory.portBaseOf('/repo', '/repo.worktrees/a')).toBe(41000)
     expect(log.error).toHaveBeenCalled()

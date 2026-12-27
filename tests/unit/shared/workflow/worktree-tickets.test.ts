@@ -87,7 +87,9 @@ describe('Stand des Boards mit Worktrees', () => {
         sunsetReason: '',
         epic: '',
         sessions: [],
-        specHash: 'a'
+        specHash: 'a',
+        autopilot: false,
+        fastlane: false
       }
     ],
     tickets: [ticket({ path: '.scratch/board/issues/12-karte.md', feature: 'board', number: '12', title: 'Haupt' })],

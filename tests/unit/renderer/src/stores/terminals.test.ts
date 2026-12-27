@@ -8,11 +8,15 @@ import { useEditingStore } from '@src/renderer/src/stores/editing'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useLeaveGuardsStore } from '@src/renderer/src/stores/leave-guards'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewTabsStore } from '@src/renderer/src/stores/view-tabs'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { session as buildSession } from '../../../builders'
 import { sid, sids } from '@tests/fakes/session-id'
+import { tid } from '@tests/fakes/terminal-id'
 
 /** Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an). */
 let api: FakeApi
@@ -23,6 +27,9 @@ const session = (id: string, location: Session['location'] = 'background'): Sess
 let store: ReturnType<typeof useTerminalsStore>
 let guards: ReturnType<typeof useLeaveGuardsStore>
 let mainView: ReturnType<typeof useViewStore>
+let mainViewTabs: ReturnType<typeof useViewTabsStore>
+let mainViewOpen: ReturnType<typeof useViewOpenStore>
+let mainViewPanes: ReturnType<typeof useViewPanesStore>
 let newSessions: ReturnType<typeof useNewSessionStore>
 let notices: ReturnType<typeof useNoticesStore>
 let sessionMenu: ReturnType<typeof useSessionMenuStore>
@@ -34,6 +41,9 @@ beforeEach(() => {
   store = useTerminalsStore()
   guards = useLeaveGuardsStore()
   mainView = useViewStore()
+  mainViewTabs = useViewTabsStore()
+  mainViewOpen = useViewOpenStore()
+  mainViewPanes = useViewPanesStore()
   newSessions = useNewSessionStore()
   notices = useNoticesStore()
   sessionMenu = useSessionMenuStore()
@@ -183,6 +193,8 @@ describe('Rang beim Anhängen', () => {
 
 describe('Beenden und Fortsetzen', () => {
   it('nimmt einer beendeten Session im Vollbild das Terminal und schließt ihr Feld; das einzige bleibt leer stehen', async () => {
+    // Im Workspace-Tab (app-rahmen/92): Allein im losen Tab ginge es zurück ins Raster.
+    await mainViewTabs.showWorkspace()
     let answer: (result: StopSessionResult) => void = () => {}
     api.sessions.stop.mockReturnValue(new Promise<StopSessionResult>((resolve) => (answer = resolve)))
     await store.open(sid('a'))
@@ -237,6 +249,8 @@ describe('Beenden und Fortsetzen', () => {
   })
 
   it('„Fortsetzen“ im Hinweis bringt die beendete Session wieder ins Vollbild', async () => {
+    // Im Workspace-Tab (app-rahmen/92): Allein im losen Tab ginge es zurück ins Raster.
+    await mainViewTabs.showWorkspace()
     api.sessions.stop.mockResolvedValue({ ok: true, stopped: true })
     api.sessions.resume.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     await store.open(sid('a'))
@@ -297,7 +311,13 @@ describe('Beenden und Fortsetzen', () => {
     const onExit = api.terminal.onExit.mock.calls[0]![0] as (exit: TerminalExit) => void
     const a = sid('a')
     await store.open(a)
-    onExit({ sessionId: a, exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true }, stopping: true })
+    onExit({
+      terminalId: tid(1),
+      kind: 'attach',
+      sessionId: a,
+      exit: { kind: 'exited', code: 0, beforeOutput: false, killed: true },
+      stopping: true
+    })
     expect(mainView.activeReading).toBe('a')
     expect(store.openIds).toEqual([])
     expect(notices.notice).toBeUndefined()
@@ -306,21 +326,23 @@ describe('Beenden und Fortsetzen', () => {
 
 describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   it('ohne Wächter wechselt der Hauptbereich sofort', async () => {
-    await mainView.showFile('a.canvas')
+    await mainViewOpen.showFile('a.canvas')
     await store.back()
     expect(mainView.activeFile).toBeUndefined()
   })
 
   it('Zurück fragt den Wächter nicht, die Anordnung bleibt (app-rahmen/43); eine andere Datei auch nicht, sie kommt daneben (terminal/35)', async () => {
-    await mainView.showFile('a.canvas')
+    await mainViewTabs.showWorkspace()
+    await mainViewOpen.showFile('a.canvas')
     const guard = vi.fn(() => Promise.resolve(false))
     guards.registerLeaveGuard('p1', guard)
     await store.back()
     expect(guard).not.toHaveBeenCalled()
     expect(mainView.activeFile).toBeUndefined()
-    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }])
-    // Der Wechsel bringt die Anordnung zurück; die Canvas verlässt ihr Feld nicht.
-    await mainView.showFile('b.md')
+    expect(mainViewPanes.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'file', path: 'a.canvas' }])
+    // Der Workspace-Tab kommt zurück; die Canvas verlässt ihr Feld nicht.
+    await mainViewTabs.showWorkspace()
+    await mainViewOpen.showFile('b.md')
     await store.openSession({ id: sid('h'), cwd: '/umgebung', lastActivity: 0, archived: false, location: 'nowhere' })
     expect(guard).not.toHaveBeenCalled()
     expect(mainView.activeReading).toBe('h')
@@ -332,8 +354,9 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   })
 
   it('mit Wächter lässt sich auf das Schließen warten; stimmt er zu, geht das Feld', async () => {
-    await mainView.showFile('a.canvas')
-    await mainView.showFile('b.md')
+    await mainViewTabs.showWorkspace()
+    await mainViewOpen.showFile('a.canvas')
+    await mainViewOpen.showFile('b.md')
     const guard = vi.fn(() => Promise.resolve(true))
     guards.registerLeaveGuard('p1', guard)
     await store.closePane('p1')
@@ -342,8 +365,9 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
   })
 
   it('lehnt der Wächter ab, endet das Warten, und die Canvas bleibt in ihrem Feld', async () => {
-    await mainView.showFile('a.canvas')
-    await mainView.showFile('b.md')
+    await mainViewTabs.showWorkspace()
+    await mainViewOpen.showFile('a.canvas')
+    await mainViewOpen.showFile('b.md')
     guards.registerLeaveGuard('p1', () => Promise.resolve(false))
     await store.closePane('p1')
     expect(mainView.panes.map(({ content }) => content)).toEqual([
@@ -354,7 +378,7 @@ describe('Wächter für ungeschriebene Canvas-Änderungen', () => {
 
   it('ein abgemeldeter Wächter hält nichts mehr auf', async () => {
     const guard = vi.fn(() => Promise.resolve(false))
-    await mainView.showFile('a.canvas')
+    await mainViewOpen.showFile('a.canvas')
     guards.registerLeaveGuard('p1', guard)
     guards.unregisterLeaveGuard('p1', guard)
     await store.back()

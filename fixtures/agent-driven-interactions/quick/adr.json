@@ -1,0 +1,132 @@
+{
+  "example": {
+    "requestKey": "example-adr-1",
+    "content": {
+      "type": "adr",
+      "subject": "CSV-Import",
+      "options": [
+        { "id": "parser", "label": "Bestehenden Parser erweitern", "cost": "Schnell lieferbar. Sonderfälle bleiben bei uns." },
+        { "id": "lib", "label": "Bibliothek einsetzen", "cost": "Mehr Formate. Zusätzliche Abhängigkeit und Lizenzprüfung." }
+      ]
+    }
+  },
+  "bound": {
+    "requestKey": "example-adr-2",
+    "content": {
+      "type": "adr",
+      "subject": "CSV-Import",
+      "options": [
+        { "id": "parser", "label": "Bestehenden Parser erweitern", "cost": "Schnell lieferbar. Sonderfälle bleiben bei uns." },
+        { "id": "lib", "label": "Bibliothek einsetzen", "cost": "Mehr Formate. Zusätzliche Abhängigkeit und Lizenzprüfung." }
+      ],
+      "model": { "interactionId": "i1", "version": 1, "revision": "a1b2c3d" },
+      "document": { "path": "docs/adr/0042-csv-import.md" }
+    }
+  },
+  "answer": {
+    "optionId": "lib",
+    "reason": "Mehr Formate wiegen die zusätzliche Abhängigkeit auf.\nLizenz ist MIT.",
+    "revisit": "Nach dem ersten Kundenimport"
+  },
+  "invalid": [
+    {
+      "name": "nur eine Option",
+      "content": { "type": "adr", "subject": "Import", "options": [{ "id": "parser", "label": "Parser", "cost": "Sonderfälle bleiben" }] },
+      "path": "/content/options",
+      "rule": "too_few"
+    },
+    {
+      "name": "Option doppelt",
+      "content": {
+        "type": "adr",
+        "subject": "Import",
+        "options": [
+          { "id": "parser", "label": "Parser", "cost": "Sonderfälle bleiben" },
+          { "id": "parser", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ]
+      },
+      "path": "/content/options/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Nachteil fehlt",
+      "content": {
+        "type": "adr",
+        "subject": "Import",
+        "options": [
+          { "id": "parser", "label": "Parser" },
+          { "id": "lib", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ]
+      },
+      "path": "/content/options/0/cost",
+      "rule": "required"
+    },
+    {
+      "name": "Nachteil ohne sichtbares Zeichen",
+      "content": {
+        "type": "adr",
+        "subject": "Import",
+        "options": [
+          { "id": "parser", "label": "Parser", "cost": " " },
+          { "id": "lib", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ]
+      },
+      "path": "/content/options/0/cost",
+      "rule": "not_empty"
+    },
+    {
+      "name": "Betreff fehlt",
+      "content": {
+        "type": "adr",
+        "options": [
+          { "id": "parser", "label": "Parser", "cost": "Sonderfälle bleiben" },
+          { "id": "lib", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ]
+      },
+      "path": "/content/subject",
+      "rule": "required"
+    },
+    {
+      "name": "vorausgefüllte Begründung als fremdes Feld",
+      "content": {
+        "type": "adr",
+        "subject": "Import",
+        "options": [
+          { "id": "parser", "label": "Parser", "cost": "Sonderfälle bleiben" },
+          { "id": "lib", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ],
+        "reason": "schon entschieden"
+      },
+      "path": "/content/reason",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "Dokument außerhalb von adr/",
+      "content": {
+        "type": "adr",
+        "subject": "Import",
+        "options": [
+          { "id": "parser", "label": "Parser", "cost": "Sonderfälle bleiben" },
+          { "id": "lib", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ],
+        "document": { "path": "docs/notes.md" }
+      },
+      "path": "/content/document/path",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Modell ohne Fassung",
+      "content": {
+        "type": "adr",
+        "subject": "Import",
+        "options": [
+          { "id": "parser", "label": "Parser", "cost": "Sonderfälle bleiben" },
+          { "id": "lib", "label": "Bibliothek", "cost": "Abhängigkeit" }
+        ],
+        "model": { "interactionId": "i1", "revision": "a1b2c3d" }
+      },
+      "path": "/content/model/version",
+      "rule": "required"
+    }
+  ]
+}

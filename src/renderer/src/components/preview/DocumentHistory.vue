@@ -3,8 +3,8 @@ import { computed, ref, onMounted, onScopeDispose, shallowRef } from 'vue'
 import type { HistoryAction, LocalVersion } from '../../../../shared/markdown-history'
 import { useMessages, currentLocale } from '../../composables/use-i18n'
 import { useEditingStore } from '../../stores/editing'
-import { useSettingsStore } from '../../stores/settings'
 import HistoryComparison from './HistoryComparison.vue'
+import HistoryRetention from './HistoryRetention.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import AppIcon from '../ui/AppIcon.vue'
 
@@ -13,8 +13,6 @@ const emit = defineEmits<{ restore: [text: string]; close: []; compare: [] }>()
 const t = useMessages()
 const labels = computed(() => t.value.files.history)
 const editing = useEditingStore()
-const settings = useSettingsStore()
-const policy = ref({ ...settings.values.markdownHistory })
 const busy = ref(false)
 const name = ref('')
 const entries = shallowRef<LocalVersion[]>([])
@@ -52,8 +50,8 @@ async function run(input: HistoryAction) {
 }
 
 onMounted(() => void run({ action: 'list', path: props.path }))
-function configure() {
-  settings.set('markdownHistory', { ...policy.value })
+/** Nach „Übernehmen“ der Aufbewahrung: Ältere Stände können entfallen sein. */
+function reload() {
   void run({ action: 'list', path: props.path })
 }
 </script>
@@ -114,16 +112,7 @@ function configure() {
     />
     <details>
       <summary>{{ labels.settings }}</summary>
-      <form class="retention" @submit.prevent="configure">
-        <label><input class="history-enabled" type="checkbox" v-model="policy.enabled" />{{ labels.enabled }}</label>
-        <label>{{ labels.days }}<input type="number" required min="1" max="3650" v-model.number="policy.days" /></label>
-        <label
-          >{{ labels.perFile }}<input type="number" required min="1" max="500" v-model.number="policy.perFile"
-        /></label>
-        <label>{{ labels.mib }}<input type="number" required min="1" max="4096" v-model.number="policy.mib" /></label>
-        <p>{{ labels.retention }}</p>
-        <button class="button" type="submit" :disabled="busy">{{ labels.apply }}</button>
-      </form>
+      <HistoryRetention class="retention" :busy="busy" note @applied="reload" />
     </details>
   </ModalDialog>
 </template>
@@ -186,14 +175,6 @@ summary {
 }
 .retention {
   margin-top: 10px;
-}
-label {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-input[type='number'] {
-  width: 6em;
 }
 .version-error {
   color: var(--red);

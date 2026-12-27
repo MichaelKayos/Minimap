@@ -1,4 +1,5 @@
 import { nextTick, onScopeDispose, watch, type WatchSource } from 'vue'
+import { intentTracker } from '../terminal/terminal-focus'
 import type { Xterm } from './use-xterm'
 
 /**
@@ -6,28 +7,10 @@ import type { Xterm } from './use-xterm'
  * Jeder Wechsel zählt sofort, auch wenn am Ende wieder dasselbe Feld aktiv ist.
  */
 export function useTerminalIntent(sources: WatchSource<unknown>[]) {
-  let generation = 0
-  let alive = true
-  watch(
-    sources,
-    () => {
-      generation += 1
-    },
-    { flush: 'sync' }
-  )
-  onScopeDispose(() => {
-    alive = false
-  })
-  return (trackFocus = false, focusInside?: HTMLElement) => {
-    const started = generation
-    const focused = trackFocus ? document.activeElement : undefined
-    return () => {
-      if (!alive || started !== generation) return false
-      // Ein Rechtsklick kann das gewählte Feld erst nach der Eingabe fokussieren.
-      if (!trackFocus || document.activeElement === focused) return true
-      return focusInside?.contains(document.activeElement) === true
-    }
-  }
+  const tracker = intentTracker(() => document.activeElement)
+  watch(sources, () => tracker.changed(), { flush: 'sync' })
+  onScopeDispose(() => tracker.dispose())
+  return (trackFocus = false, focusInside?: HTMLElement) => tracker.capture(trackFocus, focusInside)
 }
 
 /** Wartet den Umzug im Dokument ab und merkt beim Laden der Schrift den aktuellen Fokuswunsch. */
@@ -48,14 +31,4 @@ export function useTerminalFocus(sources: WatchSource<unknown>[], activate: () =
     })
   }
   return { afterMove, open, intent }
-}
-
-/**
- * Die Kopfzeile des Feldes behält die Tastatur; die Suche hält sie als Dialog (`holdsKeys`).
- * Die Aufbauschritte einer Session geben sie nach dem ersten Bild ab.
- */
-export function holdsFocus(pane: Element | null | undefined, yieldsFrom?: string): boolean {
-  const active = document.activeElement
-  if (!active) return false
-  return pane?.contains(active) === true && (yieldsFrom === undefined || !active.closest(yieldsFrom))
 }

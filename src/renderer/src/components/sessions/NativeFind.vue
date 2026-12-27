@@ -1,10 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { conversationMatches, highlightMatch, matchRange, revealMatch } from '../../sessions/native-find'
+import {
+  conversationMatches,
+  findIndexAfter,
+  findLabel,
+  findStep,
+  highlightMatch,
+  matchRange,
+  revealMatch
+} from '../../sessions/native-find'
 import AppIcon from '../ui/AppIcon.vue'
+import { useNativeReadingStore } from '../../stores/native-reading'
+import type { NativeRow } from '../../sessions/native-timeline'
 
-const props = defineProps<{ history: HTMLElement | null; texts: Map<string, string>; count: number }>()
+const props = defineProps<{
+  history: HTMLElement | null
+  /** Der Verlauf, dessen Zeilen durchsucht werden: Eine neue oder gewachsene Zeile sucht neu. */
+  rows: readonly NativeRow[]
+  count: number
+  /** Suchtext und Treffer gehören zu dieser Session und kommen beim nächsten Öffnen wieder (native-agent-sessions/53). */
+  sessionId?: string
+}>()
 const emit = defineEmits<{ close: [] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
@@ -12,32 +29,42 @@ const input = useTemplateRef('input')
 const query = ref('')
 const index = ref(0)
 const total = ref(0)
-const label = computed(() => (total.value ? index.value + 1 + ' / ' + total.value : t.value.noMatches))
+const label = computed(() => findLabel(index.value, total.value, t.value.noMatches))
 let matches: ReturnType<typeof conversationMatches> = []
 const revision = ref(0)
 function focus() {
   input.value?.select()
   input.value?.focus()
 }
-onMounted(focus)
+const readings = useNativeReadingStore()
+const saved = props.sessionId ? readings.of(props.sessionId).find : undefined
+let savedIndex = saved?.index
+onMounted(() => {
+  if (saved?.query) query.value = saved.query
+  void nextTick(focus)
+})
 defineExpose({ focus })
 function step(direction: number) {
-  if (!total.value) return
-  index.value = (index.value + direction + total.value) % total.value
+  index.value = findStep(index.value, direction, total.value)
 }
 function enter(event: KeyboardEvent) {
   if (!event.isComposing) step(event.shiftKey ? -1 : 1)
 }
 watch(
-  [query, () => props.texts, () => props.count, t],
+  [query, () => [...props.rows], () => props.count, t],
   ([value], [old]) => {
     matches = props.history ? conversationMatches(props.history, value) : []
     total.value = matches.length
-    if (value !== old || index.value >= total.value) index.value = 0
+    index.value = findIndexAfter(index.value, total.value, value !== old)
+    if (savedIndex !== undefined && savedIndex < total.value) index.value = savedIndex
+    savedIndex = undefined
     revision.value++
   },
   { flush: 'post' }
 )
+watch([query, index], ([value, current]) => {
+  if (props.sessionId) readings.keep(props.sessionId, { find: { query: value, index: current } })
+})
 watch(
   [revision, index],
   ([, current], [, previous], cleanup) => {

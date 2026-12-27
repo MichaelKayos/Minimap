@@ -9,15 +9,24 @@ import type {
   RunReason,
   RunStart,
   TriggerStatus,
-  CatchUp
+  CatchUp,
+  CalledWorkflow
 } from '../../../shared/contract/workflow-runs'
+import { followValue } from '../../../shared/contract/follow-value'
+import type { StackView } from '../../../shared/workflows/autopilots/stack-view'
 import type { EffectPlan } from '../../../shared/workflows/effects'
+import type { RepeatInput, BackgroundStatus } from '../../../shared/workflow/repeat-check'
 
 export const useWorkflowRunsStore = defineStore('workflow-runs', () => {
   const items = shallowRef<MonitoredRun[]>([])
+  const background = shallowRef<BackgroundStatus[]>([])
+  /** Der Stapel des Rechners (workflows/90); ohne Wert ist er noch nicht gelesen. */
+  const stack = shallowRef<StackView>()
   const busy = ref(false)
   const problem = ref<RunReason>()
   const plan = shallowRef<EffectPlan>()
+  /** Die Workflows, die der Lauf aufruft, mit ihren Rechten (workflows/64). */
+  const calls = shallowRef<CalledWorkflow[]>([])
   const automation = shallowRef<TriggerStatus>()
   async function loadTriggers() {
     try {
@@ -49,21 +58,29 @@ export const useWorkflowRunsStore = defineStore('workflow-runs', () => {
     try {
       const result = await api.workflowRuns.list()
       if (generation !== ticket) return
+      background.value = 'items' in result ? (result.background ?? []) : []
       if ('reason' in result) {
         items.value = []
         problem.value = result.reason
       } else items.value = result.items
     } catch {
-      if (generation === ticket) problem.value = 'unavailable'
+      if (generation === ticket) {
+        items.value = []
+        problem.value = 'unavailable'
+      }
     }
   }
   const follow = followOnce(() => {
-    const unsubscribe = api.workflowRuns.onChanged((id) => {
-      if (!id) void loadTriggers()
+    // Der Teil der Ansicht, dessen Revision kam (architecture/135).
+    const unsubscribe = api.workflowRuns.onChanged(({ part }) => {
+      if (part === 'triggers') void loadTriggers()
       else void refresh()
     })
     void refresh()
-    return [unsubscribe]
+    return [
+      unsubscribe,
+      followValue(api.workflowRuns.onStackChanged, api.workflowRuns.stack, (view) => (stack.value = view))
+    ]
   })
   async function perform<T extends object>(request: () => Promise<T>) {
     if (busy.value) return
@@ -81,12 +98,16 @@ export const useWorkflowRunsStore = defineStore('workflow-runs', () => {
   }
   async function preview(id: string, version: string, file: string) {
     plan.value = undefined
+    calls.value = []
     const response = await perform(() => api.workflowRuns.preview({ id, version, file }))
     if (!response) return
     if ('reason' in response) problem.value = response.reason
     else if (response.plan.file !== file || response.plan.id !== id || response.plan.version !== version)
       problem.value = 'changed'
-    else plan.value = response.plan
+    else {
+      plan.value = response.plan
+      calls.value = response.calls ?? []
+    }
   }
   async function change(input: RunStart | RunControl) {
     const response = await perform(() =>
@@ -130,6 +151,17 @@ export const useWorkflowRunsStore = defineStore('workflow-runs', () => {
     return !!response && 'ok' in response
   }
   return {
+    background,
+    stack,
+    async repeat(input: RepeatInput) {
+      try {
+        const answer = await api.workflowRuns.repeat(input)
+        if ('runId' in answer) await refresh()
+        return answer
+      } catch {
+        return { reason: 'unavailable' as const }
+      }
+    },
     automation,
     loadTriggers,
     configure,
@@ -138,6 +170,7 @@ export const useWorkflowRunsStore = defineStore('workflow-runs', () => {
     busy,
     problem,
     plan,
+    calls,
     refresh,
     follow,
     preview,

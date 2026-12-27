@@ -60,7 +60,7 @@ function queueOf(
   return autopilotQueue({
     workflow,
     autopilot: DEFAULT_AUTOPILOT,
-    features: [feature({ id: 'f', path: '.scratch/f', title: 'f' })],
+    features: [feature({ id: 'f', path: '.scratch/f', title: 'f', autopilot: true })],
     tickets,
     worktrees,
     sessions
@@ -323,7 +323,7 @@ describe('Gescheiterte Starts merken (Q13, Q14, Q33)', () => {
 
   it('setzt „Fortsetzen“ Reihe und Anhalten zurück, die gescheiterten Tickets bleiben', () => {
     const paused: AutopilotMemory = { streak: 3, paused: { reason: 'start-failures', at: 1 }, failures: [failed('01')] }
-    expect(resumed(paused)).toEqual({ streak: 0, failures: [failed('01')] })
+    expect(resumed(paused, 5)).toEqual({ streak: 0, failures: [failed('01')], limitsSince: 5 })
   })
 })
 
@@ -464,11 +464,11 @@ describe('Stand für den Dialog', () => {
     })
   })
 
-  it('zeigt hängengebliebene Tickets auch aus Features außerhalb der Auswahl (Q51)', () => {
+  it('zeigt hängengebliebene Tickets auch aus nicht markierten Features (Q51, Q86)', () => {
     const queue = autopilotQueue({
       workflow,
-      autopilot: { ...DEFAULT_AUTOPILOT, scope: { kind: 'picked', features: ['g'], epics: [] } },
-      features: [feature({ id: 'f', path: '.scratch/f', title: 'f' })],
+      autopilot: DEFAULT_AUTOPILOT,
+      features: [feature({ id: 'f', path: '.scratch/f', title: 'f', autopilot: false })],
       tickets: [ticket('01', { stage: 'build' }), ticket('02')],
       worktrees: [worktreeOf('01')],
       sessions: []

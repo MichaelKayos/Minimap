@@ -1,5 +1,6 @@
 /** Die Suche der App (suche/02): Overlay, Reiter, Gruppen. */
 export const search = {
+  journal: 'In nativen Sessions suchen',
   /** Titel des Befehls und Name der Lupe. */
   open: 'Suchen',
   /** Strg+F (suche/07): die Suche mit „Sessions“. */

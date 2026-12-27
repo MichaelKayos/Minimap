@@ -2,14 +2,7 @@ import * as v from 'valibot'
 import { PREVIEW_TEXT_BYTES } from './explorer'
 import { reviewReference } from './review-notes'
 import { markdownPath } from './markdown-draft'
-
-const integer = (min: number, max: number) => v.pipe(v.number(), v.safeInteger(), v.minValue(min), v.maxValue(max))
-export const historyPolicy = v.object({
-  enabled: v.boolean(),
-  days: integer(1, 3650),
-  perFile: integer(1, 500),
-  mib: integer(1, 4096)
-})
+import { integer } from './markdown-history-policy'
 
 const notes = v.exactOptional(v.array(reviewReference))
 const path = markdownPath

@@ -1,0 +1,48 @@
+/* Die Leiste über der Seite am Designsystem und am Prototyp (design-systems/07, 09; wie CompareBar). */
+.ds-bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ds-bar .label {
+  color: var(--muted);
+}
+
+.ds-bar .name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-bar .word {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-bar .strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ds-bar .word.problem {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* Das Aktionspaar bricht nur als Ganzes um und steht rechts (F3). */
+.ds-bar .actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin-left: auto;
+}

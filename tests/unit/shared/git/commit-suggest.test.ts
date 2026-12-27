@@ -1,43 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_MESSAGE_CHARS } from '@src/shared/git/action-args'
-import {
-  buildCommitSuggestPrompt,
-  cleanSuggestedMessage,
-  clipDiff,
-  MAX_SUGGEST_DIFF_CHARS
-} from '@src/shared/git/commit-suggest'
+import { buildCommitSuggestPrompt, cleanSuggestedMessage, MAX_SUGGEST_DIFF_CHARS } from '@src/shared/git/commit-suggest'
+import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
 
 describe('commit-suggest (git-integration/07)', () => {
-  describe('clipDiff', () => {
-    it('lässt kurze Diffs unverändert', () => {
-      const diff = 'diff --git a/a.ts b/a.ts\n+const x = 1\n'
-      expect(clipDiff(diff)).toBe(diff)
-    })
-
-    it('schneidet lange Diffs an einer Zeilengrenze ab und markiert die Kürzung', () => {
-      const line = 'a'.repeat(100) + '\n'
-      const diff = line.repeat(500)
-      const clipped = clipDiff(diff, 250)
-      expect(clipped).toContain('[... diff truncated ...]')
-      const beforeMarker = clipped.slice(0, clipped.indexOf('\n[... diff truncated ...]'))
-      expect(beforeMarker.length).toBeLessThanOrEqual(250)
-      expect(beforeMarker).toBe(line.repeat(2).trimEnd())
-    })
-
-    it('nutzt MAX_SUGGEST_DIFF_CHARS als Standardgrenze', () => {
-      const diff = 'x\n'.repeat(MAX_SUGGEST_DIFF_CHARS)
-      const clipped = clipDiff(diff)
-      expect(clipped.length).toBeLessThanOrEqual(MAX_SUGGEST_DIFF_CHARS + 64)
-      expect(clipped).toContain('[... diff truncated ...]')
-    })
-  })
-
   describe('buildCommitSuggestPrompt', () => {
-    it('enthält den gekürzten Diff und klare Anweisungen für eine reine Commit-Nachricht', () => {
-      const prompt = buildCommitSuggestPrompt('diff --git a/f.ts b/f.ts\n+export const a = 1\n')
+    const texts = catalogueTexts('en')
+
+    it('enthält den Diff und klare Anweisungen für eine reine Commit-Nachricht', () => {
+      const prompt = buildCommitSuggestPrompt('diff --git a/f.ts b/f.ts\n+export const a = 1\n', texts)
       expect(prompt).toContain('diff --git a/f.ts b/f.ts')
       expect(prompt).toContain('+export const a = 1')
       expect(prompt).toContain('ONLY the commit message')
+    })
+
+    it('nimmt die Anweisung aus dem Katalog der Prompttexte in der Sprache der App', () => {
+      const prompt = buildCommitSuggestPrompt('+a', catalogueTexts('de'))
+      expect(prompt.startsWith(PROMPT_CATALOGUE.texts.de['commit.suggest'] + '\n\n```diff\n+a\n```')).toBe(true)
+    })
+
+    it('kürzt einen langen Diff über den Schutzsatz: Kopf, […], Ende, nie mitten in einem Zeichen', () => {
+      const diff = 'Kopf\n' + '😀'.repeat(MAX_SUGGEST_DIFF_CHARS) + '\nEnde'
+      const prompt = buildCommitSuggestPrompt(diff, texts)
+      const body = prompt.slice(prompt.indexOf('```diff\n') + 8, prompt.lastIndexOf('\n```'))
+      expect(body.length).toBeLessThanOrEqual(MAX_SUGGEST_DIFF_CHARS)
+      expect(body.startsWith('Kopf\n')).toBe(true)
+      expect(body.endsWith('\nEnde')).toBe(true)
+      expect(body).toContain('\n[…]\n')
+      expect(body).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/)
+    })
+
+    it('lässt einen Diff bis zur Grenze unverändert', () => {
+      const diff = 'x'.repeat(MAX_SUGGEST_DIFF_CHARS)
+      expect(buildCommitSuggestPrompt(diff, texts)).toContain('```diff\n' + diff + '\n```')
     })
   })
 

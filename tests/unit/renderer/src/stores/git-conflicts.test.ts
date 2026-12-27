@@ -139,7 +139,7 @@ describe('useGitConflictsStore (git-integration/09)', () => {
     expect(conflicts.failure).toEqual({ step: 'abort', reason: 'failed', gitMessage: 'locked' })
   })
 
-  it('continueOperation sperrt bei offenen Konflikten und fragt bei laufenden Sessions vor --continue nach (I4, I9)', async () => {
+  it('continueOperation sperrt bei offenen Konflikten und überlässt die Rückfrage vor --continue dem Hauptprozess (I4, I9)', async () => {
     const conflicts = useGitConflictsStore()
     const dialogs = useDialogsStore()
 
@@ -147,19 +147,19 @@ describe('useGitConflictsStore (git-integration/09)', () => {
     expect(actions()).toEqual([])
 
     api.gitActions.sessionsInFolder.mockResolvedValue([{ id: sid('s2'), title: 'Reviewer', status: 'running' }])
+    api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'cancelled' })
     const declined = conflicts.continueOperation('rebase', 0)
     await flushPromises()
-    expect(dialogs.question).toMatchObject({ title: 'Rebase fortsetzen?', action: 'Fortsetzen' })
-    expect(dialogs.question?.body).toContain('Reviewer')
-    dialogs.answer(false)
+    expect(dialogs.question).toBeUndefined()
     expect(await declined).toBe(false)
-    expect(actions()).toEqual([])
-
-    const accepted = conflicts.continueOperation('merge', 0)
-    await flushPromises()
-    dialogs.answer(true)
-    expect(await accepted).toBe(true)
-    expect(actions()).toEqual([{ kind: 'continue', operation: 'merge' }])
+    expect(conflicts.failure).toBeUndefined()
+    expect(actions()).toEqual([{ kind: 'continue', operation: 'rebase' }])
+    expect(await conflicts.continueOperation('merge', 0)).toBe(true)
+    expect(api.gitActions.sessionsInFolder).toHaveBeenCalledTimes(2)
+    expect(actions()).toEqual([
+      { kind: 'continue', operation: 'rebase' },
+      { kind: 'continue', operation: 'merge' }
+    ])
     expect(api.gitBar.syncInfo).toHaveBeenCalled()
   })
 

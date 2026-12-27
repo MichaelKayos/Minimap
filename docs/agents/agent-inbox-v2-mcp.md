@@ -29,11 +29,13 @@ Der Befehl `npm run build:inbox` bündelt das TypeScript-SDK über Rolldown. Das
 
 ## Projektdateien auswählen
 
-Unter **Einstellungen → Allgemein → Projekt einrichten** die Vorschau öffnen. Jeder Abschnitt zeigt die betroffenen Pfade und den geplanten Inhalt. Protokoll, JSON-Schemas, Beispiele und portabler Skill unter `.minimap/inbox/` lassen sich getrennt auswählen. Die Beispielprofile für Architektur und Prüfung starten nur manuell mit Leserechten. Die optionale Git-Regel ergänzt `/.minimap/chats/`, ohne bestehende Regeln zu ersetzen. Der Skill liegt in `.minimap/inbox/skills/agent-inbox/SKILL.md`. Weise externe Agenten ausdrücklich auf die Datei hin. Minimap verändert keine Konfiguration eines anderen Programms.
+Unter **Einstellungen → Allgemein → Projekt einrichten** die Vorschau öffnen. Jeder Abschnitt zeigt die betroffenen Pfade und den geplanten Inhalt. Protokoll, JSON-Schemas, Beispiele und portabler Skill unter `.minimap/inbox/` lassen sich getrennt auswählen. Die Beispielprofile für Architektur und Prüfung starten nur manuell mit Leserechten. Die optionale Git-Regel ergänzt `/.minimap/chats/`, ohne bestehende Regeln zu ersetzen. Der Skill liegt in `.minimap/inbox/skills/agent-inbox/SKILL.md`. Weise externe Agenten ausdrücklich auf die Datei hin. Diese Einrichtung verändert keine Konfiguration eines anderen Programms. Eigene MCP-Einträge in `.mcp.json`, `.codex/config.toml` oder `.gemini/settings.json` schreibt Minimap nur auf Klick in der Gruppe „MCP-Server“ nach einem Diff (ADR 0028).
 
 Bei einer erneuten Einrichtung bleiben vorhandene Dateien erhalten. Zum Zurücknehmen die Vorschau erneut öffnen, **Einrichtung entfernen** wählen und die gewünschten Komponenten markieren. Minimap entfernt nur eigene, seit der Einrichtung unveränderte Dateien. Bei einer ergänzten Git-Regel bleibt der ursprüngliche Text erhalten. Eine Änderung nach der Vorschau verlangt eine neue Prüfung. Zugriff auf die Inbox separat in den Verbindungseinstellungen widerrufen.
 
-Unter **Einstellungen → MCP und Verbindungen** die Konfiguration für das aktive Projekt kopieren. **Verbindung prüfen** fragt über einen frischen lokalen Kanal des Koordinators ausschließlich `get_inbox_info` ab. Die Prüfung kontrolliert die Protokollversion ohne Agentenfreigabe und startet weder Provider noch externen Client. Ein fehlendes Programm meldet die Oberfläche getrennt. Das Anmelden im externen Client bleibt ein eigener Schritt.
+Unter **Einstellungen → MCP-Server** im Abschnitt **Ohne laufende App (stdio)** die Konfiguration für das aktive Projekt kopieren. **Verbindung prüfen** fragt über einen frischen lokalen Kanal des Koordinators ausschließlich `get_inbox_info` ab. Die Prüfung kontrolliert die Protokollversion ohne Agentenfreigabe und startet weder Provider noch externen Client. Ein fehlendes Programm meldet die Oberfläche getrennt. Das Anmelden im externen Client bleibt ein eigener Schritt.
+
+Läuft die App, erreicht ein Client die Inbox auch über den MCP-Endpunkt: HTTP-Route `/mcp/inbox` (Gruppe **MCP-Server**, Endpunkt starten; Eintrag im Projekt `minimap-inbox`). Er meldet sich wie über stdio mit `register_agent` an und braucht dieselbe lokale Freigabe in der App (ADR 0020): Das Token des Endpunkts öffnet nur den Endpunkt, die genehmigte Verbindung bestimmt den Absender. Die Freigabe gilt je MCP-Sitzung (jede Sitzung ist eine eigene, flüchtige Verbindung, zwei Clients mit demselben Token sind zwei Identitäten); in der Liste der Verbindungen steht sie mit der Herkunft „HTTP“, stdio mit „MCP“. Der Ordner kommt aus dem Kopf `X-Minimap-Folder`; nur ein Ordner, der als Umgebung offen ist (oder darin liegt), zählt. Der stdio-Weg bleibt unverändert und der einzige ohne laufende App.
 
 ## Dauerhafte Verbindung
 
@@ -65,12 +67,19 @@ Der Empfänger liest sein Postfach beim Start, an Prüfpunkten oder vor der Übe
 {"name":"claim_delivery","arguments":{"delivery_id":"<delivery_id>","expected_revision":1,"idempotency_key":"anspruch-7","lease_ms":600000}}
 {"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"received","idempotency_key":"empfang-7"}}
 {"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"started","idempotency_key":"beginn-7"}}
+{"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"working","idempotency_key":"weiter-7"}}
 {"name":"reply","arguments":{"parent_id":"<message_id>","claim_id":"<claim_id>","body":"Abbruch geprüft.","idempotency_key":"ergebnis-7"}}
 {"name":"acknowledge","arguments":{"delivery_id":"<delivery_id>","claim_id":"<claim_id>","phase":"completed","result_id":"<message_id aus reply>","idempotency_key":"abschluss-7"}}
 {"name":"delivery_status","arguments":{"delivery_id":"<delivery_id>"}}
 ```
 
+Ein Anspruch gilt ab `claim_delivery` für `lease_ms`, ohne Angabe 60 Sekunden. `started` und `working` verlängern ihn auf `lease_ms` ab jetzt, ohne Angabe 15 Minuten, und verkürzen ihn nie. `expires_at` nennt das Ende. Bei längerer Arbeit vorher `working` mit neuem `idempotency_key` senden. Nach Ablauf gilt der Ausgang als unklar, `completed` wird abgelehnt, und der Empfänger kann bis zur Klärung durch den Menschen nichts Neues übernehmen.
+
 Ohne Anspruch antwortet `reply` standardmäßig passiv auf die Elternnachricht. Für den Abschluss eines übernommenen Auftrags die Ergebnis-ID der eigenen Veröffentlichung verwenden. Die Auskunft unterstützt alternativ `message_id`. Bei `conflict`, `expired`, `revoked` oder `uncertain` den Stand prüfen, bevor weitere Arbeit beginnt. Eine verlorene Bestätigung rechtfertigt keine zweite Ausführung. Zugriff und Abgleich benötigen keine dauernde Abfrageschleife.
+
+## Priorität
+
+`send_message`, `delegate` und `ask_human` nehmen optional `priority`: `urgent`, `normal` oder `low`. Ohne Angabe gilt `normal`. Ein dringender Auftrag startet seinen Empfänger ohne Ruhefenster und steht in „Braucht dich“ vorn. `list_messages` und `read_thread` nennen `priority`, wenn sie gesetzt ist, bei `ask_human` unter `question`.
 
 ## Begrenzt auf eine Antwort warten
 

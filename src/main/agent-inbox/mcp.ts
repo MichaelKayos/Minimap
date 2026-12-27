@@ -19,22 +19,11 @@ import { parseCall, type ToolCall } from './mcp-tools'
 import { publish } from './mcp-write'
 import { read, status } from './mcp-read'
 import { activeClaims, type InboxClaimRow } from './claim-ledger'
+import { INBOX_TOOL_REASONS } from '../../shared/agent-inbox/reasons'
 
 type Request = Extract<ToolCall, { name: 'acknowledge' | 'claim_delivery' }>
 type Dispatcher = ReturnType<typeof createInboxDispatch>
-const reasons = [
-  'invalid_input',
-  'unsupported_version',
-  'unauthorized',
-  'revoked',
-  'missing',
-  'conflict',
-  'unavailable',
-  'busy',
-  'expired',
-  'limit_reached',
-  'uncertain'
-]
+const reasons: readonly string[] = INBOX_TOOL_REASONS
 
 function refusal(reason: string) {
   if (reasons.includes(reason)) return { reason }
@@ -72,6 +61,7 @@ async function claim(session: Session, request: Request, eligible: InboxClaimRow
             ...common,
             claimId: request.arguments.claim_id,
             phase: request.arguments.phase,
+            leaseMs: request.arguments.lease_ms,
             resultId: request.arguments.result_id
           },
           live

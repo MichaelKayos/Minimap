@@ -6,6 +6,7 @@ import { fakeApi } from '../../../api-module'
 import type { FakeApi } from '../../../fake-api'
 import type { GitActionOutcome } from '@src/shared/git/git-actions'
 import { useGitActionsStore } from '@src/renderer/src/stores/git-actions'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { sid } from '@tests/fakes/session-id'
 
 let api: FakeApi
@@ -28,6 +29,33 @@ function held() {
 }
 
 describe('Git-Aktionen der Leiste (git-integration/04)', () => {
+  it('wechselt erst beim eigenen Push die Laufzeile und beantwortet die Rückfrage genau einmal', async () => {
+    const store = following()
+    const answer = held()
+    api.gitActions.run.mockReturnValue(answer.promise)
+    const pending = store.run({ kind: 'commit', manual: true, message: 'A', publish: {} })
+    await flushPromises()
+    const requestId = store.running!.requestId
+    api.emit('gitActions.publishing', { requestId: requestId + 1, force: false })
+    expect(store.running?.action.kind).toBe('commit')
+    api.emit('gitActions.publishing', { requestId, force: false })
+    expect(store.running?.action.kind).toBe('push')
+    api.emit('gitActions.question', {
+      requestId: 8,
+      title: 'Push abgewiesen',
+      body: 'origin/main',
+      action: 'Force Push'
+    })
+    const dialogs = useDialogsStore()
+    expect(dialogs.question).toMatchObject({ destructive: true, body: 'origin/main' })
+    dialogs.answer(true)
+    await flushPromises()
+    expect(api.gitActions.answer).toHaveBeenCalledExactlyOnceWith({ requestId: 8, confirmed: true })
+    api.emit('gitActions.publishing', { requestId, force: true })
+    expect(store.running?.action.kind).toBe('force-push')
+    answer.give({ ok: true })
+    expect(await pending).toEqual({ ok: true })
+  })
   it('Fetch: Ausgabe sammelt sich, die Abfrage klappt das Terminal auf, Tasten gehen an den Lauf', async () => {
     const store = following()
     const answer = held()
@@ -72,26 +100,27 @@ describe('Git-Aktionen der Leiste (git-integration/04)', () => {
     expect(api.gitActions.cancel).toHaveBeenCalledWith({ requestId })
   })
 
-  it('ein geworfener Fehler wird zu failed', async () => {
+  it('bei verlorener Antwort bleibt das Ergebnis ungewiss und der Auftrag wird nicht wiederholt', async () => {
     const store = following()
     api.gitActions.run.mockRejectedValue(new Error('weg'))
-    expect(await store.run({ kind: 'commit', message: 'm' })).toEqual({ ok: false, reason: 'failed' })
+    expect(await store.run({ kind: 'commit', message: 'm' })).toEqual({ ok: false, reason: 'uncertain' })
+    expect(api.gitActions.run).toHaveBeenCalledOnce()
   })
 
   it('Rückfrage nur vor Wechseln, Pull, Verwerfen und Stash (I4); Sessions aus dem Hauptprozess', async () => {
     const store = following()
-    expect(store.needsGuard({ kind: 'switch', branch: 'x' })).toBe(true)
-    expect(store.needsGuard({ kind: 'pull', mode: 'ff-only' })).toBe(true)
-    expect(store.needsGuard({ kind: 'discard', tracked: ['a'], untracked: [] })).toBe(true)
-    expect(store.needsGuard({ kind: 'stash-push' })).toBe(true)
-    expect(store.needsGuard({ kind: 'stage', paths: ['a'] })).toBe(false)
-    expect(store.needsGuard({ kind: 'commit', message: 'm' })).toBe(false)
-    expect(store.needsGuard({ kind: 'fetch' })).toBe(false)
-    expect(store.needsGuard({ kind: 'push' })).toBe(false)
     const sessions = [{ id: sid('a'), title: 'Board', status: 'running' as const }]
     api.gitActions.sessionsInFolder.mockResolvedValue(sessions)
-    expect(await store.sessionsInFolder()).toEqual(sessions)
+    expect(await store.preflight({ kind: 'switch', branch: 'x' })).toEqual(sessions)
+    expect(await store.preflight({ kind: 'pull', mode: 'ff-only' })).toEqual(sessions)
+    expect(await store.preflight({ kind: 'discard', tracked: ['a'], untracked: [] })).toEqual(sessions)
+    expect(await store.preflight({ kind: 'stash-push' })).toEqual(sessions)
+    expect(await store.preflight({ kind: 'stage', paths: ['a'] })).toEqual([])
+    expect(await store.preflight({ kind: 'commit', message: 'm' })).toEqual([])
+    expect(await store.preflight({ kind: 'fetch' })).toEqual([])
+    expect(await store.preflight({ kind: 'push' })).toEqual([])
+    expect(api.gitActions.sessionsInFolder).toHaveBeenCalledTimes(4)
     api.gitActions.sessionsInFolder.mockRejectedValue(new Error('weg'))
-    expect(await store.sessionsInFolder()).toEqual([])
+    expect(await store.preflight({ kind: 'switch', branch: 'x' })).toBeUndefined()
   })
 })

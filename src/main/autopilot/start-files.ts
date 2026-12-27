@@ -1,7 +1,8 @@
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import { gitFolder } from '../../shared/git/worktrees'
-import { readTicket } from '../../shared/workflow/markdown'
-import type { Ticket } from '../../shared/workflow/model'
+import { featureInfo, readTicket } from '../../shared/workflow/markdown'
+import type { Ticket, WorkflowConfig } from '../../shared/workflow/model'
+import { relativePath } from '../../shared/workflow/paths'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 export interface SelectedTicket {
@@ -86,4 +87,25 @@ async function copied(
   // `makeFolder` gibt sonst einen Text (`created`, `exists`); `'reason' in` ginge auf einem Text nicht.
   if (parent !== undefined && typeof (await files.makeFolder(to, parent, { parents: true })) === 'object') return false
   return !('reason' in (await files.createExclusive(to, entry, main.text)))
+}
+
+/** Das Feature des Tickets für den Prompt: sein Ordner und ob es `spec.md` gibt. */
+export async function featureOf(files: EnvironmentFiles, base: AbsolutePath, config: WorkflowConfig, ticket: Ticket) {
+  const root = relativePath(config.root)
+  const path = root && childEntry(root, ticket.feature)
+  if (path === undefined) return undefined
+  const spec = childEntry(path, 'spec.md')
+  const hasSpec = spec !== undefined && (await files.kind(base, spec)) === 'file'
+  // Titel und Epic für `{{feature}}` und `{{epic-titel}}` (cli-aufrufe/36), wie das Board sie liest.
+  const read = hasSpec ? await files.readText(base, spec) : undefined
+  const { title, epic } = featureInfo(ticket.feature, read && !('reason' in read) ? read.text : undefined)
+  return { path, hasSpec, title, epic }
+}
+
+/** Aus dem Hauptordner zu ergänzen: das Ticket, wenn es von dort kommt, und `spec.md` des Features. */
+export function neededFiles(fromMain: boolean, entry: EntryPath, feature: Awaited<ReturnType<typeof featureOf>>) {
+  const needed = fromMain ? [entry] : []
+  const spec = feature?.hasSpec ? childEntry(feature.path, 'spec.md') : undefined
+  if (spec !== undefined) needed.push(spec)
+  return needed
 }

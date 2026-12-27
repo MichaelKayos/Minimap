@@ -33,8 +33,9 @@ function ticket(id: string, fields: Parameters<typeof buildTicket>[0] = {}): Tic
   })
 }
 
+/** Ein Feature, hier ab Werk für den Autopilot markiert (always-on-agents/20); das Board liest es sonst als aus. */
 const feature = (id: string, fields: Parameters<typeof buildFeature>[0] = {}): Feature =>
-  buildFeature({ id, path: `.scratch/${id}`, title: id, ...fields })
+  buildFeature({ id, path: `.scratch/${id}`, title: id, autopilot: true, ...fields })
 
 type View = Pick<WorktreeView, 'path' | 'owner' | 'state' | 'since'>
 
@@ -131,12 +132,11 @@ describe('Abholbar (Q2)', () => {
     expect(numbers(result.pickable)).toEqual(['01'])
   })
 
-  it('zählt Blocked by in Features außerhalb der Auswahl mit', () => {
+  it('zählt Blocked by in nicht markierten Features mit', () => {
     const tickets = [ticket('01', { blockedBy: ['other/04'] }), ticket('other/04', { status: 'resolved' })]
     const result = queue({
       tickets,
-      features: [feature('f'), feature('other')],
-      autopilot: { scope: { kind: 'picked', features: ['f'], epics: [] } }
+      features: [feature('f'), feature('other', { autopilot: false })]
     })
     expect(numbers(result.pickable)).toEqual(['01'])
   })
@@ -203,37 +203,44 @@ describe('Abholbar (Q2)', () => {
   })
 })
 
-describe('Geltungsbereich (Q3)', () => {
-  const features = [feature('f'), feature('g', { epic: 'farm' }), feature('h', { epic: 'stadt' })]
+describe('Markierung „Autopilot“ (Q86, ändert Q3)', () => {
+  const features = [
+    feature('f', { autopilot: false }),
+    feature('g', { epic: 'farm' }),
+    feature('h', { epic: 'stadt', autopilot: false })
+  ]
   const tickets = [ticket('01'), ticket('g/01'), ticket('h/01')]
 
-  it('nimmt ohne Einschränkung alle Features des Ordners', () => {
-    expect(numbers(queue({ features, tickets }).pickable)).toEqual(['g/01', 'h/01', '01'])
+  it('holt nur Tickets markierter Features, unabhängig von der alten lokalen Auswahl (Q3)', () => {
+    expect(numbers(queue({ features, tickets }).pickable)).toEqual(['g/01'])
+    const old: Partial<AutopilotConfig> = { scope: { kind: 'picked', features: ['f'], epics: ['stadt'] } }
+    expect(numbers(queue({ features, tickets, autopilot: old }).pickable)).toEqual(['g/01'])
   })
 
-  it('nimmt nur die eingestellten Features', () => {
-    const result = queue({ features, tickets, autopilot: { scope: { kind: 'picked', features: ['g'], epics: [] } } })
-    expect(numbers(result.pickable)).toEqual(['g/01'])
+  it('holt ohne markiertes Feature nichts, auch mit „alle Features“ in der alten lokalen Auswahl', () => {
+    const none = features.map((one) => ({ ...one, autopilot: false }))
+    const result = queue({ features: none, tickets, autopilot: { scope: { kind: 'all' } } })
+    expect(result.pickable).toEqual([])
+    expect(result.held).toEqual([])
+    expect(numbers(result.unpicked)).toEqual(['g/01', 'h/01', '01'])
+    // Auch nicht aus einem Feature, das das Board nicht kennt.
+    expect(queue({ features: [], tickets: [ticket('01')] }).pickable).toEqual([])
   })
 
-  it('nimmt die Features der eingestellten Epics, auch neben einzelnen Features', () => {
+  it('hält Tickets markierter Features mit Grund zurück, die der anderen stehen unter unpicked (Q57)', () => {
     const result = queue({
       features,
-      tickets,
-      autopilot: { scope: { kind: 'picked', features: ['f'], epics: ['stadt'] } }
+      tickets: [ticket('g/02', { blockedBy: ['09'] }), ticket('02', { blockedBy: ['09'] })]
     })
-    expect(numbers(result.pickable)).toEqual(['h/01', '01'])
+    expect(reasons(result)).toEqual(['blocked'])
+    expect(numbers(result.held)).toEqual(['g/02'])
+    expect(result.unpicked).toEqual([{ ticket: ticket('02', { blockedBy: ['09'] }), reason: 'blocked' }])
   })
 
-  it('nimmt mit leerer Auswahl nichts', () => {
-    const result = queue({ features, tickets, autopilot: { scope: { kind: 'picked', features: [], epics: [] } } })
-    expect(result.pickable).toEqual([])
-  })
-
-  it('begrenzt nur das Abholen: Beanspruchte und hängengebliebene Tickets anderer Features bleiben (Q51)', () => {
+  it('begrenzt nur das Abholen: Beanspruchte und hängengebliebene Tickets nicht markierter Features bleiben (Q51)', () => {
     const missing = ticketWorktree('h/05', { state: { kind: 'missing' } })
     const result = queue({
-      features,
+      features: features.map((one) => ({ ...one, autopilot: false })),
       // h/04 in der Auslöserspalte ist weder abholbar noch zurückgehalten: Es holt sie nur nicht.
       tickets: [
         ticket('g/02', { stage: 'build' }),
@@ -241,8 +248,7 @@ describe('Geltungsbereich (Q3)', () => {
         ticket('h/04'),
         ticket('h/05')
       ],
-      worktrees: [ticketWorktree('g/02'), ticketWorktree('h/02'), missing],
-      autopilot: { scope: { kind: 'picked', features: ['f'], epics: [] } }
+      worktrees: [ticketWorktree('g/02'), ticketWorktree('h/02'), missing]
     })
     expect(numbers(result.stuck)).toEqual(['g/02'])
     expect(numbers(result.claimed)).toEqual(['h/02'])
@@ -251,7 +257,7 @@ describe('Geltungsbereich (Q3)', () => {
     expect(reasons(result)).toEqual(['worktree-missing'])
   })
 
-  it('lässt eingestellte Features weg', () => {
+  it('lässt eingestellte Features weg, auch markiert', () => {
     const result = queue({ features: [feature('f', { sunset: true })], tickets: [ticket('01')] })
     expect(result.pickable).toEqual([])
   })
@@ -448,36 +454,34 @@ describe('Spalte aus der Fassung im Worktree (worktree-management Q10)', () => {
   })
 })
 
-describe('Reihenfolge (Q9)', () => {
-  it('folgt den Epics aus workflow.json, dann nicht eingetragenen Epics, zuletzt Features ohne Epic', () => {
+describe('Reihenfolge (Q87)', () => {
+  it('folgt den Listen, dann den übrigen Titeln je Epic und zuletzt der Liste ohne Epic', () => {
     const features = [
       feature('a'),
+      feature('z'),
       feature('b', { epic: 'zweit' }),
-      feature('c', { epic: 'erst' }),
+      feature('c', { epic: 'erst', title: 'Zoo' }),
+      feature('e', { epic: 'erst', title: 'Auto' }),
+      feature('x', { epic: 'erst' }),
       feature('d', { epic: 'fremd' })
     ]
     const config: WorkflowConfig = {
       ...workflow,
       epics: [
-        { id: 'erst', title: 'Erst', description: '' },
-        { id: 'zweit', title: 'Zweit', description: '' }
-      ]
+        { id: 'erst', title: 'Erst', description: '', features: ['x'] },
+        { id: 'zweit', title: 'Zweit', description: '', features: [] }
+      ],
+      looseFeatures: ['z']
     }
-    const result = queue({
-      workflow: config,
-      features,
-      tickets: [ticket('a/01'), ticket('b/01'), ticket('c/01'), ticket('d/01')]
-    })
-    expect(numbers(result.pickable)).toEqual(['c/01', 'b/01', 'd/01', 'a/01'])
+    const tickets = features.map(({ id }) => ticket(id + '/01'))
+    const result = queue({ workflow: config, features, tickets })
+    expect(numbers(result.pickable)).toEqual(['x/01', 'e/01', 'c/01', 'b/01', 'd/01', 'z/01', 'a/01'])
   })
 
-  it('ordnet im selben Epic die Features alphabetisch, dann die Tickets nach kleinster Nummer', () => {
-    const features = [feature('beta'), feature('Alpha'), feature('alpha')]
-    const tickets = [ticket('beta/01'), ticket('alpha/100'), ticket('alpha/10'), ticket('alpha/09'), ticket('Alpha/02')]
-    const result = queue({ features, tickets })
-    expect(numbers(result.pickable)).toEqual(['Alpha/02', 'alpha/09', 'alpha/10', 'alpha/100', 'beta/01'])
+  it('ordnet innerhalb des Features nach kleinster Ticketnummer', () => {
+    const tickets = [ticket('100'), ticket('10'), ticket('09')]
+    expect(numbers(queue({ tickets }).pickable)).toEqual(['09', '10', '100'])
   })
-
   it('gilt auch für beanspruchte, hängengebliebene und zurückgehaltene Tickets', () => {
     const tickets = [
       ticket('03', { stage: 'build' }),

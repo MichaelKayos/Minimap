@@ -1,11 +1,12 @@
-/** Das Rechtsklick-Menü einer Kachel als Daten, ohne Electron (technik/169). */
+/** Das Rechtsklick-Menü einer Kachel als Daten, ohne Electron (architecture/93). */
 import { describe, expect, it, vi } from 'vitest'
 import { sessions } from '@src/shared/contract/sessions'
 import type { SessionMenuEntry } from '@src/shared/session'
 import { sessionMenuEntries, showSessionMenu } from '@src/main/menu/session-menu'
 import type { MenuHost } from '@src/main/ports/menu-host'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { sid } from '@tests/fakes/session-id'
+import { fakePage } from '@tests/fakes/connection'
 
 const entries: SessionMenuEntry[] = [
   { action: 'session-rename', label: 'Umbenennen', enabled: true },
@@ -14,7 +15,7 @@ const entries: SessionMenuEntry[] = [
 
 /** Eine Seite, die mitschreibt, was sie bekommt. */
 function page(destroyed = false) {
-  return { id: 3, send: vi.fn(), isDestroyed: () => destroyed, isCrashed: () => false, isLoading: () => false }
+  return { ...fakePage(3), send: vi.fn(), isClosed: () => destroyed, isCrashed: () => false, isLoading: () => false }
 }
 
 /** Ein Menü, das die Wahl `choice` meldet und sich die Einträge merkt. */

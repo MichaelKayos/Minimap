@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import table from '../../../fixtures/text-shape/text-shape.json'
 import { editorShape, markdownShape, setupHash, setupShape, stripBom, toLf } from '../../../src/shared/text-shape'
 
-/** Die erwarteten Werte stammen aus den Regeln vor technik/77 (`explorer/save`, `workflow/markdown`, `setup/plan`). */
+/** Die erwarteten Werte stammen aus den Regeln vor architecture/43 (`explorer/save`, `workflow/markdown`, `setup/plan`). */
 const rules = { editor: editorShape, markdown: markdownShape, setup: setupShape }
 
 describe.each(Object.entries(rules))('%s', (name, rule) => {

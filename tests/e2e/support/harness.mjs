@@ -5,10 +5,22 @@
 // Ein Worker teilt sich eine App über alle Spec-Dateien; scheitert ein Fall, startet Playwright
 // einen neuen Worker und damit die App neu (siehe docs/electron-testing.md).
 import { _electron, expect, test as base } from '@playwright/test'
-import { appendFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { answerQuitQuestion } from './quit-question.mjs'
+import { impactClosing, impactLaunched, impactTestEnded, impactTestStarted } from './impact.mjs'
+import { forwardLogs } from './forward-logs.mjs'
+import { definedEnvironment, hasEnded, killHard, killTree } from './app-process.mjs'
+import { reportIntervention, runningCase } from './interventions.mjs'
+import { explainLaunchFailure, profileOwners } from './profile-holder.mjs'
+import { beginCaseErrors, drainLogs, errorsOnlyWarn, finishCaseErrors } from './logged-errors.mjs'
+import { caseErrorOutcome } from '../../../scripts/lib/e2e-log-errors.mjs'
+import { resetProfile } from '../../../scripts/lib/e2e-profile.mjs'
+import { freeProfile, launchWithin, startWithRetry, withExtraTime } from '../../../scripts/lib/e2e-start.mjs'
 import { saveTexts, watchTexts } from './seen-texts.mjs'
+import { selector } from './selector.mjs'
+import { beginCaseTrace, finishCaseTrace, startTracing, suspendCaseTrace } from './trace.mjs'
 import { fixWindowSize } from './window-size.mjs'
 
 export { expect }
@@ -21,52 +33,130 @@ const stage = process.env.MINIMAP_E2E_STAGE ?? 'fake'
 /** Die Messung (terminal/62) läuft wie die zweite Stufe mit der echten Plattform. */
 const real = stage === 'real' || stage === 'latenz'
 
+/** Das Testprofil, das sich alle Starts dieses Laufs teilen. */
+const profile = join(e2eRoot, 'profile')
+
 /** Wie bisher `waitforTimeout`: so lange warten Selektoren und `waitUntil`. */
 const defaultTimeout = 10_000
 
 // ---------------------------------------------------------------------------
 // App und Fenster
 
-/** Zustand der laufenden App dieses Workers. `launchedAt`: wann das Gerüst sie gestartet hat. */
-/** @type {{ app: import('@playwright/test').ElectronApplication | undefined, current: import('@playwright/test').Page | undefined, launchedAt: number | undefined }} */
-const session = { app: undefined, current: undefined, launchedAt: undefined }
+/**
+ * Zustand der laufenden App dieses Workers. `launchedAt`: wann das Gerüst sie gestartet hat. `child`: ihr Prozess;
+ * `app.process()` wirft, sobald nach einem Absturz die Verbindung fort ist.
+ */
+/** @type {{ app: import('@playwright/test').ElectronApplication | undefined, child: import('node:child_process').ChildProcess | undefined, current: import('@playwright/test').Page | undefined, launchedAt: number | undefined, stopLogs: () => void }} */
+const session = { app: undefined, child: undefined, current: undefined, launchedAt: undefined, stopLogs: () => {} }
 
-/** Die Umgebung dieses Prozesses ohne die Namen, die keinen Wert haben (Playwright nimmt nur Texte). */
-function definedEnvironment() {
-  /** @type {Record<string, string>} */
-  const env = {}
-  for (const [name, value] of Object.entries(process.env)) if (value !== undefined) env[name] = value
-  return env
+/**
+ * Was ein Start höchstens kostet: zweimal die Fristen für Prozess und Fenster, dazwischen das Ende des ersten Prozesses.
+ * Der laufende Fall, Hook oder Aufbau des Workers bekommt es für die Dauer des Starts dazu (`withTime`).
+ */
+const startTime = 300_000
+/** Ebenso das Ende nach einem Absturz: 20 s Warten, dann das harte Ende. */
+const crashTime = 80_000
+/** Die Frist für Aufbau und Abbau des Workers, ohne die Zeit eines Eingriffs. */
+const workerTime = process.platform === 'win32' ? 100_000 : 70_000
+
+/**
+ * Startet Minimap; läuft der Start in die Frist, genau einmal neu (scripts/lib/e2e-start.mjs, testarchitektur/96).
+ * @param {() => void} keepTime wenn der Fall die Zeit des Starts dazubekommt
+ * @param {Record<string, string>} [env]
+ * @param {string[]} [args]
+ */
+function launch(keepTime, env = {}, args = []) {
+  return startWithRetry({
+    ...hardEnd(() => session.app),
+    start: () => startOnce(env, args),
+    report: (message) => {
+      reportIntervention(message)
+      keepTime()
+    }
+  })
 }
 
-/** Startet Minimap mit dem Testprofil, wie zuvor der Electron-Dienst von WebdriverIO. */
-async function launch() {
+/**
+ * Gibt dem laufenden Fall, Hook oder Aufbau des Workers für `run` mehr Zeit (`withExtraTime`). `limit`: seine Frist,
+ * ohne Angabe die des Falls. Ein Fall, der schon in seine Frist lief, bekommt nichts mehr: Die Zeit ginge an seinen Abbau.
+ * @template T
+ * @param {number} extra
+ * @param {(keep: () => void) => Promise<T>} run
+ * @param {number} [limit]
+ * @returns {Promise<T>}
+ */
+function withTime(extra, run, limit) {
+  const running = runningCase()
+  const over = () => running?.status === 'timedOut'
+  if (!running?.timeout || over()) return run(() => {})
+  /** @param {number} ms */
+  const set = (ms) => {
+    if (!over()) running.setTimeout(ms)
+  }
+  return withExtraTime({ limit: limit ?? running.timeout, set }, extra, run)
+}
+
+/**
+ * Die Schritte für ein hartes Ende (`freeProfile`), nur für Prozesse, die das Gerüst gestartet hat. `appOf`: die App,
+ * falls es eine gibt; kam sie beim Start nicht hoch, hat Playwright ihren Prozess schon beendet. Was sie ab hier noch
+ * protokolliert, ist eine Folge des Beendens (etwa ein mit ihr beendetes Hilfsprogramm) und zählt nicht zum Fall.
+ * @param {() => import('@playwright/test').ElectronApplication | undefined} appOf
+ */
+const hardEnd = (appOf) => ({
+  end: async () => {
+    const app = appOf()
+    session.app = undefined
+    session.current = undefined
+    if (!app || !session.child) return
+    session.stopLogs()
+    await killHard(session.child)
+  },
+  holders: () => profileOwners(profile),
+  kill: async (/** @type {number[]} */ pids) => void (await Promise.all(pids.map(killTree))),
+  pause
+})
+
+/**
+ * Ein Versuch, Minimap mit dem Testprofil zu starten, wie zuvor der Electron-Dienst von WebdriverIO.
+ * `env`: Variablen nur für diesen Start, etwa `MINIMAP_E2E_TRAY` (app-rahmen/79); `args`: Schalter nur für diesen
+ * Start, etwa `--safe-mode` (erweiterungen/12).
+ * @param {Record<string, string>} env
+ * @param {string[]} args
+ */
+async function startOnce(env, args) {
   // MINIMAP_E2E_OUT: ein anderer Bau, etwa für den Vergleich zweier Fassungen bei der Messung.
   const out =
     process.env.MINIMAP_E2E_OUT ?? resolve(import.meta.dirname, `../../../${real ? 'out-e2e-real' : 'out-e2e'}`)
   const entry = join(out, 'main', 'index.js')
   session.launchedAt = Date.now()
   // MINIMAP_E2E_SCALE: eine andere Skalierung des Bildschirms, etwa 1.5 für die Aufnahmen (design-studio/14).
-  const app = await _electron.launch({
+  const options = {
     args: [
       entry,
-      `--user-data-dir=${join(e2eRoot, 'profile')}`,
-      `--force-device-scale-factor=${process.env.MINIMAP_E2E_SCALE ?? '1'}`
+      `--user-data-dir=${profile}`,
+      `--force-device-scale-factor=${process.env.MINIMAP_E2E_SCALE ?? '1'}`,
+      ...args
     ],
-    env: definedEnvironment(),
-    timeout: 30_000
-  })
-  forwardLogs(app)
-  if (process.env.MINIMAP_E2E_FOCUS_EMULATION === '1') {
+    env: { ...definedEnvironment(), ...env }
+  }
+  const app = await launchWithin((timeout) => _electron.launch({ ...options, timeout }), 30_000).catch(async (error) =>
+    Promise.reject(await explainLaunchFailure(error, profile))
+  )
+  const background = process.env.MINIMAP_E2E_BACKGROUND === '1'
+  session.stopLogs = forwardLogs(app)
+  if (process.env.MINIMAP_E2E_FOCUS_EMULATION === '1' || background) {
     app.windows().forEach(emulateFocus)
     app.on('window', emulateFocus)
   }
   session.app = app
+  session.child = app.process()
+  impactLaunched(app)
+  await startTracing(app)
   await fixWindowSize(app)
-  // Ein neuer Windows-Renderer brauchte unter Last bis zu 60 s (codebase-quality/60).
+  // Ein neuer Windows-Renderer brauchte unter Last bis zu 60 s (performance/06).
   const first = await app.firstWindow({ timeout: process.platform === 'win32' ? 60_000 : 30_000 })
   session.current = first
-  await first.bringToFront()
+  if (!background) await first.bringToFront()
   return app
 }
 
@@ -86,13 +176,16 @@ async function shutdown() {
     return
   }
   // Ein abgestürzter Hauptprozess (`host.process.crashMain`) ist fort: nichts zu fragen, nichts zu schließen.
-  const ended = () => process.exitCode !== null || process.signalCode !== null
-  if (ended()) return
+  if (hasEnded(process)) return
+  await impactClosing()
+  // Endet die App mitten in einem Fall (`restartApp`), gehört ihr Teil des Traces noch zu ihm. Von einem
+  // abgestürzten Hauptprozess ist nichts mehr zu holen: Dann fehlt der Teil.
+  await suspendCaseTrace(app)
   try {
     await answerQuitQuestion(app)
   } catch (error) {
     // Endete er erst währenddessen, gibt es nichts mehr zu beenden.
-    if (ended()) return
+    if (hasEnded(process)) return
     throw error
   }
   const closed = app.close().then(
@@ -100,71 +193,16 @@ async function shutdown() {
     () => false
   )
   const inTime = await Promise.race([closed, new Promise((done) => setTimeout(() => done(false), 15_000))])
-  if (inTime || process.exitCode !== null) return
+  if (inTime || hasEnded(process)) return
+  // Nur im Protokoll: Mit Tray und laufender Shell geschieht das auch im gewollten Ablauf (Journey „Fenster schließen“).
   console.warn('[harness] Die App endete nicht binnen 15 s und wird hart beendet.')
-  process.kill()
-}
-
-/**
- * Laufen beim Beenden noch Sessions, fragt die App, was mit ihnen geschieht
- * (app-rahmen/27). Der Test antwortet „Im Hintergrund weiterlaufen lassen“ wie
- * zuvor das harte Ende: Nichts wird beendet, nichts wartet. Im Fenster klickt ein
- * Beobachter den Knopf, sobald der Dialog erscheint; die Meldung des Systems
- * (nur ohne bereites Fenster) antwortet ohne Fenster mit dem ersten Knopf.
- */
-async function answerQuitQuestion(app) {
-  const armed = Promise.all([
-    app.evaluate(() => {
-      globalThis.__minimapHost.dialog.message = () => Promise.resolve(0)
-    }),
-    ...app
-      .windows()
-      .filter((open) => !open.isClosed())
-      .map((open) =>
-        open.evaluate(() => {
-          const keep = () => document.querySelector('dialog.quit-question[open] button.keep')?.click()
-          new MutationObserver(keep).observe(document.documentElement, {
-            subtree: true,
-            childList: true,
-            attributes: true,
-            attributeFilter: ['open']
-          })
-          keep()
-        })
-      )
-  ])
-  // Ein Fenster, das gerade schließt oder hängt, hält das Beenden nicht auf.
-  await Promise.race([armed.catch(() => {}), pause(2_000)])
-}
-
-/** Gibt Warnungen und Fehler aus Haupt- und Renderer-Prozess aus (wie `captureMainProcessLogs`). */
-function forwardLogs(app) {
-  const show = (source, message) => {
-    if (message.type() === 'warning' || message.type() === 'error') {
-      console.log(`[${source}:${message.type()}] ${message.text()}`)
-    }
-    // Eine Abweichung vom Vertrag, die der Hauptprozess protokolliert (`src/main/page/outgoing.ts`,
-    // im E2E-Build an): `run.mjs` lässt die Stufe scheitern, sobald die Datei etwas enthält
-    // (technik/171). Synchron: Die Zeile muss stehen, bevor der Worker endet.
-    const mismatches = process.env.MINIMAP_E2E_MISMATCHES
-    if (
-      mismatches &&
-      source === 'main' &&
-      message.type() === 'error' &&
-      message.text().includes('passt nicht zum Vertrag')
-    )
-      appendFileSync(mismatches, message.text().split('\n')[0] + '\n')
-  }
-  app.on('console', (message) => show('main', message))
-  const follow = (page) => page.on('console', (message) => show('renderer', message))
-  app.windows().forEach(follow)
-  app.on('window', follow)
+  await freeProfile(hardEnd(() => app))
 }
 
 /**
  * Die laufende Electron-App (Playwright `ElectronApplication`). Nicht exportiert:
  * Der Treiber (`driver.mjs`) greift nur über `evaluateMain`, `nextWindow` und
- * `windowIdOf` darauf zu (technik/83, 106; `tests/lint/harnessRestriction in eslint.config.js`).
+ * `windowIdOf` darauf zu (testing/15, testing/23; `tests/lint/harnessRestriction in eslint.config.js`).
  */
 function electronApp() {
   if (!session.app) throw new Error('Die App läuft nicht.')
@@ -191,7 +229,7 @@ export function windows() {
 export async function switchTo(target) {
   if (target.isClosed()) throw new Error('Das Fenster ist geschlossen.')
   session.current = target
-  await target.bringToFront()
+  if (process.env.MINIMAP_E2E_BACKGROUND !== '1') await target.bringToFront()
   return target
 }
 
@@ -230,27 +268,65 @@ export async function clickClosingWindow(locator) {
 
 /**
  * Wann die laufende App gestartet wurde, in ms seit 1970. Ihr Profil und ihre
- * Protokolle teilt sie mit den Apps davor: Nach einem gescheiterten Fall startet
- * Playwright sie neu (technik/159).
+ * Protokolle teilt sie nach `restartApp` mit den Apps davor (testing/27).
  */
 export const launchedAt = () => session.launchedAt
 
-/** Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`). */
-export async function restartApp({ afterCrash = false } = {}) {
-  if (afterCrash) {
+/**
+ * Beendet die App und startet sie mit demselben Profil neu (früher `reloadSession`), mit `args` als Schaltern;
+ * `whileClosed` läuft, solange die App zu ist. `afterCrash`: Der Fall ließ den Hauptprozess abstürzen; `afterExit`: Die App
+ * muss von selbst enden, sonst scheitert der Fall.
+ * @param {{ afterCrash?: boolean, afterExit?: boolean, env?: Record<string, string>, args?: string[], whileClosed?: () => Promise<void> }} [options]
+ */
+export async function restartApp({ afterCrash = false, afterExit = false, env = {}, args = [], whileClosed } = {}) {
+  if (afterCrash) await withTime(crashTime, endCrashedApp)
+  if (afterExit) {
     const process = electronApp().process()
-    await waitUntil(() => process.exitCode !== null || process.signalCode !== null, {
-      timeout: 20_000,
-      timeoutMsg: 'Der absichtlich abgestürzte Hauptprozess wurde nicht beendet.'
-    })
+    await waitUntil(() => hasEnded(process), { timeout: 20_000, timeoutMsg: 'Die App endete nicht von selbst.' })
   }
-  await shutdown()
-  await launch()
+  await shutdown().then(whileClosed)
+  await withTime(startTime, (keepTime) => launch(keepTime, env, args))
 }
 
 /**
+ * Wartet auf das Ende des absichtlich abgestürzten Hauptprozesses. Hängt er (etwa unter Last am Absturzbericht), beendet
+ * ihn das Gerüst hart, und der Fall geht weiter: Er prüft, was nach dem Absturz geschieht, und ob der Prozess an
+ * `process.crash()` oder am harten Beenden stirbt, macht dafür keinen Unterschied. Beides kommt ohne Aufräumen der App.
+ * Der Eingriff steht im Ergebnis des Laufs (testarchitektur/96).
+ * @param {() => void} keepTime
+ */
+async function endCrashedApp(keepTime) {
+  const app = electronApp()
+  const { child } = session
+  const ended = await waitUntil(() => !child || hasEnded(child), { timeout: 20_000 }).catch(() => false)
+  if (ended) return
+  reportIntervention('Der absichtlich abgestürzte Hauptprozess endete nicht binnen 20 s und wurde hart beendet.')
+  keepTime()
+  if (!(await freeProfile(hardEnd(() => app))))
+    throw new Error('Der absichtlich abgestürzte Hauptprozess ließ sich nicht beenden.')
+}
+
+/**
+ * Startet die App eines Workers. Nach einem gescheiterten Fall startet Playwright einen neuen: Er beginnt mit dem Profil,
+ * wie die Stufe es anlegte, damit kein Rest den nächsten Fall stört (scripts/lib/e2e-profile.mjs, testarchitektur/96).
+ * @param {boolean} afterFailure
+ */
+const launchForWorker = (afterFailure) =>
+  withTime(
+    startTime,
+    async (keepTime) => {
+      if (afterFailure) {
+        keepTime()
+        await resetProfile(e2eRoot, { ...hardEnd(() => session.app), report: reportIntervention })
+      }
+      await launch(keepTime)
+    },
+    workerTime
+  )
+
+/**
  * Führt `fn` im Hauptprozess aus. Nur für das Gerüst und den Treiber (`driver.mjs`);
- * Fälle gehen über `host.*` (technik/83).
+ * Fälle gehen über `host.*` (testing/15).
  */
 export function evaluateMain(fn, arg) {
   return electronApp().evaluate(fn, arg)
@@ -488,42 +564,6 @@ export function screenshot(path) {
 // ---------------------------------------------------------------------------
 // Selektoren mit der Bedeutung aus WebdriverIO
 
-const quote = (text) => {
-  if (!text.includes('"')) return `"${text}"`
-  if (!text.includes("'")) return `'${text}'`
-  return `concat(${text
-    .split('"')
-    .map((part) => `"${part}"`)
-    .join(`, '"', `)})`
-}
-
-/**
- * Übersetzt einen Selektor in einen für Playwright:
- * - `tag=Text` und `tag*=Text`: Element mit genau diesem bzw. diesen Text enthaltend
- *   (normalize-space, auch versteckter Text), `tag` darf `.klasse`, `#id` oder
- *   `[attr="wert"]` tragen oder fehlen;
- * - `//…` und `(//…)`: XPath; innerhalb eines Elements relativ zu ihm;
- * - alles andere: CSS.
- */
-function selector(text) {
-  if (text.startsWith('//') || text.startsWith('(//') || text.startsWith('./'))
-    return `xpath=${text.startsWith('//') ? `.${text}` : text}`
-  const match = /^([a-zA-Z0-9-]*)((?:[.#][\w-]+)*)((?:\[[^\]]+\])*)(\*?)=([\s\S]+)$/.exec(text)
-  if (!match || /[\s>~+]/.test((match[1] ?? '') + (match[2] ?? ''))) return text
-  const [, tag, classes = '', attributes = '', partial, content] = match
-  const conditions = []
-  for (const [, sign, name] of classes.matchAll(/([.#])([\w-]+)/g)) {
-    conditions.push(
-      sign === '#' ? `@id=${quote(name)}` : `contains(concat(" ", normalize-space(@class), " "), ${quote(` ${name} `)})`
-    )
-  }
-  for (const [, name, value] of attributes.matchAll(/\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
-    conditions.push(value === undefined ? `@${name}` : `@${name}=${quote(value)}`)
-  }
-  conditions.push(partial ? `contains(., ${quote(content)})` : `normalize-space(.)=${quote(content)}`)
-  return `xpath=.//${tag || '*'}[${conditions.join(' and ')}]`
-}
-
 /** Das erste passende Element im aktuellen Fenster oder in `within` (früher `$`). */
 export function find(text, within) {
   return (within ?? page()).locator(selector(text)).first()
@@ -535,20 +575,23 @@ export function findAll(text, within) {
 }
 
 /**
+ * Das erste Element mit dieser Rolle und diesem zugänglichen Namen im aktuellen Fenster oder in
+ * `within`, wie der Nutzer es sieht (Playwright `getByRole`, Name genau). In Journeys der Weg,
+ * Elemente zu finden (docs/e2e-teststrategie.md).
+ * @param {Parameters<import('@playwright/test').Page['getByRole']>[0]} role
+ * @param {string | RegExp} name
+ * @param {import('@playwright/test').Locator | import('@playwright/test').Page} [within]
+ * @returns {import('@playwright/test').Locator}
+ */
+export function byRole(role, name, within) {
+  return (within ?? page()).getByRole(role, { name, exact: true }).first()
+}
+
+/**
  * Option für `toHaveText` und `toContainText`: vergleicht den sichtbaren Text
  * (innerText) wie früher WebdriverIO, nicht textContent.
  */
 export const innerText = Object.freeze({ useInnerText: true })
-
-/** Ein RegExp, das `text` wörtlich enthält, etwa für `toHaveAttribute` (früher `expect.stringContaining`). */
-export function containing(text) {
-  return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-}
-
-/** Der sichtbare Text wie früher `getText()`: innerText ohne Rand. */
-export async function textOf(locator) {
-  return (await locator.innerText()).trim()
-}
 
 /** Ob mindestens ein Element passt, ohne zu warten (früher `isExisting()`). */
 export async function exists(locator) {
@@ -580,41 +623,90 @@ async function centerOf(locator) {
 // ---------------------------------------------------------------------------
 // Testgerüst: eine App je Worker, Fehlerbild und gesehene Texte je Fall
 
+/** Was am Ende des laufenden Falls freigegeben wird, nach seinen `afterEach` (`atTestEnd`). */
+const testEnd = []
+
+/**
+ * Läuft am Ende des laufenden Falls, nach den `afterEach` aller Describe-Blöcke, auch nach einem Fehler.
+ * Etwa für eine Sperre, die der Fall bis zuletzt hält (tests/e2e/support/clipboard.mjs).
+ * @param {() => Promise<void>} release
+ */
+export function atTestEnd(release) {
+  testEnd.push(release)
+}
+
+/** Journeys nach Jobs (tests/e2e/jobs/) haben 120 s, die Eigenschaften und die übrigen Stufen 45 s (playwright.config.mjs). */
+const journey = /[\\/]e2e[\\/]jobs[\\/]/
+const journeyTimeout = 120_000
+
 export const test = base.extend(
   /** @type {*} */ ({
     minimapApp: [
       // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
-      async ({}, use) => {
+      async ({}, use, workerInfo) => {
         try {
-          await launch()
+          await launchForWorker(workerInfo.workerIndex > 0)
           await use(session)
         } finally {
           await shutdown()
         }
       },
-      { scope: 'worker', auto: true, timeout: process.platform === 'win32' ? 100_000 : 60_000 }
+      { scope: 'worker', auto: true, timeout: workerTime }
     ],
-    // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23) und bei einem Fehler
-    // ein Bild. Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
+    // Je Fall: gesehene Texte (MINIMAP_E2E_SEEN, Feinschliff 23), die Fehler im Protokoll
+    // (support/logged-errors.mjs) und bei einem Fehler ein Bild und der Trace (support/trace.mjs).
+    // Der Abbau läuft nach den afterEach der Describe-Blöcke, wie früher `afterTest`.
     minimapTest: [
       // oxlint-disable-next-line no-empty-pattern -- Playwright liest die Fixture-Abhängigkeiten aus dem Muster.
       async ({}, use, testInfo) => {
+        if (journey.test(testInfo.file)) testInfo.setTimeout(journeyTimeout)
         if (process.env.MINIMAP_E2E_SEEN) await watchTexts(session.app).catch(() => {})
-        await use()
-        if (process.env.MINIMAP_E2E_SEEN) await saveTexts(session.app, stage, testInfo.title).catch(() => {})
-        if (testInfo.status === testInfo.expectedStatus) return
-        const name = testInfo.title
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/-$/, '')
+        await impactTestStarted(testInfo.file)
+        await beginCaseTrace(session.app, testInfo)
+        beginCaseErrors({ claudeMissing: existsSync(join(e2eRoot, 'claude-fehlt')) })
         try {
-          await mkdir(process.env.MINIMAP_E2E_ARTIFACTS ?? '', { recursive: true })
-          await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS ?? '', `${name}.png`))
-        } catch (error) {
-          console.warn('Fehlerbild konnte nicht gespeichert werden', error instanceof Error ? error.message : error)
+          await use()
+        } finally {
+          await impactTestEnded()
+          for (const release of testEnd.splice(0).reverse())
+            await release().catch((error) => console.warn(`Freigabe am Ende des Falls: ${error?.message ?? error}`))
         }
+        if (process.env.MINIMAP_E2E_SEEN) await saveTexts(session.app, stage, testInfo.title).catch(() => {})
+        await drainLogs(session.app)
+        // Ein übersprungener Fall (`test.fixme` zur Laufzeit) meldet seine Fehler nur (scripts/lib/e2e-log-errors.mjs).
+        const skipped = testInfo.status === 'skipped'
+        const errors = finishCaseErrors({ skipped })
+        const failedBefore = testInfo.status !== testInfo.expectedStatus
+        const outcome = caseErrorOutcome({
+          hasErrors: errors.length > 0,
+          failedBefore,
+          skipped,
+          onlyWarn: errorsOnlyWarn
+        })
+        if (outcome === 'warn') console.warn(errors.join('\n'))
+        // Unerwartete Fehler im Protokoll lassen einen sonst grünen Fall scheitern (testarchitektur/75), mit Trace und Bild.
+        const errorFailure = outcome === 'fail'
+        const failed = failedBefore || errorFailure
+        // Den Trace (testarchitektur/73) behält nur ein gescheiterter Fall, als Anhang `trace` im Bericht.
+        await finishCaseTrace(session.app, testInfo, failed)
+        if (failed) await saveFailureImage(testInfo)
+        if (errorFailure) throw new Error(errors.join('\n'))
       },
       { auto: true }
     ]
   })
 )
+
+/** Das Bild des aktuellen Fensters nach einem gescheiterten Fall, unter MINIMAP_E2E_ARTIFACTS. */
+async function saveFailureImage(testInfo) {
+  const name = testInfo.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-$/, '')
+  try {
+    await mkdir(process.env.MINIMAP_E2E_ARTIFACTS ?? '', { recursive: true })
+    await screenshot(join(process.env.MINIMAP_E2E_ARTIFACTS ?? '', `${name}.png`))
+  } catch (error) {
+    console.warn('Fehlerbild konnte nicht gespeichert werden', error instanceof Error ? error.message : error)
+  }
+}

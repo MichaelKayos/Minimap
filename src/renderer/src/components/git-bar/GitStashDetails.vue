@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /**
  * Details eines geöffneten Stashes unter seiner Zeile (git-integration/10, I15):
- * Aktionen (Anwenden, Anwenden und entfernen, Löschen) und die Dateien des
+ * Anwenden, Pop und Löschen und die Dateien des
  * Stashes; ein Klick auf eine Datei öffnet ihren Diff im Feld.
  */
 import { computed } from 'vue'
 import type { GitDiffTarget } from '../../../../shared/git/git-bar'
 import type { Stash } from '../../../../shared/git/stashes'
 import { useMessages } from '../../composables/use-i18n'
-import { stashFileRows } from '../../git-bar/stash-rows'
+import { canRemoveStash, stashFileRows } from '../../git-bar/stash-rows'
 import type { StashFilesRead } from '../../stores/git-stashes'
 import LoadingNotice from '../ui/LoadingNotice.vue'
-import GitDetailsFiles from './GitDetailsFiles.vue'
+import GitDetailsFiles from '../git-review/GitDetailsFiles.vue'
 
 const props = defineProps<{
   stash: Stash
@@ -42,13 +42,19 @@ const moreFilesText = computed(() =>
       <button type="button" class="button small quiet" :disabled="busy" @click="emit('apply')">
         {{ t.gitStashes.apply }}
       </button>
-      <button type="button" class="button small quiet" :disabled="busy" @click="emit('pop')">
+      <button type="button" class="button small quiet" :disabled="!canRemoveStash(stash, busy)" @click="emit('pop')">
         {{ t.gitStashes.pop }}
       </button>
-      <button type="button" class="button small quiet danger-text" :disabled="busy" @click="emit('drop')">
+      <button
+        type="button"
+        class="button small quiet danger-text"
+        :disabled="!canRemoveStash(stash, busy)"
+        @click="emit('drop')"
+      >
         {{ t.gitStashes.drop }}
       </button>
     </div>
+    <p v-if="!stash.proof" class="failed">{{ t.gitStashes.refused }}</p>
     <LoadingNotice v-if="read.kind === 'reading'" :label="t.gitBar.loading" />
     <p v-else-if="read.kind === 'failed'" class="failed">{{ t.gitBar.reasons[read.reason] }}</p>
     <GitDetailsFiles
@@ -73,6 +79,13 @@ const moreFilesText = computed(() =>
   flex-wrap: wrap;
   gap: 4px;
   margin-bottom: 8px;
+}
+
+.stash-actions .button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .danger-text {

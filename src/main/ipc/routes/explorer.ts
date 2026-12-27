@@ -10,7 +10,7 @@ import type { PlatformId } from '../../ports/host-platform'
 import type { MenuHost } from '../../ports/menu-host'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 import { pathPlatformFor } from '../../../shared/path-containment'
 import { environmentPathIn } from './window'
 
@@ -24,7 +24,7 @@ interface ExplorerParts {
   menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
   scopeOf: ScopeOf
-  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (technik/177). */
+  /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (architecture/99). */
   explorers: ExplorerWatch
   log: Pick<Logger, 'error'>
 }
@@ -42,11 +42,13 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         path,
         canInsert,
         insertTitle,
+        imported,
         canOpenBeside,
         inPane = false,
         reload,
         paneLocked,
         paneLayout,
+        paneTab,
         newSession,
         newSessionFiles = 1
       },
@@ -56,7 +58,19 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         parts,
         environmentPathOf(sender),
         path,
-        { canInsert, insertTitle, canOpenBeside, inPane, reload, paneLocked, paneLayout, newSession, newSessionFiles },
+        {
+          imported,
+          canInsert,
+          insertTitle,
+          canOpenBeside,
+          inPane,
+          reload,
+          paneLocked,
+          paneLayout,
+          paneTab,
+          newSession,
+          newSessionFiles
+        },
         sender
       ),
     linkTarget: async (path, sender) => {

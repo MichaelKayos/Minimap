@@ -47,7 +47,7 @@ export const NOTICE_TTL = { window: 10_000, stop: 5_000, success: 6_000, withAct
 type NoticeHold = 'pointer' | 'focus'
 
 /**
- * Alle Hinweise des Fensters in einem Modul (technik/139): die unten im Fenster
+ * Alle Hinweise des Fensters in einem Modul (user-interface/04): die unten im Fenster
  * (`OperationStack.vue`), die zum offenen Ticket und die unter dem Kopf des
  * Boards. Der Ablauf und das Halten beim Überfahren und mit Fokus gelten für
  * alle gleich. Dazu die Sessions, die gerade beendet werden.

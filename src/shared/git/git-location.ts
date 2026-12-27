@@ -51,6 +51,21 @@ export async function locateGit(start: string, files: GitFacts, paths: GitPaths)
   }
 }
 
+/**
+ * Der gemeinsame Git-Ordner eines Funds (wie `git rev-parse --git-common-dir`): In einem Worktree nennt die Datei
+ * `commondir` im Git-Ordner den des Haupt-Checkouts, oft relativ; sonst ist es der Git-Ordner selbst. Zwei Ordner mit
+ * demselben gemeinsamen Git-Ordner sind Checkouts desselben Repositorys. Ohne Git-Ordner nichts.
+ */
+export async function gitCommonDirOf(
+  found: GitLocation,
+  files: GitFacts,
+  paths: GitPaths
+): Promise<string | undefined> {
+  if (found.gitDir === undefined) return undefined
+  const common = (await files.readText(paths.join(found.gitDir, 'commondir')))?.trim()
+  return common ? paths.resolve(found.gitDir, common) : found.gitDir
+}
+
 const HEADS = 'refs/heads/'
 const HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/i
 const SHORT_HASH_LENGTH = 7
@@ -68,6 +83,25 @@ export function branchFromHead(text: string): string | undefined {
     return name || undefined
   }
   return HASH.test(head) ? head.slice(0, SHORT_HASH_LENGTH) : undefined
+}
+
+/** Ist der Text ein voller Commit-Hash (SHA-1 oder SHA-256)? */
+export const isCommitHash = (text: string): boolean => HASH.test(text)
+
+/** Die Datei einer losen Referenz wie `refs/heads/main` unter einem Git-Ordner. */
+export const looseRefPath = (gitDir: string, ref: string, paths: Pick<GitPaths, 'join'>): string =>
+  paths.join(gitDir, ...ref.split('/'))
+
+/**
+ * Der Commit zu `ref` aus dem Text von `packed-refs`: Zeilen „<Hash> <Referenz>“. Kommentare und
+ * die abgeleiteten `^`-Zeilen zählen nicht; ohne gültigen Hash gibt es nichts.
+ */
+export function packedRefHash(text: string, ref: string): string | undefined {
+  for (const line of text.split(/\r?\n/)) {
+    const [hash, name] = line.trim().split(' ')
+    if (name === ref && hash && HASH.test(hash)) return hash
+  }
+  return undefined
 }
 
 /**

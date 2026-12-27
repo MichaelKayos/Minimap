@@ -2,7 +2,7 @@
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import type { ProviderTarget } from '../../../../shared/sessions/provider-offer'
+import type { ProviderTarget } from '../../../../shared/sessions/provider-target'
 import type { TemplateAgent } from '../../../../shared/workflow/template-agent'
 import { sameTarget } from '../../../../shared/provider-settings'
 

@@ -1,5 +1,10 @@
 import { test, expect } from '@playwright/test'
 
+// Beide Breiten nacheinander. Bei einem Stillstand zeigt die Spur den Zustand
+// des Dialogs und die letzte erfüllte Bedingung, auch auf dem Windows-Runner.
+test.describe.configure({ mode: 'default' })
+test.use({ trace: 'retain-on-failure' })
+
 for (const width of [1100, 380]) {
   test('Git-Entwurf, Push und ausgewählte Rückmeldung mit Testtransport · ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 })
@@ -9,7 +14,10 @@ for (const width of [1100, 380]) {
     await page.getByRole('button', { name: 'Review changes' }).click()
     const changes = page.locator('.changes-dialog')
     await changes.getByRole('button', { name: 'Working tree' }).click()
-    await changes.getByRole('button', { name: 'Stage · Entire file' }).click()
+    const stage = changes.getByRole('button', { name: 'Stage · Entire file' })
+    await expect(stage).toBeVisible()
+    await expect(stage).toBeEnabled()
+    await stage.click()
     await changes.getByRole('button', { name: 'Stage', exact: true }).click()
     await changes.getByRole('button', { name: 'Git & GitHub' }).click()
     const dialog = page.locator('.git-dialog')

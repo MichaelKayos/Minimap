@@ -9,7 +9,7 @@
  */
 import { computed } from 'vue'
 import { worktreeName } from '../../../../shared/git/worktrees'
-import { resultTone, type StuckRow } from '../../autopilot/autopilot-view'
+import { resultTone, resultWord, type StuckRow } from '../../autopilot/autopilot-view'
 import { useMessages } from '../../composables/use-i18n'
 import { useAutopilotStore } from '../../stores/autopilot'
 import { formatTime, formatWhen } from '../../util/format'
@@ -37,8 +37,7 @@ const refusal = computed(() => {
 <template>
   <AutopilotTicketRow :label="row.label" stacked>
     <span class="status" :class="resultTone(row.result)"
-      ><span class="status-dot" aria-hidden="true"></span
-      ><span class="status-word">{{ t.status.autopilotRun[row.result] }}</span></span
+      ><span class="status-dot" aria-hidden="true"></span><span class="status-word">{{ resultWord(row) }}</span></span
     >
     <span v-if="row.cause" class="cause">{{ row.cause }}</span>
     <time v-if="row.at !== undefined" :datetime="new Date(row.at).toISOString()" :title="formatTime(row.at)">{{
@@ -52,14 +51,14 @@ const refusal = computed(() => {
       <button
         v-if="row.output"
         type="button"
-        class="button quiet output-toggle"
+        class="button quiet output-toggle small"
         :aria-expanded="expanded"
         :aria-controls="outputId"
         @click="emit('toggle')"
       >
         {{ t.autopilot.tickets.output }}<AppIcon name="right" />
       </button>
-      <button type="button" class="button retry" :disabled="retrying" @click="autopilot.retry(path)">
+      <button type="button" class="button retry small" :disabled="retrying" @click="autopilot.retry(path)">
         {{ retrying ? t.autopilot.tickets.retrying : t.autopilot.tickets.retry }}
       </button>
     </span>

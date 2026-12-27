@@ -1,0 +1,19 @@
+{
+  "id": "notiz-stapel",
+  "name": "Notiz-Stapel",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "contributes": {
+    "pages": { "uebersicht": { "title": "overview" } },
+    "ribbonAreas": {
+      "liste": { "title": "notes", "icon": "list", "before": "workflows", "focus": true, "overview": true, "page": "uebersicht" },
+      "stapel": { "title": "stack", "icon": "cards", "overview": false }
+    },
+    "settingsSection": true
+  },
+  "messages": {
+    "en": { "notes": "Notes", "stack": "Stack", "overview": "Notes overview", "open": "open" },
+    "de": { "notes": "Notizen", "overview": "Notizen im Überblick", "open": "offen" }
+  }
+}

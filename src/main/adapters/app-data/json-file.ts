@@ -24,11 +24,17 @@ export function readJsonFileChecked(file: string): { value: unknown; corrupt: bo
     throw error
   }
   try {
-    return { value: JSON.parse(text), corrupt: false }
+    return { value: JSON.parse(text.replace(LEADING_BOM, '')), corrupt: false }
   } catch {
     return { value: undefined, corrupt: true }
   }
 }
+
+/**
+ * Manche Editoren unter Windows speichern mit BOM; `JSON.parse` lehnt es ab. Eigene
+ * Regel statt `stripBom` (`shared/text-shape.ts`), weil diese Datei auch allein als Skript läuft.
+ */
+const LEADING_BOM = /^\uFEFF/
 
 /** Zählt die Entwürfe dieses Prozesses. */
 let drafts = 0
@@ -46,8 +52,10 @@ export function writeJsonFile(file: string, value: unknown, { retryBusy = false 
   // je Prozess und Aufruf eindeutig, damit zwei Schreiber sich den Entwurf
   // nicht gegenseitig wegnehmen.
   const draft = `${file}.${process.pid}.${++drafts}.tmp`
-  writeFileSync(draft, JSON.stringify(value, null, 2))
   try {
+    // `flush`: Der Entwurf liegt auf der Platte, bevor er das Original ersetzt; sonst kann die Datei
+    // nach einem Stromausfall leer sein.
+    writeFileSync(draft, JSON.stringify(value, null, 2), { flush: true })
     replaceWith(draft, file, retryBusy)
   } catch (error) {
     rmSync(draft, { force: true })

@@ -14,7 +14,6 @@ const l = computed(() => t.value.workflows.library)
 const { selected, archived, store, target, action, error, busy, frozen, show, save } = props.library
 const heading = useTemplateRef('heading')
 defineExpose({ focus: () => heading.value?.focus({ preventScroll: true }) })
-const backLabel = computed(() => (selected.value ? t.value.workflows.title : t.value.sessionDialogs.lists.grid))
 const pageTitle = computed(() => selected.value?.name || t.value.workflows.title)
 const status = computed(() => {
   if (!selected.value) return ''
@@ -27,8 +26,9 @@ const alert = computed(() => (!action.value && (selected.value || !target.value?
 </script>
 <template>
   <header>
-    <button class="button quiet back-link" type="button" @click="$emit('back')">
-      <AppIcon name="back" />{{ backLabel }}
+    <!-- Nur die Bibliothek führt zurück ins Raster; ein gewählter Workflow über die Kopfzeile der Seitenleiste (app-rahmen/66). -->
+    <button v-if="!selected" class="button quiet back-link" type="button" @click="$emit('back')">
+      <AppIcon name="back" />{{ t.sessionDialogs.lists.grid }}
     </button>
     <div class="title-row">
       <div class="identity">

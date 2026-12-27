@@ -8,6 +8,7 @@ import type { Feature, WorkflowSnapshot } from '../../shared/workflow/model'
  */
 export function sameWorkflow(a: WorkflowSnapshot | undefined, b: WorkflowSnapshot): boolean {
   if (!a) return false
+  if (JSON.stringify(a.reviewSince) !== JSON.stringify(b.reviewSince)) return false
   if (a.root !== b.root || a.problem !== b.problem) return false
   if (!sameList(a.unreadable, b.unreadable, Object.is)) return false
   // Ein Blocker, der im Hauptordner geschlossen wird, ändert nur diese Liste, wenn das Board seine Fassung aus dem Worktree zeigt.
@@ -35,7 +36,10 @@ const FEATURE_FIELDS = [
   'sunset',
   'sunsetReason',
   'epic',
-  'specHash'
+  'specHash',
+  'autopilot',
+  'withoutFeature',
+  'fastlane'
 ] as const satisfies readonly (keyof Feature)[]
 
 function sameList<T>(a: readonly T[], b: readonly T[], same: (one: T, other: T) => boolean): boolean {

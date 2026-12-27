@@ -1,5 +1,5 @@
 /**
- * Port „Hülle der App“ (technik/123): was der Zusammenbau (`app/compose.ts`)
+ * Port „Hülle der App“ (architecture/64): was der Zusammenbau (`app/compose.ts`)
  * von der Laufzeit braucht, um den Hauptprozess zu starten. Eine Instanz je
  * Profil, Pfade und Angaben der App, „bereit“, IPC, Rechte der Seiten, die
  * Ereignisse des Lebenszyklus, das Thema, die Sprachen und die Bildschirme des Systems. Fenster und
@@ -10,10 +10,11 @@
  */
 import type { Rectangle } from './app-windows'
 import type { Disposable } from './disposable'
-import type { Page } from './page'
+import type { Connection, WindowConnection } from './connection'
 
+/** Ein Ereignis über IPC: Absender ist eine Verbindung (architecture/112). */
 export interface IpcEventLike {
-  readonly sender: unknown
+  readonly sender: Connection
 }
 
 /** Der Teil von `ipcMain`, den der Router braucht (`ipc/router.ts`). */
@@ -25,10 +26,11 @@ export interface RouterIpc<Event extends IpcEventLike> {
 }
 
 /**
- * Eine Seite, sobald sie entsteht: Ihre Ereignisse beenden ihren Bereich
- * (`page/window-scope.ts`), und der Schutz jeder Seite hängt sich an (`page/page-guards.ts`).
+ * Eine Seite, sobald sie entsteht, als Verbindung eines Fensters: Ihre
+ * Ereignisse beenden ihren Bereich (`page/connection-scope.ts`), und der Schutz
+ * jeder Seite hängt sich an (`page/page-guards.ts`).
  */
-export interface CreatedPage extends Pick<Page, 'id' | 'isDestroyed' | 'send'> {
+export interface CreatedPage extends Pick<WindowConnection, 'id' | 'kind' | 'pageId' | 'isClosed' | 'send'> {
   on(event: 'destroyed' | 'render-process-gone' | 'did-navigate', listener: () => void): unknown
   on(event: 'will-navigate', listener: (event: PreventableEvent & { url: string }) => void): unknown
   on(event: 'will-attach-webview', listener: (event: PreventableEvent) => void): unknown

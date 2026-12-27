@@ -4,17 +4,92 @@
  * „Orchestrator“ stehen nur im Glossar und im Code. Die Wörter der Läufe
  * stehen in `status.autopilotRun`.
  */
+import { callRefusals } from './call-refusals'
 import type { StartCause } from '../../autopilot/unattended-start'
 
 export const autopilot = {
   name: 'Autopilot',
+  pr: {
+    settings: 'PR-Schritte und Grenzen',
+    project: 'Projekt',
+    context: 'Arbeitsstand',
+    pr: 'Pull Request',
+    scope: 'Gültig für',
+    save: 'Speichern',
+    reset: 'Vorgabe übernehmen',
+    draft: 'Lokalen Draft prüfen',
+    description: 'Beschreibung ergänzen',
+    request: 'Prüfanfrage entwerfen',
+    agentReview: 'Unabhängiges Agenten-Review',
+    prepare: 'Auftrag im Composer vorbereiten',
+    instructions: {
+      draft:
+        'Prüfe den vorhandenen lokalen Draft auf Titel, Basis und Umfang. Bestehende PRs wiederverwenden, keinen weiteren Draft erzeugen.',
+      description:
+        'Entwirf eine Ergänzung der PR-Beschreibung aus den zugeordneten Tickets. Behalte manuelle Inhalte vollständig bei.',
+      request: 'Formuliere eine Prüfanfrage mit Ziel, Prüfwegen und offenen Punkten. Gib sie nur als Entwurf aus.',
+      agentReview:
+        'Prüfe die Änderungen unabhängig anhand der Anforderungen. Benenne Abweichungen und Nachweise je Ticket. Ändere keine Dateien.',
+      review: 'Prüfe den Stand gegen die Definition of Done und liste die fehlenden Nachweise für den Review.',
+      private: 'Nur lokal auswerten. Kein Push, keine Veröffentlichung, keine Freigabe und kein Merge.'
+    },
+    saved: 'PR-Einstellungen gespeichert',
+    inherited: 'Geerbt',
+    headless: 'Autopilot ohne Fenster aktiv',
+    reviewLimit: 'Prüflimit erreicht',
+    accountLimit: 'Limit des Kontos erreicht',
+    expired: 'Startfenster abgelaufen',
+    parallel: 'Maximale gleichzeitige Starts',
+    startMinutes: 'Startfenster in Minuten',
+    unlinked: 'Session gestartet, Zuordnung prüfen',
+    preview: 'Übernahme prüfen',
+    single: 'Ticket freigeben',
+    start: 'Auswahl starten',
+    manual: 'Manuell',
+    assisted: 'Assistiert',
+    automatic: 'Automatisch',
+    review: 'Bis zur Prüfung',
+    mode: 'Betriebsart',
+    empty: 'Keine Tickets zugeordnet',
+    free: 'Freie Plätze',
+    held: 'Nicht abholbar',
+    started: 'Gestartet',
+    failed: 'Start fehlgeschlagen',
+    previewOnly: 'Nur Vorschau, kein Start',
+    unavailable: 'Übergabe nicht verfügbar',
+    wrongBranch: 'PR-Branch oder Arbeitskopie nicht verfügbar',
+    inactive: 'Arbeitsstand fehlt oder ist nicht aktiv',
+    busy: 'Ordner-Autopilot aktiv oder Git beschäftigt',
+    stale: 'Stand geändert. Auswahl erneut prüfen.',
+    blocked: 'PR oder Ticket blockiert',
+    capacity: 'Nicht genügend freie Plätze',
+    separation: 'Prüfung und Merge bleiben getrennte Entscheidungen'
+  },
+  headlessNote: (marker: string) =>
+    'Du arbeitest ohne Fenster. Bei einer offenen Frage warte nicht. Schreibe im Ticket unter ## Comments eine neue Zeile mit ' +
+    marker +
+    ' und der Frage. Committe und pushe, öffne oder ergänze den Draft-PR mit der Frage und beende den Lauf.',
+  questionNote: (marker: string) =>
+    'Kannst du ohne den Nutzer nicht weiter, warte nicht. Schreibe im Ticket unter ## Comments eine neue Zeile mit ' +
+    marker +
+    ' und der Frage und beende deinen Zug. Die Antwort kommt als nächste Nachricht.',
+  remoteClaim: 'Auf anderem Rechner',
+  runningHeadless: 'läuft ohne Fenster',
+  syncProblem: { offline: 'offline', dirty: 'ungespeicherte Änderungen', diverged: 'auseinandergelaufen' },
   /** Der Schalter als Wort: im Knopf „Autopilot aus“, im Untertitel „aus“ bzw. „an“. */
   off: 'aus',
   on: 'an',
   /** Ein Fehlerzustand (Q14, Q34): rot. */
   paused: 'angehalten',
   /** Warum er angehalten hat, im Untertitel: „angehalten · 3 Starts gescheitert“. */
-  pausedReason: (count: number) => `${count} Starts gescheitert`,
+  cleaned: 'Worktree entfernt',
+  /** Das Konto ist am Limit (mehrere-konten/10); `limit` ist „Limit bis 14:00“ oder „Limit erreicht“. */
+  waitingLimit: (limit: string) => `wartet · ${limit}`,
+  waitingReview: (count: number) => `wartet auf Prüfung (${count})`,
+  pausedReason: {
+    'start-failures': (count: number) => `${count} Starts gescheitert`,
+    'limit-stops': (count: number) => `${count} Läufe an Grenze gestoppt`
+  },
   /** Die belegten Plätze (Q8, Q32): „1 von 1 läuft“. */
   running: (running: number, concurrency: number) => `${running} von ${concurrency} läuft`,
   /** Was in der Auslöserspalte wartet (Q32): „7 in Ready“, leer „Ready leer“. */
@@ -24,10 +99,6 @@ export const autopilot = {
   noColumn: {
     'no-target': 'ohne Zielspalte',
     'no-fallback': 'ohne Auslöserspalte'
-  },
-  tabs: {
-    tickets: 'Tickets',
-    settings: 'Einstellungen'
   },
   tickets: {
     stuck: 'Hängengeblieben',
@@ -43,18 +114,35 @@ export const autopilot = {
     starting: 'startet',
     /** Unter „In Arbeit“ statt einer Zeit, nur für ein frisch abgeholtes Ticket (Q45). */
     fresh: 'gerade',
+    /** Unter „In Arbeit“: ein Lauf über der Zeitgrenze, dessen Stopp scheiterte, mit Grund (laufgrenzen/05). */
+    stopFailed: (reason: string) => `Grenze erreicht · Stopp gescheitert · ${reason}`,
+    stopReasons: {
+      busy: 'Session beschäftigt',
+      elsewhere: 'nicht im Hintergrund',
+      'cli-failed': 'Claude meldet Fehler',
+      'path-unsupported': 'von hier nicht möglich',
+      unexpected: 'Grund unbekannt'
+    },
     /** Ein Ticket der Auslöserspalte, dessen Worktree fehlt (Q37): rot, wie im Reiter „Worktrees“. */
     worktreeMissing: 'Worktree fehlt',
+    /** Am Ticket, dessen Lauf auf eine Rückfrage wartet (agent-inbox/13). */
+    toQuestion: 'Zur Frage',
     output: 'Ausgabe',
     retry: 'Erneut starten',
     retrying: 'Startet …',
-    /** „Erneut starten“ versuchte keinen Start (`RefusalWord`). */
+    /**
+     * „Erneut starten“ versuchte keinen Start (`RefusalWord`). `workflow` und `journal` auch unter „Als Nächstes“ und
+     * am Pull Request: Der Autopilot holt das Ticket erst, wenn der Workflow-Lauf endet (workflows/28).
+     */
     refused: {
       starting: 'startet schon',
       'no-window': 'kein Fenster offen',
       working: 'Session arbeitet',
       unknown: 'Status unbekannt',
-      'worktree-missing': 'Worktree fehlt'
+      diverged: 'auseinandergelaufen',
+      'worktree-missing': 'Worktree fehlt',
+      workflow: 'Workflow hält das Ticket',
+      journal: 'Laufjournal der Workflows nicht lesbar'
     },
     /**
      * Die Ursache eines gescheiterten Starts (`StartCause`, Q78), neben
@@ -76,16 +164,22 @@ export const autopilot = {
       'checkout-busy': 'Arbeitskopie belegt oder nicht verfügbar. Nach der Freigabe erneut starten.',
       'workspace-trust': 'Ordner nicht vertraut',
       'not-found': 'Session nicht gefunden',
+      ...callRefusals,
+      'signed-out': 'Abgemeldet',
+      'rate-limited': 'Limit erreicht',
       'link-failed': 'Eintrag ins Ticket gescheitert'
     } satisfies Record<StartCause, string>,
     open: 'Öffnen',
     bug: 'Bug',
     blockedBy: (blockers: string) => `blockiert durch ${blockers}`
   },
+  /** Die Zeilen des Abschnitts Autopilot der Seite Einstellungen (app-rahmen/89). */
   settings: {
     pick: 'Abholen',
     column: 'Aus Spalte',
     concurrency: 'Gleichzeitig',
+    timeLimit: 'Zeitgrenze je Lauf',
+    minutes: (count: number) => `${count} Minuten`,
     features: 'Features',
     all: 'Alle',
     picked: 'Ausgewählte',
@@ -102,7 +196,10 @@ export const autopilot = {
     effort: 'Aufwand (Effort)',
     permissionMode: 'Berechtigungsmodus',
     standard: 'Standard',
-    /** „Übernehmen“ lehnt die Vorlage ab (Q76, `TargetRefusal`); `column`: die Auslöserspalte. */
+    /**
+     * Der Abschnitt Autopilot der Einstellungen lehnt die Vorlage ab und schreibt nicht (Q76, `TargetRefusal`);
+     * `column`: die Auslöserspalte.
+     */
     targetRefused: {
       agent: () => 'Vorlage passt nicht zum Claude-Terminal, Modell oder Aufwand',
       stays: (column: string) => `bleibt in ${column}`,
@@ -114,8 +211,8 @@ export const autopilot = {
     switchOff: 'Ausschalten',
     resume: 'Fortsetzen',
     close: 'Schließen',
-    discard: 'Verwerfen',
-    apply: 'Übernehmen'
+    /** Im Kopf des Dialogs: öffnet die Seite Einstellungen beim Abschnitt Autopilot (app-rahmen/89). */
+    settings: 'Einstellungen'
   },
   failed: (error: string) => `Das ging nicht: ${error}`
 }

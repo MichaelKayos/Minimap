@@ -1,5 +1,5 @@
 import type { Failure } from './failure'
-import type { SessionId } from './brands'
+import type { SessionId, TerminalId } from './brands'
 
 /** Größe eines Terminals in Zeichen. */
 export interface TerminalSize {
@@ -8,12 +8,12 @@ export interface TerminalSize {
 }
 
 /**
- * Ausgabe aus dem Terminal, in dem `claude --bg` beim Start einer neuen
- * Session eine Bestätigung verlangt. `requestId` ist die des Starts.
+ * Größe und Verbindung des Start-Terminals im Fenster (terminal/77): Mit der
+ * Verbindung meldet der Kern es mit `terminal.opened`.
  */
-export interface StartTerminalData {
-  requestId: number
-  data: string
+export interface StartScreen {
+  size: TerminalSize
+  connection?: string | undefined
 }
 
 /**
@@ -29,8 +29,37 @@ export interface TerminalConnection {
   connection?: string
 }
 
-/** Ausgabe aus dem Terminal einer Session. */
-export interface TerminalData extends TerminalConnection {
+/**
+ * Die Art eines Terminals (ADR 0026 Q37): `attach` (`claude attach` einer
+ * Session), `direct` (die PTY ist der Agent einer Session, etwa Gemini),
+ * `start` (Start-Terminal, `claude --bg`) und `shell` (auch Codex als Shell).
+ */
+export type TerminalKind = 'attach' | 'start' | 'direct' | 'shell'
+
+/**
+ * Der Kern hat für die Verbindung `connection` ein Terminal geöffnet oder
+ * wieder verbunden (terminal/77). Er meldet es vor jeder Ausgabe dieser
+ * Verbindung; ab dann kommen `data` und `exit` unter `terminalId`.
+ */
+export interface TerminalOpened {
+  connection: string
+  terminalId: TerminalId
+  kind: TerminalKind
+}
+
+/** Was jedes Ereignis eines Terminals trägt: seine Kennung und die Verbindung, für die es gilt. */
+interface TerminalEvent {
+  terminalId: TerminalId
+  connection?: string
+}
+
+/**
+ * Ausgabe aus einem Terminal jeder Art. `replay`: der Puffer beim
+ * Wiederverbinden (Shells und direkte Terminals, terminal/48, terminal/78), vor jeder Live-Ausgabe,
+ * auch wenn er leer ist.
+ */
+export interface TerminalData extends TerminalEvent {
+  phase: 'replay' | 'live'
   data: string
 }
 
@@ -62,19 +91,17 @@ export function exitCodeOfPty(exit: PtyExit): number {
   return exit.kind === 'exited' ? exitCodeOf({ exitCode: exit.code, signal: exit.signal }) : 1
 }
 
-/** Das Ende des Starts einer neuen Session in ihrem Terminal. `requestId` ist die des Starts. */
-export interface StartTerminalExit {
-  requestId: number
-  exit: PtyExit
-}
-
 /**
- * Das Terminal einer Session hat keinen `attach`-Prozess mehr. `exit.kind`
- * `host-lost`: Der Prozess, der die Terminals hält, ist abgestürzt; die
+ * Das Ende eines Terminals jeder Art: Bei einer Session hat es keinen
+ * `attach`-Prozess mehr, eine Shell oder ein Start endete. `exit.kind`
+ * `host-lost`: Der Prozess, der die Terminals hält, ist abgestürzt; eine
  * Session läuft weiter. Den Hinweis dazu schreibt die Oberfläche (`terminalNotice`).
  */
-export interface TerminalExit extends TerminalConnection {
+export interface TerminalExit extends TerminalEvent {
+  kind: TerminalKind
   exit: PtyExit
+  /** Nur bei `attach` und `direct`: die Session des Terminals. */
+  sessionId?: SessionId
   /** Die App hat es selbst beendet, weil sie die Session beendet. */
   stopping?: boolean
 }
@@ -99,21 +126,6 @@ export interface TerminalScreen {
   cursorColumn: number
 }
 
-/** Ausgabe aus einer Shell (terminal/42); `shellId` ist die Nummer, die das Fenster vergab. */
-export interface ShellData {
-  shellId: string
-  connection?: string
-  phase: 'replay' | 'live'
-  data: string
-}
-
-/** Das Ende einer Shell, die von selbst endete. */
-export interface ShellExit {
-  shellId: string
-  connection?: string
-  exit: PtyExit
-}
-
 /**
  * Das Ergebnis von „Neues Terminal“: welche Shell in welchem Ordner läuft, oder
  * warum keine startet (`no-environment`: Das Fenster zeigt keine Umgebung).
@@ -136,6 +148,8 @@ export interface ShellKept {
   /** Direkter Anbieter im Terminal, ohne bestätigte externe Gesprächs-ID. */
   agent?: string
   shellId: string
+  /** Die Kennung ihres Terminals (terminal/77). */
+  terminalId: TerminalId
   shell: string
   folder: string
   ended: boolean

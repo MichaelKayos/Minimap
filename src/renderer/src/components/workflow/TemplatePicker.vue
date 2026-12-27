@@ -28,6 +28,7 @@ import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import type { PromptSubject } from '../../../../shared/workflow/prompt'
 import type { SessionTemplate, TemplateEntry } from '../../../../shared/workflow/templates'
 import { useMessages } from '../../composables/use-i18n'
+import { useTemplateEdits } from '../../composables/use-template-edits'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
@@ -44,9 +45,6 @@ import {
   selectedOf,
   templateChips,
   templateFilePath,
-  textOf,
-  withEdit,
-  withoutEdit,
   type TemplateChip
 } from '../../workflow/template-picker'
 import TemplatePreviewInfo from './TemplatePreviewInfo.vue'
@@ -92,18 +90,14 @@ const standard = computed(() => workflowTemplates.defaultTemplate(props.entry))
 const selectedId = ref(initialSelection(props.none, standard.value, templates.value))
 const selected = computed<SessionTemplate | undefined>(() => selectedOf(templates.value, selectedId.value))
 
-/** Geänderte Texte je Vorlage: Wer zwischen Vorlagen wechselt, verliert nichts. */
-const edits = ref<Record<string, string>>({})
 const filled = computed(() =>
   selected.value ? workflowTemplates.fillTemplate(selected.value.prompt, props.subject) : ''
 )
-const text = computed({
-  get: () => textOf(edits.value, selected.value, filled.value),
-  set: (value: string) => {
-    if (selected.value) edits.value = withEdit(edits.value, selected.value.id, value)
-  }
-})
-const edited = computed(() => text.value !== filled.value)
+/** Geänderte Texte je Vorlage: Wer zwischen Vorlagen wechselt, verliert nichts. */
+const { text, edited, reset } = useTemplateEdits(
+  () => selected.value,
+  () => filled.value
+)
 
 /** Datei der Vorlage: im Repository, im Benutzerdatenordner oder keine (eingebaut). */
 const file = computed(() =>
@@ -127,11 +121,6 @@ const move = computed(() => {
   const info = moveInfo(workflowTemplates.moveOf(props.subject.ticket, template))
   return info.kind === 'moves' ? words.value.moveTo(board.columnTitle(info.target)) : words.value.stays
 })
-
-function reset(): void {
-  const id = selected.value?.id
-  if (id) edits.value = withoutEdit(edits.value, id)
-}
 
 /** Esc schließt die Auswahl und gilt damit als erledigt (siehe oben). */
 function escape(event: KeyboardEvent): void {
@@ -186,7 +175,7 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
             <label class="caption" :for="ids.prompt">{{ words.prompt }}</label>
             <template v-if="edited">
               <span class="edited">{{ words.edited }}</span>
-              <button type="button" class="button quiet reset" @click="reset">{{ words.reset }}</button>
+              <button type="button" class="button quiet reset small" @click="reset">{{ words.reset }}</button>
             </template>
           </div>
           <textarea :id="ids.prompt" v-model="text" rows="10" spellcheck="false"></textarea>
@@ -339,12 +328,6 @@ onMounted(() => list.value?.querySelector<HTMLInputElement>('input:checked')?.fo
 .edited {
   margin-inline-start: auto;
   color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.reset {
-  min-height: 26px;
-  padding: 3px 8px;
   font-size: var(--text-s);
 }
 </style>

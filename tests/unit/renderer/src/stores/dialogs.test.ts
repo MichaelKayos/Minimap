@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe('Der offene Dialog ist ein Zustand (app-rahmen/52)', () => {
   it('steht im Stapel der Overlays, sobald er gesetzt ist, noch bevor eine Komponente ihn zeigt', () => {
-    expect(dialogs.show({ kind: 'board', dialog: { kind: 'config' } })).toBe(true)
+    expect(dialogs.show({ kind: 'board', dialog: { kind: 'sunset' } })).toBe(true)
     expect(overlays.stack.map(({ kind }) => kind)).toEqual(['dialog'])
     dialogs.close()
     expect(overlays.covered).toBe(false)

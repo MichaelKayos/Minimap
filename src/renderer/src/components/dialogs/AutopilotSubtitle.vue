@@ -13,7 +13,7 @@ const t = useMessages()
 
 <template>
   <p class="subtitle">
-    <template v-if="summary.tone === 'off'">{{ t.autopilot.off }}</template>
+    <template v-if="summary.tone === 'off'">{{ summary.reason ?? t.autopilot.off }}</template>
     <template v-else-if="summary.tone === 'paused'"
       ><span class="status-failed"><span class="status-word">{{ t.autopilot.paused }}</span></span> ·
       {{ summary.reason }}</template

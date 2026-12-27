@@ -112,7 +112,7 @@ function portable(threadId: string, m: Letter, ids?: Map<string, string>): Lette
     expectsResponse: inactive ? false : m.expectsResponse,
     replyTo: m.replyTo ? (ids?.get(m.replyTo) ?? m.replyTo) : null,
     correlationId: ids ? (ids.get(m.correlationId) ?? id) : m.correlationId,
-    ...(inactive ? {} : { question: m.question })
+    ...(inactive ? {} : { question: m.question, priority: m.priority })
   }
 }
 

@@ -1,0 +1,7 @@
+/grilling .scratch/anmeldung/issues/01-login.md
+
+Read CLAUDE.md and docs/agents/issue-tracker.md first. Use .scratch/anmeldung/spec.md.
+
+Ask me one question at a time. Record every decision in the spec and open questions under "Comments" in the ticket.
+
+When grilling or drafting tickets, propose a check and expected outcome for each criterion. Agree on depth with me based on risk. Use standard for the planned check, review to add independent review and critical to require human confirmation as well. Add one line directly below the criterion in the form `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. The reference is manual, studio or workflow:ID@Version. Never include a command. A plan grants no permission and counts as no evidence.

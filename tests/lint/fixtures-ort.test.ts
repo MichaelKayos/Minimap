@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Sprachneutrale Fixtures (technik/105): alles, was eine zweite Implementierung
+// Sprachneutrale Fixtures (testing/22): alles, was eine zweite Implementierung
 // lesen soll, liegt unter `fixtures/<Bereich>/` im Wurzelordner, nach einem Muster.
 
 /** Alle Ordner unter `dir`, deren Name `fixtures` ist, als Pfade ab der Wurzel. */

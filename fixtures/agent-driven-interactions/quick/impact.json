@@ -1,0 +1,98 @@
+{
+  "example": {
+    "requestKey": "example-impact-1",
+    "content": {
+      "type": "impact",
+      "nodes": [
+        { "id": "parser", "label": "CSV-Parser", "uses": [] },
+        { "id": "preview", "label": "Importvorschau", "uses": ["parser"] },
+        { "id": "worker", "label": "Hintergrundimport", "uses": ["parser"] },
+        { "id": "report", "label": "Wochenbericht", "uses": ["worker"] },
+        { "id": "dashboard", "label": "Dashboard", "uses": ["report", "preview"] }
+      ]
+    }
+  },
+  "answer": {
+    "rootId": "parser",
+    "testIds": ["preview", "report", "dashboard"]
+  },
+  "cycle": {
+    "type": "impact",
+    "nodes": [
+      { "id": "a", "label": "A", "uses": ["b"] },
+      { "id": "b", "label": "B", "uses": ["a", "b"] },
+      { "id": "c", "label": "C", "uses": ["b"] }
+    ]
+  },
+  "invalid": [
+    {
+      "name": "fehlende Referenz",
+      "content": {
+        "type": "impact",
+        "nodes": [
+          { "id": "parser", "label": "CSV-Parser", "uses": [] },
+          { "id": "preview", "label": "Importvorschau", "uses": ["parser", "missing"] }
+        ]
+      },
+      "path": "/content/nodes/1/uses/1",
+      "rule": "known_option"
+    },
+    {
+      "name": "doppelte ID",
+      "content": {
+        "type": "impact",
+        "nodes": [
+          { "id": "parser", "label": "CSV-Parser", "uses": [] },
+          { "id": "parser", "label": "Importvorschau", "uses": [] }
+        ]
+      },
+      "path": "/content/nodes/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "doppelte Nutzung",
+      "content": {
+        "type": "impact",
+        "nodes": [
+          { "id": "parser", "label": "CSV-Parser", "uses": [] },
+          { "id": "preview", "label": "Importvorschau", "uses": ["parser", "parser"] }
+        ]
+      },
+      "path": "/content/nodes/1/uses/1",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "kein Element",
+      "content": { "type": "impact", "nodes": [] },
+      "path": "/content/nodes",
+      "rule": "too_few"
+    },
+    {
+      "name": "Element ohne uses",
+      "content": { "type": "impact", "nodes": [{ "id": "parser", "label": "CSV-Parser" }] },
+      "path": "/content/nodes/0/uses",
+      "rule": "required"
+    },
+    {
+      "name": "Name ohne Text",
+      "content": { "type": "impact", "nodes": [{ "id": "parser", "label": "  ", "uses": [] }] },
+      "path": "/content/nodes/0/label",
+      "rule": "not_empty"
+    },
+    {
+      "name": "ID mit Leerzeichen",
+      "content": { "type": "impact", "nodes": [{ "id": "csv parser", "label": "CSV-Parser", "uses": [] }] },
+      "path": "/content/nodes/0/id",
+      "rule": "pattern"
+    },
+    {
+      "name": "fremdes Feld",
+      "content": {
+        "type": "impact",
+        "nodes": [{ "id": "parser", "label": "CSV-Parser", "uses": [], "failed": true }]
+      },
+      "path": "/content/nodes/0/failed",
+      "rule": "unknown_field"
+    }
+  ]
+}

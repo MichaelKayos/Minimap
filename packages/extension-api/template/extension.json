@@ -1,0 +1,73 @@
+{
+  "id": "ticket-zaehler",
+  "name": "Ticket-Zähler",
+  "version": "0.1.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "main": "dist/main.js",
+  "contributes": {
+    "commands": {
+      "zaehlen": {
+        "title": "count",
+        "menu": "view",
+        "keys": "Mod+Alt+T",
+        "overview": { "area": "general" }
+      }
+    },
+    "pages": {
+      "uebersicht": {
+        "title": "overview"
+      }
+    },
+    "paneKinds": {
+      "zaehlung": {
+        "files": [".count"]
+      }
+    },
+    "status": {
+      "words": ["counted"]
+    },
+    "ribbonAreas": {
+      "tickets": {
+        "title": "tickets",
+        "icon": "ticket",
+        "before": "workflows",
+        "focus": true,
+        "overview": true,
+        "page": "uebersicht"
+      }
+    },
+    "settingsSection": true
+  },
+  "activation": {
+    "events": ["ticket.moved"]
+  },
+  "settings": {
+    "nurOffen": {
+      "type": "boolean",
+      "default": true,
+      "title": "openOnly",
+      "scope": "folder"
+    }
+  },
+  "messages": {
+    "en": {
+      "count": "Count tickets",
+      "overview": "Ticket counter",
+      "openOnly": "Open tickets only",
+      "countUnreadable": "This count file cannot be shown; this is its source.",
+      "counted": "counted",
+      "tickets": "Tickets",
+      "section": "Counts tickets of the open folder."
+    },
+    "de": {
+      "count": "Tickets zählen",
+      "overview": "Ticket-Zähler",
+      "openOnly": "Nur offene Tickets",
+      "countUnreadable": "Diese Zähldatei lässt sich nicht zeigen; hier ihr Quelltext.",
+      "counted": "gezählt",
+      "tickets": "Tickets",
+      "section": "Zählt die Tickets des offenen Ordners."
+    }
+  }
+}

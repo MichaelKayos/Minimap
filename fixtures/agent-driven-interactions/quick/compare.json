@@ -1,0 +1,140 @@
+{
+  "example": {
+    "requestKey": "navigation-1",
+    "content": {
+      "type": "compose",
+      "title": "Welche Navigation passt besser?",
+      "children": [
+        {
+          "kind": "compare",
+          "id": "navigation",
+          "label": "Navigation der Projektansicht",
+          "versions": [
+            {
+              "id": "sidebar",
+              "label": "Seitenleiste",
+              "text": "Atlas\nMenü links, immer sichtbar\nProjekte\nTeam\nInhalt rechts daneben\nWebsite\nApp\nDokumentation"
+            },
+            {
+              "id": "topbar",
+              "label": "Kopfleiste",
+              "text": "Atlas\nMenü oben, in einer Zeile\nProjekte\nTeam\nInhalt darunter in voller Breite\nWebsite\nApp\nDokumentation"
+            }
+          ],
+          "recommendedId": "sidebar"
+        }
+      ]
+    }
+  },
+  "answer": { "navigation": "topbar" },
+  "invalid": [
+    {
+      "name": "nur eine Fassung",
+      "content": {
+        "type": "compose",
+        "children": [
+          { "kind": "compare", "id": "c", "label": "C", "versions": [{ "id": "a", "label": "A", "text": "eins" }] }
+        ]
+      },
+      "path": "/content/children/0/versions",
+      "rule": "too_few"
+    },
+    {
+      "name": "drei Fassungen",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "compare",
+            "id": "c",
+            "label": "C",
+            "versions": [
+              { "id": "a", "label": "A", "text": "eins" },
+              { "id": "b", "label": "B", "text": "zwei" },
+              { "id": "d", "label": "D", "text": "drei" }
+            ]
+          }
+        ]
+      },
+      "path": "/content/children/0/versions",
+      "rule": "too_many"
+    },
+    {
+      "name": "doppelte Fassungs-ID",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "compare",
+            "id": "c",
+            "label": "C",
+            "versions": [
+              { "id": "a", "label": "A", "text": "eins" },
+              { "id": "a", "label": "B", "text": "zwei" }
+            ]
+          }
+        ]
+      },
+      "path": "/content/children/0/versions/1/id",
+      "rule": "unique_ids"
+    },
+    {
+      "name": "Empfehlung ohne Fassung",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "compare",
+            "id": "c",
+            "label": "C",
+            "versions": [
+              { "id": "a", "label": "A", "text": "eins" },
+              { "id": "b", "label": "B", "text": "zwei" }
+            ],
+            "recommendedId": "z"
+          }
+        ]
+      },
+      "path": "/content/children/0/recommendedId",
+      "rule": "known_option"
+    },
+    {
+      "name": "Fassung ohne Text",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "compare",
+            "id": "c",
+            "label": "C",
+            "versions": [
+              { "id": "a", "label": "A", "text": "eins" },
+              { "id": "b", "label": "B", "text": "" }
+            ]
+          }
+        ]
+      },
+      "path": "/content/children/0/versions/1/text",
+      "rule": "not_empty"
+    },
+    {
+      "name": "HTML statt Text",
+      "content": {
+        "type": "compose",
+        "children": [
+          {
+            "kind": "compare",
+            "id": "c",
+            "label": "C",
+            "versions": [
+              { "id": "a", "label": "A", "text": "eins" },
+              { "id": "b", "label": "B", "text": "zwei", "html": "<b>zwei</b>" }
+            ]
+          }
+        ]
+      },
+      "path": "/content/children/0/versions/1/html",
+      "rule": "unknown_field"
+    }
+  ]
+}

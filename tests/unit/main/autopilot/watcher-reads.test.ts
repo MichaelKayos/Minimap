@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { session } from '../../builders'
 import { ENV, path, settled, started, ticket, world } from './watcher-world'
 

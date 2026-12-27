@@ -1,5 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { it, expect, vi } from 'vitest'
+import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { open, text } from './file-preview.testutil'
 vi.mock('@src/renderer/src/preview/renderer', async () => (await import('./file-preview-worker.testutil')).rendererMock)
 const path = 'Plan.md'
@@ -74,4 +75,21 @@ it('benennt den aktuellen Stand und schaltet die automatische Historie unabhäng
     value: { enabled: false, days: 30, perFile: 50, mib: 250 }
   })
   expect(api.preview.save).not.toHaveBeenCalled()
+})
+
+it('folgt einem anderswo geänderten markdownHistory, solange die Aufbewahrung keine ungespeicherte Eingabe hat (app-rahmen/75)', async () => {
+  const { wrapper, api } = await open(text('Heute'), { path })
+  useSettingsStore().follow()
+  api.preview.markdownHistory.mockResolvedValue({ entries: [] })
+  await wrapper.get('.document-history').trigger('click')
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  const days = () => wrapper.get<HTMLInputElement>('form.retention input[max="3650"]').element
+  api.emit('settings.changed', { key: 'markdownHistory', value: { enabled: true, days: 7, perFile: 50, mib: 250 } })
+  await flushPromises()
+  expect(days().value).toBe('7')
+  await wrapper.get('form.retention input[max="500"]').setValue('9')
+  api.emit('settings.changed', { key: 'markdownHistory', value: { enabled: true, days: 8, perFile: 50, mib: 250 } })
+  await flushPromises()
+  expect(days().value).toBe('7')
 })

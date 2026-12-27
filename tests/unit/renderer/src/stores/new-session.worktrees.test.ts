@@ -9,6 +9,8 @@ import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { sid } from '@tests/fakes/session-id'
 
 /** Store „Neue Session“ mit Worktree: neuer Worktree, Schnellstart mit Schalter, Vorbereitung (worktree-management/04 bis 06). */
@@ -16,6 +18,8 @@ let api: FakeApi
 let newSessions: ReturnType<typeof useNewSessionStore>
 let terminals: ReturnType<typeof useTerminalsStore>
 let mainView: ReturnType<typeof useViewStore>
+let mainViewOpen: ReturnType<typeof useViewOpenStore>
+let mainViewPanes: ReturnType<typeof useViewPanesStore>
 beforeEach(() => {
   // Die Fake-API dieses Tests (`tests/unit/setup-dom.ts` legt je Test eine frische an).
   api = fakeApi()
@@ -24,6 +28,8 @@ beforeEach(() => {
   newSessions = useNewSessionStore()
   terminals = useTerminalsStore()
   mainView = useViewStore()
+  mainViewOpen = useViewOpenStore()
+  mainViewPanes = useViewPanesStore()
 })
 
 const trust = { kind: 'workspace-trust', message: 'Ordner vertrauen?' } as const
@@ -80,6 +86,18 @@ describe('Schnellstart aus Menü und Kürzel mit Schalter „Worktree“ (worktr
     await flushPromises()
     expect(useDialogsStore().open).toMatchObject({ kind: 'new-session', preset: { worktree: '/repo/feature' } })
     expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+  it('auch über dem Diff aus der Ansicht des Worktrees', async () => {
+    const worktree = '/repo/feature'
+    await mainView.navigate({ type: 'worktree', path: worktree })
+    const target = { worktree, comparison: { kind: 'uncommitted' as const }, path: 'x.md' }
+    await mainViewOpen.showOverlay({ kind: 'worktreeDiff', target })
+    useSettingsStore().set('preferredSessionKind', 'native')
+    newSessions.onQuickStart(useQuickStartHere())
+    newSessions.follow()
+    api.emit('app.commandRequested', 'new-session')
+    await flushPromises()
+    expect(useDialogsStore().open).toMatchObject({ kind: 'new-session', preset: { worktree } })
   })
   it('übernimmt der Schalter, startet der Store nicht selbst; sonst wie bisher', async () => {
     let inWorktree = true
@@ -153,7 +171,7 @@ describe('Gescheiterte Vorbereitung eines neuen Worktrees (worktree-management/0
   it('„Erneut versuchen“ von der Kachel startet nichts, sondern zeigt die Wahl im Vollbild', async () => {
     api.newSession.start.mockResolvedValueOnce({ ok: false, failure: preparationFailed, worktree: created })
     await newSessions.startNewSession(request)
-    // Der Fehler steht auf der Kachel im Raster; wer den Start verlässt, verwirft ihn sonst (technik/178).
+    // Der Fehler steht auf der Kachel im Raster; wer den Start verlässt, verwirft ihn sonst (user-interface/10).
     const failed = terminals.newSession!
     await mainView.navigate({ type: 'leave' })
     terminals.newSession = failed
@@ -240,7 +258,7 @@ describe('Neuer Worktree bei offener Anordnung (worktree-management/06)', () => 
     api.newSession.start.mockResolvedValueOnce({ ok: true, sessionId: sid('neu') })
     await newSessions.startNewSession(request)
     // Wie jeder Start aus dem Vollbild: ein neues Feld in der behaltenen Anordnung (terminal/35).
-    expect(mainView.arrangementPanes.map(({ content }) => content)).toEqual([
+    expect(mainViewPanes.arrangementPanes.map(({ content }) => content)).toEqual([
       { kind: 'file', path: 'a.md' },
       { kind: 'file', path: 'b.md' },
       { kind: 'session', id: 'neu', reading: false }

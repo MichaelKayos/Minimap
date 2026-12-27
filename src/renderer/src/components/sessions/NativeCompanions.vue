@@ -9,6 +9,7 @@ const NativePreview = defineAsyncComponent(() => import('./NativePreview.vue'))
 const NativeTeam = defineAsyncComponent(() => import('./NativeTeam.vue'))
 const NativeChangesDialog = defineAsyncComponent(() => import('./NativeChangesDialog.vue'))
 const NativePlanPanel = defineAsyncComponent(() => import('./NativePlanPanel.vue'))
+const NativeEnvironment = defineAsyncComponent(() => import('./NativeEnvironment.vue'))
 
 import type { DeskProps } from '../../composables/use-native-desk'
 const props = defineProps<
@@ -59,6 +60,13 @@ function finish(key: Companion, focus?: boolean) {
       :snapshot="snapshot"
       :disabled="busy"
       @close="finish('changes', $event)"
+    />
+    <NativeEnvironment
+      v-if="visited.includes('environment')"
+      v-show="active === 'environment'"
+      :active="active === 'environment'"
+      :snapshot="snapshot"
+      :cwd="cwd"
     />
     <div v-if="visiblePlan" class="plan-pane">
       <button class="button quiet" type="button" @click="finish('plan')"><X :size="14" />{{ t.returnPlan }}</button>

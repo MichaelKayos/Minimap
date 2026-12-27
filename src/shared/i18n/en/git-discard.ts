@@ -7,7 +7,16 @@ export const gitDiscard: typeof German = {
   titleMany: (count) => `Discard ${count} changes?`,
   files: 'Files',
   untrackedLabel: 'Untracked',
-  untrackedCount: (count) => (count === 1 ? '1 file will be deleted' : `${count} files will be deleted`),
+  untrackedBlocked: 'Selection could not be verified. Select the files again.',
+  recovery: (count: number) =>
+    (count === 1 ? '1 untracked file' : count + ' untracked files') +
+    ' will be moved into a recovery folder in the Git directory.',
+  saved: 'Moved to recovery',
+  restored: 'Restored from index',
+  remaining: 'Check before retrying',
+  close: 'Dismiss recovery details',
+  copy: 'Copy folder path',
+  recover: 'To recover, copy files back to their original paths without overwriting existing files.',
   sessionsLabel: 'Sessions in this folder',
   sessionsNamed: (sentence, names) => `${sentence}: ${names}`,
   unnamedSession: 'Untitled session',

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import type { StartProfile } from '../../composables/use-native-start'
 import { useMessages } from '../../composables/use-i18n'
 
 defineProps<{ available: boolean; coding: boolean; locked: boolean }>()
-const profile = defineModel<'read-only' | 'approval' | 'coding'>({ required: true })
+const profile = defineModel<StartProfile>({ required: true })
 const t = useMessages()
 const hint = useId()
 </script>

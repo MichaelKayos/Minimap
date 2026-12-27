@@ -5,9 +5,9 @@
  */
 import { sessions } from '../../shared/contract/sessions'
 import { publish } from '../page/publish'
-import type { WindowScope } from '../page/window-scope'
+import type { ConnectionScope } from '../page/connection-scope'
 import type { MenuHost, PopupEntry } from '../ports/menu-host'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { SessionMenuChoice, SessionMenuEntry } from '../../shared/session'
 import type { SessionId } from '../../shared/brands'
 
@@ -21,10 +21,10 @@ export async function showSessionMenu(
   menus: Pick<MenuHost, 'popup'>,
   sessionId: SessionId,
   entries: readonly SessionMenuEntry[],
-  page: Page,
-  scope: Pick<WindowScope, 'alive'>
+  page: WindowConnection,
+  scope: Pick<ConnectionScope, 'alive'>
 ): Promise<void> {
-  if (!scope.alive || page.isDestroyed()) return
+  if (!scope.alive || page.isClosed()) return
   const action = await menus.popup(page, sessionMenuEntries(entries))
   if (!scope.alive || action === undefined) return
   const choice: SessionMenuChoice = { sessionId, action }

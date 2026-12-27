@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" role="img" aria-label="Minimap">
+  <!-- Instagram schneidet rund aus: Zeichen mittig, gut 60 % breit, Ecken bleiben im Kreis. -->
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.42" r="0.7">
+      <stop offset="0" stop-color="#1f2631"/>
+      <stop offset="1" stop-color="#111419"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bg)"/>
+  <g transform="translate(540 540) scale(1.32) translate(-256 -256)">
+    <g fill="none" stroke-linecap="round" stroke-width="46">
+      <path d="M110 104h196" stroke="#5a6578"/>
+      <path d="M160 218h170" stroke="#a2bfff"/>
+      <path d="M160 294h214" stroke="#f0bf78"/>
+      <path d="M110 408h236" stroke="#5a6578"/>
+    </g>
+    <rect x="84" y="164" width="344" height="184" rx="44" fill="#b7ceff" fill-opacity="0.12" stroke="#b7ceff" stroke-width="24"/>
+  </g>
+</svg>

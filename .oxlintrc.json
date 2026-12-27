@@ -1,5 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true
+  },
   "plugins": ["typescript", "vue"],
   "categories": {
     "correctness": "off"
@@ -8,12 +11,21 @@
     "out/**",
     "out-e2e/**",
     "out-e2e-real/**",
+    "out-e2e-impact/**",
     "dist/**",
-    "release/**",
     "artifacts/**",
     "coverage/**",
+    "reports/**",
+    ".vitest/**",
+    ".stryker-tmp/**",
+    ".tsbuildinfo/**",
+    ".fallow/**",
     ".scratch/**",
-    ".claude/worktrees/**"
+    ".claude/worktrees/**",
+    "tests/lint/typbasiert-proben/**",
+    "packages/extension-api/types/**",
+    "fixtures/erweiterungen/entfernen-probe/**",
+    ".claude/skills/explain-system/diagrams.mjs"
   ],
   "rules": {
     "typescript/ban-ts-comment": "error",
@@ -201,9 +213,23 @@
   },
   "overrides": [
     {
+      "files": ["packages/extension-api/types/**/*.d.ts"],
+      "rules": {
+        "typescript/no-empty-object-type": "off"
+      }
+    },
+    {
       "files": ["**/*.cjs"],
       "rules": {
         "typescript/no-require-imports": "off"
+      }
+    },
+    {
+      "files": ["src/**/*.ts", "tests/**/*.ts"],
+      "rules": {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-misused-promises": "error",
+        "typescript/switch-exhaustiveness-check": "error"
       }
     }
   ]

@@ -17,7 +17,7 @@ import { arrange } from '../workflows/layout'
 import { workflowGraph } from '../workflows/graph'
 import { useCanvasSurface } from './use-canvas-surface'
 import { useCanvasKeys } from './use-canvas-keys'
-import { isTypingTarget } from '../canvas/interaction'
+import { isTypingTarget } from '../util/typing-target'
 
 interface EditorOptions {
   history: Ref<WorkflowHistory>

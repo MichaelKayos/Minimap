@@ -46,7 +46,7 @@ const snapshot = schemaOf<NotesSnapshot>()(
 /**
  * Nach einem Schreibweg: der neue Stand (`version`, `revision`), oder warum
  * nicht. `changed` mit `current`: In der Datei steht inzwischen dieser Stand
- * („Inzwischen geändert · r{n}“); `gone`: Sie fehlt („Inzwischen gelöscht“).
+ * („Inzwischen geändert · r5“); `gone`: Sie fehlt („Inzwischen gelöscht“).
  */
 export type NoteWriteResult =
   | { ok: true; version: string; revision: number }
@@ -66,7 +66,7 @@ const writeResult = schemaOf<NoteWriteResult>()(
 export const studioNotes = {
   /** Das Fenster zeigt die Rückmeldungen; der Stand kommt über `snapshot`. */
   show: request('studio-notes.show', { in: none, out: nothing, reads: true }),
-  snapshot: event('studio-notes.snapshot', snapshot),
+  snapshot: event('studio-notes.snapshot', snapshot, { role: 'state' }),
   /**
    * Legt eine Rückmeldung an. Die ID entsteht einmal mit dem Entwurf; ein
    * zweiter Aufruf mit ihr bekommt `exists` (S7). Zeit und Revision setzt der Hauptprozess.

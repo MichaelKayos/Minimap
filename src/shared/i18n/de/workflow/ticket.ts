@@ -37,6 +37,28 @@ export const ticket = {
     folderNotFile: 'Nur Dateien lassen sich verknüpfen.',
     criteria: 'Abnahmekriterien',
     criteriaCount: (checked: number, all: number) => `${checked} von ${all} geprüft`,
+    plan: {
+      add: 'Prüfung planen',
+      edit: 'Prüfplan ändern',
+      planned: 'Geplant',
+      save: 'Speichern',
+      cancel: 'Abbrechen',
+      remove: 'Plan entfernen',
+      depth: 'Prüftiefe',
+      depths: {
+        standard: 'Standard',
+        review: 'Mit unabhängiger Review',
+        critical: 'Mit unabhängiger Review und menschlicher Bestätigung'
+      },
+      source: 'Prüfweg',
+      sources: { manual: 'Manuell', studio: 'Studio', workflow: 'Workflow' },
+      expectation: 'Erwartetes Ergebnis',
+      id: 'Workflow-ID',
+      version: 'Version',
+      separator: 'Lass das Trennzeichen „·“ im Ergebnis weg.',
+      identifier:
+        'Gib ID und Version mit Buchstaben, Zahlen oder Unterstrichen an. Punkte und Bindestriche sind ab der zweiten Stelle erlaubt.'
+    },
     addCriterion: 'Kriterium hinzufügen',
     newCriterion: 'Neues Kriterium',
     removeCriterion: (label: string) => `Kriterium „${label}“ entfernen`,

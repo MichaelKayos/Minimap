@@ -2,11 +2,11 @@
 /**
  * Destruktive Rückfrage „Änderungen verwerfen“ (git-integration/06, I4, I5):
  * nennt alle betroffenen Dateien, hebt neue, nicht verfolgte Dateien eigens
- * hervor (sie werden gelöscht) und nennt laufende Sessions im Hauptordner.
+ * hervor (die Auswahl bleibt dann gesperrt) und nennt laufende Sessions im Hauptordner.
  */
 import { computed } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
-import { discardSessionsText, discardTitle } from '../../git-bar/discard-rules'
+import { canConfirmDiscard, discardSessionsText, discardTitle } from '../../git-bar/discard-rules'
 import { useGitDiscardStore } from '../../stores/git-discard'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -14,6 +14,7 @@ import ModalDialog from '../ui/ModalDialog.vue'
 const t = useMessages()
 const discard = useGitDiscardStore()
 const pending = computed(() => discard.pending)
+const blocked = computed(() => !canConfirmDiscard(pending.value, discard.busy))
 const title = computed(() => (pending.value ? discardTitle(pending.value.rows) : ''))
 const sessionsLine = computed(() => (pending.value ? discardSessionsText(pending.value.sessions) : undefined))
 
@@ -58,7 +59,9 @@ function confirmDiscard(): void {
       </dd>
       <template v-if="pending.untracked.length > 0">
         <dt>{{ t.gitDiscard.untrackedLabel }}</dt>
-        <dd class="untracked-warning">{{ t.gitDiscard.untrackedCount(pending.untracked.length) }}</dd>
+        <dd class="untracked-warning">
+          {{ pending.proof ? t.gitDiscard.recovery(pending.untracked.length) : t.gitDiscard.untrackedBlocked }}
+        </dd>
       </template>
       <template v-if="sessionsLine">
         <dt>{{ t.gitDiscard.sessionsLabel }}</dt>
@@ -71,7 +74,7 @@ function confirmDiscard(): void {
       <button type="button" class="button quiet cancel" autofocus :disabled="discard.busy" @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button danger confirm" :disabled="discard.busy" @click="confirmDiscard">
+      <button type="button" class="button danger confirm" :disabled="blocked" @click="confirmDiscard">
         {{ discard.busy ? t.gitDiscard.running : t.gitDiscard.action }}
       </button>
     </div>

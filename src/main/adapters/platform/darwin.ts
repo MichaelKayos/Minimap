@@ -5,6 +5,7 @@
 import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { absolutePath } from '../../../shared/brands'
 import type { HostPlatform } from '../../ports/host-platform'
 import { RESOLVE_SCRIPT } from './darwin-runtime'
 import type { ShellHost } from './shell-launch'
@@ -30,6 +31,10 @@ const MAC_FLAVOR: UnixFlavor = {
   fallbackLocale: 'UTF-8',
   managedSettingsDir: '/Library/Application Support/ClaudeCode',
   desktopSessionsDirs: () => [join(homedir(), 'Library', 'Application Support', 'Claude', 'claude-code-sessions')],
+  defaultProfileDirs() {
+    const userData = join(homedir(), 'Library', 'Application Support', 'Minimap')
+    return { userData: absolutePath(userData), sandboxes: absolutePath(join(userData, 'Sandboxes')) }
+  },
   gitUsable: commandLineToolsReady
 }
 

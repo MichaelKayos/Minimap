@@ -1,0 +1,32 @@
+/** Versionen eines Arbeitsstands vergleichen, benennen und wiederherstellen (M15, Ticket 56). */
+export const workContextVersions = {
+  heading: 'Versionen',
+  recent: 'Letzte Änderungen',
+  version: (revision: number) => `Version ${revision}`,
+  current: 'Aktuell',
+  nameMilestone: 'Meilenstein benennen',
+  milestoneName: 'Name des Meilensteins',
+  saveMilestone: 'Benennen',
+  cancel: 'Abbrechen',
+  compare: 'Vergleichen',
+  restore: 'Wiederherstellen',
+  rowActions: (version: string) => `Aktionen für ${version}`,
+  compareHeading: 'Versionen vergleichen',
+  first: 'Erste Version',
+  second: 'Zweite Version',
+  close: 'Schließen',
+  identical: 'Inhalte gleich',
+  differences: (count: number) => (count === 1 ? '1 Unterschied' : `${count} Unterschiede`),
+  /** Wie sich ein Eintrag unterscheidet, als Wort. */
+  kinds: { added: 'Neu', removed: 'Entfernt', changed: 'Geändert' },
+  name: 'Name',
+  missing: 'Fehlt',
+  empty: 'Leer',
+  scope: 'Umfang',
+  whole: 'Gesamter Inhalt',
+  restoreVersion: (version: string) => `${version} wiederherstellen`,
+  restoreEntry: 'Eintrag wiederherstellen',
+  restoring: 'Wird wiederhergestellt',
+  restored: (version: string) => `Wiederhergestellt als ${version}`,
+  loading: 'Wird geladen'
+}

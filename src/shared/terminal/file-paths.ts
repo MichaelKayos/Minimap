@@ -70,7 +70,7 @@ export function entriesOf(path: string, context: PathContext): EntryPath[] {
   const full = absolute ? [slashed] : bases.map((base) => `${base}/${slashed}`)
   const inScope = full.filter((candidate) => containsPath(scope, candidate, context.platform))
   const entries = inScope.flatMap((candidate) => entryInside(context.root, candidate, context.platform) || [])
-  // Text aus dem Terminal ist fremd: die Marke über das Schema des Vertrags (technik/187).
+  // Text aus dem Terminal ist fremd: die Marke über das Schema des Vertrags (architecture/103).
   return [...new Set(entries)].flatMap((entry) => {
     const parsed = v.safeParse(filledEntry, entry)
     return parsed.success ? [parsed.output] : []

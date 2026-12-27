@@ -1,6 +1,7 @@
 import { waitSchema } from './triggers'
 import * as v from 'valibot'
-import { capabilityProfileSchema, type CapabilityProfile } from '../agent-provider'
+import { capabilityProfileSchema, storedCapabilityProfileSchema, type CapabilityProfile } from '../agent-provider'
+import { providerTarget } from '../sessions/provider-target'
 import type { WorkflowDefinition, WorkflowNode } from './model'
 
 const text = v.pipe(
@@ -21,9 +22,10 @@ export const usageSchema = v.strictObject({
 export type WorkflowUsage = v.InferOutput<typeof usageSchema>
 export const secretName = v.pipe(v.string(), v.regex(/^[a-zA-Z][\w.-]{0,99}$/))
 const configuration = v.looseObject({
-  rights: v.optional(capabilityProfileSchema),
+  rights: v.optional(storedCapabilityProfileSchema),
   session: v.optional(v.picklist(['new', 'previous', 'named', 'selected'])),
   sessionName: v.optional(text),
+  provider: v.optional(providerTarget),
   action: v.optional(v.looseObject({ kind: serviceRight, target: text })),
   assignee: v.optional(text),
   budget: v.optional(usageSchema),
@@ -68,6 +70,16 @@ export function permitsSessionReuse(node: WorkflowNode, effect: TaskEffect) {
   )
 }
 
+/** Das höchste Recht, das die App einem Auftrag gibt; dieselbe Regel für Startplan und Modellprüfung (workflows/67). */
+export function promptLevel(node: WorkflowNode, effect: TaskEffect): CapabilityProfile {
+  return permitsSessionReuse(node, effect) ? 'full' : 'workspace'
+}
+
+/** Eine neue Session bekommt höchstens „workspace“, eine bestehende führt nur ein Auftrag mit „full“ fort. */
+export function grantablePrompt(node: WorkflowNode, effect: TaskEffect) {
+  return effect.target === 'new' ? effect.level !== 'full' : permitsSessionReuse(node, effect)
+}
+
 type Destination = { right: WorkflowRight; target: string | undefined }
 
 function humanDestination(local: Config): Destination | undefined {
@@ -78,6 +90,8 @@ function humanDestination(local: Config): Destination | undefined {
   if (!wait.success || local.assignee) return undefined
   const event = wait.output
   if (event.kind === 'timer') return { right: 'wait', target: String(event.minutes) + ' min' }
+  if (event.kind === 'decision') return { right: 'wait', target: 'decision:' + event.interactionId }
+  if (event.kind === 'event') return { right: 'wait', target: event.event }
   return { right: 'wait', target: event.kind === 'git' ? 'HEAD' : event.path }
 }
 
@@ -129,6 +143,8 @@ const permissionSchema = v.object({
   key: text,
   right: v.picklist([...serviceRight.options, 'prompt', 'agent', 'human', 'wait', 'secret', 'connection']),
   target: text,
+  /** Der Anbieter, den der Start eines Auftrags nutzt (workflows/82); die Freigabe gilt nur für ihn. */
+  provider: v.optional(providerTarget),
   level: capabilityProfileSchema,
   nodeIds: v.array(text),
   selected: v.literal(false)

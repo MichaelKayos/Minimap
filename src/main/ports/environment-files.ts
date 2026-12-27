@@ -1,12 +1,12 @@
 /**
  * Port „Dateien der Umgebung“: Textdateien im Projektordner lesen und
- * schreiben, auf genau eine Weise (technik/57, technik/109), und Pfade aus der
- * Oberfläche auflösen und prüfen (technik/71). Umgesetzt in
+ * schreiben, auf genau eine Weise (architecture/25, architecture/52), und Pfade aus der
+ * Oberfläche auflösen und prüfen (architecture/37). Umgesetzt in
  * `adapters/node-files/` (`text-files.ts`, `entries.ts`, `resolve.ts`, `read.ts`, `write.ts`).
  *
  * Aufrufer nennen eine Umgebung (ein Ordner, beim Öffnen schon aufgelöst) und
  * einen Eintrag darin, relativ und mit `/`. Beides sind Marken (`AbsolutePath`,
- * `EntryPath` in `shared/brands.ts`, technik/185): Ein voller Pfad als Eintrag
+ * `EntryPath` in `shared/brands.ts`, architecture/101): Ein voller Pfad als Eintrag
  * ist ein Fehler des Übersetzers. Auflösen, Prüfen und Benutzen sind
  * ein Aufruf: Der Adapter löst den Eintrag auf, prüft, dass er in der Umgebung
  * liegt, und benutzt dann genau dieses Ziel. Vorbild ist `Vault` über
@@ -15,7 +15,7 @@
  * Zwei Absichten beim Lesen: Lesen zum Anzeigen darf später aus einem
  * Zwischenspeicher kommen, Lesen zum Schreiben nie. `readText` ist heute beides
  * und liest immer von der Platte. Wer eine vorhandene Textdatei ändert oder
- * anlegt, nimmt `update` (technik/166): lesen, prüfen, rechnen und schreiben in
+ * anlegt, nimmt `update` (architecture/90): lesen, prüfen, rechnen und schreiben in
  * einem Aufruf, mit dem Stand, den die Oberfläche gelesen hat (`expect`).
  * `writeText` ist der Baustein darunter; außerhalb der Adapter ruft ihn niemand.
  *
@@ -29,7 +29,7 @@
  *   allen Methoden mit Umgebung und Eintrag und von Aufrufern, die einen
  *   absoluten Pfad weitergeben: Papierkorb (`path`), Öffnen, Wächter und
  *   Arbeitsordner einer Session (`target`). Wer nur wissen will, ob es einen
- *   Eintrag gibt, fragt `kind` (technik/166).
+ *   Eintrag gibt, fragt `kind` (architecture/90).
  * - `checkReference`: ein Pfad, der noch nicht ganz existieren muss (Verweise
  *   in Tickets, `makeFolder` mit `parents`). Es zählt der tiefste vorhandene
  *   Teil; kein Pfad, nur der bereinigte relative Pfad.
@@ -57,9 +57,9 @@ import type { Sha1OfBytes, Sha256OfText } from '../../shared/text-shape'
  * - `no-space`: Auf dem Laufwerk ist kein Platz mehr.
  * - `read-only`: Das Laufwerk ist nur lesbar, oder die Datei selbst ist schreibgeschützt (`update`).
  * - `failed`: sonst; die Ursache steht nicht im Ergebnis.
- * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (technik/111).
+ * Die drei Gründe zu Rechten und Laufwerk kommen nur beim Ändern vor (architecture/54).
  * Die Liste steht in `shared/file-problem.ts`: Über den Vertrag geht ein Grund
- * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (technik/164).
+ * als Daten (`FileProblem`), die Oberfläche übersetzt ihn (reliability/09).
  */
 export type { FileReason, Refused }
 
@@ -73,9 +73,22 @@ export interface TextVersion {
   version: string
 }
 
-export type ReadTextResult =
-  | TextVersion
-  | Refused<'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'>
+/** Warum eine Textdatei nicht lesbar ist, ganz oder als Ausschnitt. */
+type TextReason = 'missing' | 'not-a-file' | 'outside' | 'too-large' | 'not-text' | 'failed'
+
+export type ReadTextResult = TextVersion | Refused<TextReason>
+
+/**
+ * Ein Ausschnitt der Zeilen einer Textdatei (`readLines`): `lines` ohne Zeilenende, `more`, ob danach noch Zeilen
+ * kommen, `total` die Zahl aller Zeilen, nur wenn sie ohne weiteres Lesen bekannt ist.
+ */
+export interface LineRange {
+  lines: string[]
+  more: boolean
+  total?: number | undefined
+}
+
+export type ReadLinesResult = LineRange | Refused<TextReason>
 
 /**
  * Unter welcher Bedingung `writeText` ersetzt:
@@ -150,7 +163,7 @@ export type EntryKind = 'file' | 'folder' | 'link' | 'other'
 export interface FolderEntry {
   name: string
   kind: EntryKind
-  link?: LinkTarget | undefined
+  link?: PathLinkTarget | undefined
   stamp?: string | undefined
 }
 
@@ -164,7 +177,7 @@ export interface TextOptions {
  * Verweise in seinen Ordnern. Das letzte Glied bleibt, wie es ist: Ist es ein
  * Verweis, ist `path` der Verweis.
  * - `entry`: Es gibt ihn, `target` ist sein aufgelöstes Ziel in der Umgebung;
- *   `entry` ist der angenommene Pfad, so wie er kam, als Marke (technik/187).
+ *   `entry` ist der angenommene Pfad, so wie er kam, als Marke (architecture/103).
  * - `link`: Es gibt ihn, sein Ziel liegt aber draußen (`outside`) oder fehlt
  *   bzw. lässt sich nicht auflösen (`missing`).
  * - `absent`: Sein Ordner liegt in der Umgebung, ihn selbst gibt es nicht.
@@ -180,7 +193,7 @@ export type Resolved =
   | { kind: 'unreachable'; reason: 'missing' | 'failed' }
 
 /** Wohin ein Verweis zeigt: auf eine Datei oder einen Ordner drinnen oder draußen, oder ins Leere. */
-export type LinkTarget = { kind: 'file' | 'folder'; where: 'inside' | 'outside' } | 'broken'
+export type PathLinkTarget = { kind: 'file' | 'folder'; where: 'inside' | 'outside' } | 'broken'
 
 /** Bytes vom Anfang einer Datei. `size`: ihre Größe beim Öffnen; `version` nur, wenn `data` die ganze Datei ist. */
 export interface FileBytes {
@@ -202,6 +215,8 @@ export type BytesRefusal = Refused<'missing' | 'not-a-file' | 'outside' | 'too-l
  * `identity` und `stamp` sind undurchsichtig, nur zum Vergleichen.
  */
 export interface EntryStat {
+  /** Letzte Inhaltsänderung laut Dateisystem, Millisekunden seit 1970. */
+  modifiedAt?: number
   kind: Exclude<EntryKind, 'link'>
   identity: string
   stamp: string
@@ -225,6 +240,19 @@ export interface EnvironmentFiles {
    * das Lesen, solange sein Ziel in der Umgebung liegt.
    */
   readText(environment: AbsolutePath, entry: EntryPath, options?: TextOptions): Promise<ReadTextResult>
+  /**
+   * Die Zeilen `from` (ab 1) bis `from + count - 1` der Textdatei `entry`, ohne sie ganz zu laden: Das Lesen hört
+   * nach der ersten Zeile hinter dem Ausschnitt auf (ollama-integration/05, G14). Zeilen enden an `\n` oder `\r\n`; ein
+   * Zeilenende am Schluss ist keine weitere Zeile. Eine Zeile kommt auf ein Zeichen über `OWN_TOOL_LIMITS.lineLength`
+   * gekürzt. `maxBytes` (Vorgabe 256 MiB): größer gilt als `too-large`. `not-text` für ein Nullbyte oder kein UTF-8 im
+   * gelesenen Teil. Verweisen folgt es wie `readText`.
+   */
+  readLines(
+    environment: AbsolutePath,
+    entry: EntryPath,
+    range: { from: number; count: number },
+    options?: TextOptions
+  ): Promise<ReadLinesResult>
   /**
    * Die Bytes der Datei `entry`. `whole` (Vorgabe): ganz, höchstens `limit`
    * Bytes, sonst `too-large`. `start`: höchstens `limit` Bytes vom Anfang, auch
@@ -254,7 +282,7 @@ export interface EnvironmentFiles {
   ): Promise<WriteTextResult>
   /**
    * Der eine Weg, eine Textdatei der Umgebung zu ändern oder anzulegen
-   * (technik/166): lesen, Bedingung prüfen (`UpdateOptions`), `change` rechnen
+   * (architecture/90): lesen, Bedingung prüfen (`UpdateOptions`), `change` rechnen
    * lassen, gegen den gelesenen Stand schreiben (wie `writeText` mit
    * `{ version }` bzw. `'absent'`). Aufrufe auf denselben Eintrag laufen
    * nacheinander. Liest sich die Datei nicht als Text, kommt der Grund des
@@ -306,6 +334,13 @@ export interface EnvironmentFiles {
     options?: { recursive?: boolean; expect?: { version: string } }
   ): Promise<'removed' | Refused>
   /**
+   * Löscht einen leeren Ordner, nie etwas darin und nie rekursiv (mcp-server/13):
+   * `exists`, wenn noch etwas darin liegt; `not-a-file`, wenn dort kein Ordner
+   * liegt, auch ein Verweis. Für Aufrufer, die einen eben angelegten Ordner
+   * wieder wegräumen.
+   */
+  removeEmptyFolder(environment: AbsolutePath, entry: EntryPath): Promise<'removed' | Refused>
+  /**
    * Ließe sich `entry` bewegen (in den Papierkorb)? Benennt ihn kurz um und
    * zurück. `locked` oder `failed`, wenn nicht; ging das Zurückbenennen schief,
    * liegt er unter `leftAs` (Name im selben Ordner).
@@ -318,7 +353,7 @@ export interface EnvironmentFiles {
    * Die Einträge eines Ordners, ohne ihren Verweisen zu folgen; `''` ist die
    * Umgebung selbst. Mit `links` steht bei jedem Verweis, wohin er zeigt. Mit
    * `stamps` bekommt jede Datei ihren Stempel (`FolderEntry.stamp`), mit
-   * einem Auflösen des Ordners statt eines Aufrufs je Datei (technik/54).
+   * einem Auflösen des Ordners statt eines Aufrufs je Datei (architecture/22).
    */
   list(
     environment: AbsolutePath,

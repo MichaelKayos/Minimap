@@ -4,7 +4,9 @@
  * ein durchsichtiges Textfeld genau über der Darstellung. Die Wurzel ist `.numbered` der Vorschau.
  */
 import { computed, useTemplateRef } from 'vue'
+import { useDomEvent } from '../../composables/use-dom-event'
 import { useMessages } from '../../composables/use-i18n'
+import { cursorAt, type FileCursor } from '../../preview/file-cursor'
 import { lineNumbers } from '../../preview/file-view'
 import { editorLines, lineDigits, longestLine } from '../../preview/line-count'
 import {
@@ -23,11 +25,53 @@ const props = defineProps<{
   /** Eingefärbt und maskiert, siehe `preview/highlight.ts`. */
   html: string | undefined
   editable: boolean
+  /** Die Zeile, die ein Agent gerade markiert (agenten-zugriff/10). */
+  marked?: number | undefined
 }>()
-const emit = defineEmits<{ input: [text: string] }>()
+const emit = defineEmits<{ input: [text: string]; cursor: [cursor: FileCursor] }>()
 
 const t = useMessages()
 const area = useTemplateRef<HTMLTextAreaElement>('area')
+/** Die Darstellung ohne Editor, ohne die Zeilennummern. */
+const shown = useTemplateRef<HTMLElement>('shown')
+
+/** Die Position im Text von `root` bis zur Stelle `offset` in `node`. */
+function offsetIn(root: HTMLElement, node: Node, offset: number): number {
+  const range = document.createRange()
+  range.setStart(root, 0)
+  range.setEnd(node, offset)
+  return range.toString().length
+}
+
+/** Zeile und Auswahl im Textfeld; `head` ist das Ende, an dem die Schreibmarke steht. */
+function fieldCursor(field: HTMLTextAreaElement): FileCursor {
+  const { selectionStart: start, selectionEnd: end } = field
+  const backward = field.selectionDirection === 'backward'
+  return backward ? cursorAt(field.value, end, start) : cursorAt(field.value, start, end)
+}
+
+/** Zeile und Auswahl im dargestellten Text; liegt die Auswahl nicht ganz darin, `undefined`. */
+function shownCursor(root: HTMLElement): FileCursor | undefined {
+  const selection = document.getSelection()
+  const anchorNode = selection?.anchorNode
+  const focusNode = selection?.focusNode
+  if (!selection || !anchorNode || !focusNode) return undefined
+  if (!root.contains(anchorNode) || !root.contains(focusNode)) return undefined
+  const anchor = offsetIn(root, anchorNode, selection.anchorOffset)
+  return cursorAt(root.textContent ?? '', anchor, offsetIn(root, focusNode, selection.focusOffset))
+}
+
+/**
+ * Meldet Zeile und Auswahl (agenten-zugriff/05): im Editor aus dem Textfeld, sonst aus der Auswahl
+ * im dargestellten Text. Eine Auswahl anderswo, etwa im Composer, lässt die letzte Stelle stehen.
+ */
+function selectionChanged(): void {
+  const field = area.value
+  const focused = field && document.activeElement === field
+  const cursor = focused ? fieldCursor(field) : shown.value && shownCursor(shown.value)
+  if (cursor) emit('cursor', cursor)
+}
+useDomEvent('document', 'selectionchange', selectionChanged)
 
 /** Wie breit ein Zeichen im Textfeld ist, gemessen an einer Probe in dessen Schrift. */
 function charWidth(field: HTMLTextAreaElement): number {
@@ -79,11 +123,16 @@ const editorSize = computed(() => ({
   '--lines': editorLines(props.text ?? ''),
   '--cols': longestLine(props.text ?? '')
 }))
+/** Wo die markierte Zeile steht; eine Zeile hinter dem Ende gibt es nicht. */
+const markedTop = computed(() =>
+  props.marked !== undefined && props.marked <= editorLines(props.text ?? '') ? `${lineTop(props.marked)}px` : undefined
+)
 </script>
 
 <template>
   <div class="numbered" :style="{ ...metrics, '--digits': digits }">
     <pre class="gutter" aria-hidden="true">{{ numbers }}</pre>
+    <div v-if="markedTop" class="marked-line" :style="{ top: markedTop }" data-agent-mark></div>
     <!--
       Der Editor ist ein durchsichtiges Textfeld über der eingefärbten
       Darstellung und deckt sie genau. Das HTML ist maskiert, siehe
@@ -104,19 +153,30 @@ const editorSize = computed(() => ({
         @input="emit('input', ($event.target as HTMLTextAreaElement).value)"
       ></textarea>
     </div>
-    <div v-else-if="html !== undefined" class="code" v-html="html"></div>
-    <pre v-else class="code">{{ text }}</pre>
+    <div v-else-if="html !== undefined" ref="shown" class="code" v-html="html"></div>
+    <pre v-else ref="shown" class="code">{{ text }}</pre>
   </div>
 </template>
 
 <style scoped>
 /* Nummern und Code nebeneinander, Zeile für Zeile auf gleicher Höhe. */
 .numbered {
+  position: relative;
   display: flex;
   width: max-content;
   min-width: 100%;
   min-height: 100%;
   background: var(--base);
+}
+
+/* Über dem Text, damit der Grund des Codes sie nicht deckt; Klicks gehen hindurch. */
+.marked-line {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  left: 0;
+  height: var(--code-line);
+  pointer-events: none;
 }
 
 .gutter,

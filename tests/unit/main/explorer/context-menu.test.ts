@@ -4,9 +4,10 @@ import { showEntryMenu } from '@src/main/explorer/context-menu'
 import type { EntryMenuOffer } from '@src/shared/entry-menu-commands'
 import type { SystemHost } from '@src/main/host'
 import type { EntryKind, EnvironmentFiles, Resolved } from '@src/main/ports/environment-files'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import type { MenuHost, PopupEntry } from '@src/main/ports/menu-host'
+import { fakePage } from '@tests/fakes/connection'
 
 /** Die Umgebung: Ordner `src` und `web.html`, Dateien `a.md` und `b.html`. */
 const kinds: Record<string, EntryKind> = { src: 'folder', 'a.md': 'file', 'b.html': 'file', 'web.html': 'folder' }
@@ -20,11 +21,19 @@ const files = {
   kind: async (_environment: string, entry: string) => kinds[entry] ?? { reason: 'missing' as const }
 } as unknown as EnvironmentFiles
 
+it('öffnet die Importansicht am Ordner', async () => {
+  expect((await menuFor('src', 'entry-import')).sent).toEqual([[explorer.importChosen.channel, 'src']])
+})
 const offer = { canInsert: false, canOpenBeside: true, inPane: false, newSession: false, newSessionFiles: 1 }
 
 /** Zeigt das Menü, wählt `choose` (wenn es dasteht) und nennt die Kennungen und was die Seite bekam. */
-async function menuFor(entry: string, choose?: string, paneLayout?: EntryMenuOffer['paneLayout']) {
-  const page = { id: 1, isDestroyed: () => false, send: vi.fn() } as unknown as Page
+async function menuFor(
+  entry: string,
+  choose?: string,
+  paneLayout?: EntryMenuOffer['paneLayout'],
+  paneTab?: EntryMenuOffer['paneTab']
+) {
+  const page = { ...fakePage(1), isClosed: () => false, send: vi.fn() } as unknown as Page
   let ids: string[] = []
   const menus: Pick<MenuHost, 'popup'> = {
     popup: async <Id extends string>(_page: unknown, entries: readonly PopupEntry<Id>[]) => {
@@ -33,7 +42,7 @@ async function menuFor(entry: string, choose?: string, paneLayout?: EntryMenuOff
     }
   }
   const parts = { files, host: 'win32' as const, system: {} as SystemHost, menus, claudeReady: () => false }
-  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), { ...offer, paneLayout }, page)
+  await showEntryMenu(parts, absolutePath('/u'), entryPath(entry), { ...offer, paneLayout, paneTab }, page)
   await new Promise((resolve) => setTimeout(resolve, 0))
   return { ids, sent: vi.mocked(page.send).mock.calls }
 }
@@ -72,5 +81,12 @@ describe('Feldaktionen im Dateikopf (app-rahmen/45)', () => {
     const { ids, sent } = await menuFor('a.md', 'entry-move-pane', 'free')
     expect(ids).toContain('entry-balance-panes')
     expect(sent).toEqual([[explorer.paneLayoutChosen.channel, { path: 'a.md', action: 'move' }]])
+  })
+
+  it('„In Tab verschieben …“ steht nur mit `paneTab` da und schickt die Aktion `tab` (app-rahmen/100)', async () => {
+    expect((await menuFor('a.md')).ids).not.toContain('entry-move-tab')
+    const { ids, sent } = await menuFor('a.md', 'entry-move-tab', undefined, true)
+    expect(ids).toContain('entry-move-tab')
+    expect(sent).toEqual([[explorer.paneLayoutChosen.channel, { path: 'a.md', action: 'tab' }]])
   })
 })

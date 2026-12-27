@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useSessionsStore } from '../../../stores/sessions'
-import { useViewStore } from '../../../stores/view'
+import { useViewOpenStore } from '../../../stores/view-open'
 import { useWorkflowRunsStore } from '../../../stores/workflow-runs'
 import { useMessages } from '../../../composables/use-i18n'
 import { setting } from '../../../workflows/forms'
@@ -9,7 +9,7 @@ import { taskEffect } from '../../../../../shared/workflows/effects'
 import type { WorkflowDefinition, WorkflowNode } from '../../../../../shared/workflows/model'
 
 const props = defineProps<{ node: WorkflowNode; doc: WorkflowDefinition }>()
-const view = useViewStore()
+const viewOpen = useViewOpenStore()
 const runs = useWorkflowRunsStore()
 const sessions = useSessionsStore()
 const t = useMessages()
@@ -34,7 +34,7 @@ async function copy() {
 }
 function open() {
   const session = destination.value
-  if (session) void view.showDetail({ kind: 'session', id: session.id, reading: true })
+  if (session) void viewOpen.showAlone({ kind: 'session', id: session.id, reading: true })
 }
 </script>
 <template>

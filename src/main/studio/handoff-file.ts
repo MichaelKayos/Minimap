@@ -4,6 +4,7 @@
  * Rückmeldungen, gelesen mit Valibot, der Text darunter mit `readHandoffBody`.
  * Die App liest sie nur; nach dem Anlegen schreibt allein der Agent hinein (S8).
  * Eine neuere Fassung liest sich wie Fassung 1, soweit die Felder passen.
+ * Ein „Übernehmen“-Auftrag (design-systems/09) hat `items: []`.
  */
 import * as v from 'valibot'
 import type { Refused } from '../../shared/file-problem'
@@ -18,7 +19,6 @@ const fileSchema = v.looseObject({
   id: handoffIdSchema,
   items: v.pipe(
     v.array(v.looseObject({ note: noteIdSchema, revision: v.pipe(v.number(), v.integer(), v.minValue(1)) })),
-    v.minLength(1),
     v.maxLength(MAX_HANDOFF_ITEMS)
   )
 })

@@ -1,32 +1,33 @@
 import * as v from 'valibot'
 import { capabilityProfileSchema } from '../agent-provider'
-import { childEntry, ROOT_ENTRY } from '../brands'
 import { schemaOf } from '../contract/define'
-import { FILE_REASONS, type Refused } from '../file-problem'
+import { profileRefusalSchema as refusal, type ProfileOpenResult, type ProfileRefusal } from '../agent-profiles/files'
+import { agentProfileSchema, profileIdSchema, profileProviders } from '../agent-profiles/model'
 import { efforts, models } from '../new-session'
 import { folderSlug } from '../workflow/new-markdown'
-import { agentProfileSchema, profileIdSchema, type AgentProfile } from './model'
 
-export const inboxMetadataDir = childEntry(ROOT_ENTRY, '.minimap')
-export const inboxProfileDir = childEntry(inboxMetadataDir, 'agents')
-export const inboxProfileFile = (id: string) => childEntry(inboxProfileDir, `${id}.md`)
 export const inboxProfileModels = ['default', ...models] as const
 export const inboxProfileEfforts = ['default', ...efforts] as const
 export const inboxActivations = ['addressed', 'manual', 'disabled'] as const
-export const inboxCapabilities = ['read-only', 'edit', 'full'] as const
+export const inboxCapabilities = ['read-only', 'workspace', 'full'] as const
 
 /** Die ID wird einmal beim Anlegen aus dem Namen gebildet. */
 export function inboxProfileId(name: string): string {
   return folderSlug(name, 100) || 'agent'
 }
 
+const profileModelSchema = v.union([
+  v.picklist(inboxProfileModels),
+  v.pipe(v.string(), v.regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/))
+])
+
 const profileFields = v.strictObject({
   name: agentProfileSchema.entries.name,
-  provider: v.optional(v.picklist(['claude-code', 'mailbox'])),
+  provider: v.optional(v.picklist(profileProviders)),
   capabilities: agentProfileSchema.entries.capabilities,
   description: v.pipe(v.string(), v.maxLength(1_000)),
   body: agentProfileSchema.entries.body,
-  model: v.picklist(inboxProfileModels),
+  model: profileModelSchema,
   effort: v.picklist(inboxProfileEfforts),
   template: v.optional(profileIdSchema),
   activation: v.picklist(inboxActivations),
@@ -46,14 +47,9 @@ export const profileWriteSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('edit'), approval, id: profileIdSchema, version, fields: profileFields })
 ])
 
-const profileWriteReason = v.picklist([...FILE_REASONS, 'invalid-fields'])
-const refusal = v.object({ reason: profileWriteReason })
-type ProfileRefusal = Refused<v.InferOutput<typeof profileWriteReason>>
-export type InboxProfileOpenResult = { ok: true; version: string; profile?: AgentProfile | undefined } | ProfileRefusal
+/** Das Öffnen eines Profils über den Kanal der Inbox; Form und Lesen gehören zum Kern (erweiterungen/08). */
+export type InboxProfileOpenResult = ProfileOpenResult
 export type InboxProfileWriteResult = { ok: true; id: string } | ProfileRefusal
-export const profileOpenResultSchema = schemaOf<InboxProfileOpenResult>()(
-  v.union([v.object({ ok: v.literal(true), version, profile: v.optional(agentProfileSchema) }), refusal])
-)
 export const profileWriteResultSchema = schemaOf<InboxProfileWriteResult>()(
   v.union([v.object({ ok: v.literal(true), id: profileIdSchema }), refusal])
 )

@@ -12,7 +12,7 @@ const t = useMessages()
 <template>
   <li role="none" aria-hidden="true" class="row-error">
     <span>{{ t.sidebar.cannotOpen }}</span>
-    <button type="button" class="button quiet" tabindex="-1" @click="emit('retry')">
+    <button type="button" class="button quiet small" tabindex="-1" @click="emit('retry')">
       {{ t.sidebar.retry }}
     </button>
   </li>
@@ -39,9 +39,6 @@ const t = useMessages()
 
 .row-error .button {
   flex: none;
-  min-height: 26px;
-  padding: 2px 8px;
   color: var(--text);
-  font-size: var(--text-s);
 }
 </style>

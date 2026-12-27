@@ -1,5 +1,5 @@
 /**
- * Port „Zwischenablage“ des Systems (technik/84). Was beim Einfügen ins
+ * Port „Zwischenablage“ des Systems (architecture/47). Was beim Einfügen ins
  * Terminal ankommt, entscheidet `adapters/electron/clipboard-paste.ts`.
  * Umgesetzt in `adapters/electron/clipboard.ts`.
  */

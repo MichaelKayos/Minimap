@@ -1,0 +1,10 @@
+{
+  "id": "pruefer",
+  "name": "Prüfer",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "main": "dist/main.js",
+  "renderer": "dist/renderer.js",
+  "capabilities": ["review-threads"],
+  "messages": { "en": {} }
+}

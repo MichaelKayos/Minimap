@@ -1,0 +1,17 @@
+[
+  {
+    "launcher": "print",
+    "args": [
+      "--setting-sources",
+      "",
+      "auth",
+      "status",
+      "--json"
+    ],
+    "env": {
+      "CLAUDE_CONFIG_DIR": "/konten/arbeit"
+    },
+    "stdin": "",
+    "cwd": "/projekt"
+  }
+]

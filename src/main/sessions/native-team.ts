@@ -3,6 +3,8 @@ import { MAX_PROMPT } from '../../shared/contract/values'
 import type { ChangeQuery } from '../../shared/sessions/native-changes'
 import { teamPrompt, type TeamEvidence, type TeamLaunch, type TeamState } from '../../shared/sessions/native-team'
 import type { NativeReply } from '../ports/native-agent-provider'
+import { isUnattended } from '../../shared/sessions/native-values'
+import { refusalOf } from './native-access'
 import type { NativeConversation } from './native-conversation'
 import type { NativeSessions } from './native-sessions'
 import { member, collectEvidence } from './team-evidence'
@@ -13,7 +15,7 @@ const busy = { reason: 'busy' } as const
 type Owner = (id: SessionId) => boolean
 function validSelection(input: TeamLaunch) {
   const { options, evidence, kind } = input
-  if (options.profile === 'workspace' || (options.shell && options.profile !== 'approval')) return false
+  if (isUnattended(options.profile) || (options.shell && options.profile !== 'approval')) return false
   if (kind === 'task') return !evidence
   return options.profile === 'read-only' && evidence?.query.sessionId === input.sessionId && !evidence.query.since
 }
@@ -51,7 +53,7 @@ export function createNativeTeam(sessions: NativeSessions) {
   }
   async function evidence(source: NativeConversation, query: ChangeQuery): Promise<NativeReply<TeamEvidence>> {
     if (query.since || source.snapshot.sessionId !== query.sessionId) return invalid
-    if (!allowed(source)) return denied
+    if (!allowed(source)) return refusalOf(sessions, source)
     if (source.running()) return busy
     const version = source.snapshot.sequence
     const data = await source.changes(query)
@@ -83,6 +85,11 @@ export function createNativeTeam(sessions: NativeSessions) {
     }
     return allowed(source) && sessions.permits(source.entry.environment, use, cwd)
   }
+  /** Warum `targetAllowed` ablehnt: das Konto des Absenders oder des neuen Chats, sonst das Recht. */
+  function refused(source: NativeConversation, input: TeamLaunch, cwd: AbsolutePath) {
+    const target = { entry: { environment: source.entry.environment, cwd }, snapshot: input }
+    return refusalOf(sessions, source, target)
+  }
   async function dispatch(
     source: NativeConversation,
     child: NativeConversation,
@@ -109,16 +116,17 @@ export function createNativeTeam(sessions: NativeSessions) {
   async function start(source: NativeConversation, input: TeamLaunch, alive: Owner): Promise<NativeReply<SessionId>> {
     const root = source.entry.environment
     const provider = sessions.providerFor(input.providerId)
-    if (!provider || !allowed(source)) return denied
+    if (!provider) return denied
+    if (!allowed(source)) return refusalOf(sessions, source)
     const lease = await sessions.claimFolder(root, input.folder, false)
     if ('reason' in lease) return lease
     try {
       const { path, key } = lease.value
-      if (!targetAllowed(source, input, path)) return denied
+      if (!targetAllowed(source, input, path)) return refused(source, input, path)
       if (!(await sameAccount(source))) return { reason: 'wrong-account' }
       const text = await prompt(source, input)
       if (!text) return invalid
-      if (!alive(input.sessionId) || !targetAllowed(source, input, path)) return denied
+      if (!alive(input.sessionId) || !targetAllowed(source, input, path)) return refused(source, input, path)
       const reply = await sessions.openLinked(root, path, key, provider, {
         accountId: input.accountId,
         text: '',

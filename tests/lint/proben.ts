@@ -1,6 +1,6 @@
 // Die Fälle, die die Lint-Tests teilen: ausgedachte Dateien (`probe.ts`) je Ort, an denen ESLint den
 // Text prüft, als stünde er dort, und an denen fallow die Richtungen in einem ausgedachten Baum prüft.
-// Es sind keine Dateien des Quelltexts: Ein Umzug unter src/ bricht sie nicht (codebase-quality/74).
+// Es sind keine Dateien des Quelltexts: Ein Umzug unter src/ bricht sie nicht (quality/33).
 // Nur die Ordner zählen, die die Regeln nennen.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -37,6 +37,7 @@ export const probe = {
   // übrige Schichten und Tests
   shared: 'src/shared/probe.ts',
   preload: 'src/preload/probe.ts',
+  extensionHost: 'src/extension-host/probe.ts',
   renderer: 'src/renderer/src/probe/probe.ts',
   rendererTest: 'src/renderer/src/probe/probe.test.ts',
   rendererApi: 'src/renderer/src/app/probe.ts',
@@ -54,7 +55,7 @@ export const probe = {
 const eslint = eslintWithoutTypes()
 
 /**
- * Die eine Datei, die eine Zone der Oberfläche nennt: die Sprache (`renderer-language`, codebase-quality/80). Der Pfad
+ * Die eine Datei, die eine Zone der Oberfläche nennt: die Sprache (`renderer-language`, architecture/109). Der Pfad
  * kommt aus .fallowrc.jsonc, damit ein Umzug ihn nicht hier bricht.
  */
 function languageFile(): string {
@@ -90,7 +91,7 @@ const fallow = createRequire(import.meta.url).resolve('fallow/bin/fallow')
 /**
  * Die Richtungen zwischen den Zonen, die fallow meldet (`from → to`), für einen ausgedachten Baum mit der
  * echten Konfiguration: Jede Datei aus `imports` importiert jede ihrer Zieldateien; jede Zieldatei gibt es.
- * `config`: .fallowrc.jsonc (Schichten) oder .fallowrc.main.jsonc (Ordner des Hauptprozesses, codebase-quality/77).
+ * `config`: .fallowrc.jsonc (Schichten) oder .fallowrc.main.jsonc (Ordner des Hauptprozesses, architecture/108).
  * Eine Datei ohne Zone (`boundaries.coverage`) steht als `datei → (keine Zone)` in der Liste.
  */
 export function boundaryViolations(imports: Record<string, string[]>, config = '.fallowrc.jsonc'): string[] {

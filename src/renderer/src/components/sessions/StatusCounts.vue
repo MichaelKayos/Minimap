@@ -4,6 +4,7 @@
  * Raster (U6); mit Filter steht dahinter „Alle zeigen“ (F14).
  */
 import type { SessionStatus } from '../../../../shared/session'
+import type { StatusChoice } from '../../sessions/session-identity'
 import { appShortcut as shortcut } from '../../app/shortcut'
 import { useMessages } from '../../composables/use-i18n'
 import { countDisabled, countTitle } from '../../sessions/status-filter'
@@ -11,7 +12,8 @@ import { statusClass, statusCountWord } from '../../sessions/status'
 
 defineProps<{
   counts: { status: SessionStatus; count: number | undefined }[]
-  statusFilter: SessionStatus | undefined
+  /** Der gewählte Status aus Zählern und Menü „Filtern“ (app-rahmen/74). */
+  statusFilter: readonly StatusChoice[]
 }>()
 const emit = defineEmits<{ toggle: [status: SessionStatus]; showAll: [] }>()
 
@@ -29,7 +31,7 @@ function filterTitle(status: SessionStatus): string {
       <button
         type="button"
         class="count-filter"
-        :aria-pressed="statusFilter === status"
+        :aria-pressed="statusFilter.includes(status)"
         :disabled="countDisabled(statusFilter, { status, count })"
         :title="filterTitle(status)"
         aria-describedby="count-filter-hint"
@@ -40,7 +42,7 @@ function filterTitle(status: SessionStatus): string {
       </button>
     </li>
     <!-- Mit Filter: der Weg zurück zu allen, sichtbar statt nur im Tooltip (F14). -->
-    <li v-if="statusFilter" class="show-all">
+    <li v-if="statusFilter.length" class="show-all">
       <button
         type="button"
         class="count-filter"

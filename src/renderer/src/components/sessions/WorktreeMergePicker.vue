@@ -37,7 +37,7 @@ function start(choice: TemplateChoice): void {
       name: choice.template.name,
       prompt,
       worktree: props.path,
-      ...templatePreset(choice.template.agent),
+      ...templatePreset(choice.template),
       merge: true
     })
     return

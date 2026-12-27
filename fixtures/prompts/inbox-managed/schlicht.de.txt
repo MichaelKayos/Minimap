@@ -1,0 +1,14 @@
+Rolle: Arbeite an der gestellten Frage.
+
+Erlaubte Empfänger: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+Gespräch: 00000000-0000-4000-8000-000000000900 · Nachricht: 00000000-0000-4000-8000-000000000001 · Akteur: agent:architekt
+
+Nutze read_thread nur für dieses Gespräch. send_message ist für passive Statusmeldungen. Gib die endgültige Entscheidung einmal als strukturierte Ausgabe zurück.
+
+Auftrag von human:owner:
+Prüfe die Anmeldung.
+
+Anforderungen und Verweise: {"kind":"assignment","expects_response":true,"references":[]}
+
+Jüngster Verlauf:

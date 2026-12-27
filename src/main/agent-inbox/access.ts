@@ -3,8 +3,6 @@ import { randomUUID } from 'node:crypto'
 import * as v from 'valibot'
 import {
   accessDecisionSchema,
-  accessGrantSchema,
-  inboxTrust,
   registrationSchema,
   type InboxAccessDecision,
   type InboxAccessResult,
@@ -12,7 +10,7 @@ import {
   type InboxRight,
   type InboxScope
 } from '../../shared/agent-inbox/access'
-import type { AppData, AppFile } from '../ports/app-data'
+import { recordSchema, type storeSchema, type InboxProfile } from '../ports/inbox-profile'
 import type { InboxCoordinator } from './coordinator'
 import type { AbsolutePath } from '../../shared/brands'
 
@@ -34,17 +32,6 @@ export interface InboxRules {
   targets: readonly string[]
 }
 
-const binding = v.pipe(v.string(), v.nonEmpty(), v.maxLength(256))
-const recordSchema = v.strictObject({
-  connectionId: binding,
-  principalId: v.optional(binding),
-  registration: v.optional(v.strictObject({ key: binding, digest: binding })),
-  grant: accessGrantSchema
-})
-const storeSchema = v.strictObject({
-  trust: v.picklist(inboxTrust),
-  entries: v.array(recordSchema)
-})
 type State = v.InferOutput<typeof storeSchema>
 type RecordEntry = v.InferOutput<typeof recordSchema>
 type GrantResult = { value: InboxGrant } | Extract<InboxAccessResult, { reason: string }>
@@ -52,22 +39,15 @@ const unavailable = { reason: 'unavailable' } as const
 const unauthorized = { reason: 'unauthorized' } as const
 const invalid = { reason: 'invalid_input' } as const
 
-function fileFor(id: string): AppFile {
-  return `inbox-access-${id}.json`
-}
-
-function stored(data: AppData, id: string): State | typeof unavailable {
+function stored(data: InboxProfile, id: string): State | typeof unavailable {
   if (!v.is(v.pipe(v.string(), v.uuid()), id)) return unavailable
-  const read = data.readChecked(fileFor(id))
-  if (!read.ok) return unavailable
-  if (read.value === undefined) return { trust: 'approval', entries: [] }
-  const parsed = v.safeParse(storeSchema, read.value[id])
-  return parsed.success ? parsed.output : unavailable
+  const value = data.access(id)
+  return value === 'unavailable' ? unavailable : value
 }
 
-function save(data: AppData, id: string, state: State) {
+function save(data: InboxProfile, id: string, state: State) {
   try {
-    data.setKey(fileFor(id), id, state)
+    if (!data.saveAccess(id, state)) return false
     const check = stored(data, id)
     return !('reason' in check) && JSON.stringify(check) === JSON.stringify(state)
   } catch {
@@ -183,7 +163,7 @@ function propose(
   return { value: parsed.output.grant }
 }
 
-export function createAccessStore(data: AppData, clock: () => number = Date.now) {
+export function createAccessStore(data: InboxProfile, clock: () => number = Date.now) {
   function list(inboxId: string): InboxAccessResult {
     const state = stored(data, inboxId)
     if ('reason' in state) return state
@@ -250,7 +230,7 @@ export function createAccessStore(data: AppData, clock: () => number = Date.now)
 // Alle schreibenden Zugriffe laufen beim bestätigten Besitzer. Niemals aus einem laufenden
 // run-Aufruf erneut einreihen. Die Prüfung vor der Wirkung ist synchron und liest nur.
 export function createInboxAccess(
-  data: AppData,
+  data: InboxProfile,
   coordinator: Pick<InboxCoordinator, 'run' | 'resolve'>,
   templateOf?: Parameters<typeof createRoleAuthority>[1]
 ) {

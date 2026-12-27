@@ -15,7 +15,15 @@ describe('gitCliOn: Stashes lesen (git-integration/10, ADR 0022)', () => {
     const { runGit, cli: git } = cli()
     await git.stashList('/repo')
     expect(runGit).toHaveBeenCalledWith(
-      ['--no-optional-locks', 'stash', 'list', '-z', '--no-color', '--format=%gd%x00%H%x00%P%x00%ct%x00%gs'],
+      [
+        '--no-optional-locks',
+        '--no-replace-objects',
+        'stash',
+        'list',
+        '-z',
+        '--no-color',
+        '--format=%gd%x00%H%x00%P%x00%ct%x00%gs'
+      ],
       { cwd: '/repo', timeoutMs: expect.any(Number) }
     )
   })
@@ -25,6 +33,7 @@ describe('gitCliOn: Stashes lesen (git-integration/10, ADR 0022)', () => {
     await git.stashFiles('/repo', A)
     expect(runGit.mock.calls[0]?.[0]).toEqual([
       '--no-optional-locks',
+      '--no-replace-objects',
       'stash',
       'show',
       '--no-color',

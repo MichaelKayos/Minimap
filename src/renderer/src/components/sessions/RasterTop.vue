@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
  * Der Kopf über dem Raster (EnvironmentView.vue): im ganzen Raster
- * OverviewTop.vue, in der Ansicht eines Worktrees oder des Hauptordners
- * WorktreeTop.vue (worktree-management/09, Q28, Q29).
+ * OverviewTop.vue, in der Ansicht eines Worktrees oder des Hauptordners der Kopf
+ * des Anbieters der Fähigkeit `worktree-view` (`top`, die Worktrees; worktree-management/09, Q28, Q29;
+ * erweiterungen/08 und 26).
  */
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
+import { useCapabilitiesStore } from '../../stores/capabilities'
 import type { SessionStatus } from '../../../../shared/session'
+import type { StatusChoice } from '../../sessions/session-identity'
 import OverviewTop from './OverviewTop.vue'
-import WorktreeTop from './WorktreeTop.vue'
 import './overview-top.css'
 
 defineProps<{
@@ -17,33 +19,31 @@ defineProps<{
   tableMode: boolean
   counts: { status: SessionStatus; count: number | undefined }[]
   showCounts: boolean
-  statusFilter: SessionStatus | undefined
+  /** Der gewählte Status aus Zählern und Menü „Filtern“ (app-rahmen/74). */
+  statusFilter: readonly StatusChoice[]
 }>()
 const emit = defineEmits<{
   list: [kind: 'archive' | 'ended']
-  openLayout: []
   toggle: [status: SessionStatus]
   showAll: []
 }>()
 
+const capabilities = useCapabilitiesStore()
+const view = computed(() => capabilities.get('worktree-view'))
 const overviewTop = useTemplateRef('overviewTop')
-const worktreeTop = useTemplateRef('worktreeTop')
+const worktreeTop = useTemplateRef<{ focusHeading(): void }>('worktreeTop')
 
 defineExpose({ focusHeading: () => (overviewTop.value ?? worktreeTop.value)?.focusHeading() })
 </script>
 
 <template>
-  <WorktreeTop
-    v-if="worktree"
+  <component
+    :is="view.top"
+    v-if="worktree && view"
     :key="worktree.path ?? ''"
     ref="worktreeTop"
     :path="worktree.path"
     :environment-path="environmentPath"
-    :counts="counts"
-    :show-counts="showCounts"
-    :status-filter="statusFilter"
-    @toggle="emit('toggle', $event)"
-    @show-all="emit('showAll')"
   />
   <OverviewTop
     v-else
@@ -53,7 +53,6 @@ defineExpose({ focusHeading: () => (overviewTop.value ?? worktreeTop.value)?.foc
     :show-counts="showCounts"
     :status-filter="statusFilter"
     @list="emit('list', $event)"
-    @open-layout="emit('openLayout')"
     @toggle="emit('toggle', $event)"
     @show-all="emit('showAll')"
   />

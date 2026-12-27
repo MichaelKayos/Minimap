@@ -2,9 +2,10 @@ import * as v from 'valibot'
 import { prompt } from '../contract/values'
 import { nativePlan } from './native-plan'
 import { nativeMessage } from './native-provider'
-import { identifier, options, nativeSessionId, sequence } from './native-values'
+import { identifier, isUnattended, options, nativeSessionId, sequence } from './native-values'
 import { markdownPath } from '../markdown-draft'
 import { reviewReference } from '../review-notes'
+import { mailTargets } from './native-mail'
 
 // Keine Dateiinhalte oder Versandfreigaben. Die Auftragskennung schützt vor erneutem Senden.
 const reviewDraft = v.strictObject({
@@ -21,10 +22,11 @@ const message = {
 }
 const savedOptions = v.pipe(
   options,
-  v.check((item) => item.profile !== 'workspace' && (!item.shell || item.profile === 'approval'))
+  v.check((item) => !isUnattended(item.profile) && (!item.shell || item.profile === 'approval'))
 )
 const queued = v.strictObject({ ...message, id: identifier, text: nativeMessage.prompt, options: savedOptions })
 export const savedDraft = v.strictObject({
+  mail: v.optional(v.strictObject({ targets: mailTargets, council: v.boolean(), id: v.pipe(v.string(), v.uuid()) })),
   revision: identifier,
   review: v.exactOptional(reviewDraft),
   plan: v.optional(nativePlan),

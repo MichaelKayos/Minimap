@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { watchWorktrees } from '@src/main/git/worktree-watch'
 import { createWorktreeMemory } from '@src/main/git/worktree-memory'
@@ -13,9 +14,12 @@ const SEEN = 1_000
 const DIRTY = gitOutput('# branch.oid abc\0# branch.head x\0? neu.txt\0')
 
 function memoryData(stored: unknown = undefined) {
-  const setKey = vi.fn()
-  const appData = fakeAppData({ read: () => stored, setKey })
-  return { memory: createWorktreeMemory(appData, { error: vi.fn() }, 'posix'), setKey }
+  const setKey = vi.fn(() => ({ ok: true }) as const)
+  const appData = fakeAppData({
+    read: () => ({ ok: true, value: stored as Record<string, unknown> | undefined }),
+    setKey
+  })
+  return { memory: createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix'), setKey }
 }
 
 let close: (() => void) | undefined
@@ -102,7 +106,8 @@ describe('watchWorktrees', () => {
         branch: 'minimap/board/12-karte',
         base: 'main',
         owner: { kind: 'ticket', feature: 'board', number: '12' },
-        state: { kind: 'dirty' },
+        // „offene Änderungen“ verdeckt die Commits voraus nicht (worktree-management/28).
+        state: { kind: 'dirty', commits: 2 },
         since: SEEN,
         // Der Commit kommt mit: Ein neuer Commit ist eine neue Meldung (worktree-management/16).
         head: 'b'.repeat(40)
@@ -128,7 +133,7 @@ describe('watchWorktrees', () => {
     ])
     // Kein git im fehlenden Ordner.
     expect(cli.statusCalls).toEqual(['/repo.worktrees/board-12', '/repo.worktrees/idle'])
-    // Voraus und, in die andere Richtung, „Basis n neuer“ (worktree-management/24).
+    // Voraus und, in die andere Richtung, „n Commits zurück“ (worktree-management/24).
     const counted = cli.calls.filter(({ command }) => command === 'countCommits').map(({ args }) => args)
     expect(counted).toHaveLength(4)
     expect(counted).toEqual(
@@ -185,7 +190,7 @@ describe('watchWorktrees', () => {
     expect(most).toBe(4)
   })
 
-  it('fehlt der Ordner eines fremd gesperrten Eintrags, sagt die Sicht das; eigene und offene nicht', async () => {
+  it('einen fremd gesperrten Eintrag nennt die Sicht, mit und ohne Ordner; eigene und offene nicht', async () => {
     const { memory } = memoryData({ '/repo': { '/repo.worktrees/eigen': { owner: { kind: 'none' } } } })
     const cli = fakeGitCli({
       version: VERSION,
@@ -204,7 +209,7 @@ describe('watchWorktrees', () => {
       ['/repo.worktrees/fremd', true],
       ['/repo.worktrees/eigen', undefined],
       ['/repo.worktrees/offen', undefined],
-      ['/repo.worktrees/da', undefined]
+      ['/repo.worktrees/da', true]
     ])
   })
 
@@ -329,7 +334,7 @@ describe('watchWorktrees', () => {
       times: { checkMs: 5, recheckMs: 60_000 }
     })
     await vi.waitFor(() => expect(commands(cli, 'listWorktrees')).toBeGreaterThan(2))
-    // Je einmal voraus und „Basis n neuer“ (worktree-management/24).
+    // Je einmal voraus und „n Commits zurück“ (worktree-management/24).
     expect(commands(cli, 'countCommits')).toBe(2)
     head = 'c'.repeat(40)
     await vi.waitFor(() => expect(commands(cli, 'countCommits')).toBe(4))

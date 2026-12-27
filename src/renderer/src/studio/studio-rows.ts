@@ -7,7 +7,10 @@
 import type { SessionId } from '../../../shared/brands'
 import { sessionByAnyId, type Session, type SessionStatus } from '../../../shared/session'
 import { areaOfSource } from '../../../shared/studio/clickdummy'
+import type { DesignSystemsSnapshot } from '../../../shared/studio/design-systems-model'
+import { designSystemRelation, isDesignSystemRecord } from '../../../shared/studio/design-system-link'
 import type { StudioEntry } from '../../../shared/studio/model'
+import type { PrototypeOrigin } from '../../../shared/studio/prototype-origin'
 import { sourceUrl, type PrototypeSource } from '../../../shared/studio/source'
 import type { Feature, Ticket } from '../../../shared/workflow/model'
 import { m } from '../composables/use-i18n'
@@ -24,9 +27,15 @@ export interface StudioRow {
   statusWord?: string | undefined
   /** „2 offen“, leer ohne offene Rückmeldungen. */
   openNotes: string
+  /** „Designsystem geändert“ oder „Tokens warten“ statt „n offen“ (D32); leer ohne Designsystem oder bei „Aktuell“. */
+  designWord: string
   /** Mit neuerer Version gespeichert: nur lesen. */
   readOnly: boolean
   hasSession: boolean
+  /** Die Quelle ist eine Datei: Nur ein fester Stand lässt sich zur Entscheidung stellen (Ticket 20). */
+  fileSource: boolean
+  /** Woher der Prototyp kopiert wurde (Ticket 20); fehlt ohne Herkunft. */
+  origin?: string | undefined
 }
 
 /** Die Quelle als Text: Pfad, Adresse oder „ohne Quelle“. */
@@ -35,7 +44,34 @@ function sourceText(source: PrototypeSource | null): string {
   return source.kind === 'file' ? source.path : sourceUrl(source)
 }
 
-export function studioRow(entry: StudioEntry, sessions: readonly Session[]): StudioRow {
+/** Die Herkunft als Text: Ausgangsfrage, soweit ihr Titel bekannt ist, Version und Zeitpunkt der Kopie. */
+function originText({ title, version, copiedAt }: PrototypeOrigin): string {
+  const at = new Date(copiedAt).toLocaleString()
+  const words = m().studio
+  return title === undefined ? words.origin(version, at) : words.originOf(title, version, at)
+}
+
+/** Der Stand der Designsysteme, soweit die Zeilen ihn brauchen. */
+type DesignSystemsState = Pick<DesignSystemsSnapshot, 'systems'> & Partial<Pick<DesignSystemsSnapshot, 'tokensWaiting'>>
+
+/**
+ * Das Wort für den Zustand eines verknüpften Prototyps (D32): „Designsystem
+ * geändert“ vor „Tokens warten“ (wie in der Liste des Reiters), sonst leer.
+ */
+function designWord(entry: StudioEntry, designSystems: DesignSystemsState | undefined): string {
+  if (!designSystems || entry.kind !== 'editable' || !entry.designSystem) return ''
+  const link = entry.designSystem
+  const words = m().studio.designSystems.linkedState
+  const system = designSystems.systems.find(({ id }) => id === link.id)
+  if (designSystemRelation(link, system) === 'changed') return words.changed
+  return designSystems.tokensWaiting?.includes(entry.id) ? words['tokens-waiting'] : ''
+}
+
+export function studioRow(
+  entry: StudioEntry,
+  sessions: readonly Session[],
+  designSystems?: DesignSystemsState
+): StudioRow {
   const words = m().studio
   // Nach `/bg` läuft dieselbe Session unter einer neuen ID weiter.
   const session = entry.session && sessionByAnyId([...sessions], entry.session)
@@ -48,9 +84,30 @@ export function studioRow(entry: StudioEntry, sessions: readonly Session[]): Stu
     status: session ? session.status : undefined,
     statusWord: session ? sessionStatusWord(session.status) : undefined,
     openNotes: entry.openNotes ? words.openNotes(entry.openNotes) : '',
+    designWord: designWord(entry, designSystems),
     readOnly,
-    hasSession: !!session
+    hasSession: !!session,
+    fileSource: entry.kind === 'editable' && entry.source?.kind === 'file',
+    origin: entry.kind === 'editable' && entry.origin ? originText(entry.origin) : undefined
   }
+}
+
+/**
+ * Die Zeilen der Prototypen in der Liste des Reiters „Studio“. Die Dateien
+ * der Designsysteme (D9) stehen nicht darunter; sie zeigt ihr eigener
+ * Abschnitt (D14).
+ */
+export function prototypeRows(
+  entries: readonly StudioEntry[],
+  sessions: readonly Session[],
+  designSystems?: DesignSystemsState
+): StudioRow[] {
+  return listedPrototypes(entries).map((entry) => studioRow(entry, sessions, designSystems))
+}
+
+/** Die Prototypen ohne die Dateien der Designsysteme (D9); so zählt sie auch das Ribbon. */
+export function listedPrototypes(entries: readonly StudioEntry[]): StudioEntry[] {
+  return entries.filter((entry) => entry.kind !== 'editable' || !isDesignSystemRecord(entry))
 }
 
 /** Name und Startauftrag einer neuen Session für einen Prototyp. */

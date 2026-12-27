@@ -8,7 +8,7 @@ import { DeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
 import { chokidarFileWatcher } from '@src/main/adapters/chokidar/file-watcher'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { nodeGitFiles } from '@src/main/adapters/node-files/git-files'
-import { readInboxCheckout } from '@src/main/git'
+import { readSettledCheckout } from '@src/main/git'
 import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import type { InboxSnapshot } from '@src/shared/agent-inbox/model'
 import type { WatchEvent } from '@src/main/ports/file-watcher'
@@ -78,7 +78,7 @@ describe('Dateien und Wächter der Inbox', () => {
           }
         }
       },
-      branchOf: (path) => readInboxCheckout(path, nodeGitFiles),
+      branchOf: (path) => readSettledCheckout(path, nodeGitFiles),
       log: { error: vi.fn() }
     })
   })
@@ -252,6 +252,21 @@ describe('Dateien und Wächter der Inbox', () => {
         'unsafe-reference',
         'missing-reply'
       ])
+    }, waitForOptions)
+  })
+
+  // Früher E2E (alter Fall 45-agent-inbox-haertung), nach unten gezogen mit testing/50.
+  it('lässt einen Chat-Ordner aus, der als Verknüpfung nach außen zeigt', async () => {
+    const foreignId = '9c4eedad-4d24-42b7-a205-d609c7c24b78'
+    const outside = join(temp, 'fremd', foreignId)
+    await mkdir(outside, { recursive: true })
+    await writeFile(join(outside, 'thread.md'), metadata.replace(threadId, foreignId).replace('Review', 'Fremd'))
+    await symlink(outside, join(root, '.minimap', 'chats', foreignId), 'junction')
+    const subscription = model.subscribe(root, vi.fn())
+    await vi.waitFor(async () => {
+      const snapshot = await subscription.read()
+      expect(snapshot.baseline).toBe(1)
+      expect(snapshot.threads.map(({ id }) => id)).toEqual([threadId])
     }, waitForOptions)
   })
 })

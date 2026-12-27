@@ -5,6 +5,10 @@ description: "Prüfung der sechs zusammengeführten Bereiche, ihrer Übergänge 
 
 # Integrationsreview
 
+## 15. Dezember 2026 · Korrekturen nach der unabhängigen Prüfung
+
+IR-06 und IR-10 sind abgenommen. [Umsetzungsplan](specs/freigabe-plan.md) und [Prüfprotokoll](specs/freigabe-wellen-1-4.md) führen IR-04 sowie die Tickets 19–27 zusammen. M15–M17 bleiben angehalten.
+
 ## 14. Dezember 2026 · IR-06, R-01 und IR-10 zur Nachprüfung
 
 [Letzte Korrekturen und Gegenproben](specs/abschluss-b-c.md). IR-06 und IR-10 bleiben in der Prüfspalte. Die unabhängige Freigabeprüfung steht aus und M15–M17 bleiben angehalten.

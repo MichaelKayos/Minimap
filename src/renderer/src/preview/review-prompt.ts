@@ -1,5 +1,10 @@
-import { messagesFor, type Language } from '../../../shared/i18n'
-import type { SavedReview } from '../../../shared/review-notes'
+/**
+ * Der Dokument-Prüfprompt: Wortlaut aus dem Katalog der Prompttexte (`document-review.*`, Schutz vor eingebetteten
+ * Anweisungen als `block.untrusted`; cli-aufrufe/22). Die Oberfläche holt die wirksamen Texte über den Vertrag
+ * (`prompts.texts`) und gibt sie als `PromptTextOf` hinein.
+ */
+import type { PromptTextOf } from '../../../shared/prompts/text-of'
+import type { ReviewNote, SavedReview } from '../../../shared/review-notes'
 import { reviewLocations, type ReviewLocation } from './review-location'
 
 interface PromptItem extends SavedReview {
@@ -55,27 +60,37 @@ function literal(text: string) {
   return [fence, text, fence].join('\n')
 }
 
-function excerpt({ note, location, headings }: PromptItem, language: Language) {
-  const words = messagesFor(language).reviewPrompt.instructions
-  if (!note.anchor) return words.missing
+const kinds = {
+  question: 'document-review.kind.question',
+  change: 'document-review.kind.change',
+  problem: 'document-review.kind.problem',
+  suggestion: 'document-review.kind.suggestion',
+  comment: 'document-review.kind.comment'
+} as const satisfies Record<ReviewNote['kind'], string>
+
+function excerpt({ note, location, headings }: PromptItem, texts: PromptTextOf) {
+  if (!note.anchor) return texts('document-review.missing')
   const matched = 'target' in location
   const target = matched ? location.target : note.anchor
-  const lines = words.lines + ' ' + target.startLine + '–' + target.endLine
+  const lines = texts('document-review.lines') + ' ' + target.startLine + '–' + target.endLine
   const data = literal([headings.join(' › '), lines, '', target.quote].join('\n'))
-  return matched ? data : words.uncertain + '\n' + data
+  return matched ? data : texts('document-review.uncertain') + '\n' + data
 }
 
-export function reviewPromptParts(snapshot: ReviewPromptSnapshot, language: Language) {
-  const words = messagesFor(language).reviewPrompt.instructions
-  const request = [words.intro]
-  const context = ['## ' + words.context, words.warning, words.file + '\n' + literal(snapshot.path)]
+export function reviewPromptParts(snapshot: ReviewPromptSnapshot, texts: PromptTextOf) {
+  const request = [texts('document-review.intro')]
+  const context = [
+    '## ' + texts('document-review.context'),
+    texts('block.untrusted'),
+    texts('document-review.file') + '\n' + literal(snapshot.path)
+  ]
   const items = [...snapshot.items].sort(
     (a, b) => Number(b.note.kind === 'question') - Number(a.note.kind === 'question')
   )
   items.forEach((item, index) => {
     const key = '[' + (index + 1) + '] '
-    request.push(key + words.kinds[item.note.kind] + '\n' + item.note.body)
-    context.push(key.trim() + '\n' + excerpt(item, language))
+    request.push(key + texts(kinds[item.note.kind]) + '\n' + item.note.body)
+    context.push(key.trim() + '\n' + excerpt(item, texts))
   })
   return { request: request.join('\n\n'), context: context.join('\n\n') }
 }
@@ -83,14 +98,13 @@ export function reviewPromptParts(snapshot: ReviewPromptSnapshot, language: Lang
 export function questionContext(
   path: string,
   selection: { startLine: number; endLine: number; markdown: string },
-  language: Language
+  texts: PromptTextOf
 ) {
-  const words = messagesFor(language).reviewPrompt.instructions
-  const lines = words.lines + ' ' + selection.startLine + '–' + selection.endLine
-  return [words.warning, literal([path, lines, '', selection.markdown].join('\n'))].join('\n')
+  const lines = texts('document-review.lines') + ' ' + selection.startLine + '–' + selection.endLine
+  return [texts('block.untrusted'), literal([path, lines, '', selection.markdown].join('\n'))].join('\n')
 }
 
-export function assemblePrompt(parts: { request: string; context: string }, extra: string, language: Language) {
-  const supplement = extra.trim() ? '## ' + messagesFor(language).reviewPrompt.instructions.extra + '\n' + extra : ''
+export function assemblePrompt(parts: { request: string; context: string }, extra: string, texts: PromptTextOf) {
+  const supplement = extra.trim() ? '## ' + texts('document-review.extra') + '\n' + extra : ''
   return [parts.request, supplement, parts.context].filter(Boolean).join('\n\n')
 }

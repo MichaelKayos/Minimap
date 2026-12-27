@@ -3,22 +3,19 @@
  * Tabelle der Remote-Branches auf `origin` in einem Feld (git-integration/11,
  * I6, I18, I19, I25): zeigt Stand des letzten Fetch, den lokalen Branch, der
  * ihm folgt, den letzten Commit mit Autor, „Auschecken“ (`git switch --track`,
- * wenn es keinen lokalen gibt), „Löschen“ (`git push origin --delete`, gesperrt
- * für den Standard-Branch) und „Fetch“.
+ * wenn es keinen lokalen gibt), „Löschen“ (nur bei überprüfbarem Schutz des Standardbranches) und „Fetch“.
  */
 import { computed, onMounted } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
 import type { RemoteBranchInfo } from '../../../../shared/git/branches'
 import { useMessages } from '../../composables/use-i18n'
-import { useOverlayEscape } from '../../composables/use-overlay-escape'
-import { usePaneHandle } from '../../composables/use-pane-handle'
-import { branchOutcomeText, trackingLocalBranch } from '../../git-bar/branch-rules'
+import { useOverlayPane } from '../../composables/use-overlay-pane'
+import { branchOutcomeText, remoteDelete, trackingLocalBranch } from '../../git-bar/branch-rules'
 import { formatFetchedStand } from '../../git-bar/sync-rules'
 import { useGitActionsStore } from '../../stores/git-actions'
 import { useGitBarStore } from '../../stores/git-bar'
 import { useGitBranchesStore } from '../../stores/git-branches'
 import { useGitSyncStore } from '../../stores/git-sync'
-import { useViewStore } from '../../stores/view'
 import { formatTime, formatWhen } from '../../util/format'
 import PaneActions from '../frame/PaneActions.vue'
 import LoadingNotice from '../ui/LoadingNotice.vue'
@@ -29,15 +26,11 @@ import '../frame/pane-bar.css'
 const props = defineProps<{ pane: PaneId }>()
 
 const t = useMessages()
-const mainView = useViewStore()
 const bar = useGitBarStore()
 const branches = useGitBranchesStore()
 const sync = useGitSyncStore()
 const actions = useGitActionsStore()
-const handle = usePaneHandle(() => props.pane)
-useOverlayEscape(() => props.pane)
-
-const active = computed(() => mainView.isSplit && mainView.activePane === props.pane)
+const { handle, active } = useOverlayPane(() => props.pane)
 const busy = computed(() => !!actions.running)
 const info = computed(() => (branches.read.kind === 'read' ? branches.read.info : undefined))
 const countText = computed(() => (info.value ? t.value.gitBranches.remote.count(info.value.remote.length) : undefined))
@@ -48,14 +41,13 @@ const branchOutcome = computed(() => {
 const rows = computed(() =>
   (info.value?.remote ?? []).map((remote) => {
     const local = info.value ? trackingLocalBranch(info.value.local, remote.name) : undefined
-    const isDefault = info.value?.defaultRemote === remote.name
+
     return {
       remote,
       localName: local?.name,
       showCheckout: !local,
       commitInfo: commitSummary(remote),
-      deleteDisabled: busy.value || isDefault,
-      deleteTitle: isDefault ? t.value.gitBranches.remote.defaultLocked : undefined
+      ...remoteDelete(remote, info.value?.defaultRemote, busy.value)
     }
   })
 )
@@ -80,11 +72,6 @@ function checkout(name: string): void {
   if (busy.value) return
   void branches.checkoutRemote(name)
 }
-
-function remove(remote: RemoteBranchInfo): void {
-  if (busy.value || info.value?.defaultRemote === remote.name) return
-  void branches.deleteRemote(remote, commitSummary(remote))
-}
 </script>
 
 <template>
@@ -92,7 +79,7 @@ function remove(remote: RemoteBranchInfo): void {
     <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
         <h1 class="title truncate">{{ t.gitBranches.remote.title }}</h1>
-        <p class="facts truncate">
+        <p class="facts inline-facts">
           <span class="fact mono">{{ t.gitBranches.remote.remoteName }}</span>
           <span v-if="countText" class="fact">{{ countText }}</span>
           <span class="fact" :title="fetchedTitle">{{ fetchedText }}</span>
@@ -108,6 +95,15 @@ function remove(remote: RemoteBranchInfo): void {
     <GitRunBar v-if="!bar.open" />
 
     <div class="content">
+      <button
+        v-if="info?.manager"
+        class="button small quiet"
+        data-action="manage-branches"
+        type="button"
+        @click="branches.manageBranches()"
+      >
+        {{ t.gitBranches.remote.manage + info.manager.host }} ↗
+      </button>
       <GitOutcomeBanner
         v-if="branchOutcome"
         class="pane-outcome"
@@ -152,8 +148,9 @@ function remove(remote: RemoteBranchInfo): void {
                   class="button small quiet"
                   data-action="delete"
                   :disabled="row.deleteDisabled"
+                  @click="branches.deleteRemote(row.remote)"
                   :title="row.deleteTitle"
-                  @click="remove(row.remote)"
+                  :aria-label="row.deleteTitle"
                 >
                   {{ t.gitBranches.remote.delete }}
                 </button>

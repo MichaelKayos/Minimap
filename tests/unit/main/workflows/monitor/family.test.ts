@@ -1,3 +1,5 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,6 +10,7 @@ import { createRunMonitor, createWorkflowRuns, type WorkflowExecutor } from '@sr
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import type { WorkflowRun } from '@src/shared/workflows/journal'
+import { emptyListing } from '@tests/fakes/workflow-library'
 
 let folder = ''
 beforeEach(() => {
@@ -40,13 +43,15 @@ function ok(result: object) {
 }
 function setup() {
   const data = createAppData((name) => join(folder, name))
-  const runs = createWorkflowRuns(data, environment)
+  const runs = createWorkflowRuns(jsonWorkflows(data), environment)
   const execute = vi.fn<WorkflowExecutor['execute']>(async () => ({ value: { kind: 'complete' } }))
   function open() {
     return createRunMonitor({
-      data,
+      claimTicket: freeTickets,
+      data: jsonWorkflows(data),
       environment,
       library: {
+        list: emptyListing,
         version: async ({ id }) => ({
           file: id,
           revision: 'one',
@@ -70,7 +75,7 @@ function setup() {
   }
   function start(id: string, parent?: string, doc = model(id)) {
     const source = parent ? { runId: parent, sequence: last(parent).sequence } : undefined
-    const cmd = ok(runs.start(doc, id, {}, undefined, undefined, source)).commands[0]
+    const cmd = ok(runs.start(doc, id, { source })).commands[0]
     if (!cmd) throw new Error('Auftrag fehlt')
     return { runId: id, revision: 0, invocationId: cmd.invocationId }
   }
@@ -84,40 +89,43 @@ function setup() {
 it.each([
   ['stop', 'stopped'],
   ['cancel', 'cancelled']
-] as const)('überträgt %s nach Neustart auf alle Aufrufe, aber nicht auf Abzweigung und Neustart', (kind, status) => {
-  const { runs, start, last, read, wait, open, execute } = setup()
-  start('root')
-  const branch = start('branch', 'root')
-  ok(runs.apply({ ...branch, kind: 'fail' }, 1))
-  const ref = wait('inner', 'branch')
-  ok(runs.fork('inner', 2, 'fork'))
-  ok(runs.restart('branch', 2, 'restart'))
-  wait('outside', 'restart')
-  const monitor = open()
-  const prior = last('root')
-  ok(monitor.control({ kind, runId: 'root', sequence: prior.sequence }))
-  for (const id of ['root', 'branch', 'inner']) expect(last(id).state.status).toBe(status)
-  expect(read('inner').source?.kind).toBe('call')
-  expect(read('fork').source?.kind).toBe('fork')
-  expect(read('restart').source?.kind).toBe('restart')
-  expect(last('fork').state.status).toBe('blocked')
-  expect(last('restart').state.status).toBe('blocked')
-  expect(last('outside').state.status).toBe('waiting')
-  expect(
-    monitor.control({
-      kind: 'answer',
-      runId: 'inner',
-      sequence: last('inner').sequence,
-      invocationId: ref.invocationId,
-      questionId: 'q',
-      answer: 'yes'
-    })
-  ).toHaveProperty('reason')
-  const count = read('inner').checkpoints.length
-  open()
-  expect(read('inner').checkpoints).toHaveLength(count)
-  expect(execute).not.toHaveBeenCalled()
-})
+] as const)(
+  'überträgt %s nach Neustart auf alle Aufrufe, aber nicht auf Abzweigung und Neustart',
+  async (kind, status) => {
+    const { runs, start, last, read, wait, open, execute } = setup()
+    start('root')
+    const branch = start('branch', 'root')
+    ok(runs.apply({ ...branch, kind: 'fail' }, 1))
+    const ref = wait('inner', 'branch')
+    ok(runs.fork('inner', 2, 'fork'))
+    ok(runs.restart('branch', 2, 'restart'))
+    wait('outside', 'restart')
+    const monitor = open()
+    const prior = last('root')
+    ok(await monitor.control({ kind, runId: 'root', sequence: prior.sequence }))
+    for (const id of ['root', 'branch', 'inner']) expect(last(id).state.status).toBe(status)
+    expect(read('inner').source?.kind).toBe('call')
+    expect(read('fork').source?.kind).toBe('fork')
+    expect(read('restart').source?.kind).toBe('restart')
+    expect(last('fork').state.status).toBe('blocked')
+    expect(last('restart').state.status).toBe('blocked')
+    expect(last('outside').state.status).toBe('waiting')
+    expect(
+      await monitor.control({
+        kind: 'answer',
+        runId: 'inner',
+        sequence: last('inner').sequence,
+        invocationId: ref.invocationId,
+        questionId: 'q',
+        answer: 'yes'
+      })
+    ).toHaveProperty('reason')
+    const count = read('inner').checkpoints.length
+    open()
+    expect(read('inner').checkpoints).toHaveLength(count)
+    expect(execute).not.toHaveBeenCalled()
+  }
+)
 
 it('beendet alte abgetrennte Timer vor dem ersten Poll ohne erneute Aktivierung', async () => {
   const { data, runs, start, last, open, execute } = setup()
@@ -153,7 +161,7 @@ it('verweigert einen verspäteten Aufruf nach dem Abbruch und unter einer unbeka
   start('root')
   ok(runs.apply({ kind: 'cancel', runId: 'root', revision: 0 }, 1))
   for (const parent of ['root', 'missing']) {
-    const result = runs.start(model('child'), 'late', {}, undefined, undefined, { runId: parent, sequence: 1 })
+    const result = runs.start(model('child'), 'late', { source: { runId: parent, sequence: 1 } })
     expect(result).toEqual({ reason: 'invalidTransition' })
   }
   expect(runs.get('late')).toEqual({ reason: 'missing' })
@@ -167,9 +175,7 @@ it('speichert einen Abbruch unteilbar und lässt schon abgeschlossene Kinder unv
   const done = start('second', 'root')
   ok(runs.apply({ ...done, kind: 'complete' }, 1))
   const cancel = { kind: 'cancel' as const, runId: 'root', revision: 0 }
-  const writes = vi.spyOn(data, 'update').mockImplementationOnce(() => {
-    throw new Error('belegt')
-  })
+  const writes = vi.spyOn(data, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
   expect(runs.apply(cancel, 1)).toEqual({ reason: 'unavailable' })
   expect(last('root').state.status).toBe('running')
   expect(last('first').state.status).toBe('waiting')

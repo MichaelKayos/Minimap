@@ -1,0 +1,12 @@
+Führe den Worktree terminal-35 zusammen. Lies zuerst CLAUDE.md (oder AGENTS.md) und, falls es sie gibt, docs/agents/: Dort steht, wie dieses Projekt Arbeit zusammenführt.
+
+Branch: minimap/terminal-35
+Basis: main
+Fehlt Branch oder Basis, finde sie mit git heraus oder frag mich.
+
+1. Übernimm den aktuellen Stand der Basis in diesen Branch, so wie das Projekt es vorsieht (Merge oder Rebase).
+2. Löse Konflikte. Ist eine Lösung nicht eindeutig, frag mich, statt zu raten.
+3. Prüfe mit den Befehlen, die das Projekt vorsieht, und behebe, was dabei scheitert. Committe auf diesem Branch.
+4. Führe dann zusammen, wie es die Agenten-Datei vorsieht: lokal in die Basis mergen (sie ist meist im Hauptordner ausgecheckt, nicht hier) oder einen Pull Request öffnen. Sagt sie nichts dazu, frag mich, welches von beiden.
+
+Lösche weder den Worktree noch den Branch; aufräumen tue ich danach in Minimap. Berichte zum Schluss, was du getan hast und was offen ist.

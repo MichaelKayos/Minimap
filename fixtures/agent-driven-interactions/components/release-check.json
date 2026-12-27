@@ -1,0 +1,37 @@
+{
+  "requestKey": "release-check-1",
+  "action": "save",
+  "definition": {
+    "id": "release.check",
+    "version": 1,
+    "title": "Release-Check",
+    "fields": [
+      {
+        "id": "decision",
+        "label": "Wie sollen wir fortfahren?",
+        "kind": "choice",
+        "options": [
+          {
+            "id": "pilot",
+            "label": "Pilotgruppe erweitern"
+          },
+          {
+            "id": "hold",
+            "label": "Noch warten"
+          }
+        ]
+      },
+      {
+        "id": "reason",
+        "label": "Wichtigster Grund",
+        "kind": "text"
+      },
+      {
+        "id": "todo",
+        "label": "Nächste Schritte",
+        "kind": "notes",
+        "optional": true
+      }
+    ]
+  }
+}

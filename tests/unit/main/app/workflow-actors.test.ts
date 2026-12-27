@@ -1,14 +1,22 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { describe, expect, it, vi } from 'vitest'
+import type { InboxThreadWriter } from '@src/main/agent-inbox'
+import { inboxMessageDelivery } from '@src/main/ipc/plugins/inbox'
 import { withWorkflowActors } from '@src/main/app/workflow-actors'
+import { createCapabilities, type Capabilities } from '@src/main/ipc/plugins/capabilities'
+import type { ExtensionHost } from '@src/main/ipc/plugins/extension-host'
+import { hostCapabilities } from '@src/main/ipc/plugins/host-capabilities'
+import type { MainPart } from '@src/main/ipc/plugins/user-extensions'
 import type { RouteDependencies } from '@src/main/ipc/routes/all'
 import type { WorkflowExecution } from '@src/main/workflows'
 import { taskEffect } from '@src/shared/workflows/effects'
 import { absolutePath } from '@src/shared/brands'
+import { targets } from '@src/shared/provider-settings'
 import { startWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
 import { memoryFiles } from '@tests/fakes/memory-files'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakeAppData } from '@tests/fakes/app-data'
 import { createNativeFolders } from '@src/main/git'
 import { pathPlatformFor } from '@src/shared/path-containment'
@@ -19,6 +27,34 @@ import { sid } from '@tests/fakes/session-id'
 const environment = absolutePath('/work')
 const cwd = absolutePath('/checkout')
 const shape = { x: 0, y: 0, width: 40, height: 30 }
+
+/** Ein Register, in dem nur das Terminal von Claude Code steht. */
+const claudeOnly = {
+  targets: () => [targets.background],
+  resolve: () => ({ instanceId: 'claude', terminal: { strategy: 'background' } })
+}
+
+type HostCall = ExtensionHost['callCapability']
+
+/** Eine Nutzer-Erweiterung `bote`, die `message-delivery` aus ihrem Haupt-Teil über den Host anbietet (erweiterungen/35). */
+function userDelivery(capabilities: Capabilities, callCapability: HostCall) {
+  const bote = {
+    key: 'bote',
+    id: 'bote',
+    code: '',
+    manifest: { capabilities: ['message-delivery'] }
+  } as unknown as MainPart
+  const onParts: ExtensionHost['onParts'] = (listener) => (listener([bote]), { dispose: () => {} })
+  const host = { callCapability, onParts }
+  hostCapabilities({
+    capabilities,
+    host,
+    keyOf: (id) => id,
+    order: () => ['bote'],
+    shownManifests: () => [{ id: 'bote' }],
+    log: { error: vi.fn() }
+  })
+}
 function message(target = 'human:local'): WorkflowExecution {
   const action = { kind: 'message', target, text: 'Prüfung abgeschlossen' }
   const settings = { action, completion: 'result', outputs: [{ name: 'threadId', type: 'string', required: true }] }
@@ -50,12 +86,15 @@ function message(target = 'human:local'): WorkflowExecution {
   }
 }
 
-function setup() {
+function setup({ delivery = true } = {}) {
   const page = fakePage(1)
   const active = { name: 'Projekt', path: environment }
   const pages = [{ environment: active, page }]
   const ready = vi.fn(() => true)
-  const create = vi.fn<RouteDependencies['inboxWriter']['create']>().mockResolvedValue({ ok: true, id: 'thread' })
+  const create = vi.fn<InboxThreadWriter['create']>().mockResolvedValue({ ok: true, id: 'thread' })
+  // Die Inbox bietet ihre Zustellung als Fähigkeit an (erweiterungen/26); ohne sie gibt es keinen Anbieter.
+  const capabilities = createCapabilities(() => ['inbox'])
+  if (delivery) capabilities.add('inbox', 'message-delivery', inboxMessageDelivery({ create }))
   const dispose = vi.fn()
   const reserve = vi.fn(async (): Promise<{ dispose: () => void } | undefined> => ({ dispose }))
   // Nur die tatsächlich benutzten Ports des Zusammenbaus sind hier besetzt.
@@ -71,13 +110,15 @@ function setup() {
     nativeSessions,
     registry: { environmentPages: () => pages, environmentOf: () => active },
     sessions: {},
-    policy: { automation: () => true },
+    policy: { allows: () => true },
+    providers: claudeOnly,
+    preferences: { get: () => ({ reason: 'storage' }) },
     platform: { id: 'win32' },
     system: { dialog: { message: vi.fn() } },
     scopes: {},
-    appData: fakeAppData(),
+    workflows: jsonWorkflows(fakeAppData()),
     files: memoryFiles({}),
-    inboxWriter: { create },
+    capabilities,
     claudeReady: { ready },
     worktrees: { reserveWorktreeShell: reserve }
   } as unknown as RouteDependencies
@@ -95,7 +136,18 @@ function setup() {
     if (!actor) throw new Error('Dienst fehlt')
     return actor.execute(input)
   }
-  return { execute, authorize, ready, pages, create, reserve, dispose, nativeSessions, files: parts.files }
+  return {
+    execute,
+    authorize,
+    ready,
+    pages,
+    create,
+    reserve,
+    dispose,
+    nativeSessions,
+    files: parts.files,
+    capabilities
+  }
 }
 
 describe('Ausführer im Hauptprozess', () => {
@@ -120,7 +172,7 @@ describe('Ausführer im Hauptprozess', () => {
       const id = sid('abc')
       const parts = {
         ...deps,
-        nativeSessions,
+        nativeSessions: { ...nativeSessions, relations: () => ({ value: [] }) },
         sessions: {
           resume: {
             ...deps,
@@ -134,12 +186,15 @@ describe('Ausführer im Hauptprozess', () => {
           }
         },
         registry: { environmentOf: () => ({ path: folder }) },
-        policy: { automation: () => true },
+        policy: { allows: () => true },
+        providers: claudeOnly,
+        preferences: { get: () => ({ reason: 'storage' }) },
+        claudeReady: { ready: () => true },
         scopes: { scopeOf: () => ({ alive: true }) },
         system: { dialog: { message: async () => 1 } },
         list: {
           holdBackground: hold,
-          isInboxSession: async () => false,
+          isHiddenSession: async () => false,
           environmentSessions: async () => [
             { id, cwd: folder, location: 'nowhere', status: 'ended', lastActivity: 1, archived: false }
           ]
@@ -159,9 +214,9 @@ describe('Ausführer im Hauptprozess', () => {
         expect(run).toHaveBeenCalledOnce()
         expect(hold).toHaveBeenCalledOnce()
         expect(dispose).not.toHaveBeenCalled()
-        expect(await nativeSessions.claimWriter(folder, folder, { kind: 'direct', confirm: async () => true })).toEqual(
-          { reason: 'busy' }
-        )
+        expect(await nativeSessions.claimWriter(folder, folder, { kind: 'direct', attended: true })).toEqual({
+          reason: 'busy'
+        })
         expect(await actor?.execute(input)).toMatchObject({ value: { kind: 'reject', blockedBy: 'checkout-busy' } })
         expect(run).toHaveBeenCalledOnce()
         const { attachId } = hold.mock.calls[0]![0]
@@ -220,7 +275,12 @@ describe('Ausführer im Hauptprozess', () => {
   it('beachtet bei jeder Prüfung die aktuelle Umgebung, Verbindung und Sessionwahl', () => {
     const { authorize, ready, pages } = setup()
     const prompt: WorkflowNode = { ...shape, id: 'p', kind: 'prompt' }
-    expect(authorize(prompt)).toEqual({ allowed: true, connected: true, level: 'edit' })
+    expect(authorize(prompt)).toEqual({
+      allowed: true,
+      connected: true,
+      level: 'workspace',
+      provider: targets.background
+    })
     ready.mockReturnValue(false)
     expect(authorize(prompt).connected).toBe(false)
     ready.mockReturnValue(true)
@@ -256,6 +316,47 @@ describe('Ausführer im Hauptprozess', () => {
     expect(await execute(message('agent:reviewer'))).toEqual({ value: { kind: 'reject' } })
     expect(create).toHaveBeenCalledTimes(2)
     expect(reserve).not.toHaveBeenCalled()
+  })
+  it('ohne Beitrag zur Zustellung (ohne Inbox) lehnt der Dienst die Nachricht ab, wie ohne Inbox (erweiterungen/18)', async () => {
+    const { execute, create, reserve } = setup({ delivery: false })
+    expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
+    expect(create).not.toHaveBeenCalled()
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('antwortet der Anbieter unavailable (Start schlug fehl), lehnt der Dienst ab, statt unbekannt zu melden (erweiterungen/26)', async () => {
+    const { execute, capabilities, reserve } = setup({ delivery: false })
+    const deliver = vi.fn(async () => ({ reason: 'unavailable' as const }))
+    capabilities.add('probe', 'message-delivery', { deliver })
+    expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
+    expect(deliver).toHaveBeenCalledOnce()
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('eine Nutzer-Erweiterung stellt über den Erweiterungs-Host zu; nie gesendet lehnt ab, nach dem Senden ohne Antwort unbekannt (erweiterungen/35)', async () => {
+    const { execute, capabilities, reserve } = setup({ delivery: false })
+    const answers: Awaited<ReturnType<HostCall>>[] = [
+      { output: { value: { threadId: 'vom-host' } } },
+      { reason: 'not-sent' },
+      { reason: 'timeout' }
+    ]
+    const callCapability = vi.fn<HostCall>(async () => answers.shift() ?? { reason: 'not-sent' })
+    userDelivery(capabilities, callCapability)
+    expect(await execute(message())).toEqual({ value: { kind: 'complete', outputs: { threadId: 'vom-host' } } })
+    expect(callCapability).toHaveBeenCalledWith('bote', 'message-delivery', 'deliver', {
+      environment,
+      text: 'Prüfung abgeschlossen',
+      target: 'human:local'
+    })
+    expect(await execute(message())).toEqual({ value: { kind: 'reject' } })
+    expect(await execute(message())).toEqual({ value: { kind: 'unknown' } })
+    expect(reserve).not.toHaveBeenCalled()
+  })
+  it('mit der Inbox steht die Nutzer-Erweiterung zurück: Die Inbox stellt zu (erweiterungen/35)', async () => {
+    const { execute, capabilities, create } = setup()
+    const callCapability = vi.fn<HostCall>(async () => ({ reason: 'not-sent' }))
+    userDelivery(capabilities, callCapability)
+    expect(await execute(message())).toEqual({ value: { kind: 'complete', outputs: { threadId: 'thread' } } })
+    expect(create).toHaveBeenCalledOnce()
+    expect(callCapability).not.toHaveBeenCalled()
   })
   it('hält die Reservierung bis zur Rückkehr des Dienstes und gibt sie genau einmal frei', async () => {
     const { execute, create, reserve, dispose } = setup()

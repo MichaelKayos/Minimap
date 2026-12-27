@@ -26,7 +26,7 @@ type StudioWrite = { ok: true; version: string } | Refused<StudioWriteReason>
 
 /** Legt einen Prototyp an; nie über eine vorhandene Datei. */
 export async function createPrototype(
-  files: EnvironmentFiles,
+  files: Pick<EnvironmentFiles, 'makeFolder' | 'createExclusive'>,
   environment: AbsolutePath,
   prototype: Prototype
 ): Promise<StudioWrite> {

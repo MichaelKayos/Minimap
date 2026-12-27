@@ -65,7 +65,7 @@ describe('Fake-Transport gegen den Vertrag', () => {
     expect(seen[0]).not.toBe(result)
   })
 
-  it('lehnt eine Anfrage ab, deren Ergebnis nicht zum Schema passt (technik/125)', async () => {
+  it('lehnt eine Anfrage ab, deren Ergebnis nicht zum Schema passt (architecture/66)', async () => {
     const fake = createFakeTransport()
     fake.answerChannel(contract.app.claudeStatus.channel, () => ({ state: 'unbekannt' }))
 
@@ -78,7 +78,7 @@ describe('Fake-Transport gegen den Vertrag', () => {
     )
   })
 
-  it('wirft bei einem Ereignis, dessen Wert nicht zum Schema passt, und meldet es nicht (technik/125)', async () => {
+  it('wirft bei einem Ereignis, dessen Wert nicht zum Schema passt, und meldet es nicht (architecture/66)', async () => {
     const fake = createFakeTransport()
     const seen: unknown[] = []
     await fake.transport.on(contract.sessions.changed.channel, (value) => seen.push(value))
@@ -92,7 +92,7 @@ describe('Fake-Transport gegen den Vertrag', () => {
     expect(seen).toEqual([])
   })
 
-  it('lässt passende Ergebnisse und Ereignisse mit Bildadressen durch (technik/125)', async () => {
+  it('lässt passende Ergebnisse und Ereignisse mit Bildadressen durch (architecture/66)', async () => {
     const fake = createFakeTransport()
     const url = 'minimap-image://bild/'
     const seen: unknown[] = []

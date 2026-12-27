@@ -22,6 +22,7 @@ export const DISCARD_INCOMPLETE_REASONS = [
   'used',
   'ahead',
   'git',
+  'pr-protected',
   'remove-refused',
   'timeout',
   'branch-kept'

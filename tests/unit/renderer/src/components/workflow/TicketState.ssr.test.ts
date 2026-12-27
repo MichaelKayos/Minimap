@@ -36,7 +36,9 @@ const feature: Feature = {
   sunsetReason: '',
   epic: '',
   sessions: [],
-  specHash: ''
+  specHash: '',
+  autopilot: false,
+  fastlane: false
 }
 
 function ticket(number: string, fields: Partial<Ticket> = {}): Ticket {

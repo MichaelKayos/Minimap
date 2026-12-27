@@ -2,26 +2,24 @@
  * Der Start eines Tickets ohne Klick (always-on-agents/03, Spec Q6, Q11–Q16,
  * Q24, Q33): was der Start an Einstellungen bekommt, wie er endet und die
  * Entscheidungen, die nichts vom Hauptprozess wissen (Einstieg der Vorlage,
- * Berechtigungsmodus, aufbewahrte Ausgabe). Ausgeführt von
- * `src/main/autopilot/start-ticket.ts`. Reine Funktionen.
+ * aufbewahrte Ausgabe; das Profil steht in `autopilot-profile.ts`). Ausgeführt
+ * von `src/main/autopilot/start-ticket.ts`. Reine Funktionen.
  */
 import * as v from 'valibot'
+import { DEFAULT_PROVIDER_ID, type AgentProviderId } from '../agent-provider'
 import { sessionIdSchema, type SessionId } from '../brands'
 import { failureSchema, type FailureKind } from '../failure'
 import { NEW_WORKTREE_REASONS, type NewWorktreeReason } from '../git/worktree-preparation'
+import { maskCredentials } from '../util/credentials'
 import { orUndefined } from '../util/lenient'
-import { permissionModes, type Effort, type Model, type PermissionMode } from '../new-session'
+import type { Effort, SessionModel } from '../new-session'
+import type { AutopilotProfile } from './autopilot-profile'
+import { isCallRefusal, type CallRefusal } from '../cli-calls/types'
+import type { InstanceId } from '../sessions/provider-target'
+import type { StartInput } from '../sessions/provider-io'
 import { targets } from '../provider-settings'
 import { acceptsTemplate } from '../workflow/template-agent'
 import { defaultFor, templatesFor, type SessionTemplate, type TemplateEntry } from '../workflow/templates'
-
-/** Die Berechtigungsmodi des Autopiloten: alle außer „Alles erlauben“ (Q15). */
-export type AutopilotPermissionMode = Exclude<PermissionMode, 'bypassPermissions'>
-
-/** Die Berechtigungsmodi des Autopiloten in der Reihenfolge des Dialogs „Neue Session“, für Schemas. */
-export const autopilotPermissionModes = permissionModes.filter(
-  (mode): mode is AutopilotPermissionMode => mode !== 'bypassPermissions'
-)
 
 /** Die Einstiege der Vorlagen des Autopiloten (always-on-agents/05). */
 export type AutopilotEntry = Extract<TemplateEntry, 'auto-ticket' | 'auto-bug-ticket'>
@@ -31,15 +29,18 @@ export type AutopilotTemplates = { [E in AutopilotEntry]?: string | undefined }
 
 /**
  * Was der Start aus der Konfiguration des Autopiloten bekommt (Q15, Q16, Q26).
- * Fehlt ein Wert, gilt „Standard“: kein Schalter für Modell und Effort, für den
- * Modus `auto`. `templates`: die gewählte Vorlage je Einstieg; fehlt sie oder
+ * Fehlt ein Wert, gilt „Standard“: kein Schalter für Modell und Effort, das
+ * Profil `workspace` seines Wegs (cli-aufrufe Q45, also `auto`). `templates`: die gewählte Vorlage je Einstieg; fehlt sie oder
  * gibt es sie nicht mehr, gilt die Standardvorlage. Die Konfiguration selbst
  * (always-on-agents/04) ergänzt diesen Typ.
  */
 export interface AutopilotStartSettings {
-  model?: Model | undefined
+  provider?: AgentProviderId | undefined
+  /** Die Instanz des Kontos: das Standardkonto des Ordners, gesetzt beim Start, nie aus der Konfiguration (Q3). */
+  account?: InstanceId | undefined
+  model?: SessionModel | undefined
   effort?: Effort | undefined
-  permissionMode?: AutopilotPermissionMode | undefined
+  profile?: AutopilotProfile | undefined
   templates?: AutopilotTemplates | undefined
   /**
    * Auch einen vorhandenen Worktree vorbereiten: für „Erneut starten“ nach
@@ -94,7 +95,7 @@ export type UnattendedStartReason = (typeof UNATTENDED_START_REASONS)[number]
  * den Vertrag. `worktree`: der Worktree, wenn es ihn gibt (er bleibt, Q14).
  * `output`: nur echte Ausgabe des gescheiterten Schritts, von Git, den Befehlen
  * der Vorbereitung oder Claude (Q33, Q78); den Grund nennt die Oberfläche als
- * Wort. `worktreeReason`: bei `worktree-failed` der Grund von Git. `failure`:
+ * Wort. Geheimnisse darin sind maskiert (`keptOutput`). `worktreeReason`: bei `worktree-failed` der Grund von Git. `failure`:
  * bei `start-failed` die Art des Fehlers (etwa `workspace-trust`: Claude Code
  * verlangt die Bestätigung des Ordners). `launched`: `claude --bg` lief schon;
  * die Session kann trotzdem laufen. `sessionId`: die Session, wenn sie läuft,
@@ -161,10 +162,10 @@ export const affectedSchema = v.pipe(
   v.maxLength(KEPT_AFFECTED)
 )
 
-/** Die Felder von `StartFailureFacts`, nachsichtig gelesen (`orUndefined`): für `autopilot.json` und `autopilot-runs.json`. */
+/** Die Felder von `StartFailureFacts`, nachsichtig gelesen (`orUndefined`): für `autopilot.json` und `autopilot-runs.json`, danach durch `readFailureFacts`. Alte Ausgaben stehen dort noch mit Geheimnissen und werden hier maskiert (always-on-agents/29). */
 export const storedFailureFacts = {
   worktree: orUndefined(v.string()),
-  output: orUndefined(v.string()),
+  output: orUndefined(v.pipe(v.string(), v.transform(maskCredentials))),
   affected: orUndefined(affectedSchema),
   worktreeReason: orUndefined(v.picklist(NEW_WORKTREE_REASONS)),
   failure: orUndefined(failureSchema.entries.kind),
@@ -173,11 +174,22 @@ export const storedFailureFacts = {
 }
 
 /**
+ * Gelesene Felder mit maskierten Befehlen: Nur bei `setup-approval` stehen in `affected` Befehle, sonst Pfade. Die
+ * bleiben, wie sie sind; am Pfad des Tickets erkennt der Wächter, dass dessen Kopie fehlt (`needsTicketCopy`).
+ */
+export function readFailureFacts<T extends StartFailureFacts>(facts: T): T {
+  if (facts.failure !== 'setup-approval' || !facts.affected) return facts
+  return { ...facts, affected: maskedCommands(facts.affected) }
+}
+
+/**
  * Die Ursache eines gescheiterten Starts als Wort (Q78), neben *Vorbereitung
  * gescheitert* oder *Start gescheitert*: der Grund, genauer, wo der Start mehr
  * weiß: `setup-approval` (die Befehle der Vorbereitung sind nicht zugelassen),
  * `workspace-trust` (Claude Code verlangt die Bestätigung des Ordners),
- * `not-found` (`claude --bg` lief, die Session fand sich nicht). Die Wörter
+ * `not-found` (`claude --bg` lief, die Session fand sich nicht), `too-large`
+ * (der Agenten-Turn lehnte den Prompt als zu groß ab), die Gründe des Startdiensts (cli-aufrufe/08: `flag-unknown`
+ * und die übrigen aus `CALL_REFUSALS`). Die Wörter
  * stehen in `autopilot.tickets.causes` der Kataloge; bei `worktree-failed` mit
  * Grund von Git nennt die Oberfläche dessen Wort.
  */
@@ -187,6 +199,9 @@ export type StartCause =
   | 'workspace-trust'
   | 'checkout-busy'
   | 'not-found'
+  | 'signed-out'
+  | 'rate-limited'
+  | CallRefusal
 
 export function startCause(
   failed: { reason: Exclude<UnattendedStartReason, 'no-window'> } & StartFailureFacts
@@ -197,8 +212,16 @@ export function startCause(
   if (failure === 'workspace-trust') return 'workspace-trust'
   if (failure === 'busy') return 'checkout-busy'
   if (failure === 'unclear-start') return 'not-found'
+  if (failure === 'signed-out' || failure === 'rate-limited' || isCallRefusal(failure)) return failure
   return launched ? 'not-found' : reason
 }
+
+/**
+ * Die Instanz, in der ein Start mit diesen Einstellungen läuft: für Claude `account`, das Standardkonto des Ordners, sonst
+ * der Anbieter. Ihr Limit hält den Autopiloten an (mehrere-konten/10). `undefined`: Das Standardkonto ist nicht lesbar.
+ */
+export const startInstance = ({ provider }: AutopilotStartSettings, account: InstanceId | undefined) =>
+  provider && provider !== DEFAULT_PROVIDER_ID ? provider : account
 
 /** Der Einstieg der Vorlage nach dem Typ des Tickets (Q25); `undefined` für jeden anderen Typ (Q2). */
 export function autopilotEntryOf(type: string): AutopilotEntry | undefined {
@@ -209,11 +232,13 @@ export function autopilotEntryOf(type: string): AutopilotEntry | undefined {
 
 /** Eine Vorlage darf weder den Anbieter noch das für den Autopiloten gewählte Modell still wechseln. */
 export function acceptsAutopilotTemplate(
-  { agent }: SessionTemplate,
-  settings: Pick<AutopilotStartSettings, 'model' | 'effort'>
+  { agent, provider, model }: SessionTemplate,
+  settings: Pick<AutopilotStartSettings, 'model' | 'effort' | 'provider'>
 ) {
+  if (provider && provider !== (settings.provider ?? 'claude')) return false
+  if (model && model !== settings.model) return false
   if (!agent) return true
-  if (!acceptsTemplate(agent, targets.background)) return false
+  if (!acceptsTemplate(agent, settings.provider === 'gemini' ? targets.gemini : targets.background)) return false
   return agent.mode !== 'configured' || (agent.model === settings.model && agent.effort === (settings.effort ?? null))
 }
 
@@ -227,7 +252,7 @@ export function autopilotTemplate(
   entry: AutopilotEntry,
   builtin: readonly SessionTemplate[],
   wanted?: string,
-  settings: Pick<AutopilotStartSettings, 'model' | 'effort'> = {}
+  settings: Pick<AutopilotStartSettings, 'model' | 'effort' | 'provider'> = {}
 ): SessionTemplate | undefined {
   const chosen =
     wanted === undefined ? undefined : templatesFor(templates, entry, builtin).find(({ id }) => id === wanted)
@@ -235,25 +260,48 @@ export function autopilotTemplate(
   return template && acceptsAutopilotTemplate(template, settings) ? template : undefined
 }
 
-/**
- * Der Modus, mit dem der Autopilot startet (Q15): der gewählte, ab Werk `auto`;
- * blendet die Claude-Konfiguration `auto` aus, „Änderungen annehmen“. „Alles
- * erlauben“ nie, auch wenn es aus einer ungültigen Konfiguration käme.
- */
-export function autopilotPermissionMode(
-  chosen: PermissionMode | undefined,
-  autoHidden: boolean
-): AutopilotPermissionMode {
-  const mode = chosen === undefined || chosen === 'bypassPermissions' ? 'auto' : chosen
-  return mode === 'auto' && autoHidden ? 'acceptEdits' : mode
-}
-
 /** So viel Ausgabe eines gescheiterten Schritts bewahrt der Start auf; das Ende zählt. */
 const KEPT_OUTPUT_CHARS = 64_000
 
-/** Das Ende der Ausgabe, höchstens `KEPT_OUTPUT_CHARS` Zeichen. */
+/**
+ * Das Ende der Ausgabe, höchstens `KEPT_OUTPUT_CHARS` Zeichen, Geheimnisse maskiert (always-on-agents/29). Erst
+ * maskiert, dann gekürzt: Ein Schnitt mitten im Geheimnis ließe sonst einen Rest stehen, den kein Muster erkennt.
+ */
 export function keptOutput(text: string): string {
-  return text.length > KEPT_OUTPUT_CHARS ? text.slice(-KEPT_OUTPUT_CHARS) : text
+  return maskCredentials(text).slice(-KEPT_OUTPUT_CHARS)
+}
+
+/** So viel rohe Ausgabe bleibt beim Sammeln; der Vorsprung hält den Schnitt weit vor dem Teil, den `keptOutput` behält. */
+const GATHERED_CHARS = 4 * KEPT_OUTPUT_CHARS
+
+/**
+ * Hängt eine Teilausgabe an, noch unmaskiert: Ein Geheimnis kann über zwei Teile gehen. Nur für den Speicher, vor
+ * dem Aufbewahren durch `keptOutput`. Kürzt erst beim Doppelten, damit nicht jeder Teil alles kopiert.
+ */
+export function gatheredOutput(gathered: string, text: string): string {
+  const next = gathered + text
+  return next.length > 2 * GATHERED_CHARS ? next.slice(-GATHERED_CHARS) : next
+}
+
+/** Der Startauftrag aus Ticket-Namen, Prompt und den Autopilot-Einstellungen. */
+export function autopilotStartInput(
+  name: string,
+  prompt: string,
+  { provider: providerId, model, effort }: AutopilotStartSettings
+): StartInput {
+  return {
+    folder: '',
+    name,
+    prompt,
+    ...(providerId && { providerId }),
+    ...(model && { model }),
+    ...(effort && { effort })
+  }
+}
+
+/** Befehle mit maskierten Geheimnissen (always-on-agents/29); `***` kann einen kurzen Wert verlängern, die Grenze bleibt. */
+export function maskedCommands(list: readonly string[]): string[] {
+  return list.map((one) => maskCredentials(one).slice(0, KEPT_AFFECTED_CHARS))
 }
 
 /** Die ersten `KEPT_AFFECTED` Befehle oder Dateien, jede gekürzt; `undefined` ohne eine. */

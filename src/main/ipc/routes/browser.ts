@@ -1,14 +1,15 @@
 import { noStoredTabs } from '../../../shared/browser'
 import { browser } from '../../../shared/contract/browser'
-import type { BrowserStudio } from '../../browser'
+import type { GuestTabs } from '../../chat-preview'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 
 /** Die Browser-Tabs des Studios (design-studio/09); jeder Aufruf gilt nur für Tabs des eigenen Fensters. */
 export function routeBrowser(
   router: AppRouter,
-  studio: BrowserStudio,
-  registry: Pick<WindowRegistry, 'environmentOf'>
+  studio: GuestTabs,
+  registry: Pick<WindowRegistry, 'environmentOf'>,
+  activeRule?: (root: import('../../../shared/brands').AbsolutePath) => Promise<number | undefined>
 ) {
   return router.area(browser, {
     restore: (_input, sender) => {
@@ -35,7 +36,12 @@ export function routeBrowser(
     pick: (at, sender) => studio.pick(sender, at),
     pickNode: (node, sender) => studio.pickNode(sender, node),
     candidates: (document, sender) => studio.candidates(sender, document),
-    reanchor: (input, sender) => studio.reanchor(sender, input),
+    reanchor: async (input, sender) => {
+      const root = registry.environmentOf(sender)?.path
+      const gap = root && activeRule ? await activeRule(root) : undefined
+      if (registry.environmentOf(sender)?.path !== root) return { reason: 'gone' as const }
+      return studio.reanchor(sender, gap !== undefined ? { ...input, gap } : input)
+    },
     capture: async (area, sender) => {
       const root = registry.environmentOf(sender)?.path
       return root ? studio.capture(sender, root, area) : { reason: 'unavailable' as const }

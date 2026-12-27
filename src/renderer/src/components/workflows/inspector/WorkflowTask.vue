@@ -4,7 +4,7 @@ import * as v from 'valibot'
 import type { WorkflowDefinition, WorkflowNode } from '../../../../../shared/workflows/model'
 import { taskSettingsSchema } from '../../../../../shared/workflows/settings'
 import { useMessages } from '../../../composables/use-i18n'
-import { useInboxStore } from '../../../stores/inbox'
+import { useAgentProfiles } from '../../../composables/use-agent-defaults'
 import { fieldSources } from '../../../workflows/forms'
 import WorkflowService from './WorkflowService.vue'
 import WorkflowPrompt from './WorkflowPrompt.vue'
@@ -19,12 +19,12 @@ const emit = defineEmits<{
 const t = useMessages()
 const labels = computed(() => t.value.workflows.canvas.fields)
 const sources = computed(() => fieldSources(props.doc, props.node.id))
-const inbox = useInboxStore()
+const agentProfiles = useAgentProfiles()
 const profiles = useId()
 const valid = computed(() => v.is(taskSettingsSchema, props.node.settings ?? {}))
 const known = computed(() => {
   const n = props.node
-  return n.kind === 'agent' && inbox.profiles.some((profile) => 'agent:' + profile.id === n.agentId)
+  return n.kind === 'agent' && agentProfiles.value.some((profile) => 'agent:' + profile.id === n.agentId)
 })
 </script>
 <template>
@@ -42,7 +42,7 @@ const known = computed(() => {
       />
     </label>
     <datalist :id="profiles">
-      <option v-for="profile in inbox.profiles" :key="profile.id" :value="'agent:' + profile.id">
+      <option v-for="profile in agentProfiles" :key="profile.id" :value="'agent:' + profile.id">
         {{ profile.name }}
       </option>
     </datalist>

@@ -1,15 +1,10 @@
-import * as v from 'valibot'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import type { InboxSetupCommand, InboxSetupFile, InboxSetupResult } from '../../shared/agent-inbox/project-setup'
-import type { AppData, AppFile } from '../ports/app-data'
+import type { InboxProfile, Owned } from '../ports/inbox-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { InboxRoot } from './inbox-root'
 import { setupTemplates, type Template } from './setup-content'
 
-const digest = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/))
-const record = v.strictObject({ hash: digest, prior: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(0))) })
-const manifest = v.record(v.string(), record)
-type Owned = v.InferOutput<typeof record>
 type Scope = Pick<InboxRoot, 'root' | 'id'>
 type Plan = { file: InboxSetupFile; version?: string }
 type Work = { files: EnvironmentFiles; root: AbsolutePath; live: () => boolean }
@@ -100,17 +95,6 @@ async function revoke(work: Work, plan: Plan, entry: EntryPath, owned: Owned) {
   return 'written' in result && result.written
 }
 
-function load(data: AppData, name: AppFile, id: string) {
-  const source = data.readChecked(name)
-  if (!source.ok) return
-  const parsed = v.safeParse(manifest, source.value === undefined ? {} : source.value[id])
-  if (parsed.success) return parsed.output
-}
-function remember(data: AppData, name: AppFile, id: string, state: Record<string, Owned>) {
-  data.setKey(name, id, state)
-  return JSON.stringify(load(data, name, id)) === JSON.stringify(state)
-}
-
 type Action = Exclude<InboxSetupCommand, { action: 'preview' }>
 async function change(work: Work, plan: Plan, state: Record<string, Owned>, action: Action) {
   const { file } = plan
@@ -132,14 +116,13 @@ async function change(work: Work, plan: Plan, state: Record<string, Owned>, acti
 
 export async function projectSetup(
   files: EnvironmentFiles,
-  data: AppData,
+  data: InboxProfile,
   { id, root }: Scope,
   command: InboxSetupCommand,
   live: () => boolean
 ): Promise<InboxSetupResult> {
-  const name: AppFile = `inbox-setup-${id}.json`
   const work = { root, files, live }
-  const state = load(data, name, id)
+  const state = data.setup(id)
   if (!state) return unavailable
   const plans = await Promise.all(setupTemplates().map((template) => inspect(work, template, state[template.path])))
   const token = files.hash.sha256OfText(JSON.stringify([id, root, plans]))
@@ -150,7 +133,8 @@ export async function projectSetup(
   for (const plan of plans) {
     const changed = await change(work, plan, state, command)
     if (changed === 'skip') continue
-    if (changed === 'failed' || !remember(data, name, id, state)) return failed
+    if (changed === 'failed' || !data.saveSetup(id, state) || JSON.stringify(data.setup(id)) !== JSON.stringify(state))
+      return failed
     count++
   }
   return { state: 'done', count }

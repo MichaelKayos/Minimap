@@ -1,16 +1,25 @@
+import { useInterviewsStore } from '@src/renderer/src/stores/studio-assistants/interviews'
+import { begin } from '@src/renderer/src/studio-assistants/interview'
 import { contract } from '@src/shared/contract'
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import StudioAssignDialog from '@src/renderer/src/components/studio/StudioAssignDialog.vue'
 import StudioPanel from '@src/renderer/src/components/studio/StudioPanel.vue'
 import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
 import { dialogRequest } from '@src/renderer/src/sessions/dialog-preset'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useStudioStore } from '@src/renderer/src/stores/studio'
+import { useStudioDesignSystemApplyStore } from '@src/renderer/src/stores/studio-design-system-apply'
+import { useStudioDesignSystemsStore } from '@src/renderer/src/stores/studio-design-systems'
+import { emptyDesignSystems } from '@src/shared/studio/design-systems-model'
 import type { StudioSnapshot } from '@src/shared/studio/model'
 import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { sid } from '@tests/fakes/session-id'
+import { preloadStudioTabs } from '@tests/support/studio-tabs'
+
+// Die Reiter der Assistenten laden erst beim Zeigen (erweiterungen/31).
+beforeAll(preloadStudioTabs)
 
 let mounted: { unmount(): void } | undefined
 afterEach(() => {
@@ -38,7 +47,7 @@ const studioSnapshot: StudioSnapshot = {
       version: 'v2',
       id: 'pr-01m9k00000000000ab',
       name: 'Zukunft',
-      schemaVersion: 2,
+      schemaVersion: 3,
       openNotes: 0
     }
   ],
@@ -56,6 +65,20 @@ async function panel(language: 'de' | 'en' = 'de') {
 }
 
 describe('Reiter „Studio“ (design-studio/08, Q17)', () => {
+  it('zeigt aktive Interviews vor den Prototypen und markiert das gewählte Gespräch', async () => {
+    const { wrapper } = await panel()
+    const interviews = useInterviewsStore()
+    const talk = begin('sam')
+    talk.values.idea = 'Ideen sammeln'
+    interviews.state.interviews.push(talk)
+    interviews.select(talk.id)
+    interviews.visible = true
+    await flushPromises()
+    expect(wrapper.text().indexOf('Aktive Interviews')).toBeLessThan(wrapper.text().indexOf('Kundenliste'))
+    const link = wrapper.get('[data-interview-link]')
+    expect(link.text()).toContain('Ideen sammeln')
+    expect(link.attributes('aria-current')).toBe('true')
+  })
   it('zeigt Name, Quelle, Session mit Statuswort und offene Rückmeldungen', async () => {
     const { wrapper } = await panel()
     const rows = wrapper.findAll('[data-studio-prototype]')
@@ -76,7 +99,8 @@ describe('Reiter „Studio“ (design-studio/08, Q17)', () => {
 
   it('spricht Englisch mit denselben Schlüsseln', async () => {
     const { wrapper } = await panel('en')
-    expect(wrapper.text()).toContain('Prototypes')
+    // „Prototypes“ benennt die Liste; die Kopfzeile „Studio“ trägt die Seitenleiste (app-rahmen/66).
+    expect(wrapper.get('ul.side-items').attributes('aria-label')).toBe('Prototypes')
     expect(wrapper.text()).toContain('2 open')
     expect(wrapper.text()).toContain('Not set up (1)')
   })
@@ -107,12 +131,23 @@ describe('Reiter „Studio“ (design-studio/08, Q17)', () => {
       'Öffnen',
       'Session zuordnen …',
       'Neue Session …',
+      'Designsystem wählen …',
       'Entfernen'
     ])
     expect(
       items.slice(1).every((item) => item.getAttribute('aria-disabled') === 'true' || item.hasAttribute('disabled'))
     ).toBe(true)
   })
+})
+
+it('öffnet „Designsystem wählen“ aus dem Menü, auch für eine Dev-URL (D6a, D11)', async () => {
+  const { wrapper } = await panel()
+  await wrapper.findAll('[data-studio-prototype]')[0]!.trigger('contextmenu')
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (one) => one.textContent?.trim() === 'Designsystem wählen …'
+  )
+  item!.click()
+  expect(useStudioDesignSystemApplyStore().choosing).toBe('pr-01m9k00000000000aa')
 })
 
 describe('Tastatur im Reiter „Studio“', () => {
@@ -129,6 +164,29 @@ describe('Tastatur im Reiter „Studio“', () => {
     expect(document.activeElement).toBe(items[2]!.element)
     await items[2]!.trigger('keydown', { key: 'ArrowUp' })
     expect(document.activeElement).toBe(items[1]!.element)
+  })
+
+  it('nimmt Designsysteme und ihre DESIGN.md über den Prototypen in die Pfeiltasten auf (design-systems/05)', async () => {
+    const { wrapper } = await panel()
+    useStudioDesignSystemsStore().snapshot = {
+      ...emptyDesignSystems(2),
+      systems: [
+        {
+          id: 'ds-01m9ka00000000000a',
+          folder: '.minimap/studio/design-systems/ds-01m9ka00000000000a',
+          hasPreview: true
+        }
+      ],
+      unset: [{ path: 'DESIGN.md' }]
+    }
+    await flushPromises()
+    const system = wrapper.get<HTMLElement>('[data-studio-design-system]')
+    const unset = wrapper.get<HTMLElement>('[data-studio-design-unset]')
+    system.element.focus()
+    await system.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(unset.element)
+    await unset.trigger('keydown', { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(wrapper.get('[data-studio-prototype]').element)
   })
 
   it('lässt andere Tasten und einen Fokus außerhalb der Liste in Ruhe', async () => {

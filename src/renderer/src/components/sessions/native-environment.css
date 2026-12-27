@@ -1,0 +1,66 @@
+/* Die Zeilen des Reiters „Umgebung“ (native-agent-sessions/57), gemeinsam für seine Abschnitte; Kürzen mit „…“ über `.truncate`. */
+section + section {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+h3 {
+  margin: 0 8px 6px;
+  font-size: var(--text-s);
+  font-weight: 600;
+  color: var(--muted);
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  line-height: 1.2;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-m);
+  text-align: start;
+}
+button.row {
+  cursor: pointer;
+}
+button.row:hover {
+  background: var(--hover);
+}
+button.row:disabled {
+  cursor: default;
+}
+button.row:disabled:hover {
+  background: none;
+}
+.row > svg {
+  flex: none;
+  color: var(--muted);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+}
+.parent,
+.end {
+  color: var(--muted);
+}
+.end {
+  flex: none;
+  max-width: 40%;
+  font-size: var(--text-s);
+}
+.more {
+  color: var(--muted);
+  padding-inline-start: 8px;
+}

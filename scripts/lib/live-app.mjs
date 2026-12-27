@@ -29,9 +29,9 @@ export function parseLiveArgs(argv) {
 }
 
 /**
- * Die Dateien eines frischen Profils: Die App öffnet `folder` als zuletzt
- * benutzte Umgebung und bietet keine Einrichtung an. Ohne Ordner startet sie
- * auf der Startseite.
+ * Die Dateien eines frischen Profils: Die Startseite nennt `folder` als zuletzt
+ * benutzte Umgebung (öffnen per Klick), und die App bietet keine Einrichtung an. Ohne Ordner startet sie
+ * mit leerer Startseite.
  * @param {string | undefined} folder
  * @param {number} now
  */

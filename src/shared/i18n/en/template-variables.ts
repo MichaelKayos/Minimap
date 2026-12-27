@@ -1,0 +1,32 @@
+import type { TemplateVariableMessages } from '../de/template-variables'
+
+export const templateVariables: TemplateVariableMessages = {
+  file: 'Path of the ticket; in a session without a feature, the mention of the file',
+  ticket: 'Path of the ticket; in a new feature, its first ticket or the spec',
+  references: 'File references of the ticket as a list with a heading',
+  task: 'Task by phase and type of the ticket',
+  spec: 'Spec of the feature',
+  name: 'Title of the feature or epic',
+  folder: 'Folder of the feature',
+  feature: 'Title of the feature',
+  featureFolder: 'Folder of the feature, also in a ticket session',
+  epicTitle: 'Title of the epic',
+  description: 'Description of the feature or epic',
+  epic: 'ID of the epic',
+  features: 'Features of the epic, one line each',
+  worktree: 'Name of the worktree',
+  branch: 'Current branch; in a worktree its branch, empty without a Git repository',
+  base: 'Base of the worktree, otherwise the main branch of the repository',
+  project: 'Name of the project (folder of the environment)',
+  environment: 'Path of the environment',
+  date: "Today's date (YYYY-MM-DD)",
+  language: 'Language of the app (de, en)',
+  provider: 'Provider of the session',
+  model: 'Chosen model; empty without a choice',
+  ticketTitle: 'Title of the ticket',
+  ticketStatus: 'Status of the ticket',
+  ticketType: 'Type of the ticket',
+  column: 'Column of the ticket on the board',
+  tickets: 'Folder of the tickets',
+  section: 'Minimap section of the agents file'
+}

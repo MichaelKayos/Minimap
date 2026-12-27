@@ -24,7 +24,7 @@ type RetryResult =
   | { ok: true }
   | {
       ok: false
-      reason: 'unknown' | 'git' | 'running' | 'changed' | 'remove-refused' | 'timeout'
+      reason: 'unknown' | 'git' | 'running' | 'changed' | 'remove-refused' | 'timeout' | 'pr-protected'
       gitMessage?: string
       uncertain?: true
     }

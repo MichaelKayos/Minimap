@@ -4,6 +4,7 @@ import { X, RefreshCw } from '@lucide/vue'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
 import type { Automation, AutomationCommand, AutomationConfig } from '../../../../shared/sessions/native-automation'
 import type { SessionId } from '../../../../shared/brands'
+import { isProjectStop, type ProjectStop } from '../../../../shared/cli-calls/types'
 import { MAX_PROMPT } from '../../../../shared/contract/values'
 import type { Draft } from '../../stores/native-chat'
 import { api } from '../../app/api'
@@ -29,7 +30,12 @@ const list = shallowRef<Automation[]>([])
 const editing = shallowRef<Automation | null>()
 const busy = ref(false)
 const loaded = ref(false)
-const problem = ref<'failed' | 'blocked' | 'conflict' | 'tooLong'>()
+const problem = ref<'failed' | 'blocked' | 'conflict' | 'tooLong' | ProjectStop>()
+const problemText = computed(() => {
+  const found = problem.value
+  if (isProjectStop(found)) return messages.value.failures.refusals[found]
+  return found && t.value[found]
+})
 const disabled = computed(() => props.disabled || busy.value || !loaded.value)
 const folder = computed(() =>
   props.snapshot.phase === 'active' ? props.snapshot.config.cwd : (props.cwd ?? props.snapshot.lastRun?.config.cwd)
@@ -72,7 +78,7 @@ async function update(input: AutomationCommand) {
     list.value = result.value
   } else {
     const reason = result?.reason
-    problem.value = reason === 'busy' ? 'conflict' : 'blocked'
+    problem.value = isProjectStop(reason) ? reason : reason === 'busy' ? 'conflict' : 'blocked'
   }
 }
 function action({ id, revision }: Automation, action: 'pause' | 'remove' | 'run') {
@@ -153,7 +159,7 @@ function back() {
         />
       </template>
     </div>
-    <p v-if="problem" role="alert">{{ t[problem] }}</p>
+    <p v-if="problem" role="alert">{{ problemText }}</p>
   </ModalDialog>
 </template>
 <style scoped>

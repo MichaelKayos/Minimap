@@ -1,0 +1,6 @@
+{
+  "path": ".scratch/shop/issues/01-login.md",
+  "spec": ".scratch/shop/spec.md",
+  "original": "---\nreferences:\n  - prototype.html\n---\n# 01: Login\n\n**Status:** ready-for-agent\n\n## Entscheidung\n\nPIN\n\n## Kriterien\n\n- [ ] Login\n- [ ] Logout\n",
+  "changed": "# 01: Login\n\n## Entscheidung\n\nPasswort\n\n## Kriterien\n\n- [x] Login\n- [ ] Hilfe\n- [ ] Zurück\n"
+}

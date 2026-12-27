@@ -33,7 +33,7 @@ const tone = computed(() => {
 <template>
   <button type="button" class="button autopilot-button" :class="tone" @click="dialogs.show({ kind: 'autopilot' })">
     <span class="status-dot" aria-hidden="true"></span>
-    <span v-if="summary?.tone === 'off'">{{ t.autopilot.name }} {{ t.autopilot.off }}</span>
+    <span v-if="summary?.tone === 'off'">{{ t.autopilot.name }} {{ summary.reason ?? t.autopilot.off }}</span>
     <span v-else-if="summary?.tone === 'paused'"
       >{{ t.autopilot.name }} <span class="status-word">{{ t.autopilot.paused }}</span></span
     >

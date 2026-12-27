@@ -17,7 +17,8 @@ export const LOCAL_BRANCHES_FORMAT =
  * Format für `git for-each-ref` über `refs/remotes/origin`:
  * voller Refname, Ziel bei symbolischer Ref (`origin/HEAD`), Commit-Zeit, Autor, Betreff.
  */
-export const REMOTE_BRANCHES_FORMAT = '%(refname)%00%(symref)%00%(committerdate:unix)%00%(authorname)%00%(subject)'
+export const REMOTE_BRANCHES_FORMAT =
+  '%(refname)%00%(symref)%00%(committerdate:unix)%00%(authorname)%00%(subject)%00%(objectname)'
 
 /** Ein lokaler Branch im Hauptordner oder in einem Worktree. */
 export interface LocalBranch {
@@ -34,6 +35,8 @@ export interface LocalBranch {
 
 /** Ein Branch auf `origin` (Stand des letzten Fetch, I18). */
 export interface RemoteBranchInfo {
+  proof?: string
+  tip?: string
   name: string
   /** Zeit des letzten Commits in Millisekunden. */
   time: number
@@ -43,6 +46,7 @@ export interface RemoteBranchInfo {
 
 /** Lokale Branches und Branches auf `origin` zusammen. */
 export interface BranchesInfo {
+  manager?: { host: string; url: string }
   local: LocalBranch[]
   remote: RemoteBranchInfo[]
   /** Standard-Branch von `origin` aus `refs/remotes/origin/HEAD`, oder `null`. */
@@ -50,10 +54,11 @@ export interface BranchesInfo {
 }
 
 const HEADS_PREFIX = 'refs/heads/'
-const ORIGIN_PREFIX = 'refs/remotes/origin/'
-const ORIGIN_HEAD = 'refs/remotes/origin/HEAD'
 const LOCAL_FIELDS = 7
-const REMOTE_FIELDS = 5
+const REMOTE_FIELDS = 6
+function remoteTip(tip?: string) {
+  return tip && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(tip) ? { tip } : {}
+}
 const SECONDS = /^\d+$/
 
 /**
@@ -110,27 +115,39 @@ export function localBranchesOf(run: GitAnswer): LocalBranch[] | undefined {
 
 /** Liest `git for-each-ref --format=<REMOTE_BRANCHES_FORMAT> refs/remotes/origin`. */
 export function remoteBranchesOf(
-  run: GitAnswer
+  run: GitAnswer,
+  name = 'origin'
 ): { remote: RemoteBranchInfo[]; defaultRemote: string | null } | undefined {
   if ('reason' in run || run.exitCode !== 0) return undefined
+  const prefix = 'refs/remotes/' + name + '/'
   const remote: RemoteBranchInfo[] = []
   let defaultRemote: string | null = null
   for (const line of linesOf(run.stdout)) {
     const parts = line.split('\0')
-    if (parts.length !== REMOTE_FIELDS) return undefined
-    const [refname = '', symref = '', seconds = '', author = '', subject = ''] = parts
-    if (!refname.startsWith(ORIGIN_PREFIX)) return undefined
-    if (refname === ORIGIN_HEAD) {
-      if (symref.startsWith(ORIGIN_PREFIX)) defaultRemote = symref.slice(ORIGIN_PREFIX.length)
+    if (![5, REMOTE_FIELDS].includes(parts.length)) return undefined
+    const [refname = '', symref = '', seconds = '', author = '', subject = '', tip] = parts
+    if (!refname.startsWith(prefix)) return undefined
+    if (refname === prefix + 'HEAD') {
+      if (symref.startsWith(prefix)) defaultRemote = symref.slice(prefix.length)
       continue
     }
     if (!SECONDS.test(seconds)) return undefined
     remote.push({
-      name: refname.slice(ORIGIN_PREFIX.length),
+      name: refname.slice(prefix.length),
+      ...remoteTip(tip),
       time: Number(seconds) * 1000,
       author,
       subject
     })
   }
   return { remote, defaultRemote }
+}
+
+/**
+ * Der Hauptzweig eines Repositorys für `{{base}}` außerhalb eines Worktrees
+ * (cli-aufrufe/36): der Standard-Branch von `origin`, sonst `main`, sonst
+ * `master` unter den lokalen Branches; ohne sie leer.
+ */
+export function mainBranchOf(defaultRemote: string | null | undefined, local: readonly string[]): string {
+  return defaultRemote || ['main', 'master'].find((name) => local.includes(name)) || ''
 }

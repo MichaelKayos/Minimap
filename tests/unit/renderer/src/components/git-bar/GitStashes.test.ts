@@ -6,7 +6,7 @@ import { sid } from '@tests/fakes/session-id'
 import { contract } from '@src/shared/contract'
 import { settingDefaults } from '@src/shared/settings'
 import type { Stash } from '@src/shared/git/stashes'
-import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
+import { useGitBarStore } from '@src/renderer/src/stores/git-bar'
 import { useEnvironmentStore } from '@src/renderer/src/stores/environment'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -88,6 +88,34 @@ async function mountBarWithStashes(options: { stashes?: Stash[]; changes?: boole
 }
 
 describe('GitStashes in der Git-Leiste (git-integration/10)', () => {
+  it('aktualisiert nur die sichtbare Stash-Liste auch ohne Änderung im eigenen Checkout', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      const { wrapper, api } = await mountBarWithStashes()
+      await wrapper.get('.stash-row').trigger('click')
+      await flushPromises()
+      api.answer(contract.gitBar.stashes, () => ({ ok: true, stashes: [] }))
+      await vi.advanceTimersByTimeAsync(5000)
+      await flushPromises()
+      expect(wrapper.find('.stash-row').exists()).toBe(false)
+      const bar = useGitBarStore()
+      bar.toggleSection('stashes')
+      await flushPromises()
+      const calls = api.gitBar.stashes.mock.calls.length
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(api.gitBar.stashes).toHaveBeenCalledTimes(calls)
+      bar.toggleSection('stashes')
+      await flushPromises()
+      expect(api.gitBar.stashes).toHaveBeenCalledTimes(calls + 1)
+      unmount?.()
+      unmount = undefined
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(api.gitBar.stashes).toHaveBeenCalledTimes(calls + 1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('sitzt zwischen Änderungen und Verlauf und listet Stashes mit Nachricht, Branch und Zeit (I15, I17)', async () => {
     const { wrapper } = await mountBarWithStashes()
     const sections = wrapper.findAll('section.git-section').map((section) => section.attributes('aria-label'))
@@ -144,7 +172,19 @@ describe('GitStashes in der Git-Leiste (git-integration/10)', () => {
     expect(wrapper.find('.stash-create-dialog').exists()).toBe(false)
   })
 
-  it('Anwenden zeigt Konflikt als Wort; Löschen fragt nach und löscht nach Bestätigung', async () => {
+  it.each([
+    ['stash-pop', 1],
+    ['stash-drop', 2]
+  ] as const)('bindet %s an den gezeigten Stand', async (kind, index) => {
+    const proof = 'a'.repeat(64)
+    const { wrapper, api } = await mountBarWithStashes({ stashes: [{ ...stashesFixture[0]!, proof }] })
+    await wrapper.get('.stash-row').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('.stash-actions button')[index]!.trigger('click')
+    await flushPromises()
+    expect(api.gitActions.run.mock.calls[0]?.[0].action).toEqual({ kind, index: 0, hash: HASH_A, proof })
+  })
+  it('Anwenden zeigt Konflikt als Wort; Pop und Löschen ohne Nachweis können keine Aktion auslösen', async () => {
     const { wrapper, api } = await mountBarWithStashes()
     await wrapper.get('.stash-row').trigger('click')
     await flushPromises()
@@ -157,16 +197,11 @@ describe('GitStashes in der Git-Leiste (git-integration/10)', () => {
     expect(wrapper.get('.outcome').text()).toContain('Stash: Konflikte')
     expect(wrapper.get('.outcome').text()).toContain('CONFLICT in src/a.ts')
 
-    api.answer(contract.gitActions.run, () => ({ ok: true }))
-    await actionButtons[2]!.trigger('click')
-    await flushPromises()
-    const dialogs = useDialogsStore()
-    expect(dialogs.question?.title).toBe('Stash 0 löschen?')
-    dialogs.answer(true)
-    await flushPromises()
-    expect(api.gitActions.run).toHaveBeenLastCalledWith({
-      requestId: 2,
-      action: { kind: 'stash-drop', index: 0 }
-    })
+    expect(wrapper.text()).toContain('Stash konnte nicht überprüft werden')
+    for (const button of actionButtons.slice(1)) {
+      expect(button.attributes('disabled')).toBeDefined()
+      await button.trigger('click')
+    }
+    expect(api.gitActions.run).toHaveBeenCalledOnce()
   })
 })

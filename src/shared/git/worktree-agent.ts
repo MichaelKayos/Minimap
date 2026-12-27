@@ -9,6 +9,8 @@
  * hier je Sprache, nicht im Katalog (wie die Prompts in `workflow/prompt.ts`).
  */
 import type { Language } from '../i18n'
+import type { PromptTextOf } from '../prompts/text-of'
+import { substitute } from '../template-variables/substitute'
 
 /** Was über einen Worktree feststeht, wenn eine Session darin startet. */
 export interface AgentWorktree {
@@ -69,21 +71,19 @@ export function worktreeEnvironment(worktree: AgentWorktree): Record<string, str
   }
 }
 
-const PLACEHOLDER = /\{\{(worktree|branch|base)\}\}/g
-
 /**
  * Setzt `{{worktree}}` (Name), `{{branch}}` und `{{base}}` ein; ohne Worktree
  * leer. Andere Platzhalter bleiben stehen. Leerraum am Zeilenende, den ein
  * Platzhalter hinterlässt, fällt weg; ein Text ohne diese Platzhalter bleibt,
- * wie er ist.
+ * wie er ist, bis auf Bausteine des Katalogs mit `texts` (cli-aufrufe/23).
  */
 export function fillWorktreePlaceholders(
   text: string,
-  worktree: Pick<AgentWorktree, 'name' | 'branch' | 'base'> | undefined
+  worktree: Pick<AgentWorktree, 'name' | 'branch' | 'base'> | undefined,
+  texts?: PromptTextOf
 ): string {
-  if (!text.match(PLACEHOLDER)) return text
-  const values = { worktree: worktree?.name ?? '', branch: worktree?.branch ?? '', base: worktree?.base ?? '' }
-  return text.replace(PLACEHOLDER, (_match, key: keyof typeof values) => values[key]).replace(/[ \t]+$/gm, '')
+  const filled = substitute(text, 'worktree', { worktree, texts })
+  return filled.used.length ? filled.text.replace(/[ \t]+$/gm, '') : filled.text
 }
 
 const paragraphTexts: Record<

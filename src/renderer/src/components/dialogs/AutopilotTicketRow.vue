@@ -91,12 +91,6 @@ const t = useMessages()
   margin-inline-end: 3px;
 }
 
-.right :deep(.button) {
-  min-height: 26px;
-  padding: 2px 10px;
-  font-size: var(--text-s);
-}
-
 .right :deep(time) {
   font-variant-numeric: tabular-nums;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { DEFAULT_WIDTH, MIN_WIDTH, maxWidthFor, stepWidth, type ResizedPanel } from '../../frame/sidebar-width'
+import { DEFAULT_WIDTH, MIN_WIDTH, maxWidthFor, stepWidth } from '../../frame/sidebar-width'
 import { useSidebarStore } from '../../stores/sidebar'
 
 /**
@@ -16,21 +16,19 @@ const props = defineProps<{
   right?: boolean
   /** Die Breite als Satz für Screenreader, etwa „252 Pixel“. */
   valueText: (px: number) => string
-  /** Ohne Angabe die linke bzw. rechte Seitenleiste. */
-  panel?: ResizedPanel | undefined
 }>()
 
 const sidebar = useSidebarStore()
-const panel = computed(() => props.panel ?? (props.right ? sidebar.right : sidebar))
+const panel = computed(() => (props.right ? sidebar.right : sidebar))
 const handle = ref<HTMLElement>()
 const dragging = ref(false)
 let startX = 0
 let startWidth = 0
 let moved = false
 
-const max = computed(() => props.panel?.max ?? (props.right ? sidebar.rightMax : maxWidthFor(sidebar.windowWidth)))
-const min = computed(() => props.panel?.min ?? MIN_WIDTH)
-const controls = computed(() => props.panel?.id ?? (props.right ? 'environment-right-sidebar' : 'environment-explorer'))
+const max = computed(() => (props.right ? sidebar.rightMax : maxWidthFor(sidebar.windowWidth)))
+const min = MIN_WIDTH
+const controls = computed(() => (props.right ? 'environment-right-sidebar' : 'environment-explorer'))
 
 function start(event: PointerEvent): void {
   if (event.button !== 0 || !event.isPrimary) return
@@ -42,7 +40,7 @@ function start(event: PointerEvent): void {
 }
 
 const widthAt = (event: PointerEvent): number =>
-  Math.min(max.value, Math.max(min.value, startWidth + (event.clientX - startX) * (props.right ? -1 : 1)))
+  Math.min(max.value, Math.max(min, startWidth + (event.clientX - startX) * (props.right ? -1 : 1)))
 
 function move(event: PointerEvent): void {
   if (!dragging.value || (!moved && event.clientX === startX)) return
@@ -63,8 +61,8 @@ function onKeydown(event: KeyboardEvent): void {
   const next = stepWidth(panel.value.shown, event.key, event.shiftKey, sidebar.windowWidth, {
     side: props.right ? 'right' : 'left',
     max: max.value,
-    min: min.value,
-    reset: props.panel?.reset ?? DEFAULT_WIDTH
+    min: min,
+    reset: DEFAULT_WIDTH
   })
   if (next === undefined) return
   event.preventDefault()
@@ -72,7 +70,7 @@ function onKeydown(event: KeyboardEvent): void {
   else panel.value.saveSoon(next)
 }
 
-const reset = (): void => panel.value.save(props.panel?.reset ?? DEFAULT_WIDTH)
+const reset = (): void => panel.value.save(DEFAULT_WIDTH)
 
 // Endet das Ziehen, weil die Seitenleiste verschwindet, kommt kein Loslassen mehr an.
 onBeforeUnmount(() => end())

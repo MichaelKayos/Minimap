@@ -1,0 +1,18 @@
+{
+  "path": ".scratch/ui/issues/03-dialog.md",
+  "first": "- [x] Dialog\n  - Prüfung: test · opens · ui\n  - Beleg: test · npm test OK · 123abcd\n  - Beleg: screenshot · ![Dialog](assets/03-dialog-1.png) · 123abcd",
+  "second": "- [ ] Escape\n  - Beleg: manuell · OK",
+  "legacy": "- [x] Enter",
+  "expected": [
+    {
+      "checked": true,
+      "label": "Dialog",
+      "evidence": [
+        { "kind": "test", "text": "npm test OK", "commit": "123abcd", "source": "implementer" },
+        { "kind": "screenshot", "text": "![Dialog](assets/03-dialog-1.png)", "commit": "123abcd", "source": "implementer" }
+      ]
+    },
+    { "checked": false, "label": "Escape", "evidence": [{ "kind": "manuell", "text": "OK", "source": "implementer" }] },
+    { "checked": true, "label": "Enter" }
+  ]
+}

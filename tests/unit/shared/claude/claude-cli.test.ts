@@ -6,10 +6,12 @@ import {
   backgroundFailure,
   isAgentList,
   isAttachHelp,
-  newSessionArguments,
+  needsBypassDisclaimer,
   readAgents
 } from '@src/shared/claude/claude-cli'
+import { backgroundArgs } from '@tests/fakes/background-args'
 import { messagesFor } from '@src/shared/i18n'
+import { STUDIO_ALLOWED_TOOLS } from '@src/shared/studio/studio-tool'
 
 const german = messagesFor('de')
 
@@ -46,7 +48,7 @@ const calls = {
     backgroundFailure('claude --bg', { stdout: '', stderr, exitCode: 1 }, german).kind
 }
 
-// Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (technik/105).
+// Die Erwartung steht neben den Aufzeichnungen als JSON, damit auch ein anderes Backend sie liest (testing/22).
 const expectations = import.meta.glob<RecordingCase[]>('../../../fixtures/claude-cli/expected/*.json', {
   import: 'default',
   eager: true
@@ -97,7 +99,7 @@ describe('Ausgaben der CLI (Claude Code 2.1.336)', () => {
 describe('Argumente für eine neue Claude-Session', () => {
   it('übergibt Beschriftung und mehrzeilige Nachricht als einzelne Argumente', () => {
     expect(
-      newSessionArguments({
+      backgroundArgs({
         folder: '',
         model: 'sonnet',
         name: ' -Entwurf "A" ',
@@ -107,17 +109,19 @@ describe('Argumente für eine neue Claude-Session', () => {
   })
 
   it('grenzt einen Einwort-Prompt von einem Unterbefehl ab', () => {
-    expect(newSessionArguments({ folder: '', prompt: 'update' })).toEqual(['--bg', '--', 'update '])
-    expect(newSessionArguments({ folder: '' })).toEqual(['--bg'])
+    expect(backgroundArgs({ folder: '', prompt: 'update' })).toEqual(['--bg', '--', 'update '])
+    expect(backgroundArgs({ folder: '' })).toEqual(['--bg'])
   })
 
   it('aus dem Studio: nur der Server „studio“ und nur seine Werkzeuge, vor dem Prompt (design-studio/24, 20)', () => {
     expect(
-      newSessionArguments({
+      backgroundArgs({
         folder: '',
         model: 'haiku',
         studio: true,
-        mcpConfig: '/daten/studio-tool/k.json',
+        toolConfigs: [
+          { server: 'studio', config: '/daten/studio-tool/k.json', allowedTools: [...STUDIO_ALLOWED_TOOLS] }
+        ],
         prompt: 'Los'
       })
     ).toEqual([
@@ -133,10 +137,19 @@ describe('Argumente für eine neue Claude-Session', () => {
       'mcp__studio__check_capture',
       'mcp__studio__check_open',
       'mcp__studio__check_click',
+      'mcp__studio__check_fill',
+      'mcp__studio__check_select',
+      'mcp__studio__check_scroll',
+      'mcp__studio__dev_resize',
+      'mcp__studio__dev_refresh',
+      'mcp__studio__open_dev_browser',
+      'mcp__studio__dev_status',
+      'mcp__studio__dev_close',
+      'mcp__studio__dev_feedback',
       '--',
       'Los '
     ])
-    expect(newSessionArguments({ folder: '', studio: true, prompt: 'Los' })).toEqual(['--bg', '--', 'Los '])
+    expect(backgroundArgs({ folder: '', studio: true, prompt: 'Los' })).toEqual(['--bg', '--', 'Los '])
   })
 })
 
@@ -147,5 +160,19 @@ describe('Kurze IDs', () => {
     // Mit „-“ am Anfang wäre sie ein Schalter: `claude stop --all`.
     expect(attachIdFrom('--all')).toBeUndefined()
     expect(attachIdFrom(42)).toBeUndefined()
+  })
+})
+
+describe('Hinweis zu bypassPermissions beim Start im Terminal (cli-aufrufe/31)', () => {
+  const stored = (mode: string) => ({
+    of: (path: string) =>
+      path === 'claude.terminal' ? { profiles: { workspace: { 'permission-mode': { value: mode } } } } : {}
+  })
+
+  it('folgt dem wirksamen Modus, nicht der Kennung des Profils', () => {
+    expect(needsBypassDisclaimer('full', undefined)).toBe(true)
+    expect(needsBypassDisclaimer('workspace', undefined)).toBe(false)
+    expect(needsBypassDisclaimer('workspace', stored('bypassPermissions'))).toBe(true)
+    expect(needsBypassDisclaimer(undefined, stored('bypassPermissions'))).toBe(false)
   })
 })

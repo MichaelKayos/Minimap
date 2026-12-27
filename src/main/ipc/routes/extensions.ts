@@ -2,8 +2,8 @@ import type { AbsolutePath, SessionId } from '../../../shared/brands'
 import { extensions } from '../../../shared/contract/extensions'
 import { permittedNativeProfiles } from '../../../shared/sessions/native-provider'
 import type { ExtensionResponse, ExtensionTarget } from '../../../shared/sessions/native-extensions'
-import { WindowPart, type ScopeOf } from '../../page/window-scope'
-import type { Page } from '../../ports/page'
+import { WindowPart, type ScopeOf } from '../../page/connection-scope'
+import type { Connection } from '../../ports/connection'
 import type { NativeExtensions } from '../../ports/native-extensions'
 import type { NativeSessions } from '../../sessions'
 import type { AppRouter } from '../sender'
@@ -13,8 +13,8 @@ const denied = { reason: 'denied' } as const
 const busy = { reason: 'busy' } as const
 type Dependencies = {
   sessions: NativeSessions
-  rootOf(page: Page): AbsolutePath | undefined
-  owns(page: Page, id: SessionId): boolean
+  rootOf(page: Connection): AbsolutePath | undefined
+  owns(page: Connection, id: SessionId): boolean
   scopeOf: ScopeOf
   service: NativeExtensions | undefined
 }

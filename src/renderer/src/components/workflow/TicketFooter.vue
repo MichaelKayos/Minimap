@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePrEntry } from '../../composables/use-pr-entry'
 /**
  * Die Aktionen unten in den Ticket-Details, in einer Zeile. Was ein Knopf
  * bewirkt oder warum er nicht geht, steht in seinem Tooltip. Schließen fragt immer nach, Archivieren bei einem
@@ -8,13 +9,12 @@ import { computed, toRef } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { statusLineWord as trackerStatus } from '../../../../shared/workflow/markdown'
 import { api } from '../../app/api'
-import { useMessages } from '../../composables/use-i18n'
+import { usePrMessages } from '../../composables/use-pr-messages'
 import { shortcutsFor } from '../../menus/shortcuts'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import { useWorkflowBoardStore } from '../../stores/workflow-board'
 import { useStartupStore } from '../../stores/startup'
-import { useStudioStore } from '../../stores/studio'
 import { phaseExplain } from '../../workflow/ticket-words'
 import AppIcon from '../ui/AppIcon.vue'
 import { useTicketNextStep } from '../../composables/use-ticket-next-step'
@@ -27,7 +27,8 @@ const emit = defineEmits<{ ask: [kind: 'resolve' | 'archive'] }>()
 const workflowTemplates = useWorkflowTemplatesStore()
 const writes = useWorkflowWritesStore()
 const workflow = useWorkflowBoardStore()
-const t = useMessages()
+const prEntry = usePrEntry()
+const t = usePrMessages()
 const shortcut = shortcutsFor(api.host)
 
 const { refusal, next, openFirst, entry, template, primary } = useTicketNextStep(toRef(props, 'ticket'), {
@@ -57,9 +58,6 @@ const startTitle = computed(() => {
 })
 /** „Wieder öffnen“ sagt im Tooltip, welchen Status es zurückholt. */
 const reopenTitle = computed(() => t.value.workflow.reopen.hint(trackerStatus(props.ticket.resolvedFrom)))
-/** Prototyp oder Clickdummy des Bereichs, wenn es einen gibt: „Im Studio öffnen“ (design-studio/08). */
-const studio = useStudioStore()
-const inStudio = computed(() => !!studio.studioOfArea(props.ticket.feature))
 
 function archive(): void {
   if (archiveNeedsConfirmation(props.ticket)) return emit('ask', 'archive')
@@ -93,8 +91,21 @@ function archive(): void {
       >
         <AppIcon name="history" class="small" /> {{ t.workflow.reopen.action }}
       </button>
-      <button v-if="inStudio" type="button" class="button quiet studio-action" @click="studio.openArea(ticket.feature)">
-        {{ t.studio.openInStudio }}
+      <button
+        v-if="prEntry.available() && !closed && !archived"
+        type="button"
+        class="button quiet"
+        :disabled="busy"
+        @click="
+          prEntry.begin({
+            title: ticket.title,
+            prompt: ticket.title + '\n' + ticket.description,
+            tickets: [ticket.path],
+            links: [{ kind: 'ticket', ref: ticket.path }]
+          })
+        "
+      >
+        {{ t.pullRequests.newWorkContext }}
       </button>
       <template v-if="!closed">
         <!-- Gesperrt bleibt der Knopf erreichbar (`aria-disabled`): Tastatur und Vorleser erfahren den Grund. -->

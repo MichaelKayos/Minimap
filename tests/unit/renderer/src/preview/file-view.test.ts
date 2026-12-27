@@ -9,6 +9,7 @@ import {
   isImageShown,
   isMarkdownName,
   isOwnUpdate,
+  previewNames,
   isRenderPending,
   isTruncated,
   lineNumbers,
@@ -231,5 +232,15 @@ describe('isOwnUpdate und savesOnRequest', () => {
     expect(savesOnRequest(true, true)).toBe(true)
     expect(savesOnRequest(false, true)).toBe(false)
     expect(savesOnRequest(true, false)).toBe(false)
+  })
+})
+
+describe('previewNames (infrastructure/27)', () => {
+  it('nennt Datei und Pfad, unsichere Zeichen stehen als „�“ da', () => {
+    expect(previewNames('docs/Plan\u202e.md')).toEqual({
+      name: 'Plan\u202e.md',
+      label: 'Plan\ufffd.md',
+      pathLabel: 'docs/Plan\ufffd.md'
+    })
   })
 })

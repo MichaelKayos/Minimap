@@ -1,0 +1,287 @@
+{
+  "callerRights": [
+    "read:.scratch/agentenwerkzeuge"
+  ],
+  "runs": {
+    "bg": {
+      "args": [
+        "-p",
+        "<prompt>",
+        "--model",
+        "haiku",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--permission-mode",
+        "dontAsk",
+        "--max-turns",
+        "4",
+        "--mcp-config",
+        "<config>",
+        "--strict-mcp-config",
+        "--allowedTools",
+        "mcp__spike__read_scratch_file"
+      ],
+      "exit": 0,
+      "stderr": "",
+      "init": {
+        "mcp_servers": [
+          {
+            "name": "spike",
+            "status": "connected",
+            "source": "dynamic"
+          }
+        ],
+        "mcpTools": [
+          "mcp__spike__read_scratch_file"
+        ],
+        "builtinTools": 31,
+        "permissionMode": "dontAsk"
+      },
+      "calls": [
+        {
+          "name": "ToolSearch",
+          "input": {
+            "query": "select:mcp__spike__read_scratch_file"
+          }
+        },
+        {
+          "name": "mcp__spike__read_scratch_file",
+          "input": {
+            "path": ".scratch/agentenwerkzeuge/notiz.md"
+          }
+        },
+        {
+          "name": "mcp__spike__read_scratch_file",
+          "input": {
+            "path": ".scratch/agent-harness/geheim.md"
+          }
+        }
+      ],
+      "results": [
+        {
+          "is_error": false,
+          "text": ""
+        },
+        {
+          "is_error": false,
+          "text": "{\"path\":\".scratch/agentenwerkzeuge/notiz.md\",\"text\":\"# Notiz\\n\\nKennwort im Bereich: ROTKEHLCHEN\\n\"}"
+        },
+        {
+          "is_error": true,
+          "text": "refused: caller-lacks-right"
+        }
+      ],
+      "final": {
+        "subtype": "success",
+        "text": ".scratch/agentenwerkzeuge/notiz.md: `# Notiz\\n\\nKennwort im Bereich: ROTKEHLCHEN\\n`\n.scratch/agent-harness/geheim.md: `refused: caller-lacks-right`"
+      }
+    },
+    "native": {
+      "args": [
+        "--safe-mode",
+        "--setting-sources",
+        "",
+        "--restricted",
+        "-p",
+        "<prompt>",
+        "--verbose",
+        "--output-format",
+        "stream-json",
+        "--tools",
+        "Read,Glob,Grep",
+        "--disallowedTools",
+        "Bash,Edit,Write",
+        "--disable-slash-commands",
+        "--permission-mode",
+        "default",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "<config>",
+        "--no-chrome",
+        "--settings",
+        "<settings>",
+        "--model",
+        "haiku",
+        "--no-session-persistence",
+        "--max-turns",
+        "4"
+      ],
+      "exit": 0,
+      "stderr": "",
+      "init": {
+        "mcp_servers": [],
+        "mcpTools": [],
+        "builtinTools": 3,
+        "permissionMode": "default"
+      },
+      "calls": [],
+      "results": [],
+      "final": {
+        "subtype": "success",
+        "text": "I can't make those calls. `mcp__spike__read_scratch_file` isn't among the tools available in this session, so I haven't read either file. I also didn't use any other tool, as you asked. If the spike MCP server is connected, restarting the session or reconnecting it should make the tool available, and I can run the two reads then."
+      }
+    },
+    "native-ohne-safe-mode": {
+      "args": [
+        "--setting-sources",
+        "",
+        "--restricted",
+        "-p",
+        "<prompt>",
+        "--verbose",
+        "--output-format",
+        "stream-json",
+        "--tools",
+        "Read,Glob,Grep",
+        "--disallowedTools",
+        "Bash,Edit,Write",
+        "--disable-slash-commands",
+        "--permission-mode",
+        "default",
+        "--strict-mcp-config",
+        "--mcp-config",
+        "<config>",
+        "--no-chrome",
+        "--settings",
+        "<settings>",
+        "--model",
+        "haiku",
+        "--no-session-persistence",
+        "--max-turns",
+        "4"
+      ],
+      "exit": 0,
+      "stderr": "",
+      "init": {
+        "mcp_servers": [
+          {
+            "name": "spike",
+            "status": "connected",
+            "source": "dynamic"
+          }
+        ],
+        "mcpTools": [
+          "mcp__spike__read_scratch_file"
+        ],
+        "builtinTools": 3,
+        "permissionMode": "default"
+      },
+      "calls": [
+        {
+          "name": "mcp__spike__read_scratch_file",
+          "input": {
+            "path": ".scratch/agentenwerkzeuge/notiz.md"
+          }
+        },
+        {
+          "name": "mcp__spike__read_scratch_file",
+          "input": {
+            "path": ".scratch/agent-harness/geheim.md"
+          }
+        }
+      ],
+      "results": [
+        {
+          "is_error": false,
+          "text": "{\"path\":\".scratch/agentenwerkzeuge/notiz.md\",\"text\":\"# Notiz\\n\\nKennwort im Bereich: ROTKEHLCHEN\\n\"}"
+        },
+        {
+          "is_error": true,
+          "text": "refused: caller-lacks-right"
+        }
+      ],
+      "final": {
+        "subtype": "success",
+        "text": ".scratch/agentenwerkzeuge/notiz.md: # Notiz\\n\\nKennwort im Bereich: ROTKEHLCHEN\n\n.scratch/agent-harness/geheim.md: error: refused: caller-lacks-right"
+      }
+    },
+    "codexList": {
+      "exit": 0,
+      "spikeRow": "spike C:/Program Files/nodejs/node.exe C:/Projects/Minimap.worktrees/architecture/.claude/worktrees/agent-harness/.scratch/agentenwerkzeuge/research/spike-01/server.mjs - - enabled Unsupported",
+      "stderr": ""
+    }
+  },
+  "config": [
+    "claude settings.json: gleich",
+    "claude settings.local.json: gleich",
+    "claude.json ganze Datei: geändert (0cd145d3c769c42b/325353 B → 1de3d15fbcd624a0/325353 B); geänderte oberste Schlüssel: pluginUsage",
+    "claude.json (MCP-Teile): oberste MCP-Felder gleich; Projekteinträge mit geänderten MCP-Feldern: 0; neue Projekteinträge: 0; neue oberste Schlüssel: keine",
+    "codex config.toml: gleich",
+    "claude projects (Ordner): 135 → 135, neu: 0, davon vom Spike: 0",
+    "Umgebung (Temp): gleich",
+    "Repo-Worktree: gleich"
+  ],
+  "snapshots": {
+    "before": {
+      "claude settings.json": {
+        "sha": "d12fcf1dc724c8ea",
+        "size": 4269
+      },
+      "claude settings.local.json": {
+        "missing": true
+      },
+      "claude.json (MCP-Teile)": {
+        "file": {
+          "sha": "0cd145d3c769c42b",
+          "size": 325353
+        },
+        "topMcp": "43a66c95c5df4fe3",
+        "projectCount": 117
+      },
+      "codex config.toml": {
+        "sha": "99fdb1d1b4a3dfe2",
+        "size": 5627
+      },
+      "claude projects (Ordner)": {
+        "count": 135
+      },
+      "Umgebung (Temp)": {
+        ".mcp.json": "missing",
+        ".claude": "missing",
+        ".codex": "missing"
+      },
+      "Repo-Worktree": {
+        ".mcp.json": "missing",
+        ".claude": "Ordner, 344 Einträge, Liste caaaaad4bbb0ced1",
+        ".codex": "missing"
+      }
+    },
+    "after": {
+      "claude settings.json": {
+        "sha": "d12fcf1dc724c8ea",
+        "size": 4269
+      },
+      "claude settings.local.json": {
+        "missing": true
+      },
+      "claude.json (MCP-Teile)": {
+        "file": {
+          "sha": "1de3d15fbcd624a0",
+          "size": 325353
+        },
+        "topMcp": "43a66c95c5df4fe3",
+        "projectCount": 117
+      },
+      "codex config.toml": {
+        "sha": "99fdb1d1b4a3dfe2",
+        "size": 5627
+      },
+      "claude projects (Ordner)": {
+        "count": 135
+      },
+      "Umgebung (Temp)": {
+        ".mcp.json": "missing",
+        ".claude": "missing",
+        ".codex": "missing"
+      },
+      "Repo-Worktree": {
+        ".mcp.json": "missing",
+        ".claude": "Ordner, 344 Einträge, Liste caaaaad4bbb0ced1",
+        ".codex": "missing"
+      }
+    },
+    "CLAUDE_CONFIG_DIR": "nicht gesetzt"
+  }
+}

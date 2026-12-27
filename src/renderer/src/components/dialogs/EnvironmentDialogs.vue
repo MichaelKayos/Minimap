@@ -6,19 +6,19 @@
  * Rückfragen (`dialogs.confirm`) und die Fragen beim Bearbeiten. Dazu die des
  * Worktrees: Vorlage zum Zusammenführen, die Rückfrage vor einem Start in einem
  * belegten Worktree und die Rückfragen beim Aufräumen (worktree-management/05,
- * 10, 11). Dazu die des Studios (Dev-URL, Session zuordnen): Sie kommen auch aus
- * der rechten Seitenleiste, während die linke eingeklappt ist (design-studio/16).
+ * 10, 11); die des Studios bringt seine Erweiterung (`StudioDialogs.vue`, erweiterungen/36). Dazu die Vertrauensfrage für
+ * Erweiterungen aus dem Ordner (erweiterungen/11) und „Preise konfigurieren“ (kosten/08).
  * Jeder ist ein `<dialog>` in der obersten Ebene; darum stehen sie ohne Hülle
  * nebeneinander.
  */
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useKeys } from '../../composables/use-keys'
+import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import { useSettingsStore } from '../../stores/settings'
 import { useMessages } from '../../composables/use-i18n'
 import { useSessionsStore } from '../../stores/sessions'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useStudioStore } from '../../stores/studio'
 import { useWorktreesStore } from '../../stores/worktrees'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import type { TemplateChoice } from '../../workflow/template-picker'
@@ -27,14 +27,13 @@ import EnvironmentQuestions from './EnvironmentQuestions.vue'
 import NewSessionDialog from './NewSessionDialog.vue'
 import RenameDialog from './RenameDialog.vue'
 import LinkTicketDialog from '../workflow/LinkTicketDialog.vue'
-import StudioAssignDialog from '../studio/StudioAssignDialog.vue'
-import StudioDevUrlDialog from '../studio/StudioDevUrlDialog.vue'
+import ExtensionTrustQuestion from '../extensions/ExtensionTrustQuestion.vue'
+import CostPricesWindowDialog from '../costs/CostPricesWindowDialog.vue'
 import TemplatePicker from '../workflow/TemplatePicker.vue'
 import type { NewSessionRequest } from '../../../../shared/new-session'
 import { dialogRequest, presetSubject, templatePreset, type SessionLink } from '../../sessions/dialog-preset'
 
 const ShellRenameDialog = defineAsyncComponent(() => import('./ShellRenameDialog.vue'))
-const SessionPreferences = defineAsyncComponent(() => import('./SessionPreferences.vue'))
 // Der Dialog „Autopilot“ (always-on-agents/08): erst beim ersten Öffnen.
 const AutopilotDialog = defineAsyncComponent(() => import('./AutopilotDialog.vue'))
 
@@ -43,19 +42,19 @@ const dialogs = useDialogsStore()
 const newSessions = useNewSessionStore()
 const workflowTemplates = useWorkflowTemplatesStore()
 const worktrees = useWorktreesStore()
-const studio = useStudioStore()
 const t = useMessages()
 
 const sessions = computed(() => store.sessions ?? [])
 const open = computed(() => dialogs.open)
 
 // Erst die geladene Umgebung hat Session-Befehle. Die Titelzeile gehört auch zur Startseite.
-const preferences = ref(false)
 const settings = useSettingsStore()
+const sidebar = useSidebarActions()
+/** Ein Schnellstart-Platz; „Anbieter“ (`settings`) springt zur Gruppe der Seite Einstellungen (app-rahmen/76). */
 function run(slot: keyof typeof settings.values.providerActions) {
   const action = settings.values.providerActions[slot]
   if (!action) return false
-  if (action === 'settings') preferences.value = true
+  if (action === 'settings') void sidebar.settings('providers')
   else newSessions.openDialog(action === 'dialog' ? undefined : { name: '', prompt: '', target: action })
 }
 useKeys({
@@ -76,7 +75,7 @@ function continueWithFile(choice: TemplateChoice): void {
   newSessions.openDialog({
     name: '',
     prompt: workflowTemplates.promptOf(choice, { kind: 'session', file }),
-    ...templatePreset(choice.template.agent)
+    ...templatePreset(choice.template)
   })
 }
 
@@ -96,7 +95,6 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
 </script>
 
 <template>
-  <SessionPreferences v-if="preferences" @close="preferences = false" />
   <TemplatePicker
     v-if="open?.kind === 'file-session'"
     entry="session"
@@ -135,16 +133,7 @@ function startFromDialog(request: NewSessionRequest, link?: SessionLink): void {
     @close="dialogs.close('rename-shell')"
   />
   <AutopilotDialog v-else-if="open?.kind === 'autopilot'" @close="dialogs.close('autopilot')" />
-  <StudioDevUrlDialog
-    v-if="studio.dialog?.kind === 'dev-url'"
-    :key="studio.dialog.id"
-    @close="studio.dialog = undefined"
-  />
-  <StudioAssignDialog
-    v-else-if="studio.dialog?.kind === 'assign'"
-    :key="studio.dialog.id"
-    :prototype-id="studio.dialog.id"
-    @close="studio.dialog = undefined"
-  />
   <EnvironmentQuestions />
+  <ExtensionTrustQuestion />
+  <CostPricesWindowDialog />
 </template>

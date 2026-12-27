@@ -3,12 +3,14 @@
 import { computed } from 'vue'
 import type { Ticket } from '../../../../shared/workflow/model'
 import { useMessages } from '../../composables/use-i18n'
+import ReturnChat from './ReturnChat.vue'
+import { commentLink } from '../../workflow/handoff-chat'
 import { commentItems } from '../../workflow/workflow-notices'
 
 const props = defineProps<{ ticket: Ticket }>()
 const t = useMessages()
 
-const comments = computed(() => commentItems(props.ticket.comments))
+const comments = computed(() => commentItems(props.ticket.comments).map(commentLink))
 </script>
 
 <template>
@@ -16,7 +18,9 @@ const comments = computed(() => commentItems(props.ticket.comments))
     <details>
       <summary>{{ t.workflow.sections.commentsCount(comments.length) }}</summary>
       <ul class="comment-list">
-        <li v-for="(comment, index) in comments" :key="index">{{ comment }}</li>
+        <li v-for="(comment, index) in comments" :key="index">
+          {{ comment.text }}<ReturnChat v-if="comment.id" :key="comment.id" :ticket="ticket" :id="comment.id" />
+        </li>
       </ul>
     </details>
   </section>

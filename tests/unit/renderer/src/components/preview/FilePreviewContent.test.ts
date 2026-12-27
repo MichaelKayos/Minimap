@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { FilePreview } from '@src/shared/explorer'
 import { renderHtml, sortClasses } from '../render.testutil'
 import FilePreviewContent from '@src/renderer/src/components/preview/FilePreviewContent.vue'
@@ -20,6 +21,9 @@ function render(props: Record<string, unknown>): Promise<string> {
 }
 
 describe('FilePreviewContent', () => {
+  // Der Text fragt den Store der Markierungen eines Agenten (agenten-zugriff/10).
+  beforeEach(() => setActivePinia(createPinia()))
+
   it('zeigt, dass die Datei gelesen oder Markdown dargestellt wird', async () => {
     expect(await render({})).toContain('<span>Datei wird gelesen …</span>')
     const pending = await render({ preview: textPreview('# x'), asMarkdown: true, pending: true })

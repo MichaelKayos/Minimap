@@ -1,28 +1,30 @@
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { describe, expect, it, vi } from 'vitest'
 import { messages, useLanguage } from '@src/shared/i18n/current'
 import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { resumeSession, type ResumeDependencies } from '@src/main/sessions/resume'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '../../../fakes/pty'
 import type { AgentWorktree } from '@src/shared/git/worktree-agent'
 import { sid } from '@tests/fakes/session-id'
+import { fakePage } from '@tests/fakes/connection'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Jede Attrappe einer Seite bekommt ihre eigene `id`: Besitz gilt nach der `id`. */
 let lastPageId = 0
 const pageId = (): number => ++lastPageId
 
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
-const scopes = createWindowScopes(vi.fn())
+const scopes = createConnectionScopes(vi.fn())
 
 /** Der Zugang zu den Sessions, einer für alle Fälle wie im Zusammenbau (sessions/48). */
 const terminals = createTerminals({
-  attachSession: (id) => ({ file: 'claude', args: ['attach', id], env: {}, startMarker: null }),
+  attachSession: ({ attachId }) => ({ file: 'claude', args: ['attach', attachId!], env: {}, startMarker: null }),
   pty: fakePtyPort().port,
   log: { info: vi.fn() },
   scopeOf: scopes.scopeOf
@@ -31,7 +33,7 @@ const { isResuming, resumingWindow } = terminals
 
 function dependencies(cwd: string): ResumeDependencies {
   return {
-    cli: claudeCli({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) }),
+    cli: claudeCli(cliCallsOn({ runClaude: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) })),
     files: environmentFiles,
     whereabouts: vi.fn(async () => ({ running: false })),
     cwdInEnvironment: vi.fn(async () => cwd),
@@ -43,7 +45,7 @@ function dependencies(cwd: string): ResumeDependencies {
   } as unknown as ResumeDependencies
 }
 
-const owner = { id: pageId(), isDestroyed: () => false } as Page
+const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
 
 describe('Fortsetzen ohne Arbeitsordner', () => {
   it('meldet „gone“ mit dem Text aus dem Katalog (Feinschliff 17)', async () => {
@@ -101,7 +103,7 @@ function fake(overrides: Partial<ResumeDependencies> = {}, cli: Partial<ResumeDe
   return deps as typeof deps & ResumeDependencies
 }
 
-const window = (): Page => ({ id: pageId(), isDestroyed: () => false }) as Page
+const window = (): Page => ({ ...fakePage(pageId()), isClosed: () => false }) as Page
 const failed = (kind: string, message: string) => ({ outcome: 'failed', failure: { kind, message } })
 
 describe('Fortsetzen: was vor dem Start geprüft wird', () => {
@@ -231,6 +233,22 @@ describe('Fortsetzen: was vor dem Start geprüft wird', () => {
     expect(deps.holdStarting).toHaveBeenCalledExactlyOnceWith('gestoppt', sid('gestoppte'))
     scopes.endScopeOf(owner)
   })
+})
+
+it('weckt eine gestoppte Session nicht, wenn ihr Konto dagegen spricht (mehrere-konten/04)', async () => {
+  const checkStart = vi.fn(async () => ({ kind: 'account-duplicate' as const, message: 'doppelt' }))
+  const deps = fake(
+    { whereabouts: vi.fn(async () => ({ running: false, stoppedAttachId: 'gestoppt' as never })) },
+    { checkStart }
+  )
+  const owner = window()
+  expect(await resumeSession(deps, absolutePath('/umgebung'), sid('fremd'), owner)).toMatchObject({
+    outcome: 'failed',
+    failure: { kind: 'account-duplicate' }
+  })
+  expect(checkStart).toHaveBeenCalledExactlyOnceWith({ path: 'claude.terminal', cwd: expect.any(String) }, sid('fremd'))
+  expect(deps.holdStarting).not.toHaveBeenCalled()
+  scopes.endScopeOf(owner)
 })
 
 describe('Fortsetzen mit Studio-Werkzeug (design-studio/24)', () => {
@@ -383,7 +401,7 @@ describe('Je Session ein Fortsetzen', () => {
     expect(isResuming(sid('doppelt'))).toBe(false)
   })
 
-  it('zwei Objekte mit derselben id sind ein Fenster (technik/74)', async () => {
+  it('zwei Objekte mit derselben id sind ein Fenster (architecture/40)', async () => {
     const owner = window()
     const same = { ...owner }
     const deps = fake({ sessionIdOf: vi.fn(async () => 'gleiche-id') })

@@ -1,35 +1,41 @@
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
-import { supportsStudioStart } from '../../../../shared/studio/session-target'
-import { acceptsTemplate, templateProfile } from '../../../../shared/workflow/template-agent'
-import { type Effort, type Model, type NewSessionRequest, type PermissionMode } from '../../../../shared/new-session'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
+import type { NewSessionRequest } from '../../../../shared/new-session'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useTerminalDraft } from '../../composables/use-terminal-draft'
-import { isStartShortcut, startRequest, ticketLinkFor } from '../../sessions/new-session-form'
+import { emptyNewSessionInput } from '../../sessions/new-session-form'
+import { useNewSessionStart } from '../../composables/use-new-session-start'
 import { shortcutsFor } from '../../menus/shortcuts'
 import AppIcon from '../ui/AppIcon.vue'
-import ErrorDetails from '../ui/ErrorDetails.vue'
+import StartFormFailure from './StartFormFailure.vue'
 import SessionStartFolder from './SessionStartFolder.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
 import LinkSearch from '../sessions/LinkSearch.vue'
 import TicketPreset from '../sessions/TicketPreset.vue'
 import { useNewSessionStore } from '../../stores/new-session'
-import { useStartupStore } from '../../stores/startup'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
-import { anyLinkable } from '../../workflow/link-ticket'
 import { useProviderSettingsStore } from '../../stores/provider-settings'
 import { useDirectStart } from '../../composables/use-direct-start'
+import { useAccountChoice } from '../../composables/use-account-choice'
 import { useSessionTarget } from '../../composables/use-session-target'
+import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import NativeNewWorktree from './NativeNewWorktree.vue'
 import NewAgentOptions from './NewAgentOptions.vue'
 import SessionStartApproval from './SessionStartApproval.vue'
+import AccountChoice from './AccountChoice.vue'
 import SessionTargetChoice from './SessionTargetChoice.vue'
 import NewSessionSummary from './NewSessionSummary.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
+import NewSessionActions from './NewSessionActions.vue'
+import NewSessionWorkContexts from './NewSessionWorkContexts.vue'
+import NewSessionCaption from './NewSessionCaption.vue'
+import { ticketSubtitle } from '../../sessions/dialog-preset'
 import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
+import { useDialogTicket } from '../../composables/use-dialog-ticket'
 import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
-import { NO_WORKTREE, NEW_WORKTREE } from '../../sessions/worktree-choice'
+import { useDesignSystemRequest } from '../../composables/use-design-system-request'
+import { NEW_WORKTREE, NO_WORKTREE } from '../../sessions/worktree-choice'
 
 /**
  * Der Dialog „Neue Session“, als Fenster über dem Raster. Mit `preset` für ein
@@ -38,184 +44,114 @@ import { NO_WORKTREE, NEW_WORKTREE } from '../../sessions/worktree-choice'
 const props = defineProps<{ preset?: DialogPreset | undefined }>()
 const emit = defineEmits<{ cancel: []; start: [request: NewSessionRequest, ticket?: SessionLink] }>()
 
-const { kind, key, choices, selected, loaded, native, direct, reload, status, available, offer } = useSessionTarget(
-  props.preset
-)
+const target = useSessionTarget(props.preset)
+const { kind, key, choices, selected, loaded, native, direct, offer } = target
+const accountChoice = useAccountChoice(selected)
+const { accounts, missingName, id: accountId, visible: severalAccounts, signingIn } = accountChoice
 const providers = useProviderSettingsStore()
+const sidebar = useSidebarActions()
 const launchDirect = useDirectStart()
-const directPending = ref(false)
-const directFailed = ref(false)
 const agent = useTemplateRef('agent')
 const folderSearch = useTemplateRef('folderSearch')
 const linkSearch = useTemplateRef('linkSearch')
 
 /** `''` steht in jeder Auswahl für „Standard“. */
-const input = reactive({
-  folder: '',
-  model: '' as Model | '',
-  effort: '' as Effort | '',
-  permissionMode: '' as PermissionMode | '',
-  // Jedes Mal leer, außer aus einem Ticket.
-  name: props.preset?.name ?? '',
-  prompt: props.preset?.prompt ?? ''
-})
-/** Das Ticket wechselt beim Start in die Zielspalte. */
-const moveTicket = ref(props.preset?.ticket?.defaultMove ?? false)
-/** „Verknüpfen mit“ ohne Ticket-Vorgabe (sessions/60); aus dem Board eines Features steht es schon da. */
-const link = ref<SessionLink | undefined>(props.preset?.ticket ? undefined : props.preset?.link)
-const board = useWorkflowStateStore()
-const linkField = computed(() => !props.preset?.ticket && anyLinkable(board.features))
+const input = reactive(emptyNewSessionInput(props.preset))
 const {
   options,
   folders,
   environmentName,
   ready,
-  failure,
   optionSummary,
-  pickedMode,
-  invalidChoice,
+  pickedProfile,
+  selectedProviderBlocked,
   bypass,
-  changed,
   reset,
-  optionsOpen
-} = useTerminalDraft(input, props.preset, offer, direct)
+  optionsOpen,
+  background,
+  startHint,
+  invalidTerminal,
+  terminalFailure,
+  showReset
+} = useTerminalDraft(input, props.preset, offer, direct, selected, native, severalAccounts)
 const shortcut = shortcutsFor(api.host)
 const t = useMessages()
-/** „Starten“ ist aus, solange Claude Code nicht bereit ist (app-rahmen/32). */
-const startup = useStartupStore()
 // Worktree, Basis und der Absatz für den Agenten (worktree-management/04, 05, 07).
-const background = computed(() => !native.value && !direct.value)
-const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree } = useNewSessionWorktree(
-  props.preset,
-  input,
-  computed(() => !background.value)
-)
-const directLink = computed(() => !!(props.preset?.ticket || worktreeChoice.value !== NO_WORKTREE || link.value))
-const chatFolder = computed(() => (worktreeChoice.value === NO_WORKTREE ? undefined : worktreeChoice.value))
-const preparing = ref(false)
-const created = ref(false)
-const canCreate = computed(() => !!worktreeInfo.value?.names && !!worktreeInfo.value?.base && !created.value)
-function chooseWorktree(path: string) {
-  worktreeChoice.value = path
-  created.value = true
-}
-const chatBlocked = computed(() => native.value && worktreeChoice.value === NEW_WORKTREE)
-const requirement = props.preset?.agent
-const ticket = props.preset?.ticket
-const moveTitle = ticket?.moveTo?.title
-const subtitle = computed(() =>
-  ticket?.phase ? t.value.workflow.start.subtitle(ticket.phase.action, ticket.label) : undefined
-)
-const rows = props.preset ? 9 : 4
-const locked = computed(() => !!agent.value?.locked || directPending.value || preparing.value)
-const busy = computed(() => !loaded.value || locked.value)
-const invalidTerminal = computed(() => background.value && invalidChoice.value)
-const provisionTarget = computed(() =>
-  chatBlocked.value && available.value && !incompatible.value ? selected.value : undefined
-)
-const chat = computed(() =>
-  native.value && !chatBlocked.value && available.value && !incompatible.value ? selected.value : undefined
-)
-const confirmLabel = computed(() => {
-  if (!requirement) return ''
-  const labels = t.value.providerSettings
-  if (!native.value) return labels.confirmTerminal
-  return templateProfile(requirement) === 'approval' ? labels.confirmCoding : labels.confirmRead
-})
-const confirmed = ref(false)
-watch([kind, () => input.permissionMode, () => agent.value?.profile], () => (confirmed.value = false))
-const studioBlocked = computed(
-  () => !!props.preset?.prototype && !!selected.value && !supportsStudioStart(selected.value)
-)
-const incompatible = computed(() => studioBlocked.value || templateIncompatible.value)
-const templateIncompatible = computed(() => {
-  if (!requirement || !selected.value) return false
-  if (!acceptsTemplate(requirement, selected.value)) return true
-  if (requirement.mode !== 'configured' || native.value) return false
-  return direct.value || input.model !== requirement.model || (input.effort || null) !== requirement.effort
-})
-const startBlocked = computed(() => {
-  if (!available.value || incompatible.value || (requirement && !confirmed.value)) return true
-  if (native.value) return chatBlocked.value || !agent.value?.canStart
-  if (direct.value) return directPending.value || directLink.value
-  return !ready.value || !!startup.sessionBlock || invalidChoice.value
-})
-
-// Auch wenn nach dem Start erst die Übersicht erneut geladen werden muss, gilt die ursprüngliche Zuordnung.
-let agentTicket: SessionLink | undefined
-async function startAgent() {
-  if (!agent.value || !agent.value.canStart || linkSearch.value?.settle() === false) return
-  if (!agent.value.accepted) agentTicket = ticketLinkFor(props.preset, moveTicket.value, link.value)
-  const started = await agent.value.start(input.name, input.prompt)
-  if (started && agent.value && selected.value) {
-    void providers.remember(selected.value)
-    useNewSessionStore().showAgent(started, agentTicket)
-  }
-}
-async function startDirect() {
-  const target = selected.value
-  if (!target || !folderSearch.value?.settle()) return
-  directPending.value = true
-  directFailed.value = false
-  try {
-    const started = await launchDirect(target, {
-      name: input.name,
-      prompt: input.prompt,
-      ...(input.folder && { folder: input.folder })
-    })
-    if (!started) {
-      directFailed.value = true
-      return
-    }
-    emit('cancel')
-  } catch {
-    directFailed.value = true
-  } finally {
-    directPending.value = false
-  }
-}
-function submit(): void {
-  if (startBlocked.value) return
-  if (direct.value) {
-    void startDirect()
-    return
-  }
-  if (native.value) {
-    void startAgent()
-    return
-  }
-  if (!ready.value || startup.sessionBlock || !folderSearch.value?.settle() || linkSearch.value?.settle() === false) {
-    return
-  }
-  const worktree = requestedWorktree()
-  emit(
-    'start',
-    { ...startRequest(input), ...(worktree && { worktree }) },
-    ticketLinkFor(props.preset, moveTicket.value, link.value)
+const { worktreeChoice, worktreeBase, worktreeInfo, requestedWorktree, chatFolder, canCreate, chooseWorktree } =
+  useNewSessionWorktree(
+    props.preset,
+    input,
+    computed(() => !background.value)
   )
-}
-
-const terminalFailure = computed(() => (native.value || direct.value ? undefined : failure.value))
-const showReset = computed(() => !native.value && !direct.value && changed.value)
-const startHint = computed(() => (native.value || direct.value ? undefined : startup.sessionBlockText))
-const startLabel = computed(() => {
-  const labels = t.value.sessionDialogs.newSession
-  return agent.value?.accepted ? labels.native.openSession : labels.start
-})
-
-const targetStatus = computed(() =>
-  studioBlocked.value
-    ? t.value.studio.reasons['unsupported-session']
-    : startHint.value
-      ? startHint.value + ' · ' + t.value.sessionDialogs.newSession.native.alternative
-      : status.value
+const dialogTicket = useDialogTicket(props.preset, input, direct, worktreeChoice)
+const { ticket, moveTicket, link, linkField, directFolder, directLink } = dialogTicket
+// Ein neues Designsystem (design-systems/06): Beschreibung und ein Startauftrag, der Name und Beschreibung folgt.
+const designSystem = useDesignSystemRequest(props.preset?.designSystem, input)
+/** Unter dem Titel: was die Session mit dem Ticket tut, sonst woraus das neue Designsystem entsteht. */
+const subtitle = computed(() => ticketSubtitle(ticket) ?? designSystem?.subtitle.value)
+/** Die Beschriftung des Auftrags: beim neuen Designsystem Pflicht, von Hand geändert „angepasst“; sonst „optional“. */
+const promptCaption = computed(
+  () => designSystem?.caption.value ?? { text: t.value.sessionDialogs.newSession.prompt, optional: true }
+)
+const pending = ref(false)
+const requirement = props.preset?.agent
+const rows = props.preset ? 9 : 4
+const preparing = computed(() => pending.value || securing.value)
+const locked = computed(() => !!agent.value?.locked || directPending.value || preparing.value)
+const busy = computed(() => !loaded.value || locked.value || signingIn.value)
+const {
+  confirmed,
+  confirmLabel,
+  startLabel,
+  templateIncompatible,
+  provisionTarget,
+  chat,
+  targetStatus,
+  securing,
+  startBlocked,
+  blockedReason,
+  directPending,
+  directFailure,
+  submit,
+  signedIn,
+  fullPending,
+  confirmFull,
+  cancelFull,
+  keydown
+} = useNewSessionStart(
+  {
+    preset: props.preset,
+    input,
+    target,
+    startHint,
+    ready,
+    selectedProviderBlocked,
+    invalidChoice: invalidTerminal,
+    directLink,
+    chatBlocked: () => native.value && worktreeChoice.value === NEW_WORKTREE,
+    account: accountChoice,
+    moveTicket,
+    link,
+    requestedWorktree,
+    modifier: shortcut.modifier,
+    agent: () => agent.value ?? undefined,
+    settleFolder: () => folderSearch.value?.settle(),
+    settleLink: () => linkSearch.value?.settle()
+  },
+  {
+    beginAssignment: (path) => useWorkflowStateStore().beginAssignment(path),
+    launchDirect,
+    remember: (target) => void providers.remember(target),
+    showAgent: (session, ticket) => useNewSessionStore().showAgent(session, ticket),
+    start: (request, ticket) => emit('start', request, ticket),
+    close: () => emit('cancel')
+  }
 )
 
-function keydown(event: KeyboardEvent): void {
-  const { matches, start } = isStartShortcut(event, shortcut.modifier)
-  if (!matches) return
-  event.preventDefault()
-  if (start) submit()
+/** Das Zahnrad bei der Session-Art: schließt wie Abbrechen und springt zur Gruppe Anbieter (Entscheidung 28). */
+function openProviderSettings() {
+  emit('cancel')
+  void sidebar.settings('providers')
 }
 </script>
 
@@ -236,7 +172,7 @@ function keydown(event: KeyboardEvent): void {
     <header class="dialog-heading">
       <div class="heading-text">
         <h1 id="new-session-title">{{ t.sessionDialogs.newSession.title }}</h1>
-        <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (workflow-board/32). -->
+        <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (workflow-board/32), oder woraus das Designsystem entsteht. -->
         <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
       </div>
       <button
@@ -251,17 +187,21 @@ function keydown(event: KeyboardEvent): void {
     </header>
     <div class="fields">
       <TicketPreset v-if="ticket" :ticket="ticket" />
-      <div v-if="terminalFailure" class="failure" role="alert">
-        {{ terminalFailure.text }}
-        <ErrorDetails :error="terminalFailure" />
-      </div>
+      <StartFormFailure :failure="terminalFailure" />
 
       <!-- Der Auftrag bleibt beim Wechsel von Anbieter und Art erhalten. -->
       <label class="field">
-        <span class="caption"
-          >{{ t.sessionDialogs.newSession.name }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
-        >
-        <input v-model="input.name" :readonly="locked" type="text" autocomplete="off" />
+        <NewSessionCaption :text="t.sessionDialogs.newSession.name" :optional="!designSystem" />
+        <input v-model="input.name" :readonly="locked" type="text" autocomplete="off" :autofocus="!!designSystem" />
+      </label>
+      <label v-if="designSystem?.describes" class="field">
+        <span class="caption">{{ designSystem.words.value.description }}</span>
+        <textarea
+          v-model="designSystem.description.value"
+          :readonly="locked"
+          rows="3"
+          data-design-description
+        ></textarea>
       </label>
 
       <SessionTargetChoice
@@ -271,13 +211,23 @@ function keydown(event: KeyboardEvent): void {
         :disabled="busy"
         :key-of="key"
         :status="targetStatus"
-        @reload="reload()"
+        @settings="openProviderSettings"
+      />
+      <AccountChoice
+        v-if="severalAccounts"
+        v-model="accountId"
+        v-model:signing-in="signingIn"
+        :accounts="accounts"
+        :missing="missingName"
+        :disabled="busy"
+        @signed-in="signedIn"
       />
       <KeepAlive>
         <NewAgentOptions
           v-if="chat"
           :key="JSON.stringify([chat.instanceId, chatFolder])"
           ref="agent"
+          :allow-roles="!preset"
           :requirement="requirement"
           :instance-id="chat.instanceId"
           :initial-folder="chatFolder"
@@ -291,7 +241,7 @@ function keydown(event: KeyboardEvent): void {
         :info="worktreeInfo"
         :request="requestedWorktree()"
         v-model:base="worktreeBase"
-        v-model:pending="preparing"
+        v-model:pending="pending"
         @use="chooseWorktree"
         @back="worktreeChoice = NO_WORKTREE"
       />
@@ -308,18 +258,18 @@ function keydown(event: KeyboardEvent): void {
           v-show="optionsOpen"
           v-model:model="input.model"
           v-model:effort="input.effort"
-          v-model:permission-mode="input.permissionMode"
+          v-model:profile="input.profile"
+          :provider-id="input.providerId"
           :options="options"
-          :picked-mode="pickedMode"
+          :picked-profile="pickedProfile"
           :bypass="bypass"
         />
+        <NewSessionWorkContexts v-model="input.workContexts" :provider-id="input.providerId" :disabled="locked" />
       </template>
 
       <label class="field">
-        <span class="caption"
-          >{{ t.sessionDialogs.newSession.prompt }} <small>{{ t.sessionDialogs.newSession.optional }}</small></span
-        >
-        <textarea v-model="input.prompt" :readonly="locked" :rows="rows" autofocus></textarea>
+        <NewSessionCaption v-bind="promptCaption" />
+        <textarea v-model="input.prompt" :readonly="locked" :rows="rows" :autofocus="!designSystem"></textarea>
       </label>
 
       <div v-if="linkField" class="field" :inert="locked">
@@ -330,9 +280,9 @@ function keydown(event: KeyboardEvent): void {
       </div>
 
       <!-- Nur wenn die Session das Ticket nach rechts bringt (`sessionMove`). -->
-      <label v-if="moveTitle" class="move-ticket">
+      <label v-if="ticket?.moveTo" class="move-ticket">
         <input v-model="moveTicket" type="checkbox" :disabled="locked" />
-        {{ t.workflow.start.move(moveTitle) }}
+        {{ t.workflow.start.move(ticket.moveTo.title) }}
       </label>
 
       <SessionStartFolder
@@ -346,32 +296,26 @@ function keydown(event: KeyboardEvent): void {
         :folders="folders"
         :environment-name="environmentName"
         :direct="direct"
+        :direct-folder="directFolder"
         :linked="directLink"
-        :failed="directFailed"
+        :failure="directFailure"
       />
     </div>
 
-    <div class="actions">
-      <template v-if="showReset">
-        <button
-          type="button"
-          class="button quiet reset"
-          :title="t.sessionDialogs.newSession.resetHint"
-          aria-describedby="new-session-reset-hint"
-          @click="reset"
-        >
-          {{ t.sessionDialogs.newSession.reset }}
-        </button>
-        <span id="new-session-reset-hint" class="visually-hidden">{{ t.sessionDialogs.newSession.resetHint }}</span>
-      </template>
-      <button type="button" class="button quiet" :disabled="preparing" @click="$emit('cancel')">
-        {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
-      </button>
-      <button type="button" class="button primary start" :disabled="startBlocked" :title="startHint" @click="submit">
-        {{ startLabel }}
-        <kbd>{{ shortcut.label('Enter') }}</kbd>
-      </button>
-    </div>
+    <NewSessionActions
+      :show-reset="showReset"
+      :preparing="preparing"
+      :start-blocked="startBlocked"
+      :start-hint="blockedReason"
+      :start-label="startLabel"
+      :enter-shortcut="shortcut.label('Enter')"
+      :full-pending="fullPending"
+      @confirm-full="confirmFull"
+      @cancel-full="cancelFull"
+      @reset="reset"
+      @cancel="$emit('cancel')"
+      @submit="submit"
+    />
   </ModalDialog>
 </template>
 
@@ -412,23 +356,9 @@ function keydown(event: KeyboardEvent): void {
   gap: 8px;
 }
 
-.failure {
-  margin: 0;
-  color: var(--red);
-  overflow-wrap: anywhere;
-}
-
-.reset {
-  margin-right: auto;
-}
-
 /* Aussehen der Felder: styles/fields.css. */
 textarea,
 .new-session-dialog :deep(input[type='text']) {
   width: 100%;
-}
-
-.actions {
-  flex-wrap: wrap;
 }
 </style>

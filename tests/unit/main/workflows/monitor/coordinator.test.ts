@@ -1,9 +1,14 @@
+import { freeTickets } from '@tests/fakes/ticket-claims'
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { afterEach, beforeEach, it, expect, vi } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAppData } from '@src/main/adapters/app-data'
 import { fakeWorkflowHttp } from '@tests/fakes/workflow-http'
+import { repetitions } from '@src/shared/workflow/repeat-check'
+import { compareBasis } from '@src/shared/workflow/evidence-basis'
+import { ticket } from '@tests/unit/builders'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import {
   createExternalExecutor,
@@ -13,6 +18,7 @@ import {
 } from '@src/main/workflows'
 import { absolutePath } from '@src/shared/brands'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
+import { emptyListing } from '@tests/fakes/workflow-library'
 
 const box = { x: 1, y: 1, width: 20, height: 30 }
 const version = { id: 'def', version: '1' }
@@ -49,10 +55,14 @@ function value(result: object) {
 }
 function setup(executors: WorkflowExecutor[], prepareWorkspace?: PrepareWorkspace, published = definition) {
   const changed = vi.fn()
+  const manualRepeat = vi.fn()
   const monitor = createRunMonitor({
-    data: createAppData((name) => join(folder, name)),
+    claimTicket: freeTickets,
+    manualRepeat,
+    data: jsonWorkflows(createAppData((name) => join(folder, name))),
     environment: absolutePath('/a'),
     library: {
+      list: emptyListing,
       version: async () => ({
         file: 'snapshot',
         definition: published,
@@ -72,7 +82,7 @@ function setup(executors: WorkflowExecutor[], prepareWorkspace?: PrepareWorkspac
     const keys = plan.permissions.map((p) => p.key)
     return value(await monitor.start({ plan, keys, values: {} }))
   }
-  return { monitor, list, state, changed, start }
+  return { monitor, list, state, changed, start, manualRepeat }
 }
 
 it('startet erst nach Auswahl aller Rechte und setzt nach einer menschlichen Antwort genau einmal fort', async () => {
@@ -102,6 +112,125 @@ it('startet erst nach Auswahl aller Rechte und setzt nach einer menschlichen Ant
   expect(changed).toHaveBeenCalled()
 })
 
+it('wiederholt nur eine bereits freigegebene Fassung und bindet das Journal an den Prüfpunkt', async () => {
+  const { monitor, start, list, state, manualRepeat } = setup([
+    { available: () => true, execute: async () => ({ value: { kind: 'complete' } }) }
+  ])
+  const input = { ...version, path: '.scratch/demo/issues/01-test.md', index: 0, hash: 'v1', head: 'a'.repeat(40) }
+  expect(await monitor.repeat(input, async () => true)).toEqual({ reason: 'denied' })
+  expect(list()).toEqual([])
+  await start()
+  await vi.waitFor(() => expect(state()?.status).toBe('completed'))
+  expect(await monitor.repeat(input, async () => false)).toEqual({ reason: 'changed' })
+  const { runId } = value(await monitor.repeat(input, async () => true))
+  expect(manualRepeat).toHaveBeenCalledExactlyOnceWith(input.path)
+  await vi.waitFor(() => expect(state()?.status).toBe('completed'))
+  expect(list()[0]?.run).toMatchObject({ runId, review: input })
+  const point = ticket({
+    path: input.path,
+    hash: input.hash,
+    criteria: [
+      {
+        label: 'Dialog',
+        checked: true,
+        plan: { kind: 'standard', expectation: 'OK', reference: { kind: 'workflow', ...version } }
+      }
+    ]
+  })
+  expect(repetitions(point, list()).get(0)).toEqual({ input, runId, outcome: 'passed' })
+  expect(repetitions({ ...point, criteria: [...point.criteria, ...point.criteria] }, list()).get(1)).toEqual({
+    input: { ...input, index: 1 },
+    runId,
+    outcome: 'passed'
+  })
+  const file = list()[0]!.run.approved!.file
+  await monitor.revoke(file)
+  expect(await monitor.repeat(input, async () => true)).toEqual({ reason: 'denied' })
+  expect(list()).toHaveLength(2)
+})
+
+it('misst ausschließlich lokale Regeln und verwirft die Grundlage nach Eingabe- oder Laufzeitwechsel', async () => {
+  const rule: WorkflowDefinition = {
+    ...version,
+    name: 'Freigabe',
+    lanes: [],
+    settings: { startFields: [{ name: 'go', type: 'boolean', default: true }] },
+    nodes: [
+      { ...box, id: 's', kind: 'start' },
+      { ...box, id: 'decision', kind: 'exclusive' },
+      { ...box, id: 'end', kind: 'end' },
+      definition.nodes[1]!
+    ],
+    flows: [
+      { id: 'one', sourceId: 's', targetId: 'decision' },
+      { id: 'two', sourceId: 'decision', targetId: 'end', condition: 'start.go == true' },
+      { id: 'fallback', sourceId: 'decision', targetId: 'a' },
+      { id: 'confirmed', sourceId: 'a', targetId: 'end' }
+    ]
+  }
+  const { monitor, state, start } = setup([{ available: () => true, execute: vi.fn() }], undefined, rule)
+  await start()
+  const input = { ...version, path: 'ticket', hash: 'ticketversion', index: 0, head: 'a'.repeat(40) }
+  const { runId } = value(await monitor.repeat(input, async () => true))
+  expect(state()?.status).toBe('completed')
+  const criterion = { label: 'Freigabe', checked: true }
+  const tree = { head: 'b'.repeat(40), uncommitted: [] }
+  const compare = async () => {
+    const pair = await monitor.basis(runId, tree.head)
+    return compareBasis(pair ? { ...pair, criterion, tree } : undefined, criterion, tree, input.head)
+  }
+  expect(await compare()).toBe('unchanged')
+  expect(await setup([], undefined, rule).monitor.basis(runId, tree.head)).toBeNull()
+  rule.settings = { startFields: [{ name: 'go', type: 'boolean', default: false }] }
+  expect(await compare()).toBe('changed')
+})
+
+it('belegt die automatische Wiederholung nur einmal über parallele Meldungen und einen Neustart', async () => {
+  const actor: WorkflowExecutor = { available: () => true, execute: async () => ({ value: { kind: 'complete' } }) }
+  const { monitor, start, state, list, manualRepeat } = setup([actor])
+  const input = { ...version, path: '.scratch/demo/issues/01-test.md', index: 0, hash: 'v1', head: 'a'.repeat(40) }
+  await start()
+  await vi.waitFor(() => expect(state()?.status).toBe('completed'))
+  const repeat = () => monitor.repeat(input, async () => true, undefined, true)
+  const [a, b] = await Promise.all([repeat(), repeat()])
+  expect(value(a).runId).toBe(value(b).runId)
+  expect(manualRepeat).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(state()?.status).toBe('completed'))
+  const restarted = setup([actor])
+  expect(await restarted.monitor.repeat(input, async () => true, undefined, true)).toEqual(a)
+  expect(list()).toHaveLength(2)
+  expect(
+    await restarted.monitor.repeat({ ...input, head: 'b'.repeat(40) }, async () => true, undefined, true)
+  ).not.toEqual(a)
+  await vi.waitFor(() => expect(state()?.status).toBe('completed'))
+  expect(list()).toHaveLength(3)
+})
+
+it('prüft den Widerruf unmittelbar nach der Standprüfung und lässt einen Abbruch bestehen', async () => {
+  const { monitor, start, state, list } = setup([
+    { available: () => true, execute: async () => ({ value: { kind: 'ask', questionId: 'q' } }) }
+  ])
+  const input = { ...version, path: '.scratch/demo/issues/01-test.md', index: 0, hash: 'v1', head: 'a'.repeat(40) }
+  await start()
+  await vi.waitFor(() => expect(state()?.status).toBe('waiting'))
+  const result = value(await monitor.repeat(input, async () => true, undefined, true))
+  await vi.waitFor(() => expect(state()?.status).toBe('waiting'))
+  value(await monitor.control({ kind: 'cancel', runId: result.runId, sequence: list()[0]!.run.checkpoints.length }))
+  expect(await monitor.repeat(input, async () => true, undefined, true)).toEqual(result)
+  expect(state()?.status).toBe('cancelled')
+  const revoked = await monitor.repeat(
+    { ...input, head: 'c'.repeat(40) },
+    async () => {
+      await monitor.revoke('snapshot')
+      return true
+    },
+    undefined,
+    true
+  )
+  expect(revoked).toEqual({ reason: 'denied' })
+  expect(list()).toHaveLength(2)
+})
+
 it('blockiert fehlende Ausführung, statt eine Aufgabe automatisch abzuschließen', async () => {
   const { monitor, list } = setup([])
   expect(await monitor.preview(version)).toEqual({ reason: 'unavailable' })
@@ -127,7 +256,7 @@ it('merkt widerrufene Rechte als Blockade ohne einen Fehlerpfad oder Folgeschrit
   await vi.waitFor(() => expect(state()?.status).toBe('waiting'))
   const id = state()?.pending[0]?.invocationId ?? 0
   value(monitor.revoke('snapshot'))
-  value(monitor.control({ kind: 'answer', runId, sequence: 2, invocationId: id, questionId: 'q', answer: 'yes' }))
+  value(await monitor.control({ kind: 'answer', runId, sequence: 2, invocationId: id, questionId: 'q', answer: 'yes' }))
   await vi.waitFor(() => expect(state()?.status).toBe('blocked'))
   expect(list()[0]?.run.checkpoints.at(-1)?.blockedBy).toBe('denied')
   expect(execute).toHaveBeenCalledOnce()
@@ -150,10 +279,10 @@ it('übergibt einen vorbereiteten Arbeitsordner, pausiert und startet nach einem
   const { runId } = await start()
   await vi.waitFor(() => expect(state()?.status).toBe('waiting'))
   expect(seen).toEqual(['/tmp/project'])
-  value(monitor.control({ kind: 'pause', runId, sequence: 2 }))
+  value(await monitor.control({ kind: 'pause', runId, sequence: 2 }))
   expect(state()?.status).toBe('paused')
-  value(monitor.control({ kind: 'resume', runId, sequence: 3 }))
-  value(monitor.control({ kind: 'stop', runId, sequence: 4 }))
+  value(await monitor.control({ kind: 'resume', runId, sequence: 3 }))
+  value(await monitor.control({ kind: 'stop', runId, sequence: 4 }))
   expect(state()?.status).toBe('stopped')
   expect(seen).toHaveLength(1)
 })
@@ -264,7 +393,7 @@ it('hält eine abgewiesene Fortsetzung als Frage offen und sendet den Prompt nic
   if (!pending) throw new Error('Frage fehlt')
   available = false
   value(
-    monitor.control({
+    await monitor.control({
       kind: 'answer',
       runId,
       sequence: 2,
@@ -277,9 +406,11 @@ it('hält eine abgewiesene Fortsetzung als Frage offen und sendet den Prompt nic
   expect(state()?.pending[0]).toMatchObject({ status: 'waiting', questionId: 'q' })
   expect(JSON.stringify(list())).not.toContain('privat')
   const id = state()?.pending[0]?.invocationId ?? 0
-  expect(monitor.control({ kind: 'retry', runId, sequence: 4, invocationId: id })).toHaveProperty('reason')
+  expect(await monitor.control({ kind: 'retry', runId, sequence: 4, invocationId: id })).toHaveProperty('reason')
   available = true
-  value(monitor.control({ kind: 'answer', runId, sequence: 4, invocationId: id, questionId: 'q', answer: 'privat' }))
+  value(
+    await monitor.control({ kind: 'answer', runId, sequence: 4, invocationId: id, questionId: 'q', answer: 'privat' })
+  )
   await vi.waitFor(() => expect(state()?.status).toBe('completed'))
   expect(prompts).toEqual(['execute', 'resume'])
 })
@@ -307,8 +438,8 @@ it('behält bei Neustart und Abzweigung die ursprüngliche Freigabe zur Anzeige 
   const { monitor, start, list, state } = setup([actor])
   const { runId } = await start()
   await vi.waitFor(() => expect(state()?.status).toBe('rejected'))
-  value(monitor.control({ kind: 'fork', runId, sequence: 2 }))
-  value(monitor.control({ kind: 'restart', runId, sequence: 2 }))
+  value(await monitor.control({ kind: 'fork', runId, sequence: 2 }))
+  value(await monitor.control({ kind: 'restart', runId, sequence: 2 }))
   await vi.waitFor(() => expect(state()?.status).toBe('rejected'))
   expect(list().map((item) => item.run.approved?.file)).toEqual(['snapshot', 'snapshot', 'snapshot'])
 })

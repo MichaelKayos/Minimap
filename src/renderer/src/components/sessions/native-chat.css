@@ -80,6 +80,22 @@ footer {
   display: flex;
   margin: 0 auto 6px;
 }
+/* Zum neuesten Beitrag und die Anzeigepause in einer Zeile über dem Composer (native-agent-sessions/53). */
+.reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.reading .latest {
+  margin: 0;
+}
+.reading [role='status'] {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
 .native-chat.receiving {
   z-index: 21;
 }

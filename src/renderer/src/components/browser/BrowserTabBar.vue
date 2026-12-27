@@ -9,16 +9,22 @@ import { addressOf } from '../../../../shared/browser'
 import { tabKeyTarget, type BrowserTab } from '../../browser/tabs'
 import { useMessages } from '../../composables/use-i18n'
 import { useBrowserTabsStore } from '../../stores/browser-tabs'
+import { useStudioStore } from '../../stores/studio'
 import AppIcon from '../ui/AppIcon.vue'
 
 const emit = defineEmits<{ newTab: [] }>()
 const store = useBrowserTabsStore()
+const studio = useStudioStore()
 const t = useMessages()
 const bar = useTemplateRef('bar')
 const newTabButton = useTemplateRef('newTabButton')
 
+/** Ohne Titel der Seite trägt ein Prototyp-Tab den Namen des Prototyps, etwa die Musterseite eines Designsystems. */
+const recordName = (tab: BrowserTab): string | undefined =>
+  tab.prototypeId === undefined ? undefined : studio.prototypes.find((entry) => entry.id === tab.prototypeId)?.name
+
 const labelOf = (tab: BrowserTab): string =>
-  tab.guest?.title || (tab.source ? addressOf(tab.source) : t.value.browser.untitled)
+  tab.guest?.title || recordName(tab) || (tab.source ? addressOf(tab.source) : t.value.browser.untitled)
 
 function focusTab(id: string): void {
   bar.value?.querySelector<HTMLElement>(`[data-tab="${id}"]`)?.focus()
@@ -92,7 +98,6 @@ async function close(id: string): Promise<void> {
   overflow: auto hidden;
   background: var(--sidebar);
   border-bottom: 1px solid var(--line);
-  scrollbar-width: thin;
 }
 
 .btab {

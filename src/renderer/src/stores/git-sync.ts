@@ -1,14 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import type { GitActionOutcome, GitActionReason, PullMode, VisibleAction } from '../../../shared/git/git-actions'
+import type { CommitReview, WorkingState } from '../../../shared/git/working-changes'
 import { api } from '../app/api'
-import { m } from '../composables/use-i18n'
 import { reportError } from '../errors/report-error'
-import { remoteChoice, sessionGuardBody } from '../git-bar/sync-rules'
+import { remoteChoice } from '../git-bar/sync-rules'
 import { latest } from '../util/latest'
-import { useDialogsStore } from './dialogs'
 import { useGitActionsStore } from './git-actions'
-import { useGitCheckoutStore } from './git-checkout'
 import { useGitHistoryStore } from './git-history'
 import { useGitWorkingStore } from './git-working'
 
@@ -26,6 +24,7 @@ export interface RemotePicker {
   branch: string
   remotes: string[]
   preferred: string
+  target?: boolean
 }
 
 /** Nahtstelle für Ticket 09: übernimmt Pull bei `diverged` (Dialog „Mergen / Rebasen / Abbrechen“). */
@@ -35,18 +34,16 @@ type DivergedHandler = () => Promise<boolean>
  * Fetch, Pull und Push in der Git-Leiste (git-integration/08, I4–I8, I14, I22):
  * läuft nur auf Klick, nie im Hintergrund; merkt Stand des letzten Fetch und
  * Remotes; fragt vor Pull nach laufenden Sessions (I4); setzt beim ersten Push
- * den Upstream (I14); fragt bei abgewiesenem Push nach „Force Push“ (`--force-with-lease`,
- * I5, I22). Für Ticket 09 bietet `setDivergedHandler` und `pullMode` eine klare Nahtstelle.
+ * den Upstream (I14). Für Ticket 09 bietet `setDivergedHandler` und `pullMode` eine klare Nahtstelle.
  */
 export const useGitSyncStore = defineStore('git-sync', () => {
   const actions = useGitActionsStore()
   const working = useGitWorkingStore()
   const history = useGitHistoryStore()
-  const checkout = useGitCheckoutStore()
-  const dialogs = useDialogsStore()
 
   const fetchedAt = ref<number | null>(null)
   const remotes = ref<string[]>([])
+  const shallow = ref(false)
   const failure = shallowRef<SyncFailure>()
   const remotePicker = shallowRef<RemotePicker>()
   let resolveRemote: ((remote: string | undefined) => void) | undefined
@@ -61,6 +58,7 @@ export const useGitSyncStore = defineStore('git-sync', () => {
       if (!current() || !answer.ok) return
       fetchedAt.value = answer.fetchedAt
       remotes.value = answer.remotes
+      shallow.value = !!answer.shallow
     } catch (error) {
       reportError('Sync-Stand der Git-Leiste lesen', error)
     }
@@ -90,25 +88,12 @@ export const useGitSyncStore = defineStore('git-sync', () => {
     }
   }
 
-  /** Fragt bei laufenden Sessions im Ordner nach, wenn die Aktion Arbeitsdateien ändert (I4). */
-  async function guardSessions(action: VisibleAction): Promise<boolean> {
-    if (!actions.needsGuard(action)) return true
-    const sessions = await actions.sessionsInFolder()
-    if (sessions.length === 0) return true
-    const texts = m().gitSync.pullSessions
-    return dialogs.confirm({
-      title: texts.title,
-      body: sessionGuardBody(sessions),
-      action: texts.action,
-      name: 'git-pull-sessions'
-    })
-  }
-
   /** Öffnet den Remote-Dialog für `push -u` bei mehreren Remotes (I14). */
-  function pickRemote(branch: string, list: string[], preferred: string): Promise<string | undefined> {
+  function pickRemote(branch: string, list: string[], preferred: string, target = false): Promise<string | undefined> {
+    if (remotePicker.value) return Promise.resolve(undefined)
     return new Promise((resolve) => {
       resolveRemote = resolve
-      remotePicker.value = { branch, remotes: list, preferred }
+      remotePicker.value = { branch, remotes: list, preferred, ...(target && { target }) }
     })
   }
 
@@ -132,9 +117,9 @@ export const useGitSyncStore = defineStore('git-sync', () => {
   }
 
   /** Fetch nur auf Klick (I7), ohne Session-Rückfrage (I4). */
-  async function fetch(): Promise<boolean> {
+  async function fetch(source?: { remote: string; unshallow: boolean }): Promise<boolean> {
     failure.value = undefined
-    const action: VisibleAction = { kind: 'fetch' }
+    const action: VisibleAction = { kind: 'fetch', ...(source && { source }) }
     const result = await actions.run(action)
     reloadAfterSync()
     if (!result.ok) recordFailure(action, result)
@@ -142,10 +127,10 @@ export const useGitSyncStore = defineStore('git-sync', () => {
   }
 
   /** Pull mit gegebenem Modus (`ff-only`, `merge`, `rebase`); auch für Ticket 09. */
-  async function pullMode(mode: PullMode, skipGuard = false): Promise<GitActionOutcome> {
+  async function pullMode(mode: PullMode): Promise<GitActionOutcome> {
     failure.value = undefined
     const action: VisibleAction = { kind: 'pull', mode }
-    if (!skipGuard && !(await guardSessions(action))) return { ok: false, reason: 'cancelled' }
+    if (!(await actions.preflight(action))) return { ok: false, reason: 'cancelled' }
     const result = await actions.run(action)
     reloadAfterSync()
     return result
@@ -161,60 +146,81 @@ export const useGitSyncStore = defineStore('git-sync', () => {
   }
 
   /** Erster Push ohne Upstream (`push -u`, I14): direkt bei einem Remote, sonst nach Wahl. */
-  async function pushWithUpstream(branch: string, afterCommit?: boolean): Promise<boolean> {
-    const choice = remoteChoice(remotes.value)
-    const remote = choice.kind === 'direct' ? choice.remote : await pickRemote(branch, choice.remotes, choice.preferred)
-    if (!remote) return false
-    const action: VisibleAction = { kind: 'push-upstream', remote, branch }
-    const result = await actions.run(action)
-    reloadAfterSync()
-    if (!result.ok) recordFailure(action, result, afterCommit)
-    return result.ok
+  function unavailable() {
+    recordFailure({ kind: 'push' }, { ok: false, reason: 'no-destination' })
+  }
+  async function firstPush(branch: string, review?: CommitReview) {
+    if (!review?.firstTargets) await loadSyncInfo()
+    const names = review?.firstTargets?.map((row) => row.remote) ?? remotes.value
+    if (!names.length && review?.firstTargets) return unavailable()
+    const choice = remoteChoice(names)
+    const remote = review?.chooseRemote
+      ? await pickRemote(branch, names, '')
+      : choice.kind === 'direct'
+        ? choice.remote
+        : await pickRemote(branch, choice.remotes, choice.preferred)
+    if (!remote) return
+    const targets = review?.firstTargets?.find((row) => row.remote === remote)?.targets
+    if (!targets || !review || (targets.length === 1 && targets[0] === branch)) return { remote, source: review }
+    if (!targets.length) return unavailable()
+    const firstTarget = await pickTarget(branch, remote, targets)
+    if (firstTarget) return { remote, source: { ...review, firstTarget } }
+  }
+  async function pickTarget(branch: string, remote: string, targets: string[]) {
+    const labels = targets.map((name) => remote + '/' + name)
+    const selected = await pickRemote(branch, labels, '', true)
+    if (selected) return targets[labels.indexOf(selected)]
   }
 
-  /** Rückfrage nach abgewiesenem Push (I5, I22): Knopf „Force Push“ führt `--force-with-lease` aus. */
-  async function offerForcePush(
-    upstream: string | null,
-    rejected: Extract<GitActionOutcome, { ok: false }>,
-    afterCommit?: boolean
-  ): Promise<boolean> {
-    const texts = m().gitSync.forcePush
-    const confirmed = await dialogs.confirm({
-      title: texts.title,
-      body: texts.body(upstream ?? undefined, checkout.checkout?.behind ?? 0),
-      action: texts.action,
-      destructive: true,
-      name: 'git-force-push'
-    })
-    if (!confirmed) {
-      recordFailure({ kind: 'push' }, rejected, afterCommit)
-      return false
+  async function selectTarget(review: CommitReview) {
+    const push = review.push
+    if (!push?.choices) return review
+    const target = await pickTarget(review.branch, push.remote, push.choices)
+    if (target) return { ...review, push: { ...push, target } }
+  }
+
+  async function pushWithUpstream(state: WorkingState, afterCommit?: boolean) {
+    if (!state.branch) return false
+    const branch = state.branch
+    const chosen = await firstPush(branch, state.review)
+    if (!chosen) return false
+    const { remote, source } = chosen
+    const action: VisibleAction = {
+      kind: 'push-upstream',
+      remote,
+      branch,
+      ...(source && { source })
     }
-    const action: VisibleAction = { kind: 'force-push' }
     const result = await actions.run(action)
     reloadAfterSync()
     if (!result.ok) recordFailure(action, result, afterCommit)
     return result.ok
   }
 
-  /** Push (auch aus „Commit & Push“): setzt Upstream bei Bedarf (I14), bietet „Force Push“ bei Abweisung (I5, I22). */
-  async function push(options: { afterCommit?: boolean } = {}): Promise<boolean> {
+  /** Ein abgewiesener Push endet hier. Für einen neuen Auftrag muss das Ziel erneut geprüft werden. */
+  async function push(options: { afterCommit?: boolean; through?: string } = {}): Promise<boolean> {
     failure.value = undefined
     const state = working.read.kind === 'read' ? working.read.state : undefined
-    if (state?.branch && state.upstream === null) return pushWithUpstream(state.branch, options.afterCommit)
+    if (options.through && (!state?.review?.push || !state.upstream)) return false
+    if (state?.branch && state.upstream === null) return pushWithUpstream(state, options.afterCommit)
 
-    const action: VisibleAction = { kind: 'push' }
+    const source = state?.review?.push?.choices ? await selectTarget(state.review) : state?.review
+    if (state?.review && !source) return false
+    const action: VisibleAction = {
+      kind: 'push',
+      ...(source && { source }),
+      ...(options.through && { through: options.through })
+    }
     const result = await actions.run(action)
     reloadAfterSync()
     if (result.ok) return true
-    if (result.reason === 'no-upstream' && state?.branch) return pushWithUpstream(state.branch, options.afterCommit)
-    if (result.reason === 'rejected') return offerForcePush(state?.upstream ?? null, result, options.afterCommit)
     recordFailure(action, result, options.afterCommit)
     return false
   }
 
   return {
     fetchedAt,
+    shallow,
     remotes,
     failure,
     remotePicker,
@@ -223,6 +229,9 @@ export const useGitSyncStore = defineStore('git-sync', () => {
     chooseRemote,
     cancelRemote,
     setDivergedHandler,
+    firstPush,
+    selectTarget,
+    reloadAfterSync,
     fetch,
     pull,
     pullMode,

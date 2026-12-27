@@ -130,8 +130,6 @@ const undoAt = computed(() =>
 progress {
   width: 7em;
   max-width: 35%;
-  height: 5px;
-  accent-color: var(--reader-link, var(--accent));
 }
 .task-undo {
   font-size: var(--text-s);

@@ -23,6 +23,12 @@ const result = computed(() => {
   const action = report.value?.operation
   return action && action !== 'check' && action !== 'export' ? text.value.result[action] : undefined
 })
+/** „Unbekannt“ braucht niemanden: gedämpft statt bernsteinfarben (DESIGN.md, The Colour Is State; app-rahmen/87). */
+const providerTone = computed(() => {
+  const provider = report.value?.provider
+  if (provider === 'unknown') return 'muted'
+  return provider === 'signed-in' ? undefined : 'warning'
+})
 const copyStatus = computed(() =>
   copied.value === undefined ? undefined : copied.value ? text.value.copied : text.value.copyFailed
 )
@@ -54,7 +60,7 @@ onMounted(() => run('check'))
 
 <template>
   <section class="inbox-diagnosis" :aria-busy="busy">
-    <h3>{{ text.files }}</h3>
+    <h2>{{ text.files }}</h2>
     <div v-for="item in totals" :key="item.name" class="control-row row">
       {{ text[item.name] }}<span>{{ item.value }}</span>
     </div>
@@ -64,10 +70,9 @@ onMounted(() => run('check'))
       <button class="button" type="button" :disabled="busy" @click="run('check')">{{ text.check }}</button>
     </div>
     <template v-if="report">
-      <h3>{{ text.status }}</h3>
+      <h2>{{ text.status }}</h2>
       <div class="control-row row">
-        {{ text.provider
-        }}<span :class="{ warning: report.provider !== 'signed-in' }">{{ text.auth[report.provider] }}</span>
+        {{ text.provider }}<span :class="providerTone">{{ text.auth[report.provider] }}</span>
       </div>
       <div v-for="{ name, value } in rows" :key="name" class="control-row row">
         {{ text[name] }}<span>{{ value }}</span>
@@ -82,7 +87,7 @@ onMounted(() => run('check'))
           {{ text.events[name] }}<span>{{ count }}</span>
         </div>
       </details>
-      <h3>{{ text.recovery }}</h3>
+      <h2>{{ text.recovery }}</h2>
       <div class="control-row choices">
         <button
           v-for="action in actions"
@@ -128,6 +133,9 @@ onMounted(() => run('check'))
 }
 .warning {
   color: var(--amber);
+}
+.muted {
+  color: var(--muted);
 }
 summary {
   cursor: pointer;

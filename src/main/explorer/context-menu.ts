@@ -7,7 +7,7 @@ import { showNotice } from '../page/window-notice'
 import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
 import type { MenuHost } from '../ports/menu-host'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { EntryMenuCommandId, EntryMenuOffer, EntryPaneAction } from '../../shared/entry-menu-commands'
 import { entryMenuItems } from './entry-menu'
 import { resolveEntry, type EntryPaths } from './entries'
@@ -30,21 +30,23 @@ export async function showEntryMenu(
   {
     canInsert,
     insertTitle,
+    imported,
     canOpenBeside,
     inPane,
     reload,
     paneLocked,
     paneLayout,
+    paneTab,
     newSession,
     newSessionFiles
   }: Omit<EntryMenuOffer, 'canOpenDefault'>,
-  contents: Page
+  contents: WindowConnection
 ): Promise<void> {
   const { files, host, system } = parts
   const found = await resolveEntry(files, environmentPath, entry)
   // Ob es ein Ordner ist, entscheidet der Hauptprozess, nicht die Oberfläche (terminal/46).
   const folder = !!found && (await files.kind(environmentPath, entry)) === 'folder'
-  if (!found || contents.isDestroyed()) return
+  if (!found || contents.isClosed()) return
 
   // Als Hinweis im Fenster (U8). Ist es inzwischen zu, etwa nach „Ordner wechseln“, als Dialog.
   const showError = (message: string): void => showNotice(system.dialog, contents, { message, detail: entry })
@@ -70,13 +72,17 @@ export async function showEntryMenu(
     'entry-new-session': () => answer(explorer.newSessionChosen),
     // Den Ordner prüft `shell.open` noch einmal: Die Oberfläche schickt ihn zurück.
     'entry-terminal-here': () => answer(explorer.terminalChosen),
+    'entry-import': () => answer(explorer.importChosen),
+    'entry-origin': () => answer(explorer.originChosen),
     'entry-studio': () => answer(explorer.studioChosen),
     // „Feld aktivieren“: derselbe Weg wie „In Session einfügen“.
     'entry-activate': () => answer(explorer.activateChosen),
+    'entry-new-tab': () => answer(explorer.newTabChosen),
     'entry-reload': () => answer(explorer.reloadChosen),
     'entry-lock-pane': () => answer(explorer.paneLockChosen),
     'entry-move-pane': () => changeLayout('move'),
     'entry-balance-panes': () => changeLayout('balance'),
+    'entry-move-tab': () => changeLayout('tab'),
     'entry-beside': () => beside('right'),
     'entry-below': () => beside('bottom'),
     'entry-open-default': () =>
@@ -95,11 +101,13 @@ export async function showEntryMenu(
     entryMenuItems(messages(), host, {
       canInsert,
       insertTitle,
+      imported,
       canOpenBeside,
       inPane,
       reload,
       paneLocked,
       paneLayout,
+      paneTab,
       newSession,
       newSessionFiles,
       canStartSession: parts.claudeReady(),

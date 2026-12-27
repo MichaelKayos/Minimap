@@ -6,11 +6,11 @@ import type { ShellOpened } from '../../../shared/terminal'
 import type { ShellProgram } from '../../../shared/terminal/shell-program'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { HostPlatform } from '../../ports/host-platform'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
-import { WindowPart, type ScopeOf } from '../../page/window-scope'
+import { WindowPart, type ScopeOf } from '../../page/connection-scope'
 import type { Terminals } from '../../terminal'
-import type { Worktrees } from '../../git'
+import type { GitWorktrees } from '../../ports/git'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
 import { startDirect, type DirectParts } from './start-direct'
@@ -18,24 +18,12 @@ import { startDirect, type DirectParts } from './start-direct'
 export interface ShellDependencies {
   direct?: DirectParts
   platform: Pick<HostPlatform, 'shellTerminal'>
-  terminals: Pick<
-    Terminals,
-    | 'openShell'
-    | 'writeShell'
-    | 'resizeShell'
-    | 'ackShell'
-    | 'shellPrograms'
-    | 'shellsOf'
-    | 'forgetShell'
-    | 'closeShell'
-    | 'numberShell'
-    | 'renameShell'
-  >
+  terminals: Pick<Terminals, 'openShell' | 'close' | 'shellPrograms' | 'shellsOf' | 'numberShell' | 'renameShell'>
   registry: Pick<WindowRegistry, 'environmentOf'>
   files: Pick<EnvironmentFiles, 'resolve' | 'kind'>
   scopeOf: ScopeOf
   /** Die Worktrees der Umgebung, wie Git sie nennt („Im Terminal öffnen“, worktree-management/22). */
-  worktrees: Pick<Worktrees, 'rootsOf' | 'noteUsed' | 'reserveShellFolder' | 'reserveWorktreeShell'>
+  worktrees: Pick<GitWorktrees, 'rootsOf' | 'noteUsed' | 'reserveShellFolder' | 'reserveWorktreeShell'>
   /** Wie das System Pfade vergleicht: Derselbe Worktree in anderer Schreibweise ist derselbe. */
   pathPlatform: PathPlatform
 }
@@ -125,26 +113,19 @@ async function startFolder(
 
 /** Ein Direktstart ist kein gebundenes Gespräch. Nur eine neue Verbindung
  * derselben Seite zur eigenen aufbewahrten PTY darf den Puffer übernehmen.
- * Alte Kennungen bleiben auch nach dem Ende ihres Fensterbereichs verbraucht. */
-function directConnections(scopeOf: ScopeOf) {
-  const used = new WeakMap<Page, Set<string>>()
-  const active = new WeakMap<ReturnType<ScopeOf>, Map<string, string>>()
-  function bind(page: Page, id: string, connection?: string) {
+ * Alte Kennungen bleiben auch nach dem Ende der Seite verbraucht. Tippen ohne
+ * die aktuelle Verbindung weist der Weg hinein ab (`refusesWithout`, terminal/77). */
+function directConnections() {
+  const used = new WeakMap<WindowConnection, Set<string>>()
+  function bind(page: WindowConnection, connection?: string) {
     if (!connection) return false
     const seen = used.get(page) ?? new Set<string>()
     if (seen.has(connection)) return false
     seen.add(connection)
     used.set(page, seen)
-    const scope = scopeOf(page)
-    const channels = active.get(scope) ?? new Map<string, string>()
-    channels.set(id, connection)
-    active.set(scope, channels)
     return true
   }
-  function connected(page: Page, id: string, connection?: string) {
-    return !id.startsWith('agent-') || (!!connection && active.get(scopeOf(page))?.get(id) === connection)
-  }
-  return { bind, connected }
+  return { bind }
 }
 
 /**
@@ -162,7 +143,7 @@ function worktreeFolder(
 
 export function routeShell(router: AppRouter, parts: ShellDependencies): Disposable {
   const { platform, terminals, registry, files, scopeOf, worktrees } = parts
-  const direct = directConnections(scopeOf)
+  const direct = directConnections()
   const pending = new WindowPart<ReturnType<typeof shellOpenings>>()
   return router.area(shell, {
     startAgent: (input, sender) => startDirect(parts, sender, input),
@@ -171,7 +152,7 @@ export function routeShell(router: AppRouter, parts: ShellDependencies): Disposa
      * Ordner eines ihrer Worktrees (`worktree`, absolut); ohne Umgebung keine Shell.
      */
     open: async ({ shellId, size, folder, worktree, connection, retained }, sender): Promise<ShellOpened> => {
-      const environment = sender.isDestroyed() ? null : registry.environmentOf(sender)
+      const environment = sender.isClosed() ? null : registry.environmentOf(sender)
       if (!environment) return NO_ENVIRONMENT
       const scope = scopeOf(sender)
       if (!scope.alive) return NO_ENVIRONMENT
@@ -189,14 +170,14 @@ export function routeShell(router: AppRouter, parts: ShellDependencies): Disposa
       // Eine Shell, die schon läuft (etwa nach dem Neuladen, terminal/48), bleibt mit ihrem Ordner; nur eine neue prüft ihn.
       const kept = terminals.shellsOf(sender).find((item) => item.shellId === shellId)
       if (shellId.startsWith('agent-')) {
-        if (!kept?.agent || !direct.bind(sender, shellId, connection)) return CANCELLED
+        if (!kept?.agent || !direct.bind(sender, connection)) return CANCELLED
         return spawn(environment.path)
       }
       if (kept) return spawn(environment.path)
       if (retained) return CANCELLED
 
       return pending.of(scope, shellOpenings).open(shellId, connection, async (isCurrent, attempt) => {
-        const current = (): boolean => isCurrent() && scope.alive && !sender.isDestroyed()
+        const current = (): boolean => isCurrent() && scope.alive && !sender.isClosed()
         if (worktree !== undefined) {
           // Im Worktree (worktree-management/22): in der Schreibweise von Git, reserviert am kanonischen Ordner.
           const cwd = worktreeFolder(parts, environment.path, worktree)
@@ -221,25 +202,13 @@ export function routeShell(router: AppRouter, parts: ShellDependencies): Disposa
         return kind === 'folder' ? spawn(cwd, attempt.takeFolderUse) : NO_FOLDER
       })
     },
-    kept: (_input, sender) => (sender.isDestroyed() ? [] : terminals.shellsOf(sender)),
+    kept: (_input, sender) => (sender.isClosed() ? [] : terminals.shellsOf(sender)),
     numbered: ({ shellId, number }, sender) => terminals.numberShell(sender, shellId, number),
     rename: ({ shellId, name }, sender) => terminals.renameShell(sender, shellId, name),
+    // Auch vor der Kennung: Ein ausstehendes Öffnen bricht ab, eine offene endet, eine beendete fällt heraus.
     forget: ({ shellId }, sender) => {
       pending.find(scopeOf(sender))?.cancel(shellId)
-      terminals.forgetShell(sender, shellId)
-    },
-    close: ({ shellId }, sender) => {
-      pending.find(scopeOf(sender))?.cancel(shellId)
-      terminals.closeShell(sender, shellId)
-    },
-    write: ({ shellId, data, connection }, sender) => {
-      if (direct.connected(sender, shellId, connection)) terminals.writeShell(sender, shellId, data, connection)
-    },
-    resize: ({ shellId, size, connection }, sender) => {
-      if (direct.connected(sender, shellId, connection)) terminals.resizeShell(sender, shellId, size, connection)
-    },
-    ack: ({ shellId, chars, connection }, sender) => {
-      if (direct.connected(sender, shellId, connection)) terminals.ackShell(sender, shellId, chars, connection)
+      terminals.close({ kind: 'shell', shellId }, sender)
     },
     /** Nur Shells dieses Fensters; eine, die nicht offen ist, hat kein Programm (terminal/49). */
     program: async ({ shellId }, sender): Promise<ShellProgram> => {

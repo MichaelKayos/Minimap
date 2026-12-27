@@ -42,7 +42,10 @@
       "ConEmuANSI": "ON",
       "ANSICON": "80x25",
       "CLAUDECODE": "1",
-      "CLAUDE_CODE_ENTRYPOINT": "cli"
+      "CLAUDE_CODE_ENTRYPOINT": "cli",
+      "CLAUDE_CODE_SESSION_ID": "fremd",
+      "CLAUDE_CODE_MESSAGING_SOCKET": "fremd.sock",
+      "CLAUDE_CODE_MESSAGING_TOKEN": "fremd"
     },
     "expected": {
       "PATH": "C:\\bin",

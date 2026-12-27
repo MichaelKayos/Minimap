@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import MarkdownView from '@src/renderer/src/components/preview/MarkdownView.vue'
-import { renderMarkdownFile, renderMarkdown, renderMessageMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMarkdownFile, renderMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown-message'
 
 describe('Erweiterte Markdown-Syntax', () => {
   it('zeichnet Hervorhebungen, Definitionen, Hoch- und Tiefstellung und Emoji-Kürzel', async () => {

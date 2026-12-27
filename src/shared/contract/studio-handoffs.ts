@@ -1,7 +1,8 @@
 /**
  * Vertrag für die Aufträge des Studios (design-studio/17, Q10, N2, N5, S5,
  * S8): das Zustelljournal der Umgebung, Anlegen und Zustellen an eine
- * Terminal-Session, „Zurückhalten“ und „Verwerfen“. Geschrieben wird nur im
+ * Terminal-Session, „Übernehmen“ eines Designsystems (design-systems/09),
+ * „Zurückhalten“ und „Verwerfen“. Geschrieben wird nur im
  * Hauptprozess; die Auftragsdatei nach dem Anlegen nie mehr.
  */
 import * as v from 'valibot'
@@ -38,7 +39,7 @@ const byId = v.object({ id: handoffIdSchema })
 export const studioHandoffs = {
   /** Das Fenster zeigt die Aufträge; der Stand kommt über `snapshot`. */
   show: request('studio-handoffs.show', { in: none, out: nothing, reads: true }),
-  snapshot: event('studio-handoffs.snapshot', snapshot),
+  snapshot: event('studio-handoffs.snapshot', snapshot, { role: 'state' }),
   /**
    * „Senden“ aus der Vorschau: legt den Auftrag im Arbeitsordner der Session an
    * und stellt ihn zu. Die ID entsteht einmal mit der Vorschau; ein zweiter
@@ -62,6 +63,16 @@ export const studioHandoffs = {
         v.maxLength(MAX_HANDOFF_ITEMS)
       )
     }),
+    out: result
+  }),
+  /**
+   * „Übernehmen“ (design-systems/09, D17, D21, D27): ein Auftrag ohne
+   * Rückmeldungen an die Session des Prototyps, mit der Anweisung aus dem
+   * Katalog in der Sprache der Oberfläche. Designsystem und Hash liest der
+   * Hauptprozess selbst; sonst wie `send`, auch mit derselben Warteschlange.
+   */
+  apply: request('studio-handoffs.apply', {
+    in: v.object({ id: handoffIdSchema, prototype: prototypeIdSchema, session: sessionId }),
     out: result
   }),
   /** „Senden“ an einem zurückgehaltenen Auftrag, „Fortsetzen und senden“: wartet wieder und geht hinaus, sobald frei. */

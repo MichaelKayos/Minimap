@@ -1,3 +1,4 @@
+import { jsonNativeHistory } from '@src/main/adapters/app-data/native-history'
 import { afterEach, expect, it, vi } from 'vitest'
 import { parse, is } from 'valibot'
 import { absolutePath } from '@src/shared/brands'
@@ -8,7 +9,7 @@ import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { createNativeSessions } from '@src/main/sessions/native-sessions'
 import { createNativeAutomations } from '@src/main/sessions/native-automations'
-import { automationStore } from '@src/main/sessions/automation-store'
+import { automationStore } from '@src/main/adapters/app-data/automation-store'
 const root = absolutePath('/project')
 const id = '0051bde4-dcd3-4146-8583-cc9eae13a58a'
 const tickets = { minutes: 15, instruction: 'Test', kind: 'tickets' } as const
@@ -24,9 +25,20 @@ async function setup(mode: 'complete' | 'question' | 'wait' = 'complete') {
   vi.useFakeTimers()
   const provider = fakeNativeProvider(mode, 'claude')
   const second = fakeNativeProvider(mode, 'codex')
-  const allowed = vi.fn(() => true)
+  /** Die Konten, die im Projekt aus sind. */
+  const off = new Set<string>()
+  const allowed = vi.fn((_root?: string, use?: { instanceId: string }) => !use || !off.has(use.instanceId))
   const folders = fakeNativeFolders()
-  const sessions = createNativeSessions(nativeAppData(), provider, folders, undefined, allowed, undefined, [second])
+  const sessions = createNativeSessions(
+    jsonNativeHistory(nativeAppData()),
+    provider,
+    folders,
+    undefined,
+    allowed,
+    undefined,
+    [second],
+    { accountStop: (_root, id) => (off.has(id) ? 'account-off' : undefined) }
+  )
   const opened = await sessions.open(root)
   if ('reason' in opened) throw Error(opened.reason)
   const { sessionId, accountId } = opened.value.snapshot
@@ -37,7 +49,7 @@ async function setup(mode: 'complete' | 'question' | 'wait' = 'complete') {
   const notify = vi.fn()
   const active = vi.fn(() => true)
   const ready = vi.fn(async () => ({ value: { items: ['ticket.md · Fehler'], partial: false } }))
-  const parts = { sessions, data, notify, active, ready }
+  const parts = { sessions, store: automationStore(data), notify, active, ready }
   const jobs = createNativeAutomations(parts)
   const start = vi.spyOn(second, 'start')
   const agent = {
@@ -71,6 +83,7 @@ async function setup(mode: 'complete' | 'question' | 'wait' = 'complete') {
     provider,
     second,
     allowed,
+    off,
     jobs,
     start,
     notify,
@@ -264,11 +277,68 @@ it('beobachtet nur das bestätigte GitHub-Ziel und verwendet keine Kommentartext
 it('verweigert einen Start, wenn die Reservierung nicht gespeichert werden kann', async () => {
   const { data, save, run, start, agent } = await setup()
   await save(agent)
-  vi.spyOn(data, 'update').mockImplementationOnce(() => {
-    throw Error('Fehler')
-  })
+  vi.spyOn(data, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
   expect(await run()).toEqual({ reason: 'storage' })
   expect(start).not.toHaveBeenCalled()
-  vi.spyOn(data, 'readChecked').mockReturnValueOnce({ ok: true, value: { format: 2 } })
+  vi.spyOn(data, 'read').mockReturnValueOnce({ ok: true, value: { format: 2 } })
   expect(await run()).toEqual({ reason: 'corrupt' })
+})
+
+it('wartet in einem ausgeschalteten Konto, bleibt an und läuft danach einmal nach (mehrere-konten/23)', async () => {
+  const { save, agent, run, list, jobs, start, notify, off, stored } = await setup()
+  await save(agent)
+  off.add('codex')
+  await vi.advanceTimersByTimeAsync(3 * 60 * 60000)
+  expect(start).not.toHaveBeenCalled()
+  expect(notify).not.toHaveBeenCalled()
+  expect(list()[0]).toMatchObject({ enabled: true, revision: 1, hold: 'account-off' })
+  expect(stored().job).not.toHaveProperty('hold')
+  expect(await run()).toEqual({ reason: 'account-off' })
+  expect(list()[0]?.enabled).toBe(true)
+  off.clear()
+  await jobs.tick()
+  await jobs.tick()
+  expect(start).toHaveBeenCalledOnce()
+  expect(list()[0]).toMatchObject({ enabled: true, last: { state: 'completed' } })
+  expect(list()[0]).not.toHaveProperty('hold')
+})
+it('nennt beim Anlegen das ausgeschaltete Konto des Chats', async () => {
+  const { save, off, list } = await setup()
+  off.add('claude')
+  expect(await save()).toEqual({ reason: 'account-off' })
+  expect(list()).toEqual([])
+})
+it('bleibt fällig, wenn das Konto beim Start ausgeht, bevor ein Chat entstand', async () => {
+  const { save, agent, second, run, list, jobs, off, start, notify } = await setup()
+  await save(agent)
+  const { next } = list()[0]!
+  const { connection } = second
+  second.connection = async () => (off.add('codex'), connection())
+  expect(await run()).toEqual({ reason: 'account-off' })
+  expect(list()[0]).toMatchObject({ enabled: true, next, hold: 'account-off' })
+  expect(list()[0]?.last).toBeUndefined()
+  expect(notify).not.toHaveBeenCalled()
+  second.connection = connection
+  off.clear()
+  await vi.advanceTimersByTimeAsync(16 * 60000)
+  await jobs.tick()
+  expect(start).toHaveBeenCalledOnce()
+})
+it('bleibt an und fällig, wenn das Konto ausgeht, nachdem der Chat entstand', async () => {
+  const { save, agent, second, run, list, jobs, off, start } = await setup()
+  await save(agent)
+  const { next } = list()[0]!
+  const open = vi.spyOn(second, 'open')
+  vi.spyOn(second, 'capabilities').mockImplementationOnce(async (...input) => {
+    off.add('codex')
+    return second.capabilities(...input)
+  })
+  await run()
+  expect(open).toHaveBeenCalledOnce()
+  expect(start).not.toHaveBeenCalled()
+  expect(list()[0]).toMatchObject({ enabled: true, next, hold: 'account-off' })
+  off.clear()
+  await vi.advanceTimersByTimeAsync(16 * 60000)
+  await jobs.tick()
+  expect(start).toHaveBeenCalledOnce()
 })

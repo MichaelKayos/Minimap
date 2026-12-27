@@ -1,10 +1,10 @@
 import { roleDecision, roleReport } from '../agent-inbox/role-review'
+import { reviewQuestion, reviewThreadsReply, reviewThreadReply, reviewThreadQuery } from '../workflow/review-thread'
 import { diagnosisAction, diagnosisResult } from '../agent-inbox/diagnosis'
 import * as v from 'valibot'
 import {
   deliveryCommandResultSchema,
   deliveryControlSchema,
-  deliveryProviderSchema,
   deliverySettingsSchema,
   deliverySnapshotSchema,
   manageChainSchema,
@@ -21,11 +21,12 @@ import {
 import { inboxMemory, memoryChange } from '../agent-inbox/view-memory'
 import { deferralSnapshot, deferCommand, searchInput, searchResult } from '../agent-inbox/inbox-search'
 import { migrationCommand, migrationResult } from '../agent-inbox/migration'
+import { questionFailuresSchema } from '../agent-inbox/question-failures'
 import { questionActionSchema } from '../agent-inbox/questions'
 import { inboxIdSchema, inboxSnapshotSchema } from '../agent-inbox/model'
+import { profileOpenResultSchema } from '../agent-profiles/files'
 import {
   profilePreviewResultSchema,
-  profileOpenResultSchema,
   profileOpenSchema,
   profileWriteResultSchema,
   profileWriteSchema
@@ -33,7 +34,7 @@ import {
 import type { Refused } from '../file-problem'
 import type { HistoryEntry } from '../session'
 import { event, none, request, schemaOf } from './define'
-import { sessionHistorySchema } from './sessions'
+import { sessionHistorySchema } from './session-history'
 import { sessionId } from './values'
 
 const transcriptReason = v.picklist(['missing', 'unavailable'])
@@ -51,8 +52,18 @@ const draftSlot = v.union([
   v.pipe(v.string(), v.maxLength(110), v.regex(/^new:agent:[a-z0-9]+(?:-[a-z0-9]+)*$/))
 ])
 export const inbox = {
+  askReview: request('inbox.ask-review', { in: reviewQuestion, out: chatWriteResultSchema }),
+  discardReview: request('inbox.discard-review', {
+    in: v.strictObject({ path: reviewQuestion.entries.path, requestId: inboxIdSchema }),
+    out: ignoreChatResultSchema
+  }),
+  reviewThread: request('inbox.review-thread', { in: reviewThreadQuery, out: reviewThreadReply, reads: true }),
+  reviewThreads: request('inbox.review-threads', { in: none, out: reviewThreadsReply, reads: true }),
   deferrals: request('inbox.deferrals', { in: none, out: deferralSnapshot, reads: true }),
-  deferralsChanged: event('inbox.deferrals-changed', deferralSnapshot),
+  deferralsChanged: event('inbox.deferrals-changed', deferralSnapshot, { role: 'state' }),
+  /** Rückfragen des Autopiloten, deren Antwort nicht hinausging, mit Grund (cli-aufrufe/57). */
+  questionFailures: request('inbox.question-failures', { in: none, out: questionFailuresSchema, reads: true }),
+  questionFailuresChanged: event('inbox.question-failures-changed', questionFailuresSchema, { role: 'state' }),
   defer: request('inbox.defer', { in: deferCommand, out: v.boolean() }),
   reviewRoles: request('inbox.review-roles', {
     in: v.strictObject({ decision: v.optional(roleDecision) }),
@@ -66,7 +77,7 @@ export const inbox = {
   search: request('inbox.search', { in: searchInput, out: searchResult, reads: true }),
   viewMemory: request('inbox.view-memory', { in: none, out: inboxMemory, reads: true }),
   updateView: request('inbox.update-view', { in: memoryChange, out: v.boolean() }),
-  viewChanged: event('inbox.view-changed', memoryChange),
+  viewChanged: event('inbox.view-changed', memoryChange, { role: 'state' }),
   migrate: request('inbox.migrate', { in: migrationCommand, out: migrationResult }),
   openProfile: request('inbox.open-profile', { in: profileOpenSchema, out: profileOpenResultSchema, reads: true }),
   previewProfile: request('inbox.preview-profile', {
@@ -76,10 +87,9 @@ export const inbox = {
   }),
   saveProfile: request('inbox.save-profile', { in: profileWriteSchema, out: profileWriteResultSchema }),
   list: request('inbox.list', { in: none, out: inboxSnapshotSchema, reads: true }),
-  changed: event('inbox.changed', inboxSnapshotSchema),
+  changed: event('inbox.changed', inboxSnapshotSchema, { role: 'state' }),
   deliveries: request('inbox.deliveries', { in: none, out: deliverySnapshotSchema, reads: true }),
-  deliveryProvider: request('inbox.delivery-provider', { in: none, out: deliveryProviderSchema, reads: true }),
-  deliveriesChanged: event('inbox.deliveries-changed', deliverySnapshotSchema),
+  deliveriesChanged: event('inbox.deliveries-changed', deliverySnapshotSchema, { role: 'state' }),
   transcript: request('inbox.transcript', { in: sessionId, out: transcriptResult, reads: true }),
   controlDelivery: request('inbox.control-delivery', { in: deliveryControlSchema, out: deliveryCommandResultSchema }),
   configureDelivery: request('inbox.configure-delivery', {

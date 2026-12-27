@@ -61,3 +61,7 @@ export function normalizeStashMessage(raw: string): string | undefined {
   const trimmed = raw.trim()
   return trimmed.length > 0 ? trimmed : undefined
 }
+
+export function canRemoveStash(stash: { proof?: string }, busy: boolean) {
+  return !!stash.proof && !busy
+}

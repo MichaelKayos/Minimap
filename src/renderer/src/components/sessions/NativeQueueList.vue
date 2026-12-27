@@ -48,10 +48,10 @@ function apply() {
           :aria-label="t.edit"
           @keydown.esc.stop.prevent="edit = undefined"
         />
-        <button type="button" class="button apply" :disabled="!edit.text.trim()" @click="apply">
+        <button type="button" class="button apply small" :disabled="!edit.text.trim()" @click="apply">
           {{ t.apply }}
         </button>
-        <button type="button" class="button quiet" @click="edit = undefined">
+        <button type="button" class="button quiet small" @click="edit = undefined">
           {{ messages.nativeChat.cancel }}
         </button>
       </template>
@@ -84,10 +84,5 @@ blockquote {
 textarea {
   width: 100%;
   box-sizing: border-box;
-}
-.button {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: inherit;
 }
 </style>

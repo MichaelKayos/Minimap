@@ -1,3 +1,4 @@
+import { jsonEditor } from '@src/main/adapters/app-data/editor-profile'
 import { mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,7 @@ import { environmentFiles as files } from '@src/main/adapters/node-files/text-fi
 import { readReviewNotes, saveReviewNote } from '@src/main/explorer/review-notes'
 
 let root: AbsolutePath
-const storage = { files, appData: createAppData((file) => join(root, '.local', file)) }
+const storage = { files, editor: jsonEditor(createAppData((file) => join(root, '.local', file))) }
 const path = 'Plan.md'
 const body = 'Bitte prüfen.\n\n---\n\n**Danke!**'
 const create = { action: 'create', path, body } as const

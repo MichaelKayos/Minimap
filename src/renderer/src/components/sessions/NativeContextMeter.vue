@@ -1,15 +1,28 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed, toRef, useTemplateRef } from 'vue'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
-import { useContextPercent } from '../../composables/use-context-percent'
+import { useContextView } from '../../composables/use-context-view'
 import { useMessages } from '../../composables/use-i18n'
-const props = defineProps<{ usage: NativeSnapshot['contextUsage'] }>()
+import type { Draft } from '../../stores/native-chat'
+const props = defineProps<{ snapshot: NativeSnapshot; draft?: Pick<Draft, 'options'> | undefined }>()
 defineEmits<{ open: [button: HTMLElement] }>()
 const button = useTemplateRef('button')
 const messages = useMessages()
-const percent = useContextPercent(computed(() => props.usage))
-const label = computed(
-  () => messages.value.nativeOptions.usage + ' · ' + (percent.value ?? messages.value.nativeOptions.noUsage)
+const t = computed(() => messages.value.nativeOptions)
+const { view, percent } = useContextView(
+  toRef(() => props.snapshot),
+  toRef(() => props.draft)
+)
+const level = computed(() => view.value.level)
+const label = computed(() =>
+  [
+    t.value.usage,
+    percent.value,
+    t.value.measure.states[view.value.state],
+    level.value && t.value.measure.hints[level.value]
+  ]
+    .filter(Boolean)
+    .join(' · ')
 )
 </script>
 <template>
@@ -17,6 +30,7 @@ const label = computed(
     ref="button"
     type="button"
     class="button quiet context context-meter"
+    :class="{ filling: level === 2, full: level === 3 }"
     :title="label"
     :aria-label="messages.nativeOptions.context"
     :aria-description="label"
@@ -24,14 +38,14 @@ const label = computed(
     @click="button && $emit('open', button)"
   >
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
-      <circle cx="8" cy="8" r="6.5" :opacity="usage ? 0.3 : 0.65" :stroke-dasharray="usage ? undefined : '2 2'" />
+      <circle cx="8" cy="8" r="6.5" :opacity="percent ? 0.3 : 0.65" :stroke-dasharray="percent ? undefined : '2 2'" />
       <circle
-        v-if="usage"
+        v-if="view.fraction !== undefined"
         cx="8"
         cy="8"
         r="6.5"
         pathLength="100"
-        :stroke-dasharray="Math.min(100, (100 * usage.used) / usage.limit) + ' 100'"
+        :stroke-dasharray="Math.min(100, 100 * view.fraction) + ' 100'"
         transform="rotate(-90 8 8)"
       /></svg
     ><span class="percentage">{{ percent ?? '—' }}</span>
@@ -40,6 +54,12 @@ const label = computed(
 <style scoped>
 .percentage {
   font-variant-numeric: tabular-nums;
+}
+.filling svg {
+  color: var(--amber);
+}
+.full svg {
+  color: var(--red);
 }
 @container (max-width:335px) {
   .percentage {

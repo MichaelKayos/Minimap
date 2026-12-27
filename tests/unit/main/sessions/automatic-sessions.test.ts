@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
-import { createAutomaticSessionsStore } from '@src/main/sessions/automatic-sessions'
+import { createAutomaticSessionsStore } from '@src/main/adapters/app-data/automatic-sessions'
 import { sid } from '@tests/fakes/session-id'
 
 const first = sid('aaaaaaaa-0000-4000-8000-000000000001')

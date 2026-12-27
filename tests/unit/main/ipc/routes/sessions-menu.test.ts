@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { routeSessions, type SessionsDependencies } from '@src/main/ipc/routes/sessions'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { sessions } from '@src/shared/contract/sessions'
 import type { SessionMenuEntry } from '@src/shared/session'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const entries = [
   { action: 'session-rename', label: 'Umbenennen', enabled: true },
@@ -11,8 +12,14 @@ const entries = [
 ] satisfies SessionMenuEntry[]
 
 function setup() {
-  const sender = { id: 1, send: vi.fn(), isDestroyed: () => false, isCrashed: () => false, isLoading: () => false }
-  const scopes = createWindowScopes(vi.fn())
+  const sender = {
+    ...fakePage(1),
+    send: vi.fn(),
+    isClosed: () => false,
+    isCrashed: () => false,
+    isLoading: () => false
+  }
+  const scopes = createConnectionScopes(vi.fn())
   let choose!: (action: SessionMenuEntry['action']) => void
   const choice = new Promise<SessionMenuEntry['action']>((resolve) => (choose = resolve))
   const menus = { popup: vi.fn().mockReturnValueOnce(choice).mockResolvedValue(undefined) }

@@ -4,7 +4,7 @@
  */
 import type { Disposable } from '../../ports/disposable'
 import type { Logger } from '../../ports/logger'
-import type { PtyExit, PtyHandle, PtyProcess, PtyProcessEnd } from '../../ports/pty'
+import type { PtyExit, PtyHandle, PtyProcess, PtyProcessEnd, TreeAge } from '../../ports/pty'
 
 export type KillMode = Parameters<PtyHandle['kill']>[0]
 
@@ -27,8 +27,8 @@ interface HandleOptions<E> {
   kill(mode: KillMode): void
   /** Macht aus dem gemeldeten Ende die Fakten des Ports. */
   exitOf(raw: E, facts: { beforeOutput: boolean; killed: boolean }): PtyExit
-  /** Die Prozesse unter dem Prozess, solange er läuft (terminal/49); `undefined`: nicht feststellbar. */
-  processes(): Promise<readonly PtyProcess[] | undefined>
+  /** Die Prozesse unter dem Prozess, solange er läuft (terminal/49, terminal/74); `undefined`: nicht feststellbar. */
+  tree(age: TreeAge): Promise<readonly PtyProcess[] | undefined>
   log: Logger
 }
 
@@ -139,10 +139,10 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
       if (mode === 'force') void started.then((running) => running && send(mode))
       else send(mode)
     },
-    async processes() {
+    async tree(age = 'fresh') {
       if (ending) return []
       try {
-        return await options.processes()
+        return await options.tree(age)
       } catch (error) {
         log.error('Prozesse unter dem Terminal', error)
         return undefined
@@ -174,7 +174,7 @@ export function openFailedPty(error: unknown, log: Logger, processEnd?: 'never-s
 export function unstartedPty(exit: PtyExit, log: Logger, processEnd?: 'never-started'): PtyHandle {
   const { handle, end } = ptyHandle<never>(
     { write() {}, resize() {}, pause() {}, resume() {}, onData() {}, onExit() {} },
-    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, processes: async () => [], log }
+    { started: Promise.resolve(false), kill() {}, exitOf: (raw) => raw, tree: async () => [], log }
   )
   end(exit, processEnd)
   return handle

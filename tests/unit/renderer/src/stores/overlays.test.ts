@@ -4,7 +4,7 @@ import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
 
 beforeEach(() => setActivePinia(createPinia()))
 
-describe('Stapel der Overlays (technik/137)', () => {
+describe('Stapel der Overlays (user-interface/03)', () => {
   it('legt das zuletzt geöffnete oben auf und nimmt jedes einzeln heraus', () => {
     const overlays = useOverlaysStore()
     expect(overlays.covered).toBe(false)

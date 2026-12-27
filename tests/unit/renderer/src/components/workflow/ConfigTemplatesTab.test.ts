@@ -1,131 +1,50 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mountWithApp } from '@tests/unit/mount'
-import type { SeedEntry, SessionTemplate, TemplateFileOrigin } from '@src/shared/workflow/templates'
-import { useNoticesStore } from '@src/renderer/src/stores/notices'
-import ConfigTemplatesTab from '@src/renderer/src/components/workflow/ConfigTemplatesTab.vue'
-import { seedWorkflow, settle, templateFile } from './test-support'
+import { describe, expect, it } from 'vitest'
 import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
+import { templateFile } from './test-support'
 
-type Workflow = ReturnType<typeof seedWorkflow>['workflow']
+import {
+  afterDelay,
+  entryRow,
+  field,
+  itemNamed,
+  items,
+  mountTab,
+  named,
+  prompt,
+  settle,
+  startNewTemplate,
+  useSaveDelayTimers
+} from './templates-tab.testutil'
 
-/** Die Dateien im Speicher: schreibt wie der Hauptprozess und meldet den neuen Stand wie `templatesChanged`. */
-function fakeFiles(workflow: Workflow, existing: SessionTemplate[] = []) {
-  const files = new Map<string, SessionTemplate>(
-    existing.map((template) => [`${template.origin}:${template.id}`, template])
-  )
-  let counter = 0
-  const publish = (): void => {
-    const of = (origin: TemplateFileOrigin) => [...files.values()].filter((file) => file.origin === origin)
-    useWorkflowTemplatesStore().templateLists = { repo: of('repo'), local: of('local'), invalid: [] }
-  }
-  publish()
-  return {
-    files,
-    outside(origin: TemplateFileOrigin, id: string, fields: Partial<SessionTemplate>): void {
-      const key = `${origin}:${id}`
-      files.set(key, { ...files.get(key)!, ...fields, hash: `h${++counter}` })
-      publish()
-    },
-    handlers: {
-      saveTemplate: vi.fn(
-        ({
-          origin,
-          id,
-          template,
-          hash
-        }: {
-          origin: TemplateFileOrigin
-          id: string
-          template: Partial<SessionTemplate>
-          hash?: string | null
-        }) => {
-          const current = files.get(`${origin}:${id}`)
-          if (hash === null && current) return Promise.resolve({ kind: 'exists' as const })
-          if (typeof hash === 'string' && current?.hash !== hash) return Promise.resolve({ kind: 'changed' as const })
-          const saved = {
-            ...templateFile(id, { origin }),
-            ...template,
-            id,
-            origin,
-            hash: `h${++counter}`
-          } as SessionTemplate
-          files.set(`${origin}:${id}`, saved)
-          publish()
-          return Promise.resolve({ kind: 'saved' as const, template: saved })
-        }
-      ),
-      deleteTemplate: vi.fn(({ origin, id, hash }: { origin: TemplateFileOrigin; id: string; hash?: string }) => {
-        const current = files.get(`${origin}:${id}`)
-        if (!current) return Promise.resolve({ kind: 'missing' as const })
-        if (hash !== undefined && current.hash !== hash) return Promise.resolve({ kind: 'changed' as const })
-        files.delete(`${origin}:${id}`)
-        publish()
-        return Promise.resolve({ kind: 'deleted' as const })
-      }),
-      planTemplates: vi.fn(({ origin }: { origin: TemplateFileOrigin }) =>
-        Promise.resolve(planOf(workflow, files, origin))
-      ),
-      seedTemplates: vi.fn(({ origin }: { origin: TemplateFileOrigin }) => {
-        const entries = planOf(workflow, files, origin)
-        for (const entry of entries) {
-          if (entry.action === 'create')
-            files.set(`${origin}:${entry.id}`, {
-              ...useWorkflowTemplatesStore().builtinTemplates.find(({ id }) => id === entry.id)!,
-              origin,
-              hash: `h${++counter}`
-            })
-        }
-        publish()
-        return Promise.resolve(entries)
-      })
-    }
-  }
-}
-
-function planOf(workflow: Workflow, files: Map<string, SessionTemplate>, origin: TemplateFileOrigin): SeedEntry[] {
-  return useWorkflowTemplatesStore().builtinTemplates.map(
-    ({ id }) =>
-      (files.has(`${origin}:${id}`) ? { id, action: 'skip', reason: 'exists' } : { id, action: 'create' }) as SeedEntry
-  )
-}
-
-function mountTab(existing: SessionTemplate[] = []) {
-  const seeded = seedWorkflow()
-  const files = fakeFiles(seeded.workflow, existing)
-  const notice = vi.spyOn(useNoticesStore(seeded.pinia), 'showNotice').mockImplementation(() => undefined)
-  const mounted = mountWithApp(ConfigTemplatesTab, {
-    pinia: seeded.pinia,
-    api: { workflow: files.handlers as never },
-    attach: true
-  })
-  return { ...mounted, ...seeded, files: files.files, outside: files.outside, notice }
-}
-
-type Wrapper = ReturnType<typeof mountTab>['wrapper']
-const items = (wrapper: Wrapper) => wrapper.findAll('.template-list .template-item')
-const itemNamed = (wrapper: Wrapper, name: string) =>
-  items(wrapper).find((item) => item.get('.item-name').text() === name)!
-const named = (wrapper: Wrapper, text: string) => wrapper.findAll('button').find((b) => b.text() === text)
-const field = (wrapper: Wrapper, caption: string) =>
-  wrapper.findAll('label.field').find((label) => label.get('.caption').text().startsWith(caption))!
-const prompt = (wrapper: Wrapper) => wrapper.get('#template-prompt')
-const entryRow = (wrapper: Wrapper, name: string) =>
-  wrapper.findAll('.entry-row').find((row) => row.get('.entry-toggle').text() === name)!
-
-async function startNewTemplate(wrapper: Wrapper, name: string, origin: 'repo' | 'local' = 'repo'): Promise<void> {
-  await named(wrapper, 'Neue Vorlage')!.trigger('click')
-  await field(wrapper, 'Name').get('input').setValue(name)
-  await field(wrapper, 'Gespeichert').get('select').setValue(origin)
-}
+// Abschnitt „Workflow › Vorlagen“ der Einstellungen (app-rahmen/90): gespeichert wird still nach der Frist.
+useSaveDelayTimers()
 
 describe('ConfigTemplatesTab: Liste', () => {
-  it('zeigt ohne Dateien die Vorgaben und „Vorlagen anlegen …“', () => {
+  it('zeigt ohne Dateien die Vorgaben und „Vorlagen anlegen …“, ohne „Löschen“, und nennt Dateien, die nicht taugen', async () => {
     const { wrapper } = mountTab()
     expect(items(wrapper).map((item) => item.get('.item-name').text())).toContain('Bug-Diagnose')
     expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
-    expect(wrapper.get('.seed-text').text()).toBe(
-      'Noch keine Vorlage liegt als Datei vor; es gelten die eingebauten Vorgaben. Bearbeiten und Speichern legt eine davon als Datei an.'
-    )
+    // Keine Hinweissätze (Entscheidung 8).
+    for (const hint of ['.seed-text', '.templates-intro', '.list-note', '.note.quiet', '.prompt-hint'])
+      expect(wrapper.find(hint).exists(), hint).toBe(false)
+    expect(wrapper.element.querySelectorAll('[title]:not(button)')).toHaveLength(0)
+    // Eine Vorgabe lässt sich nicht löschen.
+    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
+    useWorkflowTemplatesStore().templateLists = {
+      repo: [],
+      local: [],
+      invalid: [
+        { origin: 'repo', file: 'kaputt.md' },
+        { origin: 'local', file: 'schlecht.md' }
+      ]
+    }
+    await settle()
+    expect(
+      wrapper
+        .get('.invalid')
+        .findAll('code')
+        .map((c) => c.text())
+    ).toEqual(['.minimap/templates/kaputt.md', '(Benutzerdaten)/templates/schlecht.md'])
     wrapper.unmount()
   })
 
@@ -155,32 +74,13 @@ describe('ConfigTemplatesTab: Liste', () => {
     expect(wrapper.get('.editor').text()).toContain('Gespeichert')
     wrapper.unmount()
   })
-
-  it('nennt Dateien, die nicht taugen', async () => {
-    const { wrapper } = mountTab()
-    useWorkflowTemplatesStore().templateLists = {
-      repo: [],
-      local: [],
-      invalid: [
-        { origin: 'repo', file: 'kaputt.md' },
-        { origin: 'local', file: 'schlecht.md' }
-      ]
-    }
-    await settle()
-    expect(
-      wrapper
-        .get('.invalid')
-        .findAll('code')
-        .map((c) => c.text())
-    ).toEqual(['.minimap/templates/kaputt.md', '(Benutzerdaten)/templates/schlecht.md'])
-    wrapper.unmount()
-  })
 })
 
-describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
-  it('lässt die ID dem Namen folgen und nennt die Datei je nach Ort', async () => {
+describe('ConfigTemplatesTab: Vorlage anlegen', () => {
+  it('lässt die ID dem Namen folgen und nennt die Datei je nach Ort; eine neue Vorlage hat kein „Löschen“', async () => {
     const { wrapper } = mountTab()
     await startNewTemplate(wrapper, 'Mein Bug-Check')
+    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
     expect(wrapper.get('code.path').text()).toBe('.minimap/templates/mein-bug-check.md')
     await field(wrapper, 'Gespeichert').get('select').setValue('local')
     expect(wrapper.get('code.path').text()).toBe('(Benutzerdaten)/templates/mein-bug-check.md')
@@ -188,32 +88,34 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     wrapper.unmount()
   })
 
-  it('zeigt je Einstieg den Zustand: ohne Angebot kein stiller Standard, mit „Zum Standard machen“', async () => {
-    const { wrapper } = mountTab()
-    await startNewTemplate(wrapper, 'Mein Bug-Check')
-    const session = wrapper.get('input[aria-label="An „Session ohne Feature“ anbieten"]')
-    await session.setValue(true)
-    expect(entryRow(wrapper, 'Session ohne Feature').text()).toContain('Standard: keine')
-    await session.setValue(false)
-    expect(entryRow(wrapper, 'Session ohne Feature').text()).toContain('nicht angeboten')
-    await wrapper.get('input[aria-label="An „Neuer Bug“ anbieten"]').setValue(true)
-    await wrapper.get('button[aria-label="Für „Neuer Bug“ zum Standard machen"]').trigger('click')
-    expect(entryRow(wrapper, 'Neuer Bug').get('.chip.standard').text()).toBe('Standard')
-    expect(entryRow(wrapper, 'Neuer Bug').find('button.link').exists()).toBe(false)
+  it('verlangt Name und Prompt zum Speichern: bis dahin „Nicht gespeichert“, auch beim Verlassen nichts geschrieben', async () => {
+    const { wrapper, api } = mountTab([{ ...templateFile('da', { name: 'Da', prompt: 'D' }), hash: 'd1' }])
+    await startNewTemplate(wrapper, 'Ohne Prompt')
+    await afterDelay()
+    expect(wrapper.get('.saved-note').text()).toBe('Nicht gespeichert')
+    expect(prompt(wrapper).attributes('aria-invalid')).toBe('true')
     wrapper.unmount()
+    await settle()
+    expect(api.workflow.saveTemplate).not.toHaveBeenCalled()
   })
 
-  it('verlangt Name und Prompt zum Speichern', async () => {
-    const { wrapper } = mountTab()
+  it('eine neue Vorlage schreibt nicht, solange ihr Name getippt wird: Ihre ID folgt noch dem Namen', async () => {
+    const { wrapper, api } = mountTab([{ ...templateFile('da', { name: 'Da', prompt: 'D' }), hash: 'd1' }])
     await named(wrapper, 'Neue Vorlage')!.trigger('click')
-    expect(wrapper.vm.canSave).toBe(false)
-    expect(wrapper.vm.blocker).toBe('Der Prompt darf nicht leer sein.')
-    await field(wrapper, 'Name').get('input').setValue('')
-    expect(wrapper.vm.blocker).toBe('Die Vorlage braucht einen Namen.')
-    await field(wrapper, 'Name').get('input').setValue('Mein Check')
     await prompt(wrapper).setValue('Prüfe.')
-    expect(wrapper.vm.canSave).toBe(true)
-    expect(wrapper.vm.blocker).toBeUndefined()
+    // Nur tippen: `setValue` verließe das Feld auch (`change`).
+    const name = field(wrapper, 'Name').get('input')
+    ;(name.element as HTMLInputElement).value = 'Re'
+    await name.trigger('input')
+    await afterDelay()
+    ;(name.element as HTMLInputElement).value = 'Review genau'
+    await name.trigger('input')
+    await afterDelay()
+    expect(api.workflow.saveTemplate).not.toHaveBeenCalled()
+    await field(wrapper, 'Name').get('input').trigger('change')
+    await afterDelay()
+    expect(api.workflow.saveTemplate).toHaveBeenCalledTimes(1)
+    expect(api.workflow.saveTemplate.mock.calls[0]![0]).toMatchObject({ id: 'review-genau', hash: null })
     wrapper.unmount()
   })
 
@@ -223,8 +125,7 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     await wrapper.get('input[aria-label="An „Neuer Bug“ anbieten"]').setValue(true)
     await wrapper.get('button[aria-label="Für „Neuer Bug“ zum Standard machen"]').trigger('click')
     await prompt(wrapper).setValue('/diagnosing-bugs {{datei}}')
-    await wrapper.vm.save()
-    await settle()
+    await afterDelay()
     expect(api.workflow.saveTemplate).not.toHaveBeenCalled()
     await named(wrapper, 'Nein, nur diese Vorlage')!.trigger('click')
     await settle()
@@ -247,17 +148,17 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     expect(item.text()).toContain('Repo')
     expect(item.text()).toContain('Standard')
     expect(item.attributes('aria-current')).toBe('true')
-    expect(wrapper.get('.saved-note').text()).toBe('Vorlage „Mein Bug-Check“ gespeichert.')
-    expect(notice).toHaveBeenCalledWith('Vorlage „Mein Bug-Check“ gespeichert.')
+    // Still gespeichert: keine Meldung (Entscheidung 4).
+    expect(wrapper.find('.saved-note').exists()).toBe(false)
+    expect(notice).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('fragt: „Abbrechen“ schreibt nichts, die Frage nennt den Einstieg und den Ort', async () => {
-    const { wrapper, api } = mountTab()
+  it('fragt: „Abbrechen“ schreibt nichts; „Ja“ legt erst die Vorlage, dann die Vorgaben am selben Ort an und meldet die Zahl', async () => {
+    const { wrapper, api, files } = mountTab()
     await startNewTemplate(wrapper, 'Mein Check')
     await prompt(wrapper).setValue('Prüfe {{ticket}}.')
-    await wrapper.vm.save()
-    await settle()
+    await afterDelay()
     const question = wrapper.get('#templates-seed-ask')
     expect(question.text()).toContain('Das ist die erste Vorlage als Datei.')
     expect(question.text()).toContain('bei Ticket nicht mehr')
@@ -265,15 +166,10 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     await wrapper.get('.note[aria-labelledby="templates-seed-ask"]').findAll('button')[0]!.trigger('click')
     expect(wrapper.find('#templates-seed-ask').exists()).toBe(false)
     expect(api.workflow.saveTemplate).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
 
-  it('legt bei „Ja“ erst die Vorlage, dann die Vorgaben am selben Ort an und meldet die Zahl', async () => {
-    const { wrapper, api, files } = mountTab()
-    await startNewTemplate(wrapper, 'Mein Check')
-    await prompt(wrapper).setValue('Prüfe {{ticket}}.')
-    await wrapper.vm.save()
-    await settle()
+    // Die nächste Eingabe fragt wieder.
+    await prompt(wrapper).setValue('Prüfe {{ticket}}!')
+    await afterDelay()
     await named(wrapper, 'Ja, mit anlegen')!.trigger('click')
     await settle()
     expect(api.workflow.saveTemplate).toHaveBeenCalledTimes(1)
@@ -285,8 +181,7 @@ describe('ConfigTemplatesTab: Vorlage anlegen (Reiter „Vorlagen“)', () => {
     expect(itemNamed(wrapper, 'Grilling')).toBeDefined()
     // Es gibt jetzt Dateien: Die Frage kommt nicht wieder.
     await prompt(wrapper).setValue('Prüfe {{ticket}} genau.')
-    await wrapper.vm.save()
-    await settle()
+    await afterDelay()
     expect(wrapper.find('#templates-seed-ask').exists()).toBe(false)
     expect(api.workflow.saveTemplate).toHaveBeenCalledTimes(2)
     expect(files.get('repo:mein-check')!.prompt).toContain('genau')
@@ -306,8 +201,7 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
     expect(entryRow(wrapper, 'Ticket').text()).toContain('Standard: A')
     await wrapper.get('button[aria-label="Für „Ticket“ zum Standard machen"]').trigger('click')
     expect(entryRow(wrapper, 'Ticket').find('.chip.standard').exists()).toBe(true)
-    await wrapper.vm.save()
-    await settle()
+    await afterDelay()
     expect(api.workflow.saveTemplate).toHaveBeenCalledTimes(2)
     expect(files.get('repo:b')!.defaults).toEqual(['ticket'])
     expect(files.get('repo:a')!.defaults).toEqual([])
@@ -344,17 +238,14 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
     wrapper.unmount()
   })
 
-  it('bietet „Löschen“ weder bei einer neuen Vorlage noch bei einer Vorgabe an', async () => {
-    const { wrapper } = mountTab()
-    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
-    await named(wrapper, 'Neue Vorlage')!.trigger('click')
-    expect(named(wrapper, 'Vorlage löschen')).toBeUndefined()
-    wrapper.unmount()
-  })
-
-  it('sagt „außerhalb geändert“ bei geändertem Entwurf, überschreibt nichts und lädt auf „Neu laden“', async () => {
+  it('lädt bei unverändertem Entwurf still neu; bei geändertem sagt es „außerhalb geändert“, überschreibt nichts und lädt auf „Neu laden“', async () => {
     const { wrapper, api, outside, files } = mountTab(eigene)
     await itemNamed(wrapper, 'B').trigger('click')
+    outside('repo', 'b', { prompt: 'Still neu' })
+    await settle()
+    expect(wrapper.find('.note[role="alert"]').exists()).toBe(false)
+    expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Still neu')
+
     await prompt(wrapper).setValue('Mein Entwurf')
     outside('repo', 'b', { prompt: 'Von außen geändert' })
     await settle()
@@ -366,21 +257,24 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
     wrapper.unmount()
   })
 
-  it('lädt bei unverändertem Entwurf still neu', async () => {
-    const { wrapper, outside } = mountTab(eigene)
-    await itemNamed(wrapper, 'B').trigger('click')
-    outside('repo', 'b', { prompt: 'Von außen geändert' })
-    await settle()
-    expect(wrapper.find('.note[role="alert"]').exists()).toBe(false)
-    expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Von außen geändert')
-    wrapper.unmount()
-  })
-
-  it('fragt vor dem Wechsel der Vorlage, wenn der Entwurf geändert ist', async () => {
-    const { wrapper } = mountTab(eigene)
+  it('schreibt vor dem Wechsel der Vorlage die geänderte, statt zu fragen', async () => {
+    const { wrapper, files } = mountTab(eigene)
     await itemNamed(wrapper, 'B').trigger('click')
     await prompt(wrapper).setValue('Geändert')
     await itemNamed(wrapper, 'A').trigger('click')
+    await settle()
+    expect(files.get('repo:b')!.prompt).toBe('Geändert')
+    expect(wrapper.find('.note[role="alert"]').exists()).toBe(false)
+    expect(itemNamed(wrapper, 'A').attributes('aria-current')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('fragt vor dem Wechsel der Vorlage, wenn sich der geänderte Entwurf nicht schreiben lässt', async () => {
+    const { wrapper } = mountTab(eigene)
+    await itemNamed(wrapper, 'B').trigger('click')
+    await prompt(wrapper).setValue('')
+    await itemNamed(wrapper, 'A').trigger('click')
+    await settle()
     expect(wrapper.get('.note[role="alert"]').text()).toContain('Änderungen an „B“ verwerfen?')
     expect(itemNamed(wrapper, 'B').attributes('aria-current')).toBe('true')
     await named(wrapper, 'Verwerfen')!.trigger('click')
@@ -397,8 +291,7 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
     })
     await itemNamed(wrapper, 'B').trigger('click')
     await prompt(wrapper).setValue('Geändert')
-    await wrapper.vm.save()
-    await settle()
+    await afterDelay()
     expect(wrapper.get('.error').text()).toContain('Es ist kein Speicherplatz mehr frei.')
     expect((prompt(wrapper).element as HTMLTextAreaElement).value).toBe('Geändert')
     wrapper.unmount()
@@ -406,8 +299,14 @@ describe('ConfigTemplatesTab: Standard, Verdecken, Löschen', () => {
 })
 
 describe('ConfigTemplatesTab: Vorgaben als Dateien anlegen', () => {
-  it('zeigt erst die Vorschau und legt dann an', async () => {
+  it('bricht ohne Anlegen ab; sonst zeigt es erst die Vorschau und legt dann an', async () => {
     const { wrapper, api, files } = mountTab()
+    await named(wrapper, 'Vorlagen anlegen …')!.trigger('click')
+    expect(wrapper.get('.seed-choice').attributes('role')).toBe('group')
+    await named(wrapper, 'Abbrechen')!.trigger('click')
+    expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
+    expect(api.workflow.seedTemplates).not.toHaveBeenCalled()
+
     await named(wrapper, 'Vorlagen anlegen …')!.trigger('click')
     await named(wrapper, 'Im Repository')!.trigger('click')
     await settle()
@@ -422,14 +321,27 @@ describe('ConfigTemplatesTab: Vorgaben als Dateien anlegen', () => {
     expect(wrapper.find('.seed').exists()).toBe(false)
     wrapper.unmount()
   })
+})
 
-  it('bricht ab, ohne etwas anzulegen', async () => {
-    const { wrapper, api } = mountTab()
-    await named(wrapper, 'Vorlagen anlegen …')!.trigger('click')
-    expect(wrapper.get('.seed-choice').attributes('role')).toBe('group')
-    await named(wrapper, 'Abbrechen')!.trigger('click')
-    expect(named(wrapper, 'Vorlagen anlegen …')).toBeDefined()
-    expect(api.workflow.seedTemplates).not.toHaveBeenCalled()
+describe('ConfigTemplatesTab: Anbieter und Modell', () => {
+  it('lässt Anbieter und Modell bearbeiten und speichert sie in der Vorlage', async () => {
+    const repo = templateFile('review', { name: 'Review', prompt: 'Prüfen', hash: 'h1' })
+    const { wrapper, api } = mountTab([repo])
+    await itemNamed(wrapper, 'Review').trigger('click')
+    const providerSelect = wrapper
+      .findAll('label.field')
+      .find((label) => label.get('.caption').text() === 'Anbieter')!
+      .get('select')
+    await providerSelect.setValue('gemini')
+    await settle()
+    await field(wrapper, 'Modell').get('select').setValue('gemini-4-neon-high')
+    await afterDelay()
+    expect(api.workflow.saveTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'review',
+        template: expect.objectContaining({ provider: 'gemini', model: 'gemini-4-neon-high' })
+      })
+    )
     wrapper.unmount()
   })
 })

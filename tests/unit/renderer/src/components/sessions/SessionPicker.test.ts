@@ -6,6 +6,7 @@ import { de } from '@src/shared/i18n/de'
 import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { useDragStore } from '@src/renderer/src/stores/drag'
+import { useSessionFilters } from '@src/renderer/src/stores/session-filters'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
@@ -21,10 +22,11 @@ const sessions = [
 
 function mountPicker(list = sessions, options: { mode?: 'beside' | 'into'; claude?: ClaudeStatus } = {}) {
   const pinia = createPinia()
-  void useViewStore(pinia).navigate({
-    type: 'restore',
-    view: openView({ kind: 'session', id: sid('here'), reading: false })
-  })
+  // Im Workspace-Tab (app-rahmen/92): „Daneben öffnen“ ist ein Weg der Anordnung.
+  void useViewStore(pinia).navigate([
+    { type: 'workspace' },
+    { type: 'restore', view: openView({ kind: 'session', id: sid('here'), reading: false }) }
+  ])
   const drag = useDragStore(pinia)
   drag.openPicker(undefined, options.mode)
   const mounted = mountWithApp(SessionPicker, {
@@ -272,6 +274,23 @@ describe('SessionPicker', () => {
     expect(card(wrapper, 'other').attributes('aria-pressed')).toBe('true')
     expect(wrapper.find('.selection').exists()).toBe(false)
     expect(sideButtons(wrapper).every((button) => button.attributes('disabled') === undefined)).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('übergeht den Statusfilter der Zähler, Anbieter und Art wirken weiter (app-rahmen/74)', async () => {
+    const { wrapper } = mountPicker()
+    const shells = useShellsStore()
+    shells.openNew()
+    const id = shells.shells[0]!.id
+    const filters = useSessionFilters()
+    filters.selection.status = ['needs-you']
+    await flushPromises()
+    expect(wrapper.findAll('article.card[data-session]')).toHaveLength(4)
+    expect(wrapper.find(`[data-shell="${id}"]`).exists()).toBe(true)
+    filters.selection.kind = 'native'
+    await flushPromises()
+    expect(wrapper.findAll('article.card[data-session]')).toHaveLength(0)
+    expect(wrapper.find(`[data-shell="${id}"]`).exists()).toBe(false)
     wrapper.unmount()
   })
 

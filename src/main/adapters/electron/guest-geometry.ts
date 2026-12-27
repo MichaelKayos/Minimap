@@ -82,6 +82,33 @@ export function placementOf(
 }
 
 /**
+ * Bounds einer View in ihrem Ausschnitt (agent-driven-interactions/review): `frame` ist die Fläche des umgebenden
+ * Containers im Fenster, `inner` die View darin, relativ dazu. Ohne `clip` deckt der Container die View genau. Mit
+ * `clip` steht er nur über dem sichtbaren Teil und schneidet die View ab; die View behält Größe und Lage, die Seite
+ * rückt also nicht und behält ihre Layoutgröße.
+ */
+export function clippedPlacement(
+  rect: CssRect,
+  zoom: number,
+  layout?: ViewportSize,
+  clip?: CssRect
+): { frame: Bounds; inner: Bounds; metrics?: DeviceMetrics } {
+  const { bounds, metrics } = placementOf(rect, zoom, layout)
+  const frame = clip ? intersectBounds(bounds, coverBounds(clip, zoom)) : bounds
+  const inner = { x: bounds.x - frame.x, y: bounds.y - frame.y, width: bounds.width, height: bounds.height }
+  return { frame, inner, ...(metrics && { metrics }) }
+}
+
+/** Die Schnittmenge zweier Bounds; leer mit Breite oder Höhe 0. */
+function intersectBounds(a: Bounds, b: Bounds): Bounds {
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
+  const width = Math.max(0, Math.min(a.x + a.width, b.x + b.width) - x)
+  const height = Math.max(0, Math.min(a.y + a.height, b.y + b.height) - y)
+  return { x, y, width, height }
+}
+
+/**
  * Der Teil der Aufnahme von `capturePage`, den die View zeigt. Mit Emulation und
  * Maßstab unter 1 ist das Bild so groß wie die Layoutgröße in Gerätepixeln, die
  * Seite steht aber verkleinert oben links (gemessen mit Electron 45.7.0,
@@ -98,4 +125,14 @@ export function shownPart(
   const width = Math.min(image.width, Math.round(view.width * pixelsPerDip))
   const height = Math.min(image.height, Math.round(view.height * pixelsPerDip))
   return width < image.width || height < image.height ? { x: 0, y: 0, width, height } : undefined
+}
+
+/**
+ * Die Emulation für eine Breite aus `dev_resize` in einer View der Größe `view` (agent-driven-interactions/62, 63):
+ * dieselbe Layoutgröße, der Maßstab passt die ganze Seite in die View, wie beim Größenwechsel selbst
+ * (`createGuestControl`). So hält die Breite, wenn das Fenster den Prüftab neu platziert.
+ */
+export function resizedMetrics(layout: ViewportSize, view: { width: number; height: number }): DeviceMetrics {
+  const scale = view.width > 0 && view.height > 0 ? Math.min(view.width / layout.width, view.height / layout.height) : 1
+  return { width: layout.width, height: layout.height, deviceScaleFactor: 0, mobile: false, scale }
 }

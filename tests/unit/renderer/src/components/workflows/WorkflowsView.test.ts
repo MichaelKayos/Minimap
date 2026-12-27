@@ -68,6 +68,9 @@ describe('Workflow-Bibliothek und Entwürfe', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Noch keine Workflows')
     expect(document.activeElement).toBe(wrapper.get('h1').element)
+    // Die Bibliothek behält ihren Weg ins Raster.
+    expect(wrapper.get('.back-link').text()).toBe('Sessions')
+    expect(wrapper.get('section.workflows').classes()).toContain('has-back')
     await wrapper.get('button.primary').trigger('click')
     await flushPromises()
     const name = wrapper.get('dialog input')
@@ -79,6 +82,9 @@ describe('Workflow-Bibliothek und Entwürfe', () => {
     await flushPromises()
     expect(wrapper.get('h1').text()).toBe('Abnahme')
     expect(main.view).toMatchObject({ kind: 'workflows', definition: 'Abnahme.bpmn' })
+    // Der gewählte Workflow hat keinen eigenen Weg zurück; er geht über die Kopfzeile der Seitenleiste (app-rahmen/66).
+    expect(wrapper.find('.back-link').exists()).toBe(false)
+    expect(wrapper.get('section.workflows').classes()).not.toContain('has-back')
     expect(wrapper.find('workflow-canvas-stub').exists()).toBe(true)
     expect(api.workflows.create).toHaveBeenCalledOnce()
     if (!store.draft) throw new Error('Entwurf fehlt')
@@ -100,7 +106,7 @@ describe('Workflow-Bibliothek und Entwürfe', () => {
     await main.navigate({ type: 'workflows' })
     await flushPromises()
     await wrapper.get('[data-tab=templates]').trigger('click')
-    expect(wrapper.findAll('.entry-open')).toHaveLength(5)
+    expect(wrapper.findAll('.entry-open')).toHaveLength(6)
     await wrapper.get('.entry-open').trigger('click')
     await flushPromises()
     await wrapper.get('form').trigger('submit')

@@ -9,12 +9,17 @@ import type { UnattendedStartOutcome } from '@src/shared/autopilot/unattended-st
 import { unattendedStartOf } from '@src/main/app/unattended-start-parts'
 import { sid } from '@tests/fakes/session-id'
 
-const started = vi.hoisted(() => ({ result: undefined as unknown, deps: undefined as unknown }))
+const started = vi.hoisted(() => ({ result: undefined as unknown, deps: undefined as unknown, args: [] as unknown[] }))
 
 vi.mock('@src/main/autopilot', () => ({
   createUnattendedStart: (deps: unknown) => {
     started.deps = deps
-    return { start: async () => started.result }
+    return {
+      start: async (...args: unknown[]) => {
+        started.args = args
+        return started.result
+      }
+    }
   }
 }))
 
@@ -22,9 +27,12 @@ vi.mock('@src/main/autopilot', () => ({
 function startWith(result: UnattendedStartOutcome, more: Record<string, unknown> = {}) {
   started.result = result
   const markAutomatic = vi.fn()
-  const parts = { markAutomatic, platform: { id: 'linux' }, ...more } as unknown as Parameters<
-    typeof unattendedStartOf
-  >[0]
+  const parts = {
+    markAutomatic,
+    platform: { id: 'linux' },
+    accountOf: () => 'claude',
+    ...more
+  } as unknown as Parameters<typeof unattendedStartOf>[0]
   return { unattended: unattendedStartOf(parts), markAutomatic }
 }
 
@@ -42,6 +50,12 @@ describe('Das Fenster der Umgebung für den Start', () => {
     expect(ownerOf('c:/demo')).toBe(page)
     expect(ownerOf('c:/anders')).toBeUndefined()
   })
+})
+
+it('gibt den Dienst der Prompttexte aus dem Zusammenbau an den Start weiter (cli-aufrufe/23)', () => {
+  const prompts = { filled: vi.fn() }
+  startWith({ reason: 'no-window' }, { prompts })
+  expect((started.deps as { prompts: unknown }).prompts).toBe(prompts)
 })
 
 describe('Start ohne Klick: Kennzeichnung „automatisch“', () => {
@@ -67,5 +81,26 @@ describe('Start ohne Klick: Kennzeichnung „automatisch“', () => {
     const { unattended, markAutomatic } = startWith({ reason: 'link-failed', sessionId: sid('auto'), launched: true })
     await unattended.start(environment, '.scratch/a/issues/01.md')
     expect(markAutomatic).toHaveBeenCalledWith(sid('auto'))
+  })
+})
+
+describe('Konto des Starts ohne Klick (mehrere-konten/08)', () => {
+  const environment = absolutePath('/demo')
+  const ticket = '.scratch/a/issues/01.md'
+
+  it('nimmt immer das Standardkonto des Ordners, auch gegen ein mitgegebenes', async () => {
+    const accountOf = vi.fn(() => 'claude:kunde')
+    const { unattended } = startWith({ reason: 'no-window' }, { accountOf })
+    await unattended.start(environment, ticket, { account: 'claude' as never, prepare: true })
+    expect(accountOf).toHaveBeenCalledWith(environment)
+    expect(started.args).toEqual([environment, ticket, { account: 'claude:kunde', prepare: true }])
+  })
+
+  it('startet nichts, solange das Standardkonto nicht lesbar ist; ein anderer Anbieter braucht keins', async () => {
+    const { unattended } = startWith({ reason: 'no-window' }, { accountOf: () => undefined })
+    started.args = []
+    expect(await unattended.start(environment, ticket)).toEqual({ reason: 'start-failed', failure: 'account-missing' })
+    expect(started.args).toEqual([])
+    expect(await unattended.start(environment, ticket, { provider: 'gemini' })).toEqual({ reason: 'no-window' })
   })
 })

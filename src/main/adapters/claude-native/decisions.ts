@@ -2,7 +2,8 @@ import { lstat, realpath } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import * as v from 'valibot'
 import { entryInside, type PathPlatform, sameFolder } from '../../../shared/path-containment'
-import type { NativeAnswer, NativeStart } from '../../../shared/sessions/native-provider'
+import { catalogueTexts, type PromptTextOf } from '../../../shared/prompts/text-of'
+import type { ProviderAnswer, NativeStart } from '../../../shared/sessions/native-provider'
 import { actionId, identifier, nativeRequestId, subject } from '../../../shared/sessions/native-values'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
 import type { NativeReply } from '../../ports/native-agent-provider'
@@ -51,7 +52,7 @@ type Pending = {
   questions?: Question[]
   answers: Map<string, string>
   checking?: boolean
-  decision?: NativeAnswer['decision']
+  decision?: ProviderAnswer['decision']
 }
 
 function ask(item: Question, id: string, action: Command['tool_use_id']): Card | undefined {
@@ -160,11 +161,13 @@ async function safeFile(path: string, platform: PathPlatform) {
   }
 }
 
+/** `text`: die Prompttexte in der Sprache der App, je Ablehnung gefragt (`claude.result.denied`, cli-aufrufe/42). */
 export function decisions(
   input: NativeStart,
   emit: (change: Update) => void,
   stop: () => void,
-  platform: PathPlatform
+  platform: PathPlatform,
+  text: PromptTextOf = catalogueTexts('en')
 ) {
   const pending = new Map<string, Pending>()
   const seen = new Set<string>()
@@ -180,14 +183,14 @@ export function decisions(
   function reply(id: string, updatedInput?: object) {
     const response = updatedInput
       ? { behavior: 'allow', updatedInput }
-      : { behavior: 'deny', message: 'Permission denied' }
+      : { behavior: 'deny', message: text('claude.result.denied') }
     const line =
       JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id: id, response } }) + '\n'
     if (!ended && write?.(line)) return true
     invalidate()
     return false
   }
-  function finish(item: Pending, decision: NativeAnswer['decision'] | 'unknown') {
+  function finish(item: Pending, decision: ProviderAnswer['decision'] | 'unknown') {
     const { actionId, requestId } = item.card
     pending.delete(item.id)
     emit({ kind: 'resolved', actionId, requestId, decision })
@@ -220,7 +223,7 @@ export function decisions(
   function settled(action: string) {
     for (const item of pending.values()) if (item.card.actionId === action) finish(item, item.decision ?? 'unknown')
   }
-  async function answer(answer: NativeAnswer): Promise<NativeReply<true>> {
+  async function answer(answer: ProviderAnswer): Promise<NativeReply<true>> {
     if (answer.sessionId !== input.sessionId || answer.runId !== input.runId) return { reason: 'wrong-run' }
     const item = Array.from(pending.values()).find((row) => row.card.requestId === answer.requestId)
     if (

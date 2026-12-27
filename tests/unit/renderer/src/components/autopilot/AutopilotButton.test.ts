@@ -38,6 +38,13 @@ async function mountButton(state: AutopilotView | undefined, language: 'de' | 'e
 const text = (wrapper: { text(): string }) => wrapper.text().replace(/\s+/g, ' ').trim()
 
 describe('Knopf „Autopilot“', () => {
+  it('zeigt die fremde Sperre und den Grund eines fehlgeschlagenen Abrufs als Wort', async () => {
+    const locked = await mountButton(view({ on: false, runningHeadless: true }))
+    expect(text(locked.wrapper)).toBe('Autopilot läuft ohne Fenster')
+    const offline = await mountButton(view({ syncProblem: 'offline' }))
+    expect(text(offline.wrapper)).toBe('Autopilot · offline')
+  })
+
   it('aus: „Autopilot aus“, ohne Farbe', async () => {
     const { wrapper } = await mountButton(view({ on: false }))
     expect(text(wrapper)).toBe('Autopilot aus')

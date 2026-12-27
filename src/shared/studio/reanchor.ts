@@ -8,6 +8,7 @@
  */
 import type { AnchorAncestor, PageRect } from '../browser-marking'
 import { confirmedElement } from './confirmed-target'
+import { THRESHOLDS, markingRule, standardMarking } from './marking-rule'
 import type { Note, NoteTarget } from './note'
 
 /** Gewichte (Konzept §7, S3): Summe der Höchstwerte 145, die Punktzahl wird auf 0–100 begrenzt. */
@@ -15,7 +16,7 @@ const WEIGHTS = { key: 80, roleName: 25, ancestors: 20, selector: 15, geometry: 
 /** Eindeutiger Schlüssel auf passender Elementart: mindestens so viele Punkte. */
 const KEY_SHORTCUT = 95
 /** Schwellen (S3): automatisch ab 90 mit 30 Abstand zum Zweiten, Vorschlag ab 45. */
-export const THRESHOLDS = { auto: 90, gap: 30, suggest: 45 } as const
+export { THRESHOLDS }
 /** So viele Ziele sucht eine Anfrage höchstens (Rückmeldungen einer Seite mal acht Ziele). */
 export const MAX_REANCHOR = 400
 /** So viele bewertete Kandidaten behält ein Ziel. */
@@ -281,13 +282,9 @@ export function scoreCandidates(anchor: AnchorFacts, page: PageFacts): ScoredEle
  * Vorschlag, oder „mehrdeutig“, wenn auch der Zweite ab 45 liegt und der
  * Abstand unter 30 bleibt. Darunter „Ziel fehlt“.
  */
-export function decide(scored: readonly ScoredElement[]): 'attached' | 'suggested' | 'ambiguous' | 'missing' {
+export function decide(scored: readonly ScoredElement[], rule = standardMarking) {
   const [top, second] = scored
-  if (!top || top.score < THRESHOLDS.suggest) return 'missing'
-  const gap = top.score - (second?.score ?? 0)
-  if (top.keyed && top.score >= THRESHOLDS.auto && gap >= THRESHOLDS.gap) return 'attached'
-  if (second && second.score >= THRESHOLDS.suggest && gap < THRESHOLDS.gap) return 'ambiguous'
-  return 'suggested'
+  return top ? rule(top.score, second?.score, top.keyed) : 'missing'
 }
 
 const candidateOf = ({ element, score }: ScoredElement): TargetCandidate => ({
@@ -298,8 +295,8 @@ const candidateOf = ({ element, score }: ScoredElement): TargetCandidate => ({
   ...(visible(element.box) ? { box: element.box } : {})
 })
 
-function matchOf(scored: readonly ScoredElement[], page: PageFacts): TargetMatch {
-  const state = decide(scored)
+function matchOf(scored: readonly ScoredElement[], page: PageFacts, rule: typeof standardMarking): TargetMatch {
+  const state = decide(scored, rule)
   if (state === 'missing') return { state: page.opaque ? 'unsupported' : 'missing', hidden: false, candidates: [] }
   if (state === 'ambiguous')
     return {
@@ -314,10 +311,10 @@ function matchOf(scored: readonly ScoredElement[], page: PageFacts): TargetMatch
 const missing = (): TargetMatch => ({ state: 'missing', hidden: false, candidates: [] })
 
 /** Ein Ziel auf seiner Route: bestätigt und eindeutig wiedererkannt automatisch, sonst nach den Schwellen. */
-function matchHere(anchor: AnchorFacts, page: PageFacts): TargetMatch {
+function matchHere(anchor: AnchorFacts, page: PageFacts, rule: typeof standardMarking): TargetMatch {
   const scored = scoreCandidates(anchor, page)
   const element = confirmedElement(anchor, page)
-  if (!element) return matchOf(scored, page)
+  if (!element) return matchOf(scored, page, rule)
   const score = scored.find((item) => item.element === element)?.score ?? THRESHOLDS.suggest
   const candidate = candidateOf({ element, score, keyed: false, flags: [] })
   return { state: 'attached', hidden: !visible(element.box), candidates: [candidate] }
@@ -329,8 +326,9 @@ function matchHere(anchor: AnchorFacts, page: PageFacts): TargetMatch {
  * Rückmeldung (`group`) auf demselben Element, werden beide „mehrdeutig“
  * (S11); zwei Rückmeldungen dürfen auf dasselbe Element zeigen.
  */
-export function reanchor(anchors: readonly AnchorFacts[], page: PageFacts): TargetMatch[] {
-  const matches = anchors.map((anchor) => (anchor.route === page.route ? matchHere(anchor, page) : missing()))
+export function reanchor(anchors: readonly AnchorFacts[], page: PageFacts, gap?: number): TargetMatch[] {
+  const rule = gap === undefined ? standardMarking : markingRule(gap)
+  const matches = anchors.map((anchor) => (anchor.route === page.route ? matchHere(anchor, page, rule) : missing()))
   const slotOf = (match: TargetMatch, at: number): string | undefined => {
     const node = match.state === 'attached' ? match.candidates[0]?.backendNodeId : undefined
     return node === undefined ? undefined : `${anchors[at]?.group ?? ''}:${node}`

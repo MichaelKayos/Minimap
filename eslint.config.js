@@ -16,11 +16,13 @@ import js from '@eslint/js'
 import vue from 'eslint-plugin-vue'
 import globals from 'globals'
 import oxlint from 'eslint-plugin-oxlint'
+import tsdoc from 'eslint-plugin-tsdoc'
 import tseslint from 'typescript-eslint'
 import { runnerImport } from 'vite'
+import { e2ePlugin } from './scripts/lib/eslint-e2e.mjs'
 
 const tests = ['**/*.test.ts', 'tests/**']
-/** Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (technik/92). */
+/** Die Unit-Tests liegen unter tests/unit/ in der Struktur von src/ (testing/18). */
 const mirror = (glob) =>
   glob.startsWith('src/**')
     ? `tests/unit/{main,preload,shared,renderer}/${glob.slice(4)}`
@@ -30,26 +32,42 @@ const mirror = (glob) =>
 export const appShellAdapter = 'src/main/adapters/electron/app-shell.ts'
 /** Die Auswahl der Plattform: die einzige Datei, die `process.platform` liest. */
 export const platformChoice = 'src/main/adapters/platform/index.ts'
-/** Tasten am Fenster nur über `useWindowKey` (technik/137): Es fragt den Stapel der Overlays, Esc schließt das oberste. */
+/** Der Einstieg des Erweiterungs-Host-Prozesses: neben dem PTY-Helfer die einzige Datei mit `process.parentPort`. */
+const extensionHostEntry = 'src/extension-host/index.ts'
+/** Wo `process.parentPort` stehen darf (`allowedCalls.parentPort`): die Einstiege der Hilfsprozesse. */
+export const parentPortOwners = [extensionHostEntry, 'src/main/adapters/node-pty/win32/process.ts']
+/**
+ * Der Katalog der Umgebungsvariablen (architecture/119, `src/shared/env-catalog.ts`) wird nur hier gelesen: im Einstieg und
+ * bei der Wahl der Bausteine. `process.env` steht sonst nur in den Adaptern, die die Umgebung an Kindprozesse geben.
+ */
+export const envReaders = ['src/main/index.ts', 'src/main/app/host-parts.ts']
+/** Das Einzelprogramm `inbox` nimmt seine Übergaben (`MINIMAP_INBOX_*`) selbst ab und löscht sie vor `git`. */
+export const envHandoffReaders = ['src/main/adapters/inbox-stdio/launch.ts']
+/** Tasten am Fenster nur über `useWindowKey` (user-interface/03): Es fragt den Stapel der Overlays, Esc schließt das oberste. */
 export const windowKeyFile = 'src/renderer/src/composables/use-window-key.ts'
-/** Andere Zuhörer an `window` und `document` und `setInterval` nur über `useDomEvent`/`useInterval` (technik/179). */
+/** Andere Zuhörer an `window` und `document` und `setInterval` nur über `useDomEvent`/`useInterval` (architecture/100). */
 export const domEventFile = 'src/renderer/src/composables/use-dom-event.ts'
 /**
  * Kürzel von Befehlen nur über `useKeys` (app-rahmen/49): Die Taste steht im Register. Eigene Tasten am Fenster
- * behalten nur diese Eingabefelder und Ansichten: Canvas, Session-Auswahl, Esc in Vorschau, Leseansicht und
+ * behalten nur diese Eingabefelder und Ansichten: Canvas, Whiteboard, Session-Auswahl, Esc in Vorschau, Leseansicht und
  * Schublade, Alt allein für das Menü der App.
  */
 export const commandKeysFile = 'src/renderer/src/composables/use-keys.ts'
 export const ownWindowKeys = [
   'src/renderer/src/composables/use-canvas-keys.ts',
+  'src/renderer/src/composables/use-whiteboard-keys.ts',
   'src/renderer/src/components/sessions/SessionPicker.vue',
   'src/renderer/src/components/preview/FilePreview.vue',
   'src/renderer/src/components/preview/TicketCopyPreview.vue',
   'src/renderer/src/components/sessions/ReadingView.vue',
   'src/renderer/src/composables/use-sidebar-drawer.ts',
   'src/renderer/src/composables/use-new-terminal-key.ts',
+  // Die Tasten der Tabs (app-rahmen/98): wie „Neues Terminal“ im Erfassen vor xterm.js, aus dem Register.
+  'src/renderer/src/composables/use-tab-keys.ts',
   'src/renderer/src/composables/use-overlay-escape.ts',
-  'src/renderer/src/components/frame/TitleBar.vue'
+  'src/renderer/src/components/frame/TitleBarShell.vue',
+  // Kein Kürzel: ob der Nutzer gerade tippt, bevor ein Agent die Ansicht wechselt (agenten-zugriff/10).
+  'src/renderer/src/composables/use-calm-window.ts'
 ]
 const board = ['src/main/workflow/**', 'src/main/setup/**']
 const environmentFilesMessage =
@@ -78,19 +96,12 @@ export const allowedModules = {
     tests: true,
     message: 'Das Agent SDK ist nur über ClaudeData erreichbar (src/main/adapters/claude-data).'
   },
-  tanstackProvider: {
-    patterns: { regex: '^@tanstack/ai(?:-(?!vue$)|/)' },
-    source: '^@tanstack\\x2fai(?:-(?!vue$)|\\x2f)',
-    allowed: ['src/main/adapters/tanstack-ai/**'],
-    tests: true,
-    message: 'TanStack AI für Anbieter bleibt hinter seinem Adapter.'
-  },
+  // ADR 0019 und 0044: Anbieter und Anzeige verwenden eigene Typen; TanStack AI gibt es nirgends.
   tanstackAi: {
-    patterns: { regex: '^@tanstack/ai(?:-vue)?$' },
-    source: '^@tanstack\\x2fai(?:-vue)?$',
-    allowed: ['src/main/adapters/tanstack-ai/**', 'src/renderer/src/composables/use-native-stream.ts'],
+    patterns: { regex: '^@tanstack/ai(?:$|[-/])' },
+    source: '^@tanstack\\x2fai(?:$|-|\\x2f)',
     tests: true,
-    message: 'TanStack AI ist nur im Anbieter-Adapter und im Anzeigeadapter für native Sessions erreichbar.'
+    message: 'TanStack AI ist abgelöst (ADR 0044): Anbieter und nativer Chat verwenden eigene Typen und Schemas.'
   },
   claudeFiles: {
     patterns: ['**/adapters/claude-data/*'],
@@ -105,7 +116,7 @@ export const allowedModules = {
     tests: true,
     message: 'Das Plattform-Objekt kommt aus dem Zusammenbau (src/main/app/compose.ts), nicht per Import.'
   },
-  // Auch als Typ (technik/65). Fenster, Menüs und Aufzeichnung sind Ports (technik/169); die einzige Ausnahme, der
+  // Auch als Typ (architecture/31). Fenster, Menüs und Aufzeichnung sind Ports (architecture/93); die einzige Ausnahme, der
   // PTY-Helfer unter Windows (`utilityProcess`), steht in eslint-suppressions.json.
   electron: {
     paths: ['electron'],
@@ -118,14 +129,14 @@ export const allowedModules = {
       'src/renderer/**': 'Die Oberfläche importiert electron nicht: Zugang über api.* (Vertrag in src/shared/contract).'
     }
   },
-  // technik/69; Tests dürfen es für echte Terminals.
+  // architecture/35; Tests dürfen es für echte Terminals.
   nodePty: {
     paths: ['node-pty'],
     source: '^node-pty$',
     allowed: ['src/main/adapters/node-pty/**'],
     message: 'node-pty steht nur in src/main/adapters/node-pty. Sonst gilt der Port ports/pty.ts.'
   },
-  // technik/80, auch in Tests.
+  // architecture/46, auch in Tests.
   chokidar: {
     paths: ['chokidar'],
     source: '^chokidar$',
@@ -142,7 +153,7 @@ export const allowedModules = {
     tests: true,
     message: '@vscode/ripgrep steht nur in src/main/adapters/ripgrep. Sonst gilt der Port ports/text-search.ts.'
   },
-  // Den Wächter wählt nur der Zusammenbau und reicht ihn weiter (technik/167); Typen dürfen alle.
+  // Den Wächter wählt nur der Zusammenbau und reicht ihn weiter (architecture/91); Typen dürfen alle.
   fileWatcher: {
     // `../chokidar/…`: aus einem anderen Adapter.
     patterns: {
@@ -162,15 +173,15 @@ export const allowedModules = {
     message:
       'Node-Module (node:*, fs, path, child_process) kennen nur der Hauptprozess und die Skripte; shared, ports und die Oberfläche laufen ohne Node.'
   },
-  // Dateien und Prozesse gehen über einen Port (codebase-quality/67); Board und Einrichtung lösen Dateien der
-  // Umgebung nur über den Port `ports/environment-files.ts` auf (technik/57, technik/71).
+  // Dateien und Prozesse gehen über einen Port (quality/30); Board und Einrichtung lösen Dateien der
+  // Umgebung nur über den Port `ports/environment-files.ts` auf (architecture/25, architecture/37).
   fs: {
     ...nodeSystem,
     paths: ['node:fs', 'node:fs/promises', 'fs', 'fs/promises'],
     messageIn: { [board[0]]: environmentFilesMessage, [board[1]]: environmentFilesMessage }
   },
   childProcess: { ...nodeSystem, paths: ['node:child_process', 'child_process'] },
-  // Adapter nur als Typ (codebase-quality/67); die Ratsche in eslint-suppressions.json zählt je Datei.
+  // Adapter nur als Typ (quality/30); die Ratsche in eslint-suppressions.json zählt je Datei.
   adapters: {
     patterns: { group: ['**/adapters', '**/adapters/**'], allowTypeImports: true },
     in: ['src/main/**'],
@@ -191,35 +202,59 @@ export const allowedModules = {
     in: ['src/main/providers/**'],
     message: 'Das Anbieterregister kennt nur Ports. Der Zusammenbau reicht die Implementierung weiter.'
   },
-  // Schichten der Oberfläche (technik/143). Den Einstieg main.ts importiert niemand (fallow). Komponenten sind nur
-  // .vue-Dateien: Ein .ts unter components/ gilt als reines Modul, wie in .fallowrc.jsonc (codebase-quality/80).
+  // Schichten der Oberfläche (architecture/78). Den Einstieg main.ts importiert niemand (fallow). Komponenten sind nur
+  // .vue-Dateien: Ein .ts unter components/ gilt als reines Modul, wie in .fallowrc.jsonc (architecture/109).
   vue: {
     paths: ['vue', 'pinia'],
     in: ['src/renderer/src/**/*.ts'],
-    allowed: ['stores/**', 'composables/**', 'components/**/*.vue', 'main.ts'].map(
-      (glob) => `src/renderer/src/${glob}`
-    ),
+    // Die Handyseite (remote-control/03) hat ihren eigenen Einstieg und ihre eigenen Composables.
+    allowed: [
+      'stores/**',
+      'composables/**',
+      'components/**/*.vue',
+      'main.ts',
+      'phone/composables/**',
+      'phone/main.ts'
+    ].map((glob) => `src/renderer/src/${glob}`),
     message:
       'Reine Module der Oberfläche importieren weder vue noch pinia: Was reaktiv ist, gehört in einen Store (stores/) oder ein Composable (composables/). Unter components/ liegen nur .vue-Dateien.'
   },
-  // Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (codebase-quality/81).
+  // Der gemeinsame Stand des Hauptbereichs (oberflaechen-architektur/02): Geändert wird er nur über `navigate` und die
+  // Wege der vier Stores darüber.
+  viewFrame: {
+    patterns: ['**/view-frame'],
+    in: ['src/renderer/**'],
+    allowed: ['view', 'view-tabs', 'view-panes', 'view-open'].map((name) => `src/renderer/src/stores/${name}.ts`),
+    tests: true,
+    message:
+      'Den Stand des Hauptbereichs lesen und ändern die Stores view, viewTabs, viewPanes und viewOpen (stores/view*.ts), nicht viewFrame.'
+  },
+  // Tests importieren über @src, @tests und @fixtures (tsconfig.base.json), nicht über vier oder mehr ../ (quality/35).
   deepRelative: {
     patterns: { regex: String.raw`^(\.\./){4}` },
     tests: 'only',
     message: 'Kein Import mit vier oder mehr ../ in Tests: @src/…, @tests/… oder @fixtures/…'
   },
-  // Die Aliase kennen nur Vitest und die Test-tsconfigs; electron-vite baut src/ ohne sie (codebase-quality/81).
+  // Die Aliase kennen nur Vitest und die Test-tsconfigs; electron-vite baut src/ ohne sie (quality/35).
   testAliases: {
     patterns: { regex: '^@(src|tests|fixtures)/' },
     source: '^@(src|tests|fixtures)[^\\w-]',
     message: 'Die Aliase @src, @tests und @fixtures gelten nur in Tests: Der Quelltext importiert relativ.'
+  },
+  // Die Clickdummy-Werkbank (user-interface/14) ist kein Teil der App, auch nicht über ihren Alias @clickdummy. Eine Zeile
+  // hier statt einer Zone in fallow, weil fallow .scratch/ nicht liest (ignorePatterns in .fallowrc.jsonc).
+  clickdummy: {
+    patterns: { regex: String.raw`(^@clickdummy|\.scratch|scripts/clickdummy)(/|$)` },
+    source: '(^@clickdummy|\\.scratch|scripts[^\\w-]clickdummy)([^\\w-]|$)',
+    message:
+      'Der Quelltext importiert nichts aus .scratch/ oder scripts/clickdummy/: Die Clickdummy-Werkbank ist kein Teil der App (user-interface/14).'
   }
 }
 
 /**
- * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Verboten ist jeder
+ * Komponenten ändern nichts am Backend: Was Daten ändert, geht über einen Store (architecture/77). Verboten ist jeder
  * `api.<Bereich>.<Name>` in einer Komponente außer den Einträgen, die der Vertrag als lesend markiert
- * (`reads: true` in `src/shared/contract/`, technik/172), und der vorläufigen Liste darunter; ein neuer Eintrag ohne
+ * (`reads: true` in `src/shared/contract/`, architecture/95), und der vorläufigen Liste darunter; ein neuer Eintrag ohne
  * Marke ist darum zunächst verboten. Immer erlaubt sind Ereignisse (`on…`) und `api.host` (Lesen). Der Vertrag ist
  * TypeScript; Vite lädt ihn (`runnerImport`, ohne Konfiguration, etwa 0,2 s).
  */
@@ -236,6 +271,57 @@ const windowKeyEvent = '[arguments.0.value=/^key(down|up|press)$/]'
 /** Node-Globals, die die Oberfläche und shared nicht kennen (`allowedCalls.nodeGlobals`). */
 export const nodeGlobalNames =
   'process Buffer require module __dirname __filename global setImmediate clearImmediate'.split(' ')
+
+/** Wo `write`, `resize` und `kill` eines `PtyHandle` stehen dürfen (`allowedCalls.ptyHandleControl`, terminal/76). */
+export const ptyHandleOwners = ['src/main/terminal/**']
+const ptyHandleMembers = ['write', 'resize', 'kill']
+/**
+ * Ein Weg in die Terminals (terminal/76, ADR 0026 Q40): `write`, `resize` und `kill` eines `PtyHandle` meldet diese
+ * Regel. Sie prüft am Typ, nicht am Namen: `write` heißt auch das Schreiben in einen Stream oder eine Datei, `kill`
+ * auch `process.kill`, und ein Selektor sieht nicht, welches Objekt vor dem Punkt steht. Gemeldet wird ein Zugriff
+ * (Aufruf, `bind`, Weiterreichen) oder ein Destrukturieren, dessen Mitglied am Interface `PtyHandle` in
+ * src/main/ports/pty.ts deklariert ist, auch über `Pick<PtyHandle, …>`. Ohne Typinformation (die Proben unter
+ * tests/lint, `ohne-typen.ts`) meldet sie nichts; geprüft in tests/lint/ein-weg-in-die-terminals.test.ts.
+ */
+const ptyHandleControl = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      control:
+        '{{name}} eines PtyHandle nur in src/main/terminal: Schreiben, Größe und Schließen gehen über terminals (createTerminals), das Besitz und nextAccess prüft (ADR 0026, terminal/76). Ein Programm ohne Lebenszyklus startet über createProgramRuns.'
+    }
+  },
+  create(context) {
+    const services = context.sourceCode.parserServices
+    if (!services?.program || !services.esTreeNodeToTSNodeMap) return {}
+    const checker = services.program.getTypeChecker()
+    const onHandle = (symbol) =>
+      (symbol?.declarations ?? []).some(
+        (declaration) =>
+          declaration.parent?.name?.text === 'PtyHandle' &&
+          declaration.getSourceFile().fileName.replaceAll('\\', '/').endsWith('src/main/ports/pty.ts')
+      )
+    const check = (node, name, tsNode) => {
+      if (!ptyHandleMembers.includes(name)) return
+      const symbol = checker.getSymbolAtLocation(tsNode)
+      if (onHandle(symbol)) context.report({ node, messageId: 'control', data: { name } })
+    }
+    return {
+      MemberExpression(node) {
+        const name = node.computed ? node.property.value : node.property.name
+        check(node, name, services.esTreeNodeToTSNodeMap.get(node.property))
+      },
+      'ObjectPattern > Property'(node) {
+        if (node.computed || node.key.type !== 'Identifier' || !ptyHandleMembers.includes(node.key.name)) return
+        // Das Mitglied des destrukturierten Typs: Der Schlüssel allein kennt sein Symbol nicht immer.
+        const pattern = services.esTreeNodeToTSNodeMap.get(node.parent)
+        const member = checker.getTypeAtLocation(pattern).getProperty(node.key.name)
+        if (onHandle(member)) context.report({ node, messageId: 'control', data: { name: node.key.name } })
+      }
+    }
+  }
+}
 
 /**
  * Die Liste erlaubter Aufrufe, wie `allowedModules`: `selectors` für `no-restricted-syntax`, `properties` für
@@ -269,7 +355,7 @@ const allowedCalls = {
     message:
       'app.getPath, app.getAppPath, app.getVersion und app.isPackaged stehen nur in src/main/app und src/main/adapters/electron/app-shell.ts. Sonst gilt appFile(), logFolder() und appInfo() aus src/main/host/app-files.ts.'
   },
-  // Kein Zustand auf Modulebene im Hauptprozess (technik/124, 170, 177): Was sich ein Teil merkt, gehört zu einem Objekt,
+  // Kein Zustand auf Modulebene im Hauptprozess (architecture/65, architecture/94, architecture/99): Was sich ein Teil merkt, gehört zu einem Objekt,
   // das der Zusammenbau (`app/compose.ts`) einmal baut und weiterreicht; so teilen zwei Zusammenbauten nichts.
   // Der Selektor trifft `let` und `new Map/Set/WeakMap/WeakSet/WindowPart` unmittelbar auf Modulebene, auch exportiert und mit
   // Typangabe oder `as`. Konstanten, die nur gelesen werden, stehen als Liste oder Objekt, nicht als Map oder Set.
@@ -286,7 +372,7 @@ const allowedCalls = {
     message:
       'Kein Zustand auf Modulebene im Hauptprozess (let, new Map, new Set, new WindowPart): Er gehört in eine Fabrikfunktion (createX), die der Zusammenbau (src/main/app/compose.ts) einmal baut und weiterreicht. Adapter sind ausgenommen.'
   },
-  // Die Teile kommen vom Zusammenbau, nicht über einen Setter auf Modulebene (technik/124).
+  // Die Teile kommen vom Zusammenbau, nicht über einen Setter auf Modulebene (architecture/65).
   moduleSetter: {
     selectors: [
       `ExportNamedDeclaration > FunctionDeclaration[id.name=${setterNames}]`,
@@ -317,10 +403,10 @@ const allowedCalls = {
     ],
     in: ['src/renderer/src/components/**', 'src/renderer/src/composables/**'],
     message:
-      'Eine Komponente und ein Composable ändern nichts am Backend: Was Daten ändert, geht über einen Store (technik/138). Erlaubt sind Einträge, die der Vertrag als lesend markiert (reads: true in src/shared/contract).'
+      'Eine Komponente und ein Composable ändern nichts am Backend: Was Daten ändert, geht über einen Store (architecture/77). Erlaubt sind Einträge, die der Vertrag als lesend markiert (reads: true in src/shared/contract).'
   },
   // Tests der Oberfläche ersetzen `app/api` nicht selbst: Die Vitest-Konfiguration tauscht es gegen die Fake-API, deren
-  // Antworten (`answer`) gegen den Vertrag geprüft werden (technik/171).
+  // Antworten (`answer`) gegen den Vertrag geprüft werden (testing/29).
   fakeApiMock: {
     selectors: [
       "CallExpression[callee.object.name='vi'][callee.property.name=/^(mock|doMock)$/][arguments.0.value=/app.api(\\.ts)?$/]"
@@ -330,7 +416,7 @@ const allowedCalls = {
     message:
       'app/api nicht mit vi.mock ersetzen: Im Test gilt schon die Fake-API (tests/unit/api-module.ts). Antworten mit fakeApi().answer(eintrag, fn), das System mit createFakeApi({ host }).'
   },
-  // Feste Inline-Stile setzt kein Skript (codebase-quality/87): Feste Werte gehören in eine Klasse unter styles/. Berechnete
+  // Feste Inline-Stile setzt kein Skript (user-interface/13): Feste Werte gehören in eine Klasse unter styles/. Berechnete
   // Werte, das Leeren (`''`, `null`) und Custom Properties (`--name`) bleiben erlaubt.
   staticStyle: {
     selectors: [
@@ -344,7 +430,7 @@ const allowedCalls = {
       'Kein fester Inline-Stil aus Skript: Feste Werte gehören in eine Klasse unter src/renderer/src/styles/. Berechnete Werte, das Leeren und Custom Properties sind erlaubt.'
   },
   // Zuhörer an `window`, `document`, `globalThis`, `self` (Tasten auch ohne Objekt) und `setInterval` enden mit dem Besitzer
-  // (technik/137, 179); `once: true` gibt sich selbst frei.
+  // (user-interface/03, architecture/100); `once: true` gibt sich selbst frei.
   windowEvents: {
     selectors: [
       `CallExpression[callee.type='MemberExpression'][callee.property.name='addEventListener'][callee.object.name=/^(window|document|globalThis|self)$/]:not(:has(Property[key.name='once'][value.value=true]))`,
@@ -355,7 +441,7 @@ const allowedCalls = {
     in: ['src/renderer/**'],
     allowed: [windowKeyFile, domEventFile],
     message:
-      'Am Fenster nur über useWindowKey (Tasten: fragt den Stapel der Overlays, technik/137) oder useDomEvent/useInterval (composables/use-dom-event.ts): Sie melden sich mit dem Besitzer ab (technik/179).'
+      'Am Fenster nur über useWindowKey (Tasten: fragt den Stapel der Overlays, user-interface/03) oder useDomEvent/useInterval (composables/use-dom-event.ts): Sie melden sich mit dem Besitzer ab (architecture/100).'
   },
   // Ob ein Dialog offen ist, weiß der Stapel der Overlays, auch solange er nachlädt; das DOM weiß es erst danach (app-rahmen/52).
   dialogQuery: {
@@ -378,7 +464,7 @@ const allowedCalls = {
     message:
       'Ein Handler in useKeys prüft die Taste nicht selbst: Sie steht im Register (src/shared/commands.ts), useKeys vergleicht sie mit matchesKeys.'
   },
-  // Marken für Pfade aus einem `string` nur an den Rändern (technik/187): in den Adaptern, beim Öffnen der Umgebung
+  // Marken für Pfade aus einem `string` nur an den Rändern (architecture/103): in den Adaptern, beim Öffnen der Umgebung
   // (`realpath`) und bei den Ordnern der App, die die Hülle liefert. Gespeicherte und fremde Daten markiert ein Schema
   // (`v.brand`), einen markierten Eintrag verlängert `childEntry`.
   brandFromString: {
@@ -401,6 +487,35 @@ const allowedCalls = {
     allowed: [platformChoice, 'src/preload/index.ts'],
     message: 'process.platform steht nur in src/main/adapters/platform/index.ts. Sonst gilt platform.id bzw. api.host.'
   },
+  // Der Elternport eines Hilfsprozesses (Electron, im utilityProcess) nur in dessen Einstieg (architecture/115, ADR 0024):
+  // Der Code dahinter bekommt den Port als Parameter und bleibt so ohne Electron prüfbar.
+  parentPort: {
+    properties: [{ object: 'process', property: 'parentPort' }],
+    allowed: parentPortOwners,
+    message:
+      'process.parentPort steht nur im Einstieg eines Hilfsprozesses (src/extension-host/index.ts, PTY-Helfer unter Windows). Sonst bekommt der Code den Port als Parameter.'
+  },
+  // Umgebungsvariablen (architecture/119, Q32): einmal am Rand gelesen, über den Katalog. `process.env` bleibt den Adaptern,
+  // die `PATH`, die Umgebung von Kindprozessen oder die Ordner des Systems brauchen; shared und die Oberfläche kennen
+  // `process` ohnehin nicht (`nodeGlobals`).
+  processEnv: {
+    properties: [{ object: 'process', property: 'env' }],
+    in: ['src/main/**', 'src/preload/**'],
+    allowed: ['src/main/adapters/**', ...envReaders],
+    message:
+      'process.env nur in den Adaptern (Umgebung für Kindprozesse, PATH) und dort, wo der Katalog gelesen wird (envReaders in eslint.config.js). MINIMAP_* kommt aus dem Katalog (src/shared/env-catalog.ts) als Teil vom Zusammenbau.'
+  },
+  // Auch ein Adapter liest `MINIMAP_*` nicht selbst: Die Variable gehört in den Katalog und kommt aus `readEnv`.
+  minimapEnv: {
+    selectors: ['value', 'name'].map(
+      (key) =>
+        `MemberExpression[object.type='MemberExpression'][object.object.name='process'][object.property.name='env'][property.${key}=/^MINIMAP_/]`
+    ),
+    in: ['src/main/**', 'src/preload/**'],
+    allowed: envHandoffReaders,
+    message:
+      'MINIMAP_* nicht aus process.env lesen: Die Variable gehört in den Katalog (src/shared/env-catalog.ts) und kommt aus readEnv am Rand.'
+  },
   // Die Oberfläche geht nicht am Host vorbei: Alles geht über `api.*`, damit die Hülle austauschbar bleibt. shared
   // läuft auch in der Oberfläche. Globals gelten mit `checkGlobalObject` auch als `window.x`, `globalThis.x`, `self.x`.
   nodeGlobals: {
@@ -420,10 +535,12 @@ const allowedCalls = {
     message: (name) =>
       `${name}() ist window.${name}: Die Oberfläche öffnet und schließt kein Fenster und zeigt keine Systemdialoge; Rückfragen zeigt die App selbst, den Rest übernimmt api.*.`
   },
-  // Der Speicher hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (technik/144).
+  // Der Speicher hängt am Ursprung der Seite und unterscheidet sich je Engine: Der Zustand liegt in den App-Daten (user-interface/07).
   webviewStorage: {
     globals: ['localStorage', 'sessionStorage', 'indexedDB'],
     in: ['src/renderer/**'],
+    // Die Handyseite läuft im Browser des Handys, ohne App-Daten: Sie merkt sich dort nur ihren Zugang (remote-control/03).
+    allowed: ['src/renderer/src/phone/token-store.ts'],
     message: (name) =>
       `${name} ist der Speicher des Webview: Er hängt am Ursprung der Seite und unterscheidet sich je Engine. Gemerkt wird über api.* (App-Daten im Hauptprozess).`
   },
@@ -433,9 +550,16 @@ const allowedCalls = {
     allowed: ['src/renderer/src/app/**'],
     message: 'Nur der API-Zugang in src/renderer/src/app greift auf window.minimap zu.'
   },
-  // `v-html` nur für HTML, das maskiert ist, bevor es ins DOM geht (codebase-quality/88, geprüft in
+  // Ein Weg in die Terminals (terminal/76, ADR 0026 Q40): Schreiben, Größe und Schließen einer PTY nur über
+  // `terminals` in src/main/terminal; die Regel prüft am Typ (`ptyHandleControl` oben). Tests prüfen den Port direkt.
+  ptyHandleControl: {
+    rules: { 'minimap/pty-handle-control': 'error' },
+    in: ['src/main/**'],
+    allowed: ptyHandleOwners
+  },
+  // `v-html` nur für HTML, das maskiert ist, bevor es ins DOM geht (security/10, geprüft in
   // tests/unit/renderer/src/preview/untrusted-html.test.ts): Code aus `preview/highlight.ts` (Shiki maskiert den Text),
-  // Markdown aus `preview/markdown.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
+  // Markdown aus `preview/markdown.ts` und `preview/markdown-message.ts` (markdown-it mit `html: false`, Links nur ins Netz, keine Bilder, Diagramme von Pele).
   vHtml: {
     rules: { 'vue/no-v-html': 'error' },
     // Wie die übrigen Zeilen der Oberfläche; .vue-Dateien gibt es nur unter src/renderer/src. Die Ausnahme gilt je Datei;
@@ -443,7 +567,9 @@ const allowedCalls = {
     in: ['src/renderer/**'],
     allowed: [
       'src/renderer/src/components/preview/FilePreviewCode.vue',
-      'src/renderer/src/components/preview/MarkdownView.vue'
+      'src/renderer/src/components/preview/MarkdownView.vue',
+      // Nachrichten der Handyseite aus `preview/markdown-message.ts`, dazu ohne Ziele (`inertHtml`).
+      'src/renderer/src/phone/views/MessageText.vue'
     ]
   }
 }
@@ -522,38 +648,62 @@ const harnessRestriction = {
   group: ['**/harness.mjs'],
   importNames: ['evaluateMain', 'nextWindow', 'windowIdOf', 'cdp'],
   message:
-    'Ein E2E-Fall greift nicht in den Hauptprozess: Das tut der Treiber (tests/e2e/support/driver.mjs, technik/83, 106).'
+    'Ein E2E-Test greift nicht in den Hauptprozess: Das tut der Treiber (tests/e2e/support/driver.mjs, testing/15, testing/23).'
 }
 const blankMessage = 'Links öffnen über api.app.openExternal({ url }), nicht über target="_blank" (app-rahmen/33).'
 const blankTarget = { key: 'target', value: '_blank', message: blankMessage }
 /** Ein führender Unterstrich markiert absichtlich ungenutzte Namen. */
 const underscore = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' }
 
+/**
+ * Logik gehört in TypeScript neben die Komponente (ADR 0010, infrastructure/24): Nur dort prüft oxlint mit Typen vergessene
+ * Promises und `switch` ohne alle Fälle. Darum kein `switch` in .vue und höchstens 150 Zeilen im Skript
+ * (tests/lint/logik-neben-komponenten.test.ts).
+ */
+const componentLogic = {
+  rules: {
+    'no-switch': {
+      meta: {
+        type: 'suggestion',
+        schema: [],
+        messages: {
+          moved:
+            'Kein switch in einer Komponente: Die Entscheidung gehört in ein reines Modul neben der Komponente, wo oxlint prüft, dass kein Fall fehlt.'
+        }
+      },
+      create: (context) => ({ SwitchStatement: (node) => context.report({ node, messageId: 'moved' }) })
+    }
+  }
+}
+
 export default tseslint.config(
   {
-    ignores: 'out out-e2e out-e2e-real dist release artifacts coverage .scratch .claude/worktrees'
-      .split(' ')
-      .map((folder) => `${folder}/**`)
+    // `packages/extension-api/types` erzeugt scripts/lib/extension-api-types.mjs aus `src/shared/` (geprüft in
+    // tests/lint/typenpaket.test.ts); dort bleibt von einer Konstante, die nur ein Typ nennt, `declare const` übrig.
+    // fixtures/erweiterungen/entfernen-probe ist ein Mini-Projekt für die Probe „Entfernen“ (erweiterungen/22).
+    ignores:
+      'out out-e2e out-e2e-real out-e2e-impact dist artifacts coverage reports .vitest .stryker-tmp .tsbuildinfo .fallow .scratch .claude/worktrees tests/lint/typbasiert-proben packages/extension-api/types fixtures/erweiterungen/entfernen-probe'
+        .split(' ')
+        .map((folder) => `${folder}/**`)
+        // Erzeugt mit `npm run diagrams:build`.
+        .concat('.claude/skills/explain-system/diagrams.mjs')
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...vue.configs['flat/essential'],
   { files: ['**/*.vue'], languageOptions: { parserOptions: { parser: tseslint.parser } } },
+  // Die typbasierten Regeln (vergessene Promises, `switch` ohne alle Fälle) prüft oxlint mit oxlint-tsgolint
+  // (infrastructure/24, `.oxlintrc.json`, tests/lint/typbasiert.test.ts); mit Typinformation brauchte ESLint Minuten.
+  // Nur `minimap/pty-handle-control` (terminal/76) braucht in ESLint noch Typen, und nur dort, wo sie gilt: im
+  // Hauptprozess ohne Tests (`ptyHandleControl` unter allowedCalls). Ohne sie meldete die Regel nichts.
   {
-    // Typbasierte Regeln für Quelltext und Tests (codebase-quality/65, 76): vergessene Promises, Promises, wo keins erwartet
-    // wird, `switch` ohne alle Fälle. oxlint kann sie nur mit oxlint-tsgolint. projectService findet das Projekt jeder
-    // Datei über tsconfig.json; eine Datei, die keins kennt, ist ein Fehler beim Lesen (tests/lint/ohne-typen.ts).
-    files: ['src/**/*.{ts,vue}', 'tests/**/*.ts'],
-    languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] }
-    },
-    rules: {
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/switch-exhaustiveness-check': 'error'
-    }
+    files: ['src/main/**/*.ts'],
+    ignores: tests,
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } }
   },
-  // Zeilen je Datei ohne Leer- und Kommentarzeilen (codebase-quality/85): ein Fehler, seit keine Datei mehr darüber liegt.
+  // Doc-Kommentare in der Syntax von TSDoc: Daraus entsteht die Code-Dokumentation (docs/howto/code-dokumentieren.md).
+  { files: ['src/**/*.{ts,vue}'], ignores: tests, plugins: { tsdoc }, rules: { 'tsdoc/syntax': 'error' } },
+  // Zeilen je Datei ohne Leer- und Kommentarzeilen (quality/37): ein Fehler, seit keine Datei mehr darüber liegt.
   ...[
     ['src/**/*.{ts,vue}', 400],
     ['tests/**/*.{ts,mjs,cjs}', 450]
@@ -562,6 +712,14 @@ export default tseslint.config(
     rules: { 'max-lines': ['error', { max, skipBlankLines: true, skipComments: true }] }
   })),
   { languageOptions: { globals: globals.node }, rules: { '@typescript-eslint/no-unused-vars': ['error', underscore] } },
+  // Der Zusammenbau greift nie auf eine Konstante zu, die weiter unten entsteht, auch nicht in einem Rückruf: Echte
+  // Kreise gehen über `phases/late-parts.ts` (prozesse-und-zusammenbau/03).
+  {
+    files: ['src/main/app/compose.ts', 'src/main/app/phases/**/*.ts'],
+    rules: {
+      '@typescript-eslint/no-use-before-define': ['error', { functions: false, typedefs: false, variables: true }]
+    }
+  },
   {
     files: ['**/*.cjs'],
     languageOptions: { sourceType: 'commonjs' },
@@ -569,13 +727,23 @@ export default tseslint.config(
   },
   // Playwright-Tests; die Rückrufe von inPage laufen in der Seite.
   { files: ['tests/e2e/**/*.mjs'], languageOptions: { globals: globals.browser } },
+  // Gastseiten unter fixtures/ laufen im Browser (Interaktionsgast, agent-driven-interactions/03).
+  { files: ['fixtures/**/*.js'], languageOptions: { globals: globals.browser } },
   // Zeilen mit `tests: 'only'` für Testhilfen, tests/lint und E2E; die Spiegel unter tests/unit: Blöcke je Ort.
   { files: ['tests/**/*.{ts,mjs,cjs}'], rules: { 'no-restricted-imports': ['error', { patterns: testPatterns }] } },
   {
-    // Die E2E-Fälle greifen nicht selbst in den Hauptprozess, sondern rufen den Treiber (`host.*`, technik/83, 106).
+    // Die E2E-Tests greifen nicht selbst in den Hauptprozess, sondern rufen den Treiber (`host.*`, testing/15, testing/23).
     // Die Namen des Geschirrs, die nur er braucht, und ein Namespace-Import des Geschirrs sind dort verboten.
     files: ['tests/e2e/**/*.e2e.mjs'],
     rules: { 'no-restricted-imports': ['error', { patterns: [harnessRestriction, ...testPatterns] }] }
+  },
+  // Journeys finden über Rolle und Namen; instabile Journeys und Eigenschaften nennen ihr Ticket (testing/41, scripts/lib/eslint-e2e.mjs).
+  { files: ['tests/e2e/**/*.mjs'], plugins: { e2e: e2ePlugin }, rules: { 'e2e/fixme-with-ticket': 'error' } },
+  { files: ['tests/e2e/jobs/**/*.mjs'], rules: { 'e2e/named-selectors': 'error' } },
+  // Journeys und Eigenschaften fragen das System nicht ab; das tun die Hilfen unter tests/e2e/support/ (testing/64, ADR 0023).
+  {
+    files: ['tests/e2e/jobs/**/*.mjs', 'tests/e2e/eigenschaften/**/*.mjs'],
+    rules: { 'e2e/no-platform-checks': 'error' }
   },
   {
     files: ['src/renderer/**', mirror('src/renderer/**')],
@@ -583,10 +751,20 @@ export default tseslint.config(
   },
   // Die Oberfläche (ohne Tests) kennt die Node-Globals nicht.
   { files: ['src/renderer/**/*.{ts,vue}'], ignores: tests, languageOptions: { globals: nodeOnlyGlobals } },
+  // Eigene Regeln, eingeschaltet je Ort über `rules` in allowedCalls (terminal/76).
+  { plugins: { minimap: { rules: { 'pty-handle-control': ptyHandleControl } } } },
   // `no-restricted-imports`, `-syntax`, `-properties` und `-globals` aus allowedModules und allowedCalls, je Ort ein Block.
   ...placeBlocks,
   // Links in Vorlagen öffnen über api.app.openExternal: Der Hauptprozess erlaubt kein Fenster der App (app-rahmen/33).
   { files: ['src/renderer/**/*.vue'], rules: { 'vue/no-restricted-static-attribute': ['error', blankTarget] } },
+  {
+    files: ['src/renderer/**/*.vue'],
+    plugins: { components: componentLogic },
+    rules: {
+      'components/no-switch': 'error',
+      'vue/max-lines-per-block': ['error', { script: 150, skipBlankLines: true }]
+    }
+  },
   // Muss zuletzt stehen: Schaltet ab, was oxlint schon prüft. withNursery, weil oxlint
   // no-useless-assignment als „nursery“ führt; ohne die Option liefe die Regel in beiden.
   ...oxlint.buildFromOxlintConfigFile(resolve(import.meta.dirname, '.oxlintrc.json'), { withNursery: true })

@@ -59,9 +59,10 @@ describe('ConfigTemplatesTab', () => {
   it('bietet ohne Datei-Vorlagen an, die Vorgaben anzulegen, und öffnet die erste Vorgabe', async () => {
     const html = await render()
     expect(html).toContain('<div class="config-templates">')
-    expect(html).toContain('<p class="templates-intro">Jede Vorlage ist eine Datei:')
+    // Ohne Hinweissätze (app-rahmen/90).
+    expect(html).not.toContain('templates-intro')
     const seed = element(html, '<section class="seed"', '</section>')
-    expect(seed).toContain('<p id="templates-seed-heading" class="seed-text">Noch keine Vorlage liegt als Datei vor;')
+    expect(seed).not.toContain('seed-text')
     expect(textOf(seed)).toContain('Vorlagen anlegen …')
     expect(seed).not.toContain('seed-choice')
     const list = items(html)
@@ -71,7 +72,7 @@ describe('ConfigTemplatesTab', () => {
     expect(list[1]).not.toContain('aria-current')
     expect(html).not.toContain('class="list-note"')
     expect(html).not.toContain('class="invalid"')
-    expect(html).toContain('<p class="note quiet">Eingebaute Vorgabe. Speichern legt sie als Datei an.</p>')
+    expect(html).not.toContain('note quiet')
     expect(textOf(element(html, '<div class="file-row">', '</code>'))).toMatch(
       /^Datei \(Benutzerdaten\)\/templates\/.+\.md$/
     )
@@ -91,22 +92,16 @@ describe('ConfigTemplatesTab', () => {
     expect(textOf(list[0]!)).toBe('Alpha Repo Ticket, Neues Ticket · von lokaler Vorlage überschrieben')
     expect(list[0]).toContain('aria-current="true"')
     expect(list[0]).not.toContain('chip standard')
-    expect(list[0]).toContain(
-      '<span class="chip" title="Liegt im Repository unter .minimap/templates/ und gilt für alle im Team.">Repo</span>'
-    )
-    expect(list[1]).toContain('<span class="chip standard" title="Standard für Ticket">Standard</span>')
+    expect(list[0]).toContain('<span class="chip">Repo</span>')
+    expect(list[1]).toContain('<span class="chip standard">Standard</span>')
+    expect(list.join('')).not.toContain('title=')
     expect(textOf(list[1]!)).toBe('Alpha Standard Lokal Ticket')
     // Nach Namen: „Automatisch umsetzen“ (Vorgabe für auto-ticket) steht vor „Beta“.
     expect(textOf(list[2]!)).toBe('Automatisch umsetzen Standard Vorgabe Autopilot: Ticket')
     expect(textOf(list[3]!)).toBe('Beta Repo nirgends angeboten')
-    expect(html).toContain(
-      '<p class="list-note">Vorgaben gelten nur noch für Einstiege, die keine Datei-Vorlage anbietet.</p>'
-    )
-    // Im Editor: die verdeckte Repo-Vorlage, mit Hinweis und „Vorlage löschen“.
-    expect(html).toContain(
-      '<p class="note quiet">Für dich gilt die lokale Vorlage gleicher ID. Andere im Team sehen diese hier.</p>'
-    )
-    expect(html).not.toContain('Eingebaute Vorgabe.')
+    expect(html).not.toContain('list-note')
+    // Im Editor: die verdeckte Repo-Vorlage, mit „Vorlage löschen“; das Verdecken sagt die Liste.
+    expect(html).not.toContain('note quiet')
     expect(html).toContain('value="Alpha"')
     expect(html).toContain('<code class="path">.minimap/templates/a.md</code>')
     expect(textOf(element(html, '<div class="file-row">', '</div>'))).toContain('Vorlage löschen')
@@ -166,6 +161,6 @@ describe('ConfigTemplatesTab', () => {
     expect(invalid).toContain('<h3 id="templates-invalid-heading">Dateien, die nicht taugen</h3>')
     expect(invalid).toContain('<code>.minimap/templates/kaputt.md</code>')
     expect(invalid).toContain('<code>(Benutzerdaten)/templates/alt.md</code>')
-    expect(invalid).toContain('<small>Sie fehlen in der Auswahl:')
+    expect(invalid).not.toContain('<small>')
   })
 })

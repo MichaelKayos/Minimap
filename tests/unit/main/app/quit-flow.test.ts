@@ -1,90 +1,8 @@
-import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
 import { createLifecycle } from '@src/main/app/lifecycle'
 import { ownTerminalDrain, terminalDrain } from '@src/main/app/quit-drain'
-import { quitFlow, type QuitStep } from '@src/main/app/quit-flow'
-
-type QuitEvent = 'before-quit' | 'will-quit' | 'query-session-end' | 'session-end'
-
-/**
- * Electrons `app`, soweit es ums Beenden geht: `requestQuit` ist ein Beenden
- * durch den Nutzer, etwa Cmd+Q. Wie bei Electron kommt zuerst `before-quit`;
- * hält es niemand an, `will-quit`; hält auch das niemand an, endet die App.
- * `quit()` löst beides erneut aus. Mit `aborted` bricht Electron das Beenden
- * nach `before-quit` ab, etwa weil ein Fenster nicht zugeht: `will-quit` bleibt aus.
- * `passes` löst ein Ereignis aus, etwa `query-session-end` von Windows.
- */
-function fakeApp() {
-  const events = new EventEmitter()
-  const log: string[] = []
-  let quitted = false
-  let aborted = false
-  const passes = (name: QuitEvent): boolean => {
-    let held = false
-    events.emit(name, { preventDefault: () => (held = true) })
-    if (held) log.push(`${name} angehalten`)
-    return !held
-  }
-  const requestQuit = (): void => {
-    if (!passes('before-quit')) return
-    if (aborted) return void log.push('abgebrochen')
-    if (!passes('will-quit')) return
-    log.push('beendet')
-    quitted = true
-  }
-  const app = {
-    on: (name: QuitEvent, listener: (event: { preventDefault(): void }) => void) => events.on(name, listener),
-    quit: vi.fn(() => {
-      log.push('app.quit')
-      requestQuit()
-    })
-  }
-  return { app, log, requestQuit, passes, quitted: () => quitted, abort: (value: boolean) => (aborted = value) }
-}
-
-/** Ein Versprechen, das der Test von außen erfüllt. */
-function pending<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => (resolve = done))
-  return { promise, resolve }
-}
-
-/** Ein Schritt, der wartet, bis der Test ihn beendet. */
-function waitingStep(name: string, log: string[]) {
-  const { promise, resolve } = pending<void>()
-  const step: QuitStep = {
-    name,
-    run: () => {
-      log.push(`${name} beginnt`)
-      return promise.then(() => void log.push(`${name} fertig`))
-    }
-  }
-  return { step, finish: () => resolve() }
-}
-
-/**
- * Ein Ablauf mit falschem `app`; ohne `ask` darf die App sofort enden. Ohne
- * `quiet` ist immer etwas offen, die Rückfrage kommt also.
- */
-function setup(
-  steps: (log: string[]) => readonly QuitStep[],
-  ask: () => Promise<boolean> = async () => true,
-  quiet: () => boolean = () => false
-) {
-  const fake = fakeApp()
-  const list = steps(fake.log)
-  const options = {
-    ask: vi.fn(ask),
-    quiet: vi.fn(quiet),
-    steps: () => list,
-    log: { error: vi.fn() },
-    stepLimitMs: 10_000,
-    allowedLimitMs: 10_000
-  }
-  const flow = quitFlow(fake.app, options)
-  return { ...fake, flow, options }
-}
+import { pending, setup, waitingStep } from './quit-flow.testutil'
 
 describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   it('fragt zuerst und beendet erst danach, mit genau einem app.quit()', async () => {
@@ -99,6 +17,14 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
     expect(log).toEqual(['before-quit angehalten', 'app.quit', 'eins', 'zwei', 'beendet'])
     expect(options.ask).toHaveBeenCalledOnce()
     expect(app.quit).toHaveBeenCalledOnce()
+  })
+
+  it('schreibt das Beenden als Zeile `info`, wenn die Schritte beginnen, mit ihrer Zahl (architecture/120)', async () => {
+    const { requestQuit, quitted, options } = setup(() => [{ name: 'eins', run: () => undefined }])
+    requestQuit()
+    expect(options.log.info).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(quitted()).toBe(true))
+    expect(options.log.info.mock.calls).toEqual([['app.quit', { steps: 1 }]])
   })
 
   it('ein zweites Beenden während der Frage geht nicht verloren: Nach „Abbrechen“ fragt sie noch einmal', async () => {
@@ -185,6 +111,24 @@ describe('Der Ablauf beim Beenden: die Rückfrage', () => {
   })
 })
 
+describe('Der Ablauf beim Beenden: wer ihn verlangt, erfährt den Abbruch (erweiterungen/12)', () => {
+  it('nach „Abbrechen“ in der Frage ruft request seinen Rückruf, nach dem Beenden nicht', async () => {
+    const { flow, options, quitted } = setup(
+      () => [],
+      async () => false
+    )
+    const cancelled = vi.fn()
+    flow.request(cancelled)
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce())
+    options.ask.mockImplementation(async () => true)
+    const later = vi.fn()
+    flow.request(later)
+    await vi.waitFor(() => expect(quitted()).toBe(true))
+    expect(later).not.toHaveBeenCalled()
+    expect(cancelled).toHaveBeenCalledOnce()
+  })
+})
+
 describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
   it('mit zwei wartenden Schritten: Reihenfolge eingehalten, quit genau einmal, auch bei einem zweiten Beenden während des Abbaus', async () => {
     let first!: ReturnType<typeof waitingStep>
@@ -261,6 +205,8 @@ describe('Der Ablauf beim Beenden: die Schritte nach der Frage', () => {
       await vi.advanceTimersByTimeAsync(9_999)
       expect(quitted()).toBe(false)
       await vi.advanceTimersByTimeAsync(1)
+      // Das Beenden selbst kommt in einer späteren Aufgabe (testarchitektur/82).
+      await vi.runOnlyPendingTimersAsync()
       expect(quitted()).toBe(true)
       expect(log).toContain('danach')
       expect(options.log.error).toHaveBeenCalledWith('hängt', expect.stringContaining('10000 ms'))
@@ -353,17 +299,19 @@ describe('Der Ablauf beim Beenden: will-quit bleibt aus (app-rahmen/37)', () => 
     vi.useFakeTimers()
     try {
       const { log, requestQuit, abort, flow, options } = setup(() => [])
-      // Ein Fenster geht nicht zu, Electron bricht nach `before-quit` ab.
+      // Ein Fenster geht nicht zu, Electron bricht nach `before-quit` ab; wer das Beenden verlangte, erfährt es.
       abort(true)
-      requestQuit()
+      const cancelled = vi.fn()
+      flow.request(cancelled)
       await vi.advanceTimersByTimeAsync(0)
-      expect(log).toEqual(['before-quit angehalten', 'app.quit', 'abgebrochen'])
+      expect(log).toEqual(['app.quit', 'before-quit angehalten', 'app.quit', 'abgebrochen'])
       expect(flow.isQuitting()).toBe(true)
 
       await vi.advanceTimersByTimeAsync(9_999)
       expect(flow.isQuitting()).toBe(true)
       await vi.advanceTimersByTimeAsync(1)
       expect(flow.isQuitting()).toBe(false)
+      expect(cancelled).toHaveBeenCalledOnce()
 
       abort(false)
       requestQuit()

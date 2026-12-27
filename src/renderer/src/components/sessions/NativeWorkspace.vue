@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, useTemplateRef, watch } from 'vue'
-import { Monitor, Files, Users, ListChecks, PanelRightClose, PanelRightOpen } from '@lucide/vue'
+import { computed, nextTick, useTemplateRef, watch, type Component } from 'vue'
+import { Monitor, Files, Users, FolderTree, ListChecks, PanelRightClose, PanelRightOpen } from '@lucide/vue'
 import type { PaneId } from '../../../../shared/pane'
 import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import type { SessionId } from '../../../../shared/brands'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
-import { useNativeDesk, type Companion } from '../../composables/use-native-desk'
+import { COMPANIONS, useNativeDesk, type Companion } from '../../composables/use-native-desk'
 import { useMessages } from '../../composables/use-i18n'
 import NativeCompanions from './NativeCompanions.vue'
 import type { DeskProps } from '../../composables/use-native-desk'
@@ -24,19 +25,24 @@ const { active, collapsed, visited, show, close } = useNativeDesk(
   () => props.cwd,
   () => !!props.planPanel
 )
-const icons = { preview: Monitor, changes: Files, team: Users, plan: ListChecks }
-const choices = computed<Companion[]>(() =>
-  props.planPanel ? ['preview', 'changes', 'team', 'plan'] : ['preview', 'changes', 'team']
-)
-// Die geparkte Anordnung bleibt gemountet. Vor dem Seitenwechsel muss ihr
+const icons: Record<Companion, Component> = {
+  preview: Monitor,
+  changes: Files,
+  team: Users,
+  environment: FolderTree,
+  plan: ListChecks
+}
+const choices = computed(() => COMPANIONS.filter((item) => item !== 'plan' || !!props.planPanel))
+// Ein Workspace-Tab hinter dem vorderen bleibt gemountet (app-rahmen/92). Vor dem Wechsel muss sein
 // nativer Chat-Gast trotzdem verschwinden und die Freigabe erlöschen.
 const view = useViewStore()
-const parked = computed(() => {
+const viewPanes = useViewPanesStore()
+const hidden = computed(() => {
   if (!props.pane || active.value !== 'preview') return false
-  if (view.view.kind !== 'open') return view.detail?.id !== props.pane
-  return !!view.maximized && view.maximized !== props.pane
+  if (!view.panes.some(({ id }) => id === props.pane)) return true
+  return !!viewPanes.maximized && viewPanes.maximized !== props.pane
 })
-const desk = computed(() => (props.disabled || parked.value ? undefined : active.value))
+const desk = computed(() => (props.disabled || hidden.value ? undefined : active.value))
 const inlinePlan = computed(() => (!collapsed.value && desk.value === 'plan' ? undefined : props.planPanel))
 const visible = computed(() => !!desk.value && !collapsed.value)
 const panel = useTemplateRef('panel')
@@ -121,7 +127,6 @@ watch([active, collapsed], () => {
   min-height: 0;
   flex: 1;
   container: workspace / inline-size;
-  background: var(--base);
 }
 .lane {
   display: flex;

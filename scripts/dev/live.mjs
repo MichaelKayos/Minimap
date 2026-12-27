@@ -1,12 +1,14 @@
 // Live-Prüfung der echten App für Agenten (docs/howto/live-pruefung.md): startet die
 // Dev-App mit eigenem Profil und DevTools-Port und bedient sie danach Befehl für Befehl
-// über das DevTools-Protokoll: Bild, Klick, Text, Breite, Film, Protokoll, angehängte Sessions.
+// über das DevTools-Protokoll: Bild, Klick, Eingabe, Text, Breite, Film, Protokoll, angehängte Sessions.
 //
 //   npm run live -- start --folder=C:\Projekte\Beispiel
+//   npm run live -- click "text=Beispiel"     # den Ordner auf der Startseite öffnen
+//   npm run live -- fill "input[aria-label=Suchen]" README
 //   npm run live -- shot kopf --selector=header.bar
 //   npm run live -- sessions        # an welche laufenden Sessions sich die App hängt
 //   npm run live -- stop
-import { spawn, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, openSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -105,6 +107,8 @@ async function start() {
   if (readState()) fail('Es läuft schon eine Live-App (`npm run live -- status`), erst `stop`.')
   const options = startOptions(flags)
   if (await reachable(options.port)) fail(`Port ${options.port} ist belegt: --port=<anderer>.`)
+  // Die Handyseite von Remote Control baut electron-vite nicht mit (vite.config.phone.ts).
+  execFileSync(process.execPath, [join(repo, 'scripts', 'package', 'phone-bundle.mjs')], { cwd: repo, stdio: 'ignore' })
   const shots = join(root, 'shots')
   await mkdir(shots, { recursive: true })
   const profile = await prepareProfile(options)
@@ -261,6 +265,15 @@ const commands = {
     }),
   sessions: async () => reportAttached(requireState()),
   text: () => withPage(async (page) => console.log(await (await visible(page, words[0] ?? 'body')).innerText())),
+  // Text in ein Feld: `fill <selector> <text …>`. Ersetzt den Inhalt wie eine Eingabe (Vue sieht `input`), sendet nichts;
+  // Senden ist ein eigener `click`. Nie in den Composer einer Session des Nutzers (docs/howto/live-pruefung.md).
+  fill: () =>
+    withPage(async (page, state) => {
+      const [target, ...text] = words
+      if (!target || !text.length) fail('fill <selector> <text …>')
+      await (await visible(page, target)).fill(text.join(' '))
+      reportAttached(state)
+    }),
   // Breiten durchprobieren: `width <selector> 520 390 300`; das Element bekommt je Breite
   // `style.width`, seine Container Queries greifen. Danach bekommt es seine Breite zurück.
   width: () =>

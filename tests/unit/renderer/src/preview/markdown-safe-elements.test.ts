@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { runJob } from '@src/renderer/src/preview/run-job'
-import { renderMarkdownFile, renderMessageMarkdown } from '@src/renderer/src/preview/markdown'
+import { renderMarkdownFile } from '@src/renderer/src/preview/markdown'
+import { renderMessageMarkdown } from '@src/renderer/src/preview/markdown-message'
 
 function article(html: string) {
   const content = document.createElement('article')

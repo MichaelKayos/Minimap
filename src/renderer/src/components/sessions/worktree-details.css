@@ -1,36 +1,30 @@
 /*
  * Was die Teile der Ansicht eines Worktrees unter seinem Raster teilen
  * (WorktreeDetails.vue, WorktreeListSection.vue, worktree-management/16):
- * Abstände wie das Raster, Überschriften (auch „n beendet“, WorktreeEnded.vue),
- * Zahl, leere Liste und „und n weitere“.
+ * Abstände wie das Raster, leere Liste und „und n weitere“. Die Überschriften
+ * zum Zuklappen stehen in WorktreeSection.vue, ihr Pfeil und der eines Commits
+ * (WorktreeCommit.vue) hier; „n beendet“ liegt außerhalb von `.worktree-details`.
  */
 .worktree-details {
   display: grid;
-  gap: 22px;
+  /* Feste Spur: Ein langer Betreff (`nowrap`) schiebt Autor, Zeit und Zeilenzahlen nicht aus dem Bild. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
   box-sizing: border-box;
   width: 100%;
-  padding: 0 var(--overview-padding) 28px;
+  padding: 0 var(--overview-padding) 14px;
   color: var(--text);
+}
+
+/* Ohne „n beendet“ darunter endet die Seite hier. */
+.worktree-details:last-child {
+  padding-bottom: 28px;
 }
 
 .worktree-details > p {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-m);
-}
-
-.worktree-details h2,
-.worktree-ended h2 {
-  margin: 0 0 6px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  font-weight: 600;
-}
-
-.worktree-details h2 .count {
-  margin-inline-start: 8px;
-  color: var(--hidden);
-  font-weight: 400;
 }
 
 .worktree-details ul {
@@ -64,4 +58,12 @@
 .worktree-details button.more:hover {
   color: var(--text);
   background: var(--hover);
+}
+
+.worktree-chev {
+  transition: transform 120ms ease;
+}
+
+[aria-expanded='true'] > .worktree-chev {
+  transform: rotate(90deg);
 }

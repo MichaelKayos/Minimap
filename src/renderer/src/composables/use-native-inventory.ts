@@ -1,3 +1,4 @@
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import { computed, ref, onScopeDispose, shallowRef, watch } from 'vue'
 import { is } from 'valibot'
 import { inventoryName, type Inventory } from '../../../shared/sessions/native-inventory'
@@ -90,7 +91,7 @@ export function useNativeInventory(props: InventoryProps, close: () => void) {
   }
   async function terminal() {
     if (launching.value || !current.value || props.viewOnly) return
-    const target = current.value.provider === 'claude' ? targets.background : targets.direct
+    const target = isClaudeInstance(current.value.provider) ? targets.background : targets.direct
     const token = generation
     launching.value = true
     const offer = await api.providers.offer({ ...target }).catch(() => undefined)

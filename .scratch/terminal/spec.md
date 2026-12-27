@@ -14,6 +14,8 @@ Der Bereich sammelt die Tickets mehrerer früherer Features. Jedes Ticket nennt 
 
 - [Shell: „Neues Terminal“ neben „Neue Session“](specs/shell.md): Ein einfaches Terminal ohne Claude als Kachel im Raster, Tickets 28 bis 35.
 
+- [Ein Terminal-Modell](specs/ein-terminal-modell.md) (ADR 0026): eine Kennung, ein Vertrag, ein Weg hinein und ein Interface für Prozesse für alle Arten von Terminals; Tickets 73 bis 79.
+
 Dazu:
 
 - [windows-terminal-research.md](specs/windows-terminal-research.md) (früher `windows-terminal/research.md`)
@@ -21,6 +23,6 @@ Dazu:
 Tickets aus Features, deren Spezifikation in einem anderen Bereich liegt:
 
 - `session-app` ([Spezifikation](../sessions/specs/session-app.md)): 01, 02
-- `architektur` ([Spezifikation](../technik/specs/architektur.md)): 03
-- `feinschliff` ([Spezifikation](../technik/specs/feinschliff.md)): 13, 14, 15, 16, 17
-- `nachlauf` ([Spezifikation](../technik/specs/nachlauf.md)): 18
+- `architektur` ([Spezifikation](../architecture/specs/architektur.md)): 03
+- `feinschliff` ([Spezifikation](../quality/specs/feinschliff.md)): 13, 14, 15, 16, 17
+- `nachlauf` ([Spezifikation](../quality/specs/nachlauf.md)): 18

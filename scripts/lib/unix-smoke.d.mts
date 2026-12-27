@@ -12,5 +12,6 @@ export declare function unixProcesses(output: string, group: number, work: strin
 export declare function runUnixSmoke(
   program: string,
   breakTerminal: boolean,
-  platform: 'linux' | 'darwin'
+  platform: 'linux' | 'darwin',
+  launch?: string
 ): Promise<void>

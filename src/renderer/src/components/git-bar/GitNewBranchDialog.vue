@@ -65,8 +65,8 @@ async function submit(): Promise<void> {
             autofocus
           />
         </label>
-        <p v-if="showInvalid" class="hint-error" role="status">{{ t.gitBranches.create.invalidName }}</p>
-        <p v-if="branches.outcome" class="hint-error" role="status">
+        <p v-if="showInvalid" class="hint-error git-failure" role="status">{{ t.gitBranches.create.invalidName }}</p>
+        <p v-if="branches.outcome" class="hint-error git-failure" role="status">
           {{ branchOutcomeText(branches.outcome.reason) }}
           <span v-if="branches.outcome.gitMessage" class="detail mono">{{ branches.outcome.gitMessage }}</span>
         </p>
@@ -107,12 +107,6 @@ async function submit(): Promise<void> {
 
 .mono {
   font-family: var(--mono);
-}
-
-.hint-error {
-  margin: 0;
-  color: var(--red);
-  font-size: var(--text-s);
 }
 
 .detail {

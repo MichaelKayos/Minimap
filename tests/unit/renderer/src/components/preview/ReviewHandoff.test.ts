@@ -122,7 +122,7 @@ it.each([true, false])('merkt nur eine wirklich gestartete neue Session, Erfolg 
   await Promise.all([submit(), submit()])
   await flushPromises()
   expect(api.newSession.start).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ request: { prompt, name: '', folder: '', permissionMode: 'manual', remember: false } })
+    expect.objectContaining({ request: { prompt, name: '', folder: '', profile: 'approval', remember: false } })
   )
   expect(history).toHaveBeenCalledTimes(ok ? 2 : 1)
   if (ok) expect(history).toHaveBeenLastCalledWith(checkpoint)
@@ -135,6 +135,9 @@ it('trennt eine Absatzfrage vom zitierten Markdown und zeigt den Pfad und die Ze
     props: { path, source: markdown, selection },
     global: { stubs: { ModalDialog: { template: '<div><slot /></div>' } } }
   })
+  // Den Kontext baut der Dialog, sobald die Prompttexte aus dem Vertrag da sind (cli-aufrufe/22) und die Prüfsumme des
+  // Dokuments steht. `crypto.subtle` rechnet außerhalb der Microtasks, `flushPromises` wartet darauf nicht (testarchitektur/97).
+  await vi.waitFor(() => expect(wrapper.findComponent(ReviewHandoff).exists()).toBe(true))
   await wrapper.get('textarea').setValue('Warum?')
   const preview = wrapper.get('pre').text()
   expect(preview).toContain('Warum?')

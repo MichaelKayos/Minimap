@@ -1,0 +1,11 @@
+Bearbeite .scratch/anmeldung/issues/01-login.md.
+
+Lies zuerst CLAUDE.md und docs/agents/issue-tracker.md. Ziehe .scratch/anmeldung/spec.md heran.
+
+Dateireferenzen:
+- docs/login.md
+- src/login.ts
+
+Setze das Ticket um. Prüfe die Abnahmekriterien und halte die Ergebnisse im Ticket fest. Hake danach jedes erfüllte und geprüfte Kriterium ab und stelle das Ticket in die Spalte „Nachprüfen“: Setze im Frontmatter stage: verify. Setze den Status nicht auf resolved; geschlossen wird erst nach der Nachprüfung.
+
+Berichte über Ergebnis, Prüfungen und offene Entscheidungen. Nenne auch Abweichungen.

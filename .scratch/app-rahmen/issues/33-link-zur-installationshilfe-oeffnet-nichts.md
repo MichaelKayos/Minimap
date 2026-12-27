@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.1. Plan: [Fundament](../../technik/specs/fundament.md), Welle 0.
+Bezug: [Review](../../../docs/review/foundation-review.md), Abschnitt 3.1. Plan: [Fundament](../../architecture/specs/fundament.md), Welle 0.
 
 ## Was passiert
 
@@ -24,7 +24,7 @@ Der Link öffnet die Hilfeseite im Browser des Systems.
 
 ## Entwurf
 
-- `src/renderer/src/components/ClaudeTroubleshootDialog.vue:64` ist `<a :href="HELP_URL" target="_blank">` ohne Klick-Handler. `setWindowOpenHandler(denyWindowOpen)` (`src/main/windows.ts:137`) öffnet nie ein Fenster. `technik/48` suchte nur nach `window.open`.
+- `src/renderer/src/components/ClaudeTroubleshootDialog.vue:64` ist `<a :href="HELP_URL" target="_blank">` ohne Klick-Handler. `setWindowOpenHandler(denyWindowOpen)` (`src/main/windows.ts:137`) öffnet nie ein Fenster. `architecture/16` suchte nur nach `window.open`.
 - Ein Knopf oder Link, der `api.app.openExternal({ url })` ruft, wie die vier anderen Stellen.
 - Lint: `vue/no-restricted-static-attribute` für `target="_blank"` in `src/renderer`, mit Beispiel in `tests/lint/`. Attribute in Templates prüft heute keine Regel.
 - Unit-Test und E2E (`minimap.e2e.mjs:272`) prüfen heute nur das `href`.

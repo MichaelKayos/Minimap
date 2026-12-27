@@ -4,12 +4,11 @@
  * vorausgewählt, sonst der des Features, sonst ein neuer, wenn die
  * Voreinstellung des Ordners an ist, sonst keiner; unter mehreren nach der
  * Regel, nach der auch der Autopilot wählt (Q48). Läuft im gewählten
- * Worktree schon eine Session, fragt Minimap zuerst. Reine Funktionen; Fälle
- * in `fixtures/git/worktree-preselect.json`.
+ * Worktree schon eine Session, startet Minimap trotzdem (ADR 0024). Reine
+ * Funktionen; Fälle in `fixtures/git/worktree-preselect.json`.
  */
-import { isClosed, isLiveSession } from '../workflow/board'
-import type { Ticket } from '../workflow/model'
-import { sessionStatuses, type Session } from '../session'
+import { columnOf, isClosed, isOpenWork, isReviewColumn } from '../workflow/board'
+import type { Ticket, WorkflowConfig } from '../workflow/model'
 import { compareText } from '../util/compare'
 import { slugOf } from './new-worktree'
 import { worktreeName, type WorktreeOwner, type WorktreeView } from './worktrees'
@@ -30,7 +29,7 @@ const sameFeature = (a: string, b: string): boolean => slugOf(a) === slugOf(b)
 const sameNumber = (a: string, b: string): boolean => Number.parseInt(a, 10) === Number.parseInt(b, 10)
 
 /** Gehört der Worktree mit diesem Besitzer dem Ticket? Auch für den Autopiloten (`ticketWorktreeAmong`). */
-function ownsTicket(owner: WorktreeOwner, ticket: { feature: string; number: string }): boolean {
+export function ownsTicket(owner: WorktreeOwner, ticket: { feature: string; number: string }): boolean {
   return (
     owner.kind === 'ticket' && sameFeature(owner.feature, ticket.feature) && sameNumber(owner.number, ticket.number)
   )
@@ -80,19 +79,47 @@ function ownsFeature(owner: WorktreeOwner, feature: string): boolean {
   return owner.kind === 'feature' && sameFeature(owner.feature, feature)
 }
 
+/** Wie weit das Ticket eines Worktrees ist: offen, in einer Prüfspalte oder geschlossen. */
+export type TicketProgress = 'open' | 'review' | 'done'
+
 /**
- * Ist das Ticket, dem der Worktree gehört, im Board geschlossen
- * (worktree-management/24, Q17)? Das Board zeigt schon die Fassung aus dem
- * Worktree (worktree-management/12). Dieselbe Zuordnung wie die Vorauswahl
+ * Wie weit das Ticket, dem der Worktree gehört, im Board ist
+ * (worktree-management/24, 28, Q17, Q46). Das Board zeigt schon die Fassung aus
+ * dem Worktree (worktree-management/12). Dieselbe Zuordnung wie die Vorauswahl
  * (`ownsTicket`): das Feature über seinen Slug, die Nummer als Zahl („4“ ist
- * „04“); archiviert zählt nicht. Ohne Ticket als Besitzer nie.
+ * „04“). `undefined` ohne Ticket als Besitzer, bei einem, das das Board nicht
+ * kennt, und bei archivierten und `wontfix`: Die sind weder offen noch erledigt.
+ * Ohne `config` ist keine Spalte eine Prüfspalte. Einmal je Stand des Boards
+ * gebaut; unter gleichen Schlüsseln zählt das erste Ticket.
  */
-export function ticketDone(
-  owner: WorktreeOwner,
-  tickets: readonly Pick<Ticket, 'feature' | 'number' | 'status'>[]
-): boolean {
-  const own = tickets.find((ticket) => ownsTicket(owner, ticket))
-  return !!own && isClosed(own)
+export function ticketProgressLookup(
+  tickets: readonly ProgressTicket[],
+  config: WorkflowConfig | undefined
+): (owner: WorktreeOwner) => TicketProgress | undefined {
+  const known = new Map<string, ProgressTicket>()
+  for (const ticket of tickets) {
+    const key = ticketKey(ticket)
+    if (key !== undefined && !known.has(key)) known.set(key, ticket)
+  }
+  return (owner) => {
+    const key = owner.kind === 'ticket' ? ticketKey(owner) : undefined
+    const own = key === undefined ? undefined : known.get(key)
+    return own && progressOf(own, config)
+  }
+}
+
+type ProgressTicket = Pick<Ticket, 'feature' | 'number' | 'status' | 'stage'>
+
+/** Gleich genau dann, wenn `ownsTicket` zustimmt; ohne lesbare Nummer gehört ein Ticket niemandem. */
+function ticketKey({ feature, number }: { feature: string; number: string }): string | undefined {
+  const value = Number.parseInt(number, 10)
+  return Number.isNaN(value) ? undefined : `${value}/${slugOf(feature)}`
+}
+
+function progressOf(ticket: ProgressTicket, config: WorkflowConfig | undefined): TicketProgress | undefined {
+  if (isClosed(ticket)) return 'done'
+  if (!isOpenWork(ticket)) return undefined
+  return config && isReviewColumn(columnOf(ticket, config), config) ? 'review' : 'open'
 }
 
 /** Fehlt der Ordner oder ist er zusammengeführt (auch mit Squash), steht ein Worktree nicht zur Wahl. */
@@ -128,23 +155,4 @@ export function preselectWorktree(
     (feature === undefined ? undefined : existingOf(worktrees, (owner) => ownsFeature(owner, feature)))
   if (path !== undefined) return { kind: 'existing', path }
   return preferNew ? { kind: 'new' } : { kind: 'none' }
-}
-
-/** Die Dringlichkeit in der Reihenfolge von `sessionStatuses`; eine eben gefundene Session ohne Status zählt wie „läuft“. */
-const urgency = ({ status }: Pick<Session, 'status'>): number => sessionStatuses.indexOf(status ?? 'running')
-
-/**
- * Die Session, nach der die Rückfrage fragt (Q12): eine im Worktree `path`,
- * deren Prozess noch lebt (wie bei laufenden Ticket-Sessions, `liveSession`),
- * die dringendste zuerst. `undefined`: Es läuft dort keine.
- */
-export function sessionInWorktree<
-  T extends Pick<Session, 'worktree' | 'status' | 'archived'> & Partial<Pick<Session, 'location'>>
->(path: string, sessions: readonly T[]): T | undefined {
-  let found: T | undefined
-  for (const session of sessions) {
-    if (session.worktree !== path || !isLiveSession(session)) continue
-    if (!found || urgency(session) < urgency(found)) found = session
-  }
-  return found
 }

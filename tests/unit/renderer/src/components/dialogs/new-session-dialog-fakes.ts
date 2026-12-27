@@ -36,7 +36,6 @@ export async function mountDialog(preset?: DialogPreset, api: FakeApiOverrides =
                   primary: targets.chat,
                   folder: null,
                   last: null,
-                  direct: false,
                   remember: false,
                   disabled: [],
                   file: null,

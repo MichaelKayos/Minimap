@@ -1,17 +1,10 @@
+/* Fläche, Rahmen und Ecken: `.picker-popover` (`styles/components.css`). */
 .workspace-picker {
-  position: fixed;
-  z-index: 55;
   display: flex;
-  box-sizing: border-box;
   flex-direction: column;
   width: min(390px, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-l);
-  background: var(--sidebar);
-  color: var(--text);
-  -webkit-app-region: no-drag;
 }
 
 .workspace-picker-search {

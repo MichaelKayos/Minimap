@@ -62,7 +62,11 @@ function completed(start: Response, data: unknown): Response | undefined {
 }
 
 /** Der letzte Hauptaufruf bestimmt die Belegung, das Ergebnis liefert nur das Limit dieses Modells. */
-export function contextUsage(notify: OutputHooks['usage']) {
+export function contextUsage(
+  notify: OutputHooks['usage'],
+  compacted?: OutputHooks['compacted'],
+  observe?: (type: string, data: unknown) => void
+) {
   let pending: Response | undefined
   let final: Response | undefined
   function reset() {
@@ -72,6 +76,7 @@ export function contextUsage(notify: OutputHooks['usage']) {
   function compact(data: unknown) {
     if (!v.is(main, data)) return
     reset()
+    compacted?.()
     notify?.(null)
   }
   function assistant(data: unknown) {
@@ -80,7 +85,7 @@ export function contextUsage(notify: OutputHooks['usage']) {
     if (direct.success) {
       reset()
       const { total_tokens, raw_max_tokens } = direct.output.context_usage
-      notify?.({ used: total_tokens, limit: raw_max_tokens })
+      notify?.({ used: total_tokens, limit: raw_max_tokens, origin: 'reported' })
       return
     }
     const frame = v.safeParse(envelope, data)
@@ -96,6 +101,7 @@ export function contextUsage(notify: OutputHooks['usage']) {
     const parsed = v.safeParse(stream, data)
     if (!parsed.success) return
     const event = parsed.output.event
+    observe?.(event.type, event.message)
     if (event.type === 'message_start') {
       reset()
       const initial = v.safeParse(message, event.message)
@@ -110,7 +116,8 @@ export function contextUsage(notify: OutputHooks['usage']) {
     const all = v.safeParse(models, data)
     if (!reading || !all.success) return
     const target = v.safeParse(windowSize, all.output.modelUsage[reading.model])
-    if (target.success) notify?.({ used: reading.used, limit: target.output.contextWindow })
+    // Aus letztem Modellaufruf und Fenster berechnet: eine Schätzung, kein Bericht.
+    if (target.success) notify?.({ used: reading.used, limit: target.output.contextWindow, origin: 'estimated' })
   }
   return { assistant, partial, compact, result }
 }

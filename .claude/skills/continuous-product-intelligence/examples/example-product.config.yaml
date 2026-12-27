@@ -65,8 +65,8 @@ docs:
   # and the README "Status and details" table summarises open work per area.
   roadmap: none
   # Tickets are Markdown files under .scratch/<area>/issues/, one folder per product
-  # area (e.g. sessions, terminal, dateien, workflow-board, app-rahmen, integrationen,
-  # technik), each with spec.md and specs/. Tickets are mostly written in German.
+  # area (e.g. sessions, terminal, dateien, workflow-board, app-rahmen, git,
+  # architecture), each with spec.md and specs/. Tickets are mostly written in German.
   # These are the team's backlog: the skill reads them, never writes into them.
   backlog: .scratch/
   architecture:

@@ -255,37 +255,41 @@ test.describe('View-Adapter: WebContentsView mit CDP (design-studio/10)', () => 
     expect(await api('freeze', { tabId })).toEqual({ reason: 'hidden' })
   })
 
-  test('lässt bei App-Zoom 0,8 bis 1,5 kein Pixel der Gastfläche unbedeckt (Windows)', async () => {
-    test.skip(process.platform !== 'win32', 'Die Pixelprüfung gilt für Windows (Spike 03).')
-    const { tabId } = await openShown(`${a}/b`)
-    await inPage((rect) => {
-      const surface = document.createElement('div')
-      surface.id = 'e2e-gastflaeche'
-      Object.assign(surface.style, {
-        position: 'fixed',
-        left: `${rect.x}px`,
-        top: `${rect.y}px`,
-        width: `${rect.width}px`,
-        height: `${rect.height}px`,
-        background: '#ff00ff',
-        zIndex: '99999'
-      })
-      document.body.append(surface)
-    }, area)
-    const scale = await host.browser.scaleFactor(page())
-    test.info().annotations.push({ type: 'Skalierung', description: String(scale) })
-    try {
-      for (const zoom of [0.8, 1, 1.25, 1.5]) {
-        await host.browser.zoom(page(), zoom)
-        await pause(100)
-        await show(tabId)
-        await pause(300)
-        expect(await host.browser.magentaPixels(page()), `Zoom ${zoom}`).toBe(0)
+  // Die Pixelprüfung gilt für Windows (Spike 03); `@nur-windows` listet den Fall nur dort (playwright.config.mjs).
+  test(
+    'lässt bei App-Zoom 0,8 bis 1,5 kein Pixel der Gastfläche unbedeckt (Windows)',
+    { tag: '@nur-windows' },
+    async () => {
+      const { tabId } = await openShown(`${a}/b`)
+      await inPage((rect) => {
+        const surface = document.createElement('div')
+        surface.id = 'e2e-gastflaeche'
+        Object.assign(surface.style, {
+          position: 'fixed',
+          left: `${rect.x}px`,
+          top: `${rect.y}px`,
+          width: `${rect.width}px`,
+          height: `${rect.height}px`,
+          background: '#ff00ff',
+          zIndex: '99999'
+        })
+        document.body.append(surface)
+      }, area)
+      const scale = await host.browser.scaleFactor(page())
+      test.info().annotations.push({ type: 'Skalierung', description: String(scale) })
+      try {
+        for (const zoom of [0.8, 1, 1.25, 1.5]) {
+          await host.browser.zoom(page(), zoom)
+          await pause(100)
+          await show(tabId)
+          await pause(300)
+          expect(await host.browser.magentaPixels(page()), `Zoom ${zoom}`).toBe(0)
+        }
+      } finally {
+        await inPage(() => document.getElementById('e2e-gastflaeche')?.remove())
       }
-    } finally {
-      await inPage(() => document.getElementById('e2e-gastflaeche')?.remove())
     }
-  })
+  )
 
   test('friert den Clickdummy ein: JPEG, verbergen, Fokus an die App; bis verborgen p95 ≤ 150 ms', async () => {
     test.setTimeout(120_000)

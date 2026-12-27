@@ -1,8 +1,10 @@
 import { externalRequest } from '../../../shared/workflows/external'
 import type { AbsolutePath } from '../../../shared/brands'
-import type { CapabilityProfile } from '../../../shared/agent-provider'
+import { coversCapability, type CapabilityProfile } from '../../../shared/agent-provider'
 import { taskEffect, type TaskEffect, type EffectPlan } from '../../../shared/workflows/effects'
 import type { WorkflowDefinition, WorkflowNode } from '../../../shared/workflows/model'
+import type { ProviderTarget } from '../../../shared/sessions/provider-target'
+import { sameTarget, targets } from '../../../shared/provider-settings'
 import { sensitive } from '../runs/storage'
 
 export type WorkflowAuthority = (input: {
@@ -10,25 +12,32 @@ export type WorkflowAuthority = (input: {
   definition: WorkflowDefinition
   node: WorkflowNode
   effect: TaskEffect
-}) => { allowed: boolean; level: CapabilityProfile; connected: boolean; fingerprint?: string; managed?: boolean }
+}) => {
+  allowed: boolean
+  level: CapabilityProfile
+  connected: boolean
+  fingerprint?: string
+  managed?: boolean
+  /** Womit ein Auftrag eine neue Session startet; bei einer bestehenden steht er mit der Session fest. */
+  provider?: ProviderTarget | undefined
+}
 
 type Permission = EffectPlan['permissions'][number]
 type Refusal = { reason: 'profile' | 'target' | 'sensitive' | 'denied' | 'changed' }
-const rank = { 'read-only': 0, edit: 1, full: 2 }
 
 function requirements(
   environment: AbsolutePath,
   definition: WorkflowDefinition,
   node: WorkflowNode,
   authority: WorkflowAuthority
-): { effect: TaskEffect; fingerprint: string } | Refusal {
+): { effect: TaskEffect; fingerprint: string; provider: ProviderTarget | undefined } | Refusal {
   const effect = taskEffect(definition, node)
   if ('reason' in effect) return effect
   const current = authority({ environment, definition, node, effect })
-  if (!current?.allowed || !current.connected || !(rank[current.level] >= rank[effect.level]))
+  if (!current?.allowed || !current.connected || !coversCapability(current.level, effect.level))
     return { reason: 'denied' }
   if (effect.right === 'agent' && (!current.managed || !current.fingerprint)) return { reason: 'profile' }
-  return { effect, fingerprint: current.fingerprint ?? '' }
+  return { effect, fingerprint: current.fingerprint ?? '', provider: current.provider }
 }
 
 function add(
@@ -37,22 +46,32 @@ function add(
   target: string,
   level: CapabilityProfile,
   fingerprint: string,
-  nodeId: string
+  nodeId: string,
+  provider?: ProviderTarget
 ) {
   // Ausgehende Aktionen und Kompensationen benötigen je Aufgabe eine eigene lokale Freigabe.
-  const key = JSON.stringify([right, target, level, fingerprint, ...(right === 'http' ? [nodeId] : [])])
+  // Freigaben von vor der Anbieterwahl nennen keinen Anbieter; sie meinten das Terminal im Hintergrund.
+  const chosen = provider && !sameTarget(provider, targets.background) ? [provider] : []
+  const key = JSON.stringify([right, target, level, fingerprint, ...(right === 'http' ? [nodeId] : []), ...chosen])
   const existing = permissions.find((item) => item.key === key)
   if (existing) existing.nodeIds.push(nodeId)
-  else permissions.push({ key, right, target, level, selected: false, nodeIds: [nodeId] })
+  else
+    permissions.push({ key, right, target, level, selected: false, nodeIds: [nodeId], ...(provider && { provider }) })
 }
 
-function addPermissions(permissions: Permission[], node: WorkflowNode, effect: TaskEffect, fingerprint: string) {
+function addPermissions(
+  permissions: Permission[],
+  node: WorkflowNode,
+  effect: TaskEffect,
+  fingerprint: string,
+  provider: ProviderTarget | undefined
+) {
   if (effect.right === 'http') {
     const outgoing = externalRequest(node)
     if (!outgoing) return false
     add(permissions, 'connection', outgoing.method + ' ' + outgoing.target, effect.level, fingerprint, node.id)
   }
-  add(permissions, effect.right, effect.target, effect.level, fingerprint, node.id)
+  add(permissions, effect.right, effect.target, effect.level, fingerprint, node.id, provider)
   for (const name of effect.secretRefs) add(permissions, 'secret', name, effect.level, fingerprint, node.id)
 
   return true
@@ -73,8 +92,8 @@ export function buildPlan(
     if (!['agent', 'prompt', 'human', 'service', 'call'].includes(node.kind)) continue
     const required = requirements(environment, definition, node, authority)
     if ('reason' in required) return required
-    const { effect, fingerprint } = required
-    if (!addPermissions(permissions, node, effect, fingerprint)) return { reason: 'target' }
+    const { effect, fingerprint, provider } = required
+    if (!addPermissions(permissions, node, effect, fingerprint, provider)) return { reason: 'target' }
   }
   return { plan: { id: definition.id, version: definition.version, file, permissions } }
 }

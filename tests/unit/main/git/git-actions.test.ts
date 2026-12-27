@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import path from 'node:path'
+import { commitLocation } from '@src/main/git/commit-review'
 import { describe, expect, it, vi } from 'vitest'
 import { createGitActions, type ActionCaller } from '@src/main/git/git-actions'
 import type { GitCli, GitRun } from '@src/main/ports/git-cli'
@@ -8,6 +10,13 @@ import type { GitAction } from '@src/shared/git/git-actions'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { fakePtyPort } from '@tests/fakes/pty'
 
+const source = {
+  push: { remote: 'origin', target: 'main', endpoint: createHash('sha256').update('push').digest('hex') },
+  head: 'a'.repeat(40),
+  branch: 'main',
+  location: commitLocation({ checkout: '/repo', repository: '/repo/.git' }),
+  stamp: '0'.repeat(64)
+}
 const repo = absolutePath('/repo')
 const shell = { file: '/usr/bin/git', args: [], env: {}, name: 'git' }
 
@@ -15,7 +24,7 @@ const shell = { file: '/usr/bin/git', args: [], env: {}, name: 'git' }
 const status = (ahead: number | null, behind = 0, conflicts = 0): GitRun =>
   gitOutput(
     [
-      '# branch.oid abc',
+      '# branch.oid ' + source.head,
       '# branch.head main',
       ...(ahead === null ? [] : [`# branch.ab +${ahead} -${behind}`]),
       ...Array.from({ length: conflicts }, (_, index) => `u UU N... 1 2 3 4 a b c f${index}`),
@@ -57,11 +66,38 @@ function setup(cli: GitCli = fakeGitCli(), gitFiles: GitFiles = files()) {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('Aktionen ohne Terminal', () => {
-  it('Commit gelingt und liest den Zustand danach gleich neu', async () => {
-    const cli = fakeGitCli({ commit: gitOutput('') })
+  it('bindet die Rückfrage im Kontrollzentrum an den angezeigten Ausgangsstand', async () => {
+    let state = status(null)
+    const cli = fakeGitCli({ status: () => state, editRevision: gitOutput('') })
+    cli.guarded = () => cli
+    const { actions } = setup(cli)
+    const edit = {
+      operation: 'branch' as const,
+      name: 'neu',
+      target: 'b'.repeat(40),
+      branch: 'main',
+      head: source.head
+    }
+    const caller = { page: 7, requestId: 1, output: vi.fn(), prompt: vi.fn(), confirm: vi.fn(async () => false) }
+    const run = () => actions.run(repo, { kind: 'revision', edit }, caller)
+    expect(await run()).toMatchObject({ reason: 'cancelled' })
+    expect(caller.confirm).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining(edit.target) }))
+    caller.confirm.mockImplementationOnce(async () => {
+      state = gitOutput('# branch.oid ' + edit.target + '\0# branch.head main\0')
+      return true
+    })
+    expect(await run()).toMatchObject({ reason: 'refused' })
+    expect(cli.calls).toEqual([])
+    state = status(null)
+    caller.confirm.mockResolvedValueOnce(true)
+    expect(await run()).toEqual({ ok: true })
+    expect(cli.calls).toEqual([{ command: 'editRevision', args: ['/repo', edit] }])
+  })
+  it('Vormerken gelingt und liest den Zustand danach gleich neu', async () => {
+    const cli = fakeGitCli({ stage: gitOutput('') })
     const { run, refresh } = setup(cli)
-    expect(await run({ kind: 'commit', message: 'Fix' })).toEqual({ ok: true })
-    expect(cli.calls).toEqual([{ command: 'commit', args: ['/repo', 'Fix'] }])
+    expect(await run({ kind: 'stage', paths: ['Fix'] })).toEqual({ ok: true })
+    expect(cli.calls).toEqual([{ command: 'stage', args: ['/repo', ['Fix']] }])
     expect(refresh).toHaveBeenCalledExactlyOnceWith(repo)
   })
 
@@ -78,8 +114,14 @@ describe('Aktionen ohne Terminal', () => {
   })
 
   it('Stash anwenden mit Konflikt: conflict', async () => {
-    const cli = fakeGitCli({ stashPop: gitOutput('', 1), status: status(0, 0, 2) })
-    expect(await setup(cli).run({ kind: 'stash-pop', index: 0 })).toMatchObject({ ok: false, reason: 'conflict' })
+    const hash = 'a'.repeat(40)
+    const parents = 'b'.repeat(40) + ' ' + 'c'.repeat(40)
+    const stashList = gitOutput(['stash@{0}', hash, parents, '123', 'A', ''].join('\0'))
+    const cli = fakeGitCli({ stashList, stashApply: gitOutput('', 1), status: status(0, 0, 2) })
+    expect(await setup(cli).run({ kind: 'stash-apply', index: 0, hash })).toMatchObject({
+      ok: false,
+      reason: 'conflict'
+    })
   })
 
   it('branch -d auf einem nicht zusammengeführten Branch: not-merged', async () => {
@@ -93,44 +135,34 @@ describe('Aktionen ohne Terminal', () => {
     expect(await setup(cli).run({ kind: 'delete-branch', branch: 'main' })).toMatchObject({ reason: 'failed' })
   })
 
-  it('Gründe des Ports: refused und missing bleiben, timeout wird failed', async () => {
+  it('Gründe des Ports: refused und missing bleiben, nach timeout bleibt die Wirkung ungewiss', async () => {
     const refused = setup(fakeGitCli({ stage: { reason: 'refused' } }))
     expect(await refused.run({ kind: 'stage', paths: ['../x'] })).toEqual({ ok: false, reason: 'refused' })
-    expect(await setup().run({ kind: 'commit', message: 'm' })).toEqual({ ok: false, reason: 'missing' })
-    const slow = setup(fakeGitCli({ commit: { reason: 'timeout' } }))
-    expect(await slow.run({ kind: 'commit', message: 'm' })).toEqual({ ok: false, reason: 'failed' })
+    expect(await setup().run({ kind: 'stage', paths: ['m'] })).toEqual({ ok: false, reason: 'missing' })
+    const slow = setup(fakeGitCli({ stage: { reason: 'timeout' } }))
+    expect(await slow.run({ kind: 'stage', paths: ['m'] })).toEqual({ ok: false, reason: 'uncertain' })
+    expect(await slow.run({ kind: 'stage', paths: ['m'] })).toEqual({ ok: false, reason: 'busy' })
   })
 })
 
 describe('Verwerfen (I5)', () => {
-  const untracked = gitOutput(['# branch.oid abc', '? neu.txt', '? ordner/b.txt', ''].join('\0'))
+  it.each([{ tracked: [] }, { tracked: ['a.ts'] }])(
+    'verweigert neue Dateien vor jedem Schreibzugriff (verfolgt: $tracked)',
+    async ({ tracked }) => {
+      const cli = fakeGitCli({ restoreFiles: gitOutput('') })
+      expect(await setup(cli).run({ kind: 'discard', tracked, untracked: ['neu.txt'] })).toEqual({
+        ok: false,
+        reason: 'refused'
+      })
+      expect(cli.calls).toEqual([])
+    }
+  )
 
-  it('erst restore, dann clean, nur für frisch gesehene, nicht verfolgte Dateien', async () => {
-    const cli = fakeGitCli({ status: untracked, restoreFiles: gitOutput(''), cleanFiles: gitOutput('') })
-    const { run } = setup(cli)
-    expect(await run({ kind: 'discard', tracked: ['a.ts'], untracked: ['neu.txt'] })).toEqual({ ok: true })
-    expect(cli.statusCalls).toEqual(['/repo'])
-    expect(cli.calls).toEqual([
-      { command: 'restoreFiles', args: ['/repo', ['a.ts']] },
-      { command: 'cleanFiles', args: ['/repo', ['neu.txt']] }
-    ])
+  it('stellt ausschließlich die einzeln gewählten verfolgten Dateien wieder her', async () => {
+    const cli = fakeGitCli({ restoreFiles: gitOutput('') })
+    expect(await setup(cli).run({ kind: 'discard', tracked: ['a.ts'], untracked: [] })).toEqual({ ok: true })
+    expect(cli.calls).toEqual([{ command: 'restoreFiles', args: ['/repo', ['a.ts']] }])
   })
-
-  it('ein Ordner oder eine verfolgte Datei als nicht verfolgt: refused, nichts gelöscht', async () => {
-    const cli = fakeGitCli({ status: untracked, restoreFiles: gitOutput(''), cleanFiles: gitOutput('') })
-    expect(await setup(cli).run({ kind: 'discard', tracked: [], untracked: ['ordner'] })).toEqual({
-      ok: false,
-      reason: 'refused'
-    })
-    expect(cli.calls).toEqual([])
-  })
-
-  it('scheitert restore, kein clean', async () => {
-    const cli = fakeGitCli({ status: untracked, restoreFiles: gitOutput('', 1), cleanFiles: gitOutput('') })
-    await setup(cli).run({ kind: 'discard', tracked: ['a.ts'], untracked: ['neu.txt'] })
-    expect(cli.calls.map(({ command }) => command)).toEqual(['restoreFiles'])
-  })
-
   it('ohne Dateien: refused', async () => {
     expect(await setup().run({ kind: 'discard', tracked: [], untracked: [] })).toMatchObject({ reason: 'refused' })
   })
@@ -138,22 +170,22 @@ describe('Verwerfen (I5)', () => {
 
 describe('nur im Hauptordner (I12)', () => {
   it('in einem Worktree: worktree, ohne git zu starten', async () => {
-    const cli = fakeGitCli({ commit: gitOutput('') })
+    const cli = fakeGitCli({ stage: gitOutput('') })
     const { run } = setup(cli, files('/main/.git/worktrees/feature'))
-    expect(await run({ kind: 'commit', message: 'm' })).toEqual({ ok: false, reason: 'worktree' })
+    expect(await run({ kind: 'stage', paths: ['m'] })).toEqual({ ok: false, reason: 'worktree' })
     expect(cli.calls).toEqual([])
   })
 
   it('ein Submodul zählt als Hauptordner', async () => {
-    const cli = fakeGitCli({ commit: gitOutput('') })
-    expect(await setup(cli, files('/main/.git/modules/sub')).run({ kind: 'commit', message: 'm' })).toEqual({
+    const cli = fakeGitCli({ stage: gitOutput('') })
+    expect(await setup(cli, files('/main/.git/modules/sub')).run({ kind: 'stage', paths: ['m'] })).toEqual({
       ok: true
     })
   })
 
   it('ohne Repo: missing', async () => {
     const none: GitFiles = { kind: async () => undefined, readText: async () => undefined }
-    expect(await setup(fakeGitCli(), none).run({ kind: 'commit', message: 'm' })).toMatchObject({
+    expect(await setup(fakeGitCli(), none).run({ kind: 'stage', paths: ['m'] })).toMatchObject({
       reason: 'missing'
     })
   })
@@ -163,20 +195,32 @@ describe('eine schreibende Aktion je Ordner', () => {
   it('eine zweite während der ersten: busy; danach wieder frei', async () => {
     let finish!: (run: GitRun) => void
     const cli = fakeGitCli({ status: status(0) })
-    cli.commit = () => new Promise((resolve) => (finish = resolve))
+    cli.stage = () => new Promise((resolve) => (finish = resolve))
     const { run, refresh } = setup(cli)
-    const first = run({ kind: 'commit', message: 'm' })
+    const first = run({ kind: 'stage', paths: ['m'] })
     await tick()
     expect(await run({ kind: 'stage', paths: ['a'] }, 2)).toEqual({ ok: false, reason: 'busy' })
     expect(refresh).not.toHaveBeenCalled()
     finish(gitOutput(''))
     expect(await first).toEqual({ ok: true })
-    cli.commit = async () => gitOutput('')
-    expect(await run({ kind: 'commit', message: 'n' }, 3)).toEqual({ ok: true })
+    cli.stage = async () => gitOutput('')
+    expect(await run({ kind: 'stage', paths: ['n'] }, 3)).toEqual({ ok: true })
   })
 })
 
 describe('Fetch, Pull und Push sichtbar (I6)', () => {
+  it('holt nur konfigurierte Remotes und vervollständigt den flachen Klon über das sichtbare Terminal', async () => {
+    const cli = fakeGitCli({ pushRemotes: gitOutput('fork\thttps://example.invalid/project (fetch)\n') })
+    const { run, ptys } = setup(cli)
+    const unknown = await run({ kind: 'fetch', source: { remote: 'missing', unshallow: false } })
+    expect(unknown.ok).toBe(false)
+    expect(ptys.spawned).toHaveLength(0)
+    const pending = run({ kind: 'fetch', source: { remote: 'fork', unshallow: true } })
+    await tick()
+    expect(ptys.last().request.args).toEqual(['fetch', '--unshallow', '--', 'fork'])
+    ptys.last().exit({ code: 0 })
+    expect(await pending).toEqual({ ok: true })
+  })
   it('Pull nur vorspulen, auseinandergelaufen: diverged', async () => {
     const cli = fakeGitCli({ status: status(1, 1) })
     const { run, ptys } = setup(cli)
@@ -194,12 +238,47 @@ describe('Fetch, Pull und Push sichtbar (I6)', () => {
   })
 
   it('Push abgewiesen: rejected mit der letzten Zeile', async () => {
-    const { run, ptys } = setup(fakeGitCli({ status: status(1, 1) }))
-    const pushed = run({ kind: 'push' })
+    const { run, ptys } = setup(
+      fakeGitCli({
+        status: status(1, 1),
+        pushConfig: gitOutput('', 1),
+        pushUrls: (_repo, _remote, write) => gitOutput(write ? 'push' : 'fetch'),
+        pushTargets: gitOutput('*\0refs/heads/main\0origin\0refs/heads/main\0origin\n')
+      })
+    )
+    const pushed = run({ kind: 'push', source })
     await tick()
     ptys.last().output('!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\r\nDone\r\nerror: failed\r\n')
     ptys.last().exit({ code: 1 })
     expect(await pushed).toEqual({ ok: false, reason: 'rejected', gitMessage: 'error: failed' })
+  })
+
+  it('überträgt nur einen bestätigten Vorfahren an das bestehende Ziel und eskaliert nie auf Force', async () => {
+    const through = 'b'.repeat(40)
+    const cli = fakeGitCli({
+      status: status(2),
+      pushConfig: gitOutput('', 1),
+      pushUrls: () => gitOutput('push'),
+      pushTargets: gitOutput('*\0refs/heads/main\0origin\0refs/heads/main\0origin\n'),
+      containsCommit: (_repo, ancestor, head) => gitOutput('', ancestor === through && head === source.head ? 0 : 1)
+    })
+    const { actions, ptys } = setup(cli)
+    const caller = { page: 7, requestId: 1, output: vi.fn(), prompt: vi.fn(), confirm: vi.fn(async () => true) }
+    expect(await actions.run(repo, { kind: 'push', source, through: 'c'.repeat(40) }, caller)).toMatchObject({
+      reason: 'refused'
+    })
+    expect(caller.confirm).not.toHaveBeenCalled()
+    caller.confirm.mockResolvedValueOnce(false)
+    expect(await actions.run(repo, { kind: 'push', source, through }, caller)).toMatchObject({ reason: 'cancelled' })
+    expect(ptys.spawned).toHaveLength(0)
+    const pending = actions.run(repo, { kind: 'push', source, through }, caller)
+    await tick()
+    expect(caller.confirm).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining(through) }))
+    expect(ptys.last().request.args.slice(-2)).toEqual(['origin', through + ':refs/heads/main'])
+    ptys.last().output('!\trefs/heads/main:refs/heads/main\t[rejected] (fetch first)\r\nDone\r\nerror: failed\r\n')
+    ptys.last().exit({ code: 1 })
+    expect(await pending).toMatchObject({ reason: 'rejected' })
+    expect(ptys.spawned).toHaveLength(1)
   })
 
   it('Abfrage, Eingabe und Abbrechen erreichen den Lauf dieses Fensters', async () => {

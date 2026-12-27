@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, useTemplateRef } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowsStore } from '../../stores/workflows'
-import { workflowFile, type LibraryAction } from '../../workflows/library'
+import type { LibraryAction } from '../../workflows/library'
+import { workflowFile } from '../../../../shared/workflows/autopilots/library'
 import type { WorkflowDefinition } from '../../../../shared/workflows/model'
 
 const props = defineProps<{ action: LibraryAction; examples: WorkflowDefinition[]; named: boolean; issues: string[] }>()

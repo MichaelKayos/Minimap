@@ -43,7 +43,7 @@ export const workflowLibrary = {
   archived: 'Archived',
   draft: 'Draft',
   dirty: 'Unsaved',
-  saved: 'Saved',
+  layout: 'View',
   gallery: 'Gallery',
   list: 'List',
   search: 'Search workflows',
@@ -108,6 +108,21 @@ export const workflowLibrary = {
         'Prepare changes',
         'Check results',
         'Hand off ticket'
+      ]
+    },
+    {
+      name: 'Set up project',
+      steps: [
+        { name: 'Install dependencies', command: '<install command>' },
+        { name: 'Check environment', command: '<check command>' },
+        { name: 'First build', command: '<build command>' },
+        { name: 'First test', command: '<test command>' },
+        {
+          name: 'Read ticket conventions',
+          prompt:
+            'Read AGENTS.md and the files under docs/agents/. Summarize where tickets live, which statuses exist and how acceptance works.'
+        },
+        { name: 'Clarify open questions', answers: true }
       ]
     }
   ]

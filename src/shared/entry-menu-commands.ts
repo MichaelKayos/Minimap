@@ -1,8 +1,8 @@
-/** Das Rechtsklick-Menü einer Datei oder eines Ordners (natives Menü) im Befehls-Register (technik/140). */
+/** Das Rechtsklick-Menü einer Datei oder eines Ordners (natives Menü) im Befehls-Register (user-interface/05). */
 import type { Group } from './commands'
 import type { HostInfo } from './host'
 
-export type EntryPaneAction = 'move' | 'balance'
+export type EntryPaneAction = 'move' | 'balance' | 'tab'
 
 export interface EntryMenuOffer {
   /** „In Session einfügen“ ist wählbar. */
@@ -32,11 +32,14 @@ export interface EntryMenuOffer {
   paneLocked?: boolean | undefined
   /** Geteilter Workspace im Kopfmenü der Datei. */
   paneLayout?: 'free' | undefined
+  /** „In Tab verschieben …“ steht im Kopfmenü der Datei (app-rahmen/100): Ihr Feld kann in einen anderen Tab umziehen. */
+  paneTab?: boolean | undefined
   /** „Im Standardprogramm öffnen“ ist wählbar: Es gibt ein Ziel in der Umgebung. */
   canOpenDefault: boolean
   /** Der Eintrag ist ein Ordner der Umgebung: „Terminal hier öffnen“ steht im Menü (terminal/46). Entscheidet der Hauptprozess. */
   folder?: boolean | undefined
   /** Die Datei ist HTML: „Im Studio öffnen“ steht im Menü (design-studio/08). Entscheidet der Hauptprozess. */
+  imported?: boolean | undefined
   studio?: boolean | undefined
 }
 
@@ -60,8 +63,10 @@ export const entryMenuCommands = {
     visible: (s) => s.newSession,
     enabled: (s) => s.canStartSession ?? true
   },
+  'entry-import': { title: (m) => m.outsideImport.importHere, visible: (s) => !!s.folder },
+  'entry-origin': { title: (m) => m.outsideImport.origin, visible: (s) => !!s.imported },
   // Eine HTML-Datei als Prototyp im Reiter „Studio“, angelegt beim ersten Mal (design-studio/08).
-  'entry-studio': { title: (m) => m.studio.openInStudio, visible: (s) => !!s.studio },
+  'entry-studio': { title: (m) => m.dialogs.entryMenu.openInStudio, visible: (s) => !!s.studio },
   // Auch ohne Claude Code (Entscheidung 4).
   'entry-terminal-here': { title: (m) => m.dialogs.entryMenu.terminalHere, visible: (s) => !!s.folder },
   'entry-activate': { title: (m) => m.dialogs.entryMenu.activatePane, visible: (s) => !!s.inPane },
@@ -76,10 +81,18 @@ export const entryMenuCommands = {
     visible: (s) => s.paneLayout === 'free',
     enabled: (s) => !s.paneLocked
   },
+  'entry-move-tab': {
+    title: (m) => m.tabs.moveToTab,
+    visible: (s) => !!s.paneTab,
+    enabled: (s) => !s.paneLocked
+  },
   'entry-balance-panes': {
     title: (m) => m.environment.pane.balance,
     visible: (s) => s.paneLayout !== undefined
   },
+  // Ein fester Tab mit der Datei, nur im Explorer (app-rahmen/92, Entscheidung 5); steht sie schon in einem Feld,
+  // gilt „Feld aktivieren“.
+  'entry-new-tab': { title: (m) => m.tabs.openInNewTab, visible: canOpenBeside },
   // Der zweite Weg neben dem Ziehen an eine Randzone (U20): ein neues Feld neben dem aktiven (app-rahmen/38).
   'entry-beside': { title: (m) => m.dialogs.entryMenu.openBeside, enabled: canOpenBeside },
   'entry-below': { title: (m) => m.dialogs.entryMenu.openBelow, enabled: canOpenBeside },

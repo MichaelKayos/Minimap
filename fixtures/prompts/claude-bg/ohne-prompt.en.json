@@ -1,0 +1,5 @@
+[
+  "--bg",
+  "--model=sonnet",
+  "--permission-mode=manual"
+]

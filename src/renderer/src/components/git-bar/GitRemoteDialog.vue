@@ -3,7 +3,8 @@
  * Wahl des Ziel-Remotes beim ersten Push ohne Upstream, wenn mehrere Remotes
  * im Repo eingetragen sind (git-integration/08, I14).
  */
-import { ref, useId, watch } from 'vue'
+import { pickerWords } from '../../git-bar/sync-rules'
+import { computed, ref, useId, watch } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useGitSyncStore, type RemotePicker } from '../../stores/git-sync'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -15,6 +16,7 @@ const sync = useGitSyncStore()
 const titleId = useId()
 const detailId = useId()
 const selectId = useId()
+const words = computed(() => pickerWords(props.picker.target))
 const selected = ref(props.picker.preferred)
 
 watch(
@@ -36,11 +38,12 @@ watch(
     :aria-describedby="detailId"
     @close="sync.cancelRemote()"
   >
-    <GitDialogHeader :title-id="titleId" :title="t.gitSync.remotePicker.title" @close="close" />
-    <p :id="detailId" class="detail">{{ t.gitSync.remotePicker.body(picker.branch) }}</p>
+    <GitDialogHeader :title-id="titleId" :title="words.title" @close="close" />
+    <p :id="detailId" class="detail">{{ words.body(picker.branch) }}</p>
     <div class="field">
-      <label :for="selectId">{{ t.gitSync.remotePicker.label }}</label>
+      <label :for="selectId">{{ words.label }}</label>
       <select :id="selectId" v-model="selected" class="remote-select git-mono-input">
+        <option v-if="!picker.preferred" disabled value="">—</option>
         <option v-for="remote in picker.remotes" :key="remote" :value="remote">{{ remote }}</option>
       </select>
     </div>
@@ -48,8 +51,14 @@ watch(
       <button type="button" class="button quiet cancel" @click="close">
         {{ t.sessionDialogs.cancel }} <kbd>Esc</kbd>
       </button>
-      <button type="button" class="button primary confirm" autofocus @click="answer(() => sync.chooseRemote(selected))">
-        {{ t.gitSync.remotePicker.action }}
+      <button
+        type="button"
+        class="button primary confirm"
+        :disabled="!selected"
+        autofocus
+        @click="answer(() => sync.chooseRemote(selected))"
+      >
+        {{ words.action }}
       </button>
     </div>
   </ModalDialog>

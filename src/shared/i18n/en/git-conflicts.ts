@@ -45,10 +45,6 @@ export const gitConflicts: GitConflictsMessages = {
     },
     action: (operation: OpenOperation): string => `Abort ${operation}`
   },
-  continueSessions: {
-    title: (operation: OpenOperation): string => `Continue ${operation}?`,
-    action: 'Continue'
-  },
   claude: {
     sessionName: 'Resolve conflicts',
     prompt: (operation, paths, branch, upstream) =>

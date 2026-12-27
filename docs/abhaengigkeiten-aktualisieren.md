@@ -14,6 +14,17 @@ Vorabversionen (node-pty, electron-builder) sind ein geführtes Risiko mit Ausst
 6. **Lizenzliste neu erzeugen**: `node scripts/package/licenses.mjs` (sie entsteht auch bei `build:win` und `build:linux`); prüfen, ob eine neue Lizenz hinzukam.
 7. Ein Commit je Upgrade mit Ticketnummer und Begründung.
 
+## Offene Funde
+
+Stand 23. Dezember 2026: `npm audit --omit=dev` ist leer. `npm audit` meldet neun Funde in Werkzeugen, alle aus zwei Paketen. Keines davon kommt in die App. Bei jedem Upgrade der genannten Pakete neu prüfen.
+
+| Paket | Über | Warum es bleibt | Fällt weg |
+|---|---|---|---|
+| `plist` 3.1.0 (hoch, mit sechs Folgefunden) | electron-builder | Die Lücke steckt im Leser für binäre Dateien (`parseBinary`); 3.1.0 hat ihn nicht. Ab 5 fehlt der Default-Export, den `app-builder-lib` importiert: Ein Override bricht jeden Paketbau. | wenn electron-builder `plist` ab 5.0.1 nutzt (27.0.0-alpha.18 noch nicht) |
+| `minimatch` 10.2.6 (mittel, mit einem Folgefund) | typedoc | Die Muster stehen in `scripts/code-doku/build.mjs`, niemand von außen gibt sie vor. TypeDoc ruft `matchOne` auf, das es in 11 nicht mehr gibt. | wenn TypeDoc `minimatch` 11 nutzt |
+
+Ein Override auf eine neue Hauptversion prüft der Aufruf des Werkzeugs, nicht `npm ls`: Beide Fälle oben installierten sauber und scheiterten erst beim Start.
+
 ## Electron
 
 Electron ist die Abhängigkeit mit dem größten Angriffsfeld (Chromium, Node). Darum gilt für sie mehr als der Ablauf oben:

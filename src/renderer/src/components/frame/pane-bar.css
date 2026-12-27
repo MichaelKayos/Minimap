@@ -1,6 +1,7 @@
 /*
- * Gemeinsame Kopfzeile für Felder (EmptyPane.vue, GitDiffPane.vue,
- * GitRemoteBranchesPane.vue): Höhe, aktiver Rahmen, Titel und Fakten-Zeile.
+ * Gemeinsame Kopfzeile für Felder (EmptyPane.vue, GitDiffPane.vue, GitDiffHeader.vue,
+ * GitRemoteBranchesPane.vue, WorktreeDiffPane.vue): eine Zeile in der Höhe der Kopfzeile
+ * einer Session, aktiver Rahmen, Titel und dahinter die Angaben.
  */
 .pane-shell {
   display: flex;
@@ -8,18 +9,20 @@
   min-width: 0;
   min-height: 0;
   background: var(--base);
+  container-type: inline-size;
 }
 
 .pane-shell .bar {
   box-sizing: border-box;
   display: flex;
-  flex: 0 0 var(--header-height, 62px);
+  flex: 0 0 var(--header-height, 40px);
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 12px;
   min-width: 0;
   padding: 0 12px;
   overflow: hidden;
+  white-space: nowrap;
   border-bottom: 1px solid var(--line);
   background: var(--sidebar);
 }
@@ -29,28 +32,28 @@
   box-shadow: inset 0 2px var(--accent);
 }
 
+/* Titel und Angaben (`.inline-facts`, styles/components.css) in einer Zeile: Die Angaben kürzen zuerst, dann der Titel. */
 .pane-shell .identity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 
 .pane-shell .title {
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
-  font-size: var(--text-l);
+  font-size: var(--text-base);
   font-weight: 670;
   line-height: 1.3;
 }
 
-.pane-shell .facts {
-  display: flex;
-  gap: 6px;
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: var(--text-s);
-}
-
-.pane-shell .fact + .fact::before {
-  margin-inline-end: 6px;
-  content: '·';
+/* Im schmalen Feld bleibt nur die erste Angabe; die übrigen fallen von hinten weg. */
+@container (max-width: 360px) {
+  .pane-shell .facts > .fact ~ .fact {
+    display: none;
+  }
 }
 
 .pane-shell .mono {

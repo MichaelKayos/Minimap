@@ -8,25 +8,18 @@
  */
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import type { Session } from '../../../../shared/session'
-import { announce, buildAnnouncement } from '../../composables/use-announcer'
-import { useMessages } from '../../composables/use-i18n'
+import { useShownBuild } from '../../composables/use-shown-build'
 import type { Pane } from '../../frame/layout'
-import {
-  fileOf,
-  gitDiffOf,
-  gitRemoteBranchesOf,
-  readingOf,
-  shellOf,
-  terminalOf,
-  ticketCopyOf,
-  worktreeFileOf
-} from '../../frame/main-view'
+import { worktreeFileOf, fileOf, readingOf, shellOf, terminalOf } from '../../frame/main-view'
 import { paneElementId } from '../../frame/pane-element'
+import { gitPaneOf, worktreePreviewOf } from '../../frame/pane-views'
 import { boxStyle, type Box } from '../../sessions/split-view'
 import { useDragStore } from '../../stores/drag'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useViewStore } from '../../stores/view'
-import { unfinishedBuild } from '../../frame/workspace-view'
+import { useViewTabsStore } from '../../stores/view-tabs'
+import { useViewPanesStore } from '../../stores/view-panes'
 import FilePreview from '../preview/FilePreview.vue'
 import PaneDropZones from './PaneDropZones.vue'
 import PaneTerminal from '../terminal/PaneTerminal.vue'
@@ -34,24 +27,30 @@ import ShellPane from '../terminal/ShellPane.vue'
 import ReadingView from '../sessions/ReadingView.vue'
 
 const NativeChat = defineAsyncComponent(() => import('../sessions/NativeChat.vue'))
-/** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, technik/142). */
+/** Ein leeres Feld lädt erst, wenn es eins gibt (Budget für den Einstieg, performance/02). */
 const RunMonitor = defineAsyncComponent(() => import('../workflows/monitor/RunMonitor.vue'))
 const EmptyPane = defineAsyncComponent(() => import('./EmptyPane.vue'))
 const EmptyDropZone = defineAsyncComponent(() => import('./EmptyDropZone.vue'))
 /** Die Worktree-Kopie eines Tickets (worktree-management/23) lädt erst, wenn es eine gibt. */
 const TicketCopyPreview = defineAsyncComponent(() => import('../preview/TicketCopyPreview.vue'))
-/** Der Diff aus der Git-Leiste (git/06) lädt erst, wenn es einen gibt. */
-const GitDiffPane = defineAsyncComponent(() => import('../git-bar/GitDiffPane.vue'))
-/** Die Tabelle der Remote-Branches (git-integration/11) lädt erst, wenn sie offen ist. */
-const GitRemoteBranchesPane = defineAsyncComponent(() => import('../git-bar/GitRemoteBranchesPane.vue'))
+/** Der Diff aus der Ansicht eines Worktrees (worktree-management/30) lädt erst, wenn es einen gibt. */
+const WorktreeDiffPane = defineAsyncComponent(() => import('../sessions/WorktreeDiffPane.vue'))
 
 const props = defineProps<{ pane: Pane; box: Box | undefined; sessions: Session[] }>()
 const emit = defineEmits<{ back: []; stage: [pane: string, stage: HTMLElement | undefined] }>()
 
 const terminals = useTerminalsStore()
 const mainView = useViewStore()
+const mainViewPanes = useViewPanesStore()
+const mainViewTabs = useViewTabsStore()
 const drag = useDragStore()
-const t = useMessages()
+/** Die Felder aus Git (Prüfung im Worktree, Diff der Git-Leiste, Remote-Branches) meldet die Erweiterung an (architecture/134). */
+const pluginSlots = usePluginSlotsStore()
+const paneComponents = computed(() => ({
+  diff: pluginSlots.panes.gitDiff,
+  worktreeDiff: WorktreeDiffPane,
+  remote: pluginSlots.panes.gitRemote
+}))
 const terminal = useTemplateRef('terminal')
 
 const terminalId = computed(() => terminalOf(props.pane.content))
@@ -61,40 +60,12 @@ const nativeSession = computed(() =>
 )
 const filePath = computed(() => fileOf(props.pane.content))
 const shellId = computed(() => shellOf(props.pane.content))
-const ticketCopy = computed(() => ticketCopyOf(props.pane.content))
 const worktreeFile = computed(() => worktreeFileOf(props.pane.content))
-const worktreePreview = computed(() => {
-  if (ticketCopy.value)
-    return {
-      ...ticketCopy.value,
-      worktreeFile: false,
-      key: `copy:${ticketCopy.value.worktree}:${ticketCopy.value.path}`
-    }
-  if (worktreeFile.value)
-    return {
-      ...worktreeFile.value,
-      worktreeFile: true,
-      key: `worktree:${worktreeFile.value.worktree}:${worktreeFile.value.path}`
-    }
-  return undefined
-})
+const worktreePreview = computed(() => worktreePreviewOf(props.pane.content))
 const gitPane = computed(() => {
-  const diff = gitDiffOf(props.pane.content)
-  if (diff) {
-    return {
-      component: GitDiffPane,
-      key: `diff:${JSON.stringify(diff.target)}`,
-      props: { pane: props.pane.id, target: diff.target }
-    }
-  }
-  if (gitRemoteBranchesOf(props.pane.content)) {
-    return {
-      component: GitRemoteBranchesPane,
-      key: 'git-remote-branches',
-      props: { pane: props.pane.id }
-    }
-  }
-  return undefined
+  const shown = gitPaneOf(props.pane.content, props.pane.id)
+  const component = shown && paneComponents.value[shown.kind]
+  return shown && component && { ...shown, component }
 })
 function nativeTitle(session: Session) {
   return session.title ?? session.model ?? session.cwd
@@ -102,19 +73,21 @@ function nativeTitle(session: Session) {
 /** Mehr als ein Feld und dieses hat die Tastatur: hervorgehoben. */
 const current = computed(() => mainView.isSplit && mainView.activePane === props.pane.id)
 /** Ein anderes Feld ist vergrößert: Dieses bleibt angehängt, ist aber unsichtbar und ohne Tastatur. */
-const covered = computed(() => mainView.maximized !== undefined && mainView.maximized !== props.pane.id)
+const covered = computed(() => mainViewPanes.maximized !== undefined && mainViewPanes.maximized !== props.pane.id)
 const hasKeys = computed(() => mainView.activePane === props.pane.id)
 const sectionStyle = computed(() => (props.box ? boxStyle(props.box) : undefined))
-const sectionTabIndex = computed(() => (props.box ? undefined : -1))
+/** Allein im losen oder festen Tab (app-rahmen/92): Ohne Terminal oder Vorschau bekommt das Feld selbst den Fokus. */
+const alone = computed(
+  () =>
+    mainViewTabs.frontTab?.kind !== 'workspace' && mainView.panes.length === 1 && mainView.activePane === props.pane.id
+)
+const sectionTabIndex = computed(() => (props.box && !alone.value ? undefined : -1))
 const fadeMode = computed(() => (fade.value ? 'steps' : 'steps-switch'))
 const showDropZones = computed(() => drag.zonesShown && drag.draggedPane !== props.pane.id)
 const showEmptyDropZone = computed(() => drag.centerShown && !props.pane.content && !props.pane.locked)
 
-const shownBuild = computed(() => (terminalId.value ? terminals.builds.get(terminalId.value) : undefined))
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */
-const build = computed(() => unfinishedBuild(shownBuild.value))
-// Jeder sichtbare Aufbau sagt Schritte, Abschluss und Fehler im Live-Bereich an (T17).
-watch(shownBuild, (next, previous) => announce(buildAnnouncement(previous, next, t.value)))
+const { build } = useShownBuild(() => terminalId.value)
 
 /**
  * Die Schritte blenden nur über dem Terminal ihrer eigenen Session aus. Wechselt
@@ -147,11 +120,11 @@ onBeforeUnmount(() => {
 /**
  * Ein Klick oder der Fokus im Feld macht es aktiv; nicht sein ✕ (`data-closes-pane`):
  * Wer ein Feld schließt, wählt es nicht, und der Verlauf merkt sich das Feld, das
- * vorher aktiv war (app-rahmen/44, technik/178).
+ * vorher aktiv war (app-rahmen/44, user-interface/10).
  */
 function activate(event: Event): void {
   if (event.target instanceof Element && event.target.closest('[data-closes-pane]')) return
-  mainView.activate(props.pane.id)
+  mainViewPanes.activate(props.pane.id)
 }
 
 function retry(): void {
@@ -167,7 +140,7 @@ function typeAhead(event: KeyboardEvent): void {
 <template>
   <section
     class="field"
-    :class="{ active: current, covered, maximized: mainView.maximized === pane.id, detail: !box }"
+    :class="{ active: current, covered, maximized: mainViewPanes.maximized === pane.id, alone }"
     :inert="covered"
     :style="sectionStyle"
     :tabindex="sectionTabIndex"
@@ -202,6 +175,15 @@ function typeAhead(event: KeyboardEvent): void {
       :active="hasKeys"
       embedded
       @close="terminals.closePane(pane.id)"
+    />
+    <component
+      :is="pluginSlots.panes.worktreeReview"
+      v-else-if="worktreeFile?.review && pluginSlots.panes.worktreeReview"
+      :key="JSON.stringify(worktreeFile)"
+      :pane="pane.id"
+      :worktree="worktreeFile.worktree"
+      :initial="{ path: worktreeFile.path, source: worktreeFile.review }"
+      :class="{ current }"
     />
     <TicketCopyPreview
       v-else-if="worktreePreview"
@@ -277,10 +259,6 @@ function typeAhead(event: KeyboardEvent): void {
 .field.active {
   outline: 1px solid var(--line-accent);
   outline-offset: -1px;
-}
-
-.field.detail {
-  inset: 0;
 }
 
 /* Nicht `display: none`: Das Terminal behält seine Größe und seinen Platz. */

@@ -2,11 +2,11 @@ import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// Ratsche für `.ssr.test.ts` (codebase-quality/84): Komponenten werden mit `mountWithApp` getestet, die SSR-Tests
+// Ratsche für `.ssr.test.ts` (testing/102): Komponenten werden mit `mountWithApp` getestet, die SSR-Tests
 // sind der alte Stil. Es kommt keine hinzu; wer eine auf `mountWithApp` umstellt oder löscht, senkt die Zahl.
 
 /** Stand vom 10. Dezember 2026: 31. Die Zahl darf nur fallen. */
-const MAX_SSR_TESTS = 31
+const MAX_SSR_TESTS = 30
 
 function ssrTests(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

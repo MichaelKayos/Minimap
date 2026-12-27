@@ -1,0 +1,71 @@
+name: Minimap einrichten
+description: >-
+  Node, npm ci mit Electron aus dem Cache, auf Wunsch das Addon für das Job-Objekt (Windows) und die Browser von
+  Playwright, beide aus dem Cache (infrastructure/21). Vorher actions/checkout.
+
+# Ablageorte der Downloads, ausdrücklich außerhalb des Arbeitsordners gesetzt (für alle folgenden Schritte des Jobs):
+# - Electron: install-electron (postinstall in package.json) lädt über @electron/get nach `electron_config_cache`.
+#   Die Variable heißt genau so, klein geschrieben (node_modules/electron/install.js); ELECTRON_CACHE liest sie nicht.
+# - Playwright: Browser nach PLAYWRIGHT_BROWSERS_PATH.
+# Die Schlüssel tragen die Versionen aus package-lock.json, damit ein Update den Cache wechselt. Caches eines Pull
+# Requests gelten nur für ihn und main; checks.yml läuft auf main und füllt sie für alle.
+
+inputs:
+  node-version:
+    description: Node-Version; leer heißt .nvmrc.
+    default: ''
+  job-object:
+    description: "'true': Addon für das Job-Objekt (nur Windows) aus dem Cache, sonst neu bauen."
+    default: 'false'
+  browsers:
+    description: Browser von Playwright für test:web, etwa "chromium webkit"; leer heißt keine.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        node-version-file: .nvmrc
+        cache: npm
+    - id: versions
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        lock() { node -p "require('./package-lock.json').packages['node_modules/$1'].version"; }
+        echo "electron=$(lock electron)" >> "$GITHUB_OUTPUT"
+        echo "playwright=$(lock playwright-core)" >> "$GITHUB_OUTPUT"
+        echo "browsers=${BROWSERS// /-}" >> "$GITHUB_OUTPUT"
+        echo "electron_config_cache=$RUNNER_TEMP/electron-cache" >> "$GITHUB_ENV"
+        echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/ms-playwright" >> "$GITHUB_ENV"
+    - uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/electron-cache
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.electron }}
+    - shell: bash
+      run: npm ci
+    # Der Schlüssel hängt an den Quellen des Addons (samt dem geprüften Prebuild aus Git), am Bauskript und an der
+    # Node-Version; er entsteht vor dem Wiederherstellen. Bei einem Treffer liegt der frische Bau im Prebuild-Ordner
+    # wie nach `npm run native:job-object`, sonst baut der nächste Schritt (terminal/58, ADR 0018).
+    - id: job-object
+      if: inputs.job-object == 'true' && runner.os == 'Windows'
+      uses: actions/cache@v6
+      with:
+        path: native/job-object/prebuilds/win32-x64/job_object.node
+        key: job-object-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('native/job-object/**', 'scripts/native/build-job-object.mjs') }}
+    - if: inputs.job-object == 'true' && runner.os == 'Windows' && steps.job-object.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm run native:job-object
+    - if: inputs.browsers != ''
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/ms-playwright
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.playwright }}-${{ steps.versions.outputs.browsers }}
+    # Bei einem Treffer prüft install nur, ob alles da ist. Unter Linux fehlen WebKit Systembibliotheken, die
+    # `--with-deps` über apt nachlädt (infrastructure/22).
+    - if: inputs.browsers != ''
+      shell: bash
+      run: npx playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} ${{ inputs.browsers }}

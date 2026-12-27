@@ -7,14 +7,23 @@
  */
 import { childEntry, type AbsolutePath, type EntryPath } from '../../shared/brands'
 import type { Refused } from '../../shared/file-problem'
-import { handoffText, type HandoffItem, type HandoffWords } from '../../shared/studio/handoff'
+import { designFileOf, referencedDesignSystem } from '../../shared/studio/design-system-link'
+import {
+  designReferencePath,
+  handoffText,
+  type HandoffApply,
+  type HandoffItem,
+  type HandoffWords
+} from '../../shared/studio/handoff'
 import { isStudioId } from '../../shared/studio/ids'
 import type { StudioWriteReason } from '../../shared/studio/model'
-import { readPrototypeText } from '../../shared/studio/prototype-file'
+import { readPrototypeText, type Prototype } from '../../shared/studio/prototype-file'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import { readDesignSystem } from './design-systems-read'
 import { readNoteText } from './note-file'
 import { noteEntry } from './notes'
-import { prototypeEntry, STUDIO_FOLDER } from './read'
+import { STUDIO_FOLDER } from '../../shared/studio/folder'
+import { prototypeEntry } from './read'
 
 const HANDOFFS_FOLDER = childEntry(STUDIO_FOLDER, 'handoffs')
 
@@ -23,12 +32,27 @@ function handoffEntry(id: string): EntryPath | undefined {
   return isStudioId('ho', id) ? childEntry(HANDOFFS_FOLDER, `${id}.md`) : undefined
 }
 
-/** Was die Oberfläche für den Auftrag gewählt hat: je Rückmeldung der gelesene Stand und die Nummer von jetzt. */
+/**
+ * Was die Oberfläche für den Auftrag gewählt hat: je Rückmeldung der gelesene
+ * Stand und die Nummer von jetzt. Ein „Übernehmen“-Auftrag (`apply`,
+ * design-systems/09) hat keine Rückmeldungen; seine Anweisung kommt aus dem
+ * Katalog, `instruction` gilt dann nicht.
+ */
 export interface HandoffRequest {
   id: string
   prototype: string
   instruction: string
   items: { note: string; version: string; no: string }[]
+  apply?: Omit<HandoffApply, 'applied'> | undefined
+}
+
+/**
+ * Wo die Session arbeitet: ihr Ordner relativ zur Wurzel (`handoffPath`) und,
+ * in einem Worktree, der Ordner des Fensters relativ zu ihrem Arbeitsordner (D33).
+ */
+interface HandoffPlace {
+  cwdEntry: string
+  windowFromCwd?: string | undefined
 }
 
 /** `changed`: Eine Rückmeldung hat inzwischen einen anderen Stand; `gone`: Prototyp oder Rückmeldung fehlt. */
@@ -58,6 +82,22 @@ async function itemOf(
 }
 
 /**
+ * Die Verweiszeile eines verknüpften Prototyps (D12, D33): seine `DESIGN.md`
+ * im Ordner des Fensters, wie die Session sie findet; ohne Verknüpfung, für
+ * die Datei eines Designsystems selbst oder ohne dessen Ordner keine.
+ */
+async function designFileFor(
+  files: EnvironmentFiles,
+  environment: AbsolutePath,
+  prototype: Prototype,
+  place: HandoffPlace
+): Promise<string | undefined> {
+  const id = referencedDesignSystem(prototype)
+  const system = id === undefined ? undefined : await readDesignSystem(files, environment, id)
+  return system ? designReferencePath(designFileOf(system), place.cwdEntry, place.windowFromCwd) : undefined
+}
+
+/**
  * Friert den Auftrag ein. `environment`: der Ordner des Fensters (Quelle);
  * `workFolder`: der Arbeitsordner der Session (Ziel, Hauptordner oder
  * Worktree). Ein zweiter Aufruf mit derselben ID bekommt `exists`; mit `adopt`
@@ -69,7 +109,12 @@ export async function freezeHandoff(
   environment: AbsolutePath,
   workFolder: AbsolutePath,
   request: HandoffRequest,
-  { createdAt, words, adopt = false }: { createdAt: string; words: HandoffWords; adopt?: boolean }
+  {
+    createdAt,
+    words,
+    adopt = false,
+    place = { cwdEntry: '' }
+  }: { createdAt: string; words: HandoffWords; adopt?: boolean; place?: HandoffPlace }
 ): Promise<HandoffWrite> {
   const entry = handoffEntry(request.id)
   if (!entry) return { reason: 'invalid-fields' }
@@ -81,7 +126,24 @@ export async function freezeHandoff(
     if ('reason' in item) return item
     items.push(item)
   }
-  const text = handoffText({ id: request.id, prototype, createdAt, instruction: request.instruction, items }, words)
+  // Ein „Übernehmen“ gilt nur, solange der Prototyp noch mit diesem Designsystem verknüpft ist.
+  if (request.apply && prototype.designSystem?.id !== request.apply.designSystem) return { reason: 'changed' }
+  const designFile = await designFileFor(files, environment, prototype, place)
+  if (request.apply && !designFile) return { reason: 'gone' }
+  const { id, instruction } = request
+  const apply = !!request.apply
+  const text = handoffText({ id, prototype, createdAt, instruction, items, designFile, apply }, words)
+  return writeOnce(files, workFolder, entry, text, adopt)
+}
+
+/** Schreibt die Datei genau einmal; mit `adopt` gilt eine vorhandene mit genau diesem Text als geschrieben. */
+async function writeOnce(
+  files: EnvironmentFiles,
+  workFolder: AbsolutePath,
+  entry: EntryPath,
+  text: string,
+  adopt: boolean
+): Promise<HandoffWrite> {
   const folder = await files.makeFolder(workFolder, HANDOFFS_FOLDER, { parents: true })
   if (typeof folder === 'object') return folder
   const created = await files.createExclusive(workFolder, entry, text)

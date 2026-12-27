@@ -1,0 +1,8 @@
+{
+  "args": [
+    "--version"
+  ],
+  "options": {
+    "timeoutMs": 10000
+  }
+}

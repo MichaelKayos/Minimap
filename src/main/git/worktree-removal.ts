@@ -119,6 +119,21 @@ export function createWorktreeRemoval(
      * Räumt einen Worktree auf; `activity` sagt, was ihn hält, und beendet
      * freie Sessions, aber nur die bestätigten (`confirmed`, Q38).
      */
+    async cleanUpAutomatic(
+      root: string,
+      path: string,
+      expected: { branch: string; head: string },
+      activity: WorktreeActivity
+    ) {
+      if (timedOut.planOf(root, path) !== undefined) return false
+      const guard = guardOf(root, activity, sources.platform, [])
+      const result = await reserved(root, path, 'running', () =>
+        cleanUpWorktree(root, path, sources, memory, guard, expected)
+      )
+      if (!result.ok && result.reason !== 'branch-kept') return false
+      changed(root)
+      return true
+    },
     async cleanUp(
       environmentPath: string,
       path: string,

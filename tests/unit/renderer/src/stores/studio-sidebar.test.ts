@@ -1,9 +1,11 @@
+import { providePluginSlots } from '@src/renderer/src/plugins'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { emptyStudio, type StudioEntry } from '@src/shared/studio/model'
 import { single } from '@src/renderer/src/frame/layout'
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
+import { useReviewChatStore } from '@src/renderer/src/stores/review-chat'
 import { useRightSidebarStore } from '@src/renderer/src/stores/right-sidebar'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
@@ -11,6 +13,7 @@ import { useStudioStore } from '@src/renderer/src/stores/studio'
 import { useStudioSidebarStore } from '@src/renderer/src/stores/studio-sidebar'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import { sid } from '@tests/fakes/session-id'
 import { fakeApi } from '../../../api-module'
 import { session } from '../../../builders'
@@ -37,6 +40,7 @@ beforeEach(() => {
   api.browser.restore.mockResolvedValue({ tabs: [], active: 0, draft: null })
   api.browser.openTab.mockResolvedValue({ documentEpoch: 1 })
   setActivePinia(createPinia())
+  providePluginSlots()
   useStudioStore().snapshot = {
     ...emptyStudio(1),
     prototypes: [prototype('pr-a', 'a'), prototype('pr-b', 'b'), prototype('pr-c')]
@@ -68,6 +72,7 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
 
   it('verschiebt eine Session nicht, die als Feld offen ist, und öffnet ihr Feld auf Wunsch', async () => {
     const view = useViewStore()
+    const viewPanes = useViewPanesStore()
     await view.switchWorkspace(single('p1', { kind: 'session', id: sid('a'), reading: false }))
     const sidebar = useRightSidebarStore()
     const studioSidebar = useStudioSidebarStore()
@@ -75,7 +80,9 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
     expect(view.page).toBe('studio')
     expect(sidebar.sessionId).toBeUndefined()
     expect(studioSidebar.card).toMatchObject({ kind: 'in-pane', session: { id: 'a' } })
-    expect(view.arrangementPanes.map(({ content }) => content)).toEqual([{ kind: 'session', id: 'a', reading: false }])
+    expect(viewPanes.arrangementPanes.map(({ content }) => content)).toEqual([
+      { kind: 'session', id: 'a', reading: false }
+    ])
     studioSidebar.openInPane()
     await flushPromises()
     expect(view.page).toBeUndefined()
@@ -89,6 +96,16 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
     await useViewStore().navigate({ type: 'grid' })
     expect(studioSidebar.card).toBeUndefined()
     expect(useRightSidebarStore().sessionId).toBeUndefined()
+  })
+
+  it('gibt die rechte Leiste beim Andocken eines Terminals aus dem Prüfchat frei', () => {
+    const sidebar = useRightSidebarStore()
+    const chat = useReviewChatStore()
+    chat.selected = { path: '.scratch/demo/issues/01-test.md' }
+    const shell = useShellsStore().create()
+    sidebar.showShell(shell)
+    expect(chat.selected).toBeUndefined()
+    expect(sidebar.shellId).toBe(shell)
   })
 
   it('behält eine von Hand belegte Seitenleiste bis zum nächsten Tabwechsel', async () => {
@@ -119,7 +136,7 @@ describe('Rechte Seitenleiste folgt dem Tab (design-studio/16, Q9)', () => {
     expect(sidebar.followsTab).toBe(false)
     expect(sidebar.sessionId).toBeUndefined()
     expect(sidebar.shellId).toBe(shell)
-    await useViewStore().navigate([{ type: 'park' }, { type: 'page', kind: 'studio' }])
+    await useViewStore().navigate({ type: 'page', kind: 'studio' })
     expect(sidebar.sessionId).toBe('a')
   })
 

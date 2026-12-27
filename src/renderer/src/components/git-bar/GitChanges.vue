@@ -11,9 +11,10 @@ import type { FolderSession } from '../../../../shared/git/main-folder-sessions'
 import type { GitDiffTarget } from '../../../../shared/git/git-bar'
 import type { WorkingState } from '../../../../shared/git/working-changes'
 import { useMessages } from '../../composables/use-i18n'
-import { operationHeading } from '../../git-bar/conflict-rules'
+import { operationHeading, unresolved } from '../../git-bar/conflict-rules'
 import { changeGroups } from '../../git-bar/file-rows'
 import { stashOutcomeText } from '../../git-bar/stash-rows'
+import { useGitDiscardStore } from '../../stores/git-discard'
 import { useGitActionsStore } from '../../stores/git-actions'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
 import { useGitStashesStore } from '../../stores/git-stashes'
@@ -23,6 +24,7 @@ import GitChangeGroup from './GitChangeGroup.vue'
 import GitDiscardDialog from './GitDiscardDialog.vue'
 import GitStashCreateDialog from './GitStashCreateDialog.vue'
 
+const discard = useGitDiscardStore()
 const props = defineProps<{ state: WorkingState; shownDiff: GitDiffTarget | undefined }>()
 const emit = defineEmits<{ open: [target: GitDiffTarget] }>()
 
@@ -35,7 +37,8 @@ const hasUntracked = computed(() => props.state.changes.some((file) => file.chan
 
 async function openStashDialog(): Promise<void> {
   if (props.state.changes.length === 0 || actions.running) return
-  const sessions = actions.needsGuard({ kind: 'stash-push' }) ? await actions.sessionsInFolder() : []
+  const sessions = await actions.preflight({ kind: 'stash-push' })
+  if (!sessions) return
   stashDialog.value = { sessions }
 }
 
@@ -56,7 +59,9 @@ async function submitStash(message: string): Promise<void> {
 const groups = computed(() => changeGroups(props.state.changes))
 const operation = computed(() => checkout.checkout?.operation ?? null)
 const operationText = computed(() =>
-  operation.value ? operationHeading(operation.value, groups.value.conflicts.length) : undefined
+  operation.value
+    ? operationHeading(operation.value, unresolved(groups.value.conflicts.length, checkout.checkout?.conflicts))
+    : undefined
 )
 const busy = computed(() => !!actions.running)
 const changeCount = computed(() => (props.state.changes.length > 0 ? props.state.changes.length : undefined))
@@ -111,8 +116,26 @@ const lists = computed(() =>
       </button>
       <slot name="actions"></slot>
     </template>
+    <div v-if="discard.receipt" class="recovery" role="status">
+      <p v-for="group in ['saved', 'restored', 'remaining'] as const" :key="group">
+        <template v-if="discard.receipt[group].length"
+          >{{ t.gitDiscard[group] }} · {{ discard.receipt[group].join(', ') }}</template
+        >
+      </p>
+      <p>{{ t.gitDiscard.recover }}</p>
+      <code>{{ discard.receipt.folder }}</code>
+      <button class="button small quiet" type="button" @click="discard.copyFolder()">{{ t.gitDiscard.copy }}</button>
+      <button
+        class="button small quiet"
+        type="button"
+        :aria-label="t.gitDiscard.close"
+        @click="discard.receipt = undefined"
+      >
+        ×
+      </button>
+    </div>
     <p v-if="operationText" class="operation">{{ operationText }}</p>
-    <p v-if="showClean" class="clean">{{ t.gitBar.changes.clean }}</p>
+    <p v-if="showClean" class="clean git-note">{{ t.gitBar.changes.clean }}</p>
     <GitChangeGroup
       v-for="list in lists"
       :key="list.key"
@@ -141,6 +164,17 @@ const lists = computed(() =>
 </template>
 
 <style scoped>
+.recovery code {
+  display: block;
+  margin-block: 4px;
+  user-select: text;
+}
+.recovery {
+  overflow-wrap: anywhere;
+  padding: 8px;
+  max-height: 12rem;
+  overflow: auto;
+}
 .operation {
   display: flex;
   align-items: center;
@@ -150,12 +184,5 @@ const lists = computed(() =>
   color: var(--amber);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-.clean {
-  margin: 0;
-  padding: 0 22px 4px;
-  color: var(--hidden);
-  font-size: var(--text-s);
 }
 </style>

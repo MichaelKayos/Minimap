@@ -1,25 +1,19 @@
 /**
- * Die Sprache der Oberfläche, reaktiv. Das Fenster kennt sie beim Laden
- * (`window.minimap.language`); dem Menü folgt `followLanguage` (`use-follow-language.ts`).
+ * Alle Texte der Oberfläche, reaktiv, für nachgeladene Ansichten. Sprache und Texte der Startseite hält
+ * `use-start-i18n.ts`; Code im Einstieg nimmt nur das, sonst lädt der ganze Katalog vor dem ersten Bild
+ * (performance/11, `npm run budget`).
  *
  * `m()` liest den Katalog der aktuellen Sprache. In Vorlagen, `computed` und
  * Funktionen, die von dort aufgerufen werden, folgt der Text so jedem Wechsel.
  * Texte nie auf Modulebene in Konstanten ablegen: Die schalten nicht um.
  */
-import { computed, ref, type ComputedRef } from 'vue'
-import { localeOf, messagesFor, type Language, type Messages } from '../../../shared/i18n'
+import { computed, type ComputedRef } from 'vue'
+import { messagesFor, type Messages } from '../../../shared/i18n'
+import { windowLanguage } from './use-start-i18n'
 
-const language = ref<Language>('de')
-const messages = computed(() => messagesFor(language.value))
+export { currentLanguage, currentLocale, setLanguage } from './use-start-i18n'
 
-export function currentLanguage(): Language {
-  return language.value
-}
-
-/** `de-DE` oder `en-US`, für `Intl`. */
-export function currentLocale(): string {
-  return localeOf[language.value]
-}
+const messages = computed(() => messagesFor(windowLanguage.value))
 
 /** Die Texte der aktuellen Sprache. */
 export function m(): Messages {
@@ -29,9 +23,4 @@ export function m(): Messages {
 /** Für `<script setup>`: in der Vorlage als `{{ t.start.title }}`. */
 export function useMessages(): ComputedRef<Messages> {
   return messages
-}
-
-export function setLanguage(next: Language): void {
-  language.value = next
-  if (typeof document !== 'undefined') document.documentElement.lang = next
 }

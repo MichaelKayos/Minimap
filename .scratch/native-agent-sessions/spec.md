@@ -5,6 +5,8 @@ description: "Eine Minimap-Oberfläche für Sessions mit bestehenden Abos bei Cl
 
 # Native Agenten-Sessions
 
+Ergänzung vom 16. Dezember 2026 · [Chatverlauf und Composer](../agent-driven-interactions/specs/chatverlauf.md) mit [Produktrecherche](../agent-driven-interactions/research/auswahlseiten/chat.md), [Coding-Beispiel](../agent-driven-interactions/prototype/auswahlseiten/index.html#code) und [Wissensarbeit](../agent-driven-interactions/prototype/auswahlseiten/index.html#arbeit). Die Tickets 46–53 ergänzen die bestehenden Chatfunktionen.
+
 Stand: 11. Dezember 2026 · Produkt- und Architekturentwurf · UI-Entscheidungen im Clickdummy erprobt
 
 Die [UX-Recherche und der Interaktionsentwurf](ui-discovery.md) beschreiben den Start, das Session-Feld, Freigaben, Ergebnisprüfung und die geplante Produktprobe. Die [Recherche zur Code-Arbeit](code-work.md) definiert den Entwicklerablauf, die Anbieterfähigkeiten und die Prüfbedingungen.
@@ -12,6 +14,243 @@ Die [UX-Recherche und der Interaktionsentwurf](ui-discovery.md) beschreiben den 
 [HTML-Clickdummy öffnen](prototype/agent-sessions/clickdummy.html) · [Rundgang und Direkteinstiege](prototype/agent-sessions/README.md) · [Impeccable-Review und Chat-Entwurf](prototype/agent-sessions/review.md)
 
 [Implementierungsplan für native Agenten-Sessions](specs/agenten-sessions-plan.md) · [Tickets](issues/)
+
+[Session-Kommunikation und Delegation im Composer](specs/session-kommunikation.md) · Direktnachrichten, neue Sessions und Councils · Tickets 82 bis 90
+
+## M15 · Dauerhaft bearbeitbare Arbeitsstände
+
+[Ticketzuschnitt und Implementierungswellen](specs/m15-plan.md) · Tickets 46–77 · Die Tickets 37–39 bündeln die fachliche Abnahme.
+
+**Stand 17. Dezember 2026.** Für M15 gelten [D01–D54](specs/m15-entscheidungen.md). Der [M15-Clickdummy](prototype/m15/README.md) zeigt zehn Wege mit Beispieldaten. Produktumsetzung und technische Abnahme stehen aus.
+
+Ein Arbeitsstand hält die Arbeit an einem Vorhaben über Sessions, Agenten und Anbieter hinweg fest. Er gehört zum Projekt und bleibt nach dem Schließen des Quellchats und einem Neustart von Minimap bearbeitbar. Wer später mit einem anderen Agenten weiterarbeitet, kann denselben Stand auswählen, ergänzen und erneut verwenden.
+
+Ein Projekt kann mehrere benannte Arbeitsstände enthalten. In einer Session kann der Nutzer einen vorhandenen Arbeitsstand auswählen oder einen neuen anlegen. Jeder Arbeitsstand lässt sich optional mit Features, Tickets und Git-Branches verknüpfen. Auch ohne Verknüpfung bleibt er vollständig nutzbar. Änderungen an einem Arbeitsstand lassen die anderen unverändert.
+
+Für die Übergabe aus [Ticket 27](issues/27-kontinuitaet.md) wählt der Nutzer die relevanten Teile aus und prüft den Entwurf. Nur die bestätigte Auswahl geht an den Zielagenten. Konten und Freigaben bleiben getrennt. [Ticket 39](issues/39-arbeitsstand.md) beschreibt die Abnahme.
+
+### Projekt und Arbeitskopie
+
+Eindeutig zusammengehörige Git-Worktrees teilen einen Projektbestand. Ein unabhängiger Klon oder Fork bleibt getrennt, auch bei gleicher Remote-Adresse. Ein Ordner ohne Repository kann einen eigenen Bestand haben. Die [Git-Voraussetzung](../../docs/adr/0024-git-voraussetzung.md) für neue Entwicklungsarbeit bleibt bestehen. Branchwechsel und das Entfernen eines Worktrees löschen keinen Arbeitsstand. Bei einem Umzug mit unklarer Identität bietet Minimap eine manuelle Wiederverknüpfung an.
+
+Ereignisse und Dateiverweise behalten ihre Herkunftsarbeitskopie, den relativen Pfad und, soweit bekannt, die Dateiversion oder Git-Revision. Minimap kennzeichnet veraltete Verweise. Bei mehreren möglichen Fassungen wählt der Nutzer bewusst, welche er öffnet oder übergibt. Ein gemeinsamer Projektbestand gewährt keinen zusätzlichen Dateizugriff.
+
+### Arbeitsstände in der Oberfläche
+
+Arbeitsstände übernimmt die bisherige Worktree-Ansicht. Es gibt keinen eigenen Ribbon-Eintrag „Worktrees“ mehr. Hauptordner und Worktrees bleiben unabhängig von vorhandenen Arbeitsständen erreichbar. Der Entwurf für [Weg 02](prototype/m15/clickdummy.html#2) lässt Nutzer von einer Arbeitskopie zu ihren Vorhaben und aus einem Arbeitsstand zu dessen Arbeitskopien wechseln.
+
+Die Auswahl einer Zeile zeigt zunächst die Vorschau. Die aktuelle Arbeitskopie wird als solche bezeichnet. Nur eine ausdrückliche Aktion wechselt den Arbeitsordner. Die Zuordnung ist unabhängig vom Start einer Session und ändert weder Besitzer noch Rechte. Aufräumen eines Worktrees löscht keinen Arbeitsstand. Umgekehrt bleibt bei Abschluss, Archivierung oder Löschung eines Arbeitsstands der Worktree bestehen. Bestehende Schutzregeln und Direkteinstiege beschreibt [ADR 0032](../../docs/adr/0032-arbeitsstaende-und-worktrees.md).
+
+Der Ribbon-Eintrag „Arbeitsstände“ (englisch „Work Contexts“) öffnet die Projektübersicht. In der bestehenden linken Seitenleiste können Nutzer die Liste durchsuchen und filtern. Jeder Eintrag zeigt seine Verknüpfungen und den Zeitpunkt der letzten Änderung.
+
+Im Hauptbereich bearbeiten Nutzer den gewählten Arbeitsstand, sehen frühere Versionen ein und lösen Konflikte. Im Chat können sie den aktiven Arbeitsstand auswählen oder wechseln und einzelne Inhalte in den Entwurf übernehmen. Die Auswahl allein sendet keine Inhalte an einen Agenten.
+
+Bei Bedarf zeigt die bestehende rechte Seitenleiste eine Kurzansicht des aktiven Arbeitsstands. Sie teilt sich den Platz mit Git, Sessions, Terminals und Studio. Es entsteht keine zusätzliche Seitenleiste.
+
+### Reviews aus dem Arbeitsstand
+
+Der mit der Session „Reviews durchführen“ abgestimmte [Integrationsentwurf](specs/m15-reviews.md) ergänzt einen Reiter „Reviews“ neben „Sessions“. Er führt zur vorhandenen Ticketprüfung und zurück. Die Prüfliste im Feature Backlog bleibt der ordnerweite Einstieg. Ein Abschluss betrifft nur das geprüfte Ticket. Die gemeinsame Gestaltung ist mit D49 angenommen. Eine separate Einzelentscheidung entfernt das Ticket aus einer laufenden oder pausierten Auswahl. Nur innerhalb der ausdrücklich laufenden Serie führt das Urteil automatisch weiter.
+
+### Struktur und Vorlagen
+
+Die Standardstruktur eines Arbeitsstands umfasst elf Abschnitte.
+
+1. Ziel und Beschreibung
+2. Anforderungen
+3. Entscheidungen und Begründungen
+4. Architektur
+5. Erledigte Aufgaben
+6. Offene Aufgaben
+7. Blocker und Risiken
+8. Verworfene Ansätze
+9. Relevante Dateien und Verknüpfungen
+10. Tests und Prüfergebnisse
+11. Nächste Schritte
+
+Beim Anlegen stehen Vorlagen für Feature-Entwicklung, Bugfix, Architekturentscheidung, Recherche, Release-Vorbereitung und ein freies Vorhaben zur Wahl. Nutzer können die Struktur jedes Arbeitsstands anpassen, indem sie Abschnitte ergänzen, umbenennen, ausblenden oder neu anordnen. Beim Wiedereinblenden sind die bisherigen Inhalte wieder sichtbar.
+
+### Aufgaben und Fortschritt
+
+Umbenennen, Sortieren und Ausblenden lassen die fachliche Abschnittsart und ihre Regeln bestehen. Vorlagen setzen Anfangswerte. Spätere Vorlagenänderungen überschreiben keine bestehenden Stände. Eigene Abschnitte beginnen privat und ohne Automatik. Nutzer können Bedeutung, Teilnahme am Grundkontext und Freigaben festlegen. Jede Verwendung bleibt an die jeweiligen Rechte gebunden.
+
+Prioritäten sind optionale Eigenschaften offener Aufgaben. Der Kurzfortschritt entsteht lokal aus bestätigten Informationen wie erledigten Aufgaben, Testergebnissen und Blockern. Eine Aufgabenzahl sagt nichts über den Anteil des erledigten Aufwands aus. Für verknüpfte Tickets bleibt das Workflow-Board maßgeblich. Eine erledigte Aufgabe verschiebt oder schließt kein Ticket. Ein fehlgeschlagener Test ist ein Befund. Seine Bewertung als Blocker ist zunächst ein Vorschlag.
+
+### Lebenszyklus eines Arbeitsstands
+
+| Zustand | Verhalten |
+| --- | --- |
+| Aktiv | Die Arbeit läuft. Minimap aktualisiert den Arbeitsstand bei relevanten Ereignissen gemäß den festgelegten Schreibrechten. |
+| Pausiert | Die Arbeit ist zurückgestellt. Der Nutzer kann sie jederzeit fortsetzen. |
+| Abgeschlossen | Das Ergebnis bleibt dokumentiert. Nutzer können Inhalte für spätere Vorhaben als Kontext auswählen, ohne den Arbeitsstand wieder zu aktivieren. |
+| Archiviert | Der Arbeitsstand ist in der regulären Übersicht ausgeblendet. Er bleibt im Archiv durchsuchbar und lässt sich wiederherstellen. |
+
+Wenn ein verknüpftes Feature abgeschlossen oder ein zugehöriger Pull Request gemergt wurde, schlägt Minimap den Abschluss vor und nennt den Anlass. Erst „Abschließen“ ändert den Zustand. Bei „Weiterarbeiten“ oder „Später“ bleibt er unverändert.
+
+### Pause, Wiederaufnahme und laufende Sessions
+
+Nur ein fachlich aktiver Arbeitsstand kommt als Schreibziel für Agenten infrage. Die Auswahl im Chat ändert den Lebenszyklus nicht. Beim Pausieren bleiben laufende Sessions, Tests und Entwürfe erhalten. Der Nutzer darf manuell weiterbearbeiten. Automatische Änderungen und Agentenschreibzugriffe ruhen. Bereits verfügbare, eindeutig zugeordnete Ergebnisse werden zur Prüfung vorgemerkt. Beim Fortsetzen entscheidet der Nutzer über ihre Übernahme. Die Pause startet keine zusätzliche Überwachung.
+
+Abgeschlossene Stände werden erst nach ausdrücklicher Wiederaufnahme wieder bearbeitbar. Archivierte Stände müssen zuerst wiederhergestellt werden. Alle vier Zustände bleiben gemäß den Rechten als Wissensquelle nutzbar. Ein Abschlussvorschlag zeigt weitere bekannte offene Verknüpfungen. Ein Merge beendet kein Vorhaben automatisch. Nach „Später“ fragt Minimap erst bei erneutem relevantem Anlass.
+
+### Zuordnung beim Sessionstart
+
+Der rechte Bereich merkt sich Inhalt und Entwürfe je Projekt. Bei der Rückkehr stellt Minimap die passende Ansicht wieder her. In einem inzwischen schmalen Fenster bleibt sie eingeklappt. Der Schalter zeigt einen Entwurf an und der Fokus bleibt beim Ausgangseintrag. Direkt am Eingabefeld steht der Sessionordner. Weicht er von der aktuellen Arbeitskopie ab, zeigt Minimap beide an.
+
+Der Reiter „Sessions“ unterscheidet „Kontext angehängt“, „Verwendet · V4“, „Hier gestartet · Ohne Kontext“, „Wissensquelle · V2“, „Früherer Arbeitsstand · V4 verwendet“ und „Zugriff widerrufen“. Die Versionsnummern sind Beispiele. Für einen verwendeten Inhalt zählt seine tatsächlich übermittelte Fassung.
+
+Bei nativem Standard öffnet „+ Neue Session“ am Arbeitsstand direkt einen neuen Chat im vorhandenen rechten Seitenbereich. Die Detailseite bleibt geöffnet. Der Eingabefokus und die Einladung „Teile deine Gedanken“ gehören zur Oberfläche. Sie erzeugen weder Chatnachricht noch Modellaufruf. Der erlaubte Grundkontext ist als Anhang mit Name und Version sichtbar, prüfbar und entfernbar. „Mit Kontext senden“ bestätigt die Auswahl und sendet sie mit der ersten Nachricht. Ändern sich Inhalt, Konto oder Freigabe, muss die Auswahl erneut geprüft werden. Der Terminal-Standard und die erweiterten Startoptionen bleiben erreichbar.
+
+Der Detailreiter „Sessions“ listet die zum Arbeitsstand gehörenden Chats und Entwürfe. Der Nutzer kann einen Chat rechts öffnen oder in die Hauptansicht wechseln. Öffnen erzeugt keine neue Session, erteilt keine Rechte und verändert weder Schreibziel noch Arbeitskopie einer laufenden Session. Entwürfe anderer Chats und des bisherigen rechten Bereichs bleiben erhalten.
+
+Im Dialog „Neue Session“ schlägt Minimap einen Arbeitsstand aus dem aktuellen Projekt vor und nennt den Grund. Die erste passende Stufe hat Vorrang.
+
+1. Direkt verknüpftes Ticket
+2. Verknüpftes Feature
+3. Passender Git-Branch oder Worktree
+4. Zuletzt verwendeter Arbeitsstand im Projekt
+
+Bei mehreren gleichrangigen Treffern zeigt Minimap die Gründe und überlässt die Auswahl dem Nutzer. Der Nutzer kann den Vorschlag ansehen und bestätigen, einen anderen Arbeitsstand wählen, einen neuen anlegen oder ohne Arbeitsstand starten. Erst die ausdrückliche Bestätigung ordnet den Vorschlag der Session zu. Der Schnellstart bleibt ohne zusätzlichen Pflichtdialog möglich und aktiviert keinen unbestätigten Vorschlag.
+
+Beim Wiederöffnen einer Session bleibt ihre bestehende Zuordnung erhalten. Ein Agentenwechsel erfordert weiterhin die ausdrückliche Bestätigung der Kontextübergabe.
+
+### Arbeitsstand im Agentenkontext
+
+Eine Session kann höchstens einen aktiven Arbeitsstand haben. Nur diesen darf der Agent im Rahmen der festgelegten Schreibrechte aktualisieren. Weitere Arbeitsstände kann der Nutzer ausdrücklich als schreibgeschützte Wissensquellen hinzufügen, auch aus anderen Projekten. Im Chat sind Rolle und Herkunftsprojekt jedes Arbeitsstands erkennbar.
+
+Der Agent kann bei Bedarf freigegebene Inhalte aus den zusätzlichen Quellen nachladen. Dabei gelten die Freigaben der jeweiligen Quelle. Die Auswahl gibt dem Agenten keine Schreibrechte an der Quelle und keinen zusätzlichen Zugriff auf Dateien ihres Herkunftsprojekts.
+
+Vor der Aktivierung sieht der Nutzer, welche Inhalte der Agent automatisch erhält. Die Bestätigung bindet die ausgewählten Inhalte und Fassungen an die Zielsession, den Agenten und das Konto. Erst beim nächsten ausdrücklich gesendeten Auftrag übermittelt Minimap den bestätigten Grundkontext automatisch. Die Aktivierung allein löst keinen Modellaufruf aus. Bei geänderten Inhalten oder Empfängern ist eine aktualisierte Vorschau erneut zu bestätigen. Bei Abbruch entfällt die Übermittlung. Ein dauerhaftes Leserecht aktiviert keinen Arbeitsstand in einer neuen Session. Er umfasst Ziel, aktuelle Prioritäten, verbindliche Entscheidungen, offene Aufgaben und einen kurzen Fortschrittsstand.
+
+Detaillierte Anforderungen, frühere Entscheidungen, verworfene Ansätze, Testergebnisse und Dateiverweise lassen sich bei Bedarf gezielt nachladen. Für Gesprächsauszüge gilt die ausdrückliche Auswahl des Nutzers.
+
+Das [Kontext-Popover](issues/37-kontext.md) unterscheidet den Grundkontext von nachgeladenen Inhalten und weist den zusätzlichen Tokenverbrauch aus, soweit er sich bestimmen lässt. Bei der [Verdichtung](issues/38-verdichten.md) bleibt der gespeicherte Arbeitsstand erhalten. Für einen neuen Chat gilt weiterhin die bestätigte Übergabe.
+
+### Zusammenfassungen und Herkunft
+
+Vor der Verarbeitung filtert Minimap die Quellen für den Empfänger und den Zweck. Eine lokale Übersicht braucht kein Modell. Für erzeugte Texte bleiben Quellen, Abschnitte, Fassungen, Ersteller, Zeitpunkt und Zweck auf Dokumentebene nachvollziehbar. Änderungen können eine Zusammenfassung veralten lassen. Bei Rechteentzug wird der betroffene Text vor jeder weiteren Verwendung gesperrt oder aus zulässigen Quellen neu erstellt. Bei unbekannter Herkunft erfolgt keine automatische Weitergabe.
+
+Der Nutzer darf eine redigierte Fassung nach eigener Prüfung als eigenständigen Inhalt ausdrücklich freigeben. Diese Entscheidung betrifft nur den geprüften Text. Sie gibt keine Originalquelle frei. Bereits übermittelte Inhalte können im bisherigen Chat weiter vorliegen.
+
+### Kontextanzeige und Verdichtung
+
+Das Popover unterscheidet „Gemeldet“, „Geschätzt“, „Zuletzt bekannt“ und „Unbekannt“. Modell, Zeitpunkt und Herkunft bleiben erkennbar. Anweisungen, Skills, Dateien, Gespräch, Grundkontext und nachgeladene Inhalte sind nach Möglichkeit getrennt ausgewiesen. Eine Schätzung einzelner Quellen erklärt nicht zwingend die gesamte Belegung. Übertragener Umfang, aktuelle Kontextbelegung und Abrechnung sind verschiedene Größen. Entfernen betrifft nur ungesendete Entwurfsinhalte.
+
+Bei einem Modellwechsel verfällt die bisherige aktuelle Messung. Nach Wiederanbindung gilt der frühere Wert bis zur nächsten Messung als zuletzt bekannt. Freie Kapazität und Prozentwerte setzen vergleichbare aktuelle Werte für Belegung und Grenze desselben Modellkontexts voraus. Die konfigurierbaren Hinweise beginnen standardmäßig bei 70 % dezent, bieten bei 85 % Verdichtung oder Übergabe an und warnen bei 95 % deutlich. Eine Schätzung blockiert keinen Auftrag. Minimap verdichtet nie ungefragt.
+
+[Verdichten](issues/38-verdichten.md) innerhalb einer Session setzt eine nachgewiesene Anbieterfähigkeit voraus. Laufende Arbeit, offene Entscheidungen und Beobachterzugriff sperren die Aktion. Abbruch oder ungewisser Ausgang lösen keine automatische Wiederholung aus. Zeitpunkt, Herkunft und verfügbare Vorher- und Nachherwerte bleiben nach einem Neustart nachvollziehbar. Eine fehlende Folgemessung bedeutet unbekannte Belegung. Der lokale Verlauf bleibt lesbar.
+
+Eine vom Anbieter selbst ausgelöste Verdichtung kann Minimap beobachten. Jede Verdichtung veranlasst eine Prüfung des bisherigen Arbeitsstands gemäß seinen Regeln. Eine Zusammenfassung ersetzt diesen Stand nie. „In einem neuen Chat fortsetzen“ bietet unabhängig von nativer Verdichtung einen bearbeitbaren, ausdrücklich zu bestätigenden Entwurf. Nachgeladene Details werden nur bei erneuter Auswahl übernommen.
+
+### Anbieterunabhängiger Zugriff auf Arbeitsstände
+
+Minimap verwaltet die Arbeitsstände über eine gemeinsame Schnittstelle. Welche Zugriffswege eine Session nutzen kann, hängt von den Fähigkeiten des Anbieters und den Freigaben des Nutzers ab.
+
+- Native Agenten nutzen strukturierte Werkzeuge über die vorhandene Anbieterintegration, sofern diese das unterstützt.
+- Für unterstützte Terminal-Agenten kann der Nutzer den lokalen Zugriff über das Model Context Protocol (MCP) ausdrücklich aktivieren. Ohne diese Entscheidung bleibt die externe Agentenkonfiguration unverändert.
+- Für Agenten ohne passenden Werkzeugzugriff kann der Nutzer ausgewählte Inhalte als Markdown oder im Prompt übergeben.
+
+Die Schnittstelle kann freigegebene Arbeitsstände auflisten, einen Arbeitsstand oder einzelne Abschnitte lesen, Änderungen vorschlagen, Fortschritt aktualisieren und die Historie abrufen. Die Werkzeugnamen sind noch offen.
+
+Minimap prüft über alle Zugriffswege dieselben Rechte und Versionsregeln. Das gilt auch für Listen und historische Fassungen. Änderungen durch Werkzeuge und die Übernahme externer Markdown-Änderungen unterliegen derselben Konfliktprüfung. Eine Übergabe als Text erteilt dem Empfänger keine Schreibrechte in Minimap.
+
+Für MCP muss die Identität überprüfbar und die Freigabe widerrufbar sein. Ein weiteres Terminal erbt keine Rechte. Fehlt der Nachweis, bleibt die kontrollierte Textübergabe. Minimap schützt seine Zugangswege. Eigenständige Dateizugriffe lokaler Prozesse und bereits versendete Kopien liegen außerhalb dieser Garantie.
+
+### Versionswahl für Wissensquellen
+
+Der Nutzer wählt für jede Wissensquelle getrennt, wie die Session mit neuen Versionen umgeht. Beim Verknüpfen ist für aktive Arbeitsstände „Dynamisch“ voreingestellt, für pausierte, abgeschlossene und archivierte „Fest“. Ein späterer Zustandswechsel ändert keine getroffene Versionswahl.
+
+- **Dynamisch:** Neue Versionen stehen im Rahmen der bestehenden Freigaben automatisch zum Nachladen bereit. Minimap macht relevante Änderungen kenntlich.
+- **Fest:** Die ausgewählte Version oder der benannte Meilenstein bleibt maßgeblich, bis der Nutzer die Auswahl ändert.
+
+Die Session hält bei jeder Übernahme fest, welche Version der Quelle sie tatsächlich verwendet hat. Wird eine neuere Version verfügbar, bleibt die bisherige Verwendung nachvollziehbar.
+
+### Speicherung und Freigabe
+
+Minimap speichert Arbeitsstände standardmäßig privat und lokal je Projekt. Nutzer können sie auch offline anlegen, bearbeiten und wieder öffnen. Die lokale Nutzung bleibt kostenlos und setzt kein Team-Abonnement voraus.
+
+Der Nutzer kann einzelne Arbeitsstände als Markdown im Repository freigeben. Die Verknüpfung mit einem Feature, Ticket oder Branch allein löst keine Freigabe aus. Die Dateien bleiben außerhalb von Minimap lesbar und bearbeitbar. Als Ablage ist beispielsweise `.minimap/contexts/` vorgesehen.
+
+Minimap gleicht freigegebene Inhalte in beiden Richtungen ab. Vor dem Schreiben ins Repository zeigt Minimap die Änderungen als Diff. Erst nach Bestätigung schreibt Minimap die Markdown-Datei. Private Inhalte, interne Metadaten, Zugangsdaten und Agentenfreigaben bleiben ausgeschlossen. Gesprächsauszüge gelangen nur nach ausdrücklicher Auswahl in die Freigabe. Commit und Push bleiben eigenständige Nutzeraktionen.
+
+Ändert jemand die Markdown-Datei außerhalb von Minimap, zeigt die App die Unterschiede und bietet die Übernahme an. Erst nach Bestätigung fließen die Änderungen in den lokalen Arbeitsstand ein. Bei widersprüchlichen Änderungen kann der Nutzer beide Fassungen vergleichen und den Konflikt vor dem Abgleich auflösen. Offene Entwürfe bleiben erhalten.
+
+Für eine spätere Ausbaustufe von Minimap Multiplayer ist die optionale Synchronisation ausgewählter Arbeitsstände im Team vorgesehen. M15 umfasst die lokale Speicherung und die Markdown-Freigabe.
+
+Der private Bestand liegt außerhalb des Repositorys. Der Export weist auf die mögliche Lesbarkeit für andere Prozesse und Personen hin. Bedeutungsfreie, stabile Abschnitts- und Eintragskennungen in Markdown-Kommentaren ermöglichen den Vergleich zwischen letzter bestätigter gemeinsamer Fassung, lokaler freigegebener Fassung und aktueller Datei. Bei fehlender eindeutiger Zuordnung entscheidet der Nutzer. Aus der Datei stammen ausschließlich Inhalte. Sie setzt keine Rechte oder Sessionbindungen und löst keine Werkzeuge aus.
+
+Vor jeder Wirkung prüft Minimap Zielarbeitskopie, Datei, Inhalt und Rechte erneut. Änderungen entwerten die Vorschau. Nach einem Entzug bleibt privater Text auch auf der alten Seite des Vergleichs verborgen. Die Entfernung aus der Datei wird separat zur Bestätigung angeboten. Der Git-Verlauf bleibt unverändert.
+
+### Freigaben pro Abschnitt
+
+Vorlagen geben für jeden Abschnitt passende Rechte vor. Nutzer können sie jederzeit getrennt für Agentenzugriff, Markdown-Export und später für die Teamfreigabe über Multiplayer anpassen. Eine Exportfreigabe bestimmt, was in die Vorschau aufgenommen werden darf. Das Schreiben ins Repository erfordert weiterhin eine Bestätigung.
+
+Für den Agentenzugriff gelten vier Stufen.
+
+| Stufe | Wirkung |
+| --- | --- |
+| Privat | Kein Agentenzugriff. Auch Export und Teamfreigabe sind ausgeschlossen. |
+| Nur lesen | Lesen ohne Änderungsvorschläge oder direkte Änderungen. |
+| Vorschlagen | Lesen und Vorschläge hinterlegen. Erst die Annahme ändert den verbindlichen Inhalt. |
+| Bearbeiten | Lesen, vorschlagen und im Rahmen der zusätzlichen Bestätigungsregeln direkt ändern. |
+
+Nutzer dürfen auch für Anforderungen und Architektur bewusst „Bearbeiten“ wählen. Das allein hebt keine Bestätigungspflicht auf. Als Wissensquelle bleibt ein Arbeitsstand für die jeweilige Session schreibgeschützt.
+
+„Ausgeblendet“ betrifft nur die Darstellung. „Privat“ sperrt den Abschnitt für Agenten, Markdown-Export und Teamfreigabe. So können persönliche Notizen vollständig privat bleiben, während interne Überlegungen für Agenten lesbar und vom Export ausgeschlossen sind.
+
+Minimap prüft die aktuellen Rechte auch bei Historie, Suche, Versionsvergleich, Vorschauen, Zusammenfassungen und beim Zusammenstellen des Grundkontexts, beim Nachladen, vor Änderungen durch Agenten und vor dem Export. Das gilt auch für fest verknüpfte Versionen und Meilensteine.
+
+### Geltungsdauer der Agentenfreigaben
+
+Standardmäßig gilt die Freigabe für die aktuelle Session. Beim Wiederöffnen bleibt sie erhalten, wenn Minimap dieselbe Session, denselben Agenten und dasselbe Konto eindeutig erkennt. Bei unklarer Zuordnung oder einem Agenten- oder Kontowechsel verlangt Minimap vor dem nächsten Zugriff eine neue Bestätigung.
+
+Für ausgewählte Agenten kann der Nutzer ausdrücklich ein dauerhaftes Leserecht am jeweiligen Arbeitsstand erteilen. Es gilt über Sessions hinweg für den gewählten Agenten und das bestätigte Konto. Ein Wechsel innerhalb einer Session erfordert weiterhin eine Bestätigung. Die Freigaben pro Abschnitt gelten bei jedem Zugriff. Dauerhaftes Lesen gewährt keine Schreibrechte.
+
+Der Nutzer kann alle Freigaben jederzeit einsehen und einzeln widerrufen. Der Widerruf gilt auch für weitere Zugriffe aus bereits geöffneten Sessions. Bereits übermittelte Inhalte lassen sich dadurch nicht zurückholen.
+
+### Schreibrechte und Änderungshistorie
+
+Der Nutzer legt für jeden Arbeitsstand getrennt fest, welche Inhalte Agenten selbstständig aktualisieren dürfen und welche Änderungen seine Bestätigung erfordern. Für neue Arbeitsstände gelten die folgenden Voreinstellungen für freigegebene Agenten. Die Vorlage allein erteilt keine Sessionfreigabe.
+
+| Inhalte | Verhalten bei Änderungen durch Agenten |
+| --- | --- |
+| Fortschritt, betroffene Dateien, Testergebnisse und erledigte Aufgaben | Bearbeiten mit automatischer Übernahme unter Beachtung der Herkunft und der Konfliktprüfung. |
+| Ziele, Anforderungen, Entscheidungen, Architektur, offene Aufgaben einschließlich Prioritäten, Blocker und Risiken, verworfene Ansätze und nächste Schritte | Vorschlagen mit ausdrücklicher Bestätigung. Ablehnen lässt den Inhalt unverändert. |
+
+### Versionen und Meilensteine
+
+Minimap versioniert jeden Arbeitsstand automatisch, auch in Projekten ohne Git-Repository. Die Historie gruppiert zusammengehörige Änderungen und zeigt für jede Änderung Zeitpunkt, Urheber und, sofern vorhanden, die Quellsession. Nutzer können zwei Versionen vergleichen und wichtige Versionen als Meilensteine benennen und dauerhaft aufbewahren.
+
+Nutzer können einzelne Abschnitte oder einen vollständigen Arbeitsstand aus einer früheren Version wiederherstellen. Bei einer teilweisen Wiederherstellung behalten alle übrigen Abschnitte ihren aktuellen Inhalt. Jede Wiederherstellung erzeugt eine neue Version. Die bisherige Historie einschließlich aller Meilensteine bleibt erhalten.
+
+### Aufbewahrung und endgültiges Löschen
+
+Es gibt in M15 keine automatische Löschung aufgrund des Alters. Minimap macht den Platzbedarf nachvollziehbar und gruppiert zusammengehörige Änderungen. Wiederherstellung erzeugt eine neue Inhaltsfassung unter heutigen Rechten. Alte Freigaben kehren nicht zurück.
+
+Vor dem endgültigen Löschen zeigt Minimap Umfang und Folgen einschließlich Versionen, Meilensteinen, Vorschlägen, Konflikten und Verknüpfungen. Archivieren bleibt eine reversible Alternative. Erst nach Bestätigung entfallen lokale Inhalte samt Historie, Rechten, Suchindexeinträgen und Vorschauen. Abhängige automatisch erzeugte Texte werden entfernt oder sicher neu erstellt. Verweise zeigen „Quelle gelöscht“ ohne den früheren Namen. Verspätete Schreibvorgänge können den Stand nicht wieder anlegen.
+
+Chatverläufe, Tickets, externe Dateien, Git-Historie und externe Sicherungen bleiben erhalten. Eine Dateientfernung braucht eine separate Bestätigung. Für eigene Sicherungen ist das Wiederherstellungsverfahren vor Freigabe nachzuweisen. Es darf gelöschte Stände oder widerrufene Rechte nicht unbemerkt reaktivieren. Eine vollständige physische Vernichtung aller Kopien wird nicht zugesichert.
+
+### Arbeitsstand erstellen und ergänzen
+
+Nutzer können auch nachträglich aus einer bestehenden Session einen Arbeitsstand erstellen. Dazu wählen sie die relevanten Gesprächsauszüge aus und können den daraus entstandenen Entwurf vor dem Speichern bearbeiten. Der Quellverlauf bleibt erhalten.
+
+Minimap erfasst technische Fakten automatisch aus den verfügbaren Quellen. Dazu gehören Git-Commits, geänderte Dateien, Testergebnisse, CI-Status, Ticketstatus und Sessionverknüpfungen. Minimap hält Zeitpunkt und Herkunft fest. Für diese Erfassung ist kein Modellaufruf nötig.
+
+Der aktive Agent ergänzt fachliche Inhalte wie Entscheidungen mit Begründungen, Erkenntnisse, verworfene Ansätze, Blocker, nächste Schritte und Zusammenfassungen des Fortschritts. Die Schreibrechte des Arbeitsstands gelten auch für diese Beiträge. M15 benötigt dafür keinen separaten Hintergrundagenten.
+
+### Aktualisierung bei Ereignissen und Meilensteinen
+
+Minimap prüft den aktiven Arbeitsstand, wenn eine Aufgabe abgeschlossen ist, ein Testlauf erfolgreich war oder fehlgeschlagen ist, sich relevante Dateien geändert haben, ein Blocker erkannt wurde oder ein Commit oder Merge erfolgt ist. Auch eine Kontextverdichtung und ein Sessionwechsel sind Anlässe, den bisherigen Arbeitsstand auf neue Informationen zu prüfen. Der Nutzer kann die Prüfung jederzeit mit „Arbeitsstand aktualisieren“ anstoßen.
+
+Für jede Änderung gelten die Schreibrechte des jeweiligen Arbeitsstands. So kann ein fehlgeschlagener Test automatisch im Prüfverlauf erscheinen, während eine daraus abgeleitete Architekturentscheidung als Vorschlag offen bleibt. Eine gewöhnliche Agentenantwort allein löst keinen zusätzlichen Modellaufruf aus.
+
+### Gleichzeitige Änderungen
+
+Minimap führt unabhängige Änderungen am selben Arbeitsstand automatisch zusammen. Die Schreibrechte gelten dabei weiterhin. Ergänzt ein Agent ein Testergebnis und markiert ein anderer eine Aufgabe als erledigt, bleiben beide Änderungen erhalten. Schlagen zwei Agenten unterschiedliche neue Architekturentscheidungen vor, bleiben beide Vorschläge einzeln zur Bestätigung verfügbar.
+
+Ändern mehrere Beteiligte denselben Eintrag widersprüchlich, zeigt Minimap die Fassungen mit ihrer Herkunft zum Vergleich. Der Nutzer kann eine Fassung auswählen oder die Inhalte selbst zusammenführen. Bis zur Entscheidung bleiben beide Fassungen erhalten. Unabhängige Änderungen können währenddessen weiter einfließen.
+
+Wiederholte identische Vorgänge wirken einmal. Löschen gegen Bearbeiten erfordert eine Entscheidung. Ändert sich die Ausgangslage während der Auswahl, prüft Minimap die Fassungen erneut. Eine eingehende Änderung überschreibt keinen offenen Nutzerentwurf. Beim Speichern gelten für zwischenzeitliche Änderungen dieselben Regeln zur Zusammenführung und Konfliktauflösung.
 
 ## Ziel und erste Ausbaustufe
 
@@ -75,6 +314,8 @@ Unter **Einstellungen** kann jeder Nutzer zwischen **Terminal-Session** und **Ag
 3. **Kontext und Berechtigungen.** **Kontext** im Sessionkopf zeigt Arbeitsordner, Branch, Anbieter, Phase, aktive bzw. letzte Konfiguration und Auswahl für den nächsten Auftrag. Dateibezüge, Zeilen, Zitate und Skills des Entwurfs stehen in einem eigenen Abschnitt. Der Dialog aktualisiert sich bei Laufabschluss und erhält den Fokus. **Nur lesen** und **Mit Freigabe** sind Profile, die unabhängig von Planung, Modell und Aufwand gelten. Während eines aktiven Auftrags kann man das Profil einsehen. Änderungen sind möglich, sobald die Session frei ist. Einmalige Freigaben bleiben an Lauf, Anfrage, Aktion und Ziel gebunden. Folgefreigaben übernehmen den Fokus auf der Karte, damit eine zweite Eingabe bewusst erfolgen muss.
 4. **Dateien und Skills.** `@` öffnet oberhalb des Composers eine Liste der Workspace-Dateien und filtert nach Name oder Pfad. `/` am Beginn des Entwurfs öffnet an derselben Stelle eine filterbare Skill-Liste. Pfeiltasten und Enter oder ein Klick wählen einen Eintrag. Escape schließt die Liste und erhält den Entwurf. Die Auswahl ersetzt die Eingabe für den Bezug, während übriger Text erhalten bleibt. **+**, **Skills** und der Reiter **Dateien** bleiben weitere Einstiege. Drag-and-drop aus dem Dateibaum oder System-Dateimanager fügt Bezüge hinzu. Externe Anhänge sind gekennzeichnet. Die App prüft Pfade, Rechte und Größen und übergibt beim Senden nur unterstützte Referenzen oder ausdrücklich angehängte Inhalte. Die Auswahl erweitert den Arbeitsordner und die Laufzeitrechte nicht. Verfügbare Skills, ihre Identität und Aktivierung kommen aus der verbundenen Laufzeit und gelten für den ausgewählten Auftrag.
 5. **Quelltext und Diff.** Quelltext und Diff erhalten Einrückung und Zeilennummern. Schmale Vorschauen scrollen horizontal. Zeilenaktionen sind bei Maus- oder Tastaturfokus erreichbar. Die Vorschau behält ihre Position bei Lauf-Updates für dieselbe Session, Datei und Ansicht. Ein vorgeschlagener Diff ist als solcher erkennbar. Quelltext und beobachteter Diff zeigen den angewandten Stand. Aus dem angewandten Quelltext oder dem beobachteten Diff lässt sich eine konkrete Zeile in den Composer übernehmen. Review-Markierungen und Zeilenbezüge gelten für die geprüfte Dateifassung. Dateien können neben dem Chat geöffnet werden. Bei engem Fenster führt Schließen der Vorschau zurück zum Chat.
+6. **Umgebung und Hintergrundaufgaben.** Die Begleitfläche einer Agenten-Session bekommt den Reiter **Umgebung** neben Vorschau, Änderungen und Team. Er zeigt den Ort (Lokal), Ordner mit übergeordnetem Pfad, Branch und Repository der Session, darunter die übrigen Worktrees des Repositorys, je eine Zeile mit ihrem Branch, dann **Anweisungen** (Datei oder **Hinzufügen**) und **Gedächtnis**. Ohne Git entfallen Branch, Repository und Worktrees. Der Abschnitt **Hintergrundaufgaben** listet Subagents und Befehle der Session, laufende zuerst mit Laufzeit und ■ zum Stoppen, beendete mit Statuswort. Beide Listen zeigen höchstens vier Einträge, den Rest hinter „n weitere anzeigen“. Ohne Aufgaben entfällt der Abschnitt. Der Abschnitt **Dateien** listet, was die Session angelegt, geändert oder gelöscht hat: Name, Ordner, Statuswort aus den Änderungen und +/−-Zeilen (in schmaler Fläche ohne Zeilen); ein Klick öffnet die Datei, **Änderungen prüfen** wechselt zum Reiter Änderungen. Keine Zeile für Remote Control. Clickdummy: [Umgebung](prototype/umgebung/README.md), Tickets 57 und 58.
+7. **Umgebung bauen.** Der Ort zeigt immer „Lokal“, solange Agenten-Sessions nur lokal laufen. Die Dateien kommen aus derselben Abfrage wie der Umfang „Session“ der Änderungsprüfung, damit beide übereinstimmen. **Anweisungen** zeigt `AGENTS.md` oder `CLAUDE.md` im Ordner der Session; **Hinzufügen** öffnet eine neue `AGENTS.md` im Editor und schreibt erst beim Speichern. **Gedächtnis** steht nur bei Anbietern mit Gedächtnisordner des Projekts (Claude Code), Minimap schreibt dort nichts. Umgebung und Dateien baut 57; die Hintergrundaufgaben folgen in 58, sobald 59 geklärt hat, was Claude Code und Codex über Subagents und Hintergrundbefehle melden und wie sie sich stoppen lassen.
 
 Der Clickdummy zeigt diese Entscheidungen mit einer geführten Demo und frei wählbaren Beispielszenen. Modellkatalog, Skills, Testläufe, Dateiänderungen und Anmeldungen sind simuliert. Beim Drop aus dem System-Dateimanager zeigt der Prototyp nur Dateinamen. [Clickdummy](prototype/agent-sessions/clickdummy.html) · [Chat-Muster und Produktprobe](chat-patterns.md)
 

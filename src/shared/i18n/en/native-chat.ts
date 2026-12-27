@@ -1,17 +1,20 @@
 import { nativeQueue } from './native-queue'
+import { nativeBlocks } from './native-blocks'
+import { nativeIntent } from './native-intent'
+import { nativeReading } from './native-reading'
 export const nativeChat = {
+  /** Ordner im Übergang (Start, Fortsetzen, Stopp) oder von einem unbeaufsichtigten Auftrag belegt (ADR 0024). */
   writer: {
-    separate: 'New session in a separate worktree…',
-    choose: 'Return to folder selection',
-    title: 'Another task can change these files',
-    risk: 'The two tasks could overwrite each other’s changes. Choose a separate worktree or wait until the folder is free.',
+    git: 'Git operation',
+    gitRisk: 'This Git operation can change files that another task is editing.',
+    gitContinue: 'Continue once',
+    gitCancel: 'Cancel',
     chat: 'Chat agent',
     direct: 'Terminal agent',
     terminal: 'Terminal session',
     automatic: 'Automatic task',
     workflow: 'Workflow',
-    back: 'Go back',
-    continue: 'Start in parallel once'
+    busy: 'Folder busy right now. Start again shortly.'
   },
   historySave: {
     warning: 'Chat history not saved',
@@ -39,6 +42,9 @@ export const nativeChat = {
     assistant: 'Assistant'
   },
   queue: nativeQueue,
+  blocks: nativeBlocks,
+  intent: nativeIntent,
+  reading: nativeReading,
   nativeManagement: {
     close: 'End agent session',
     closeHint: 'You can read the history and resume the session under Ended.',
@@ -48,6 +54,8 @@ export const nativeChat = {
       'Minimap will permanently delete the session and its history on this device. No copy will remain in the archive. Provider data and working folder files will stay intact.',
     busy: 'End the session and close its chat panes in all windows.',
     failed: 'The action failed. Try again.',
+    archiveBusy: 'You can archive the session once it has ended.',
+    archiveGone: 'This session no longer exists.',
     disconnect: 'Sign out of Codex',
     disconnectHint:
       'Minimap will sign out of Codex in all windows. Local history will remain available. You will need the original account to resume a session.',
@@ -59,6 +67,8 @@ export const nativeChat = {
   },
   interrupting: 'Interrupting task …',
   reconnecting: 'Checking connection …',
+  loginChanged: 'This account is now signed in differently than when this chat began.',
+  acceptLogin: 'Continue with the new sign-in',
   accountChanged: 'Sign in with the original account to resume.',
   threadMissing: 'The provider cannot find the original session. You can still read its saved history.',
   folderMissing: 'The original working folder is missing or has been replaced.',
@@ -159,9 +169,15 @@ export const nativeChat = {
   completed: 'Task completed',
   interrupted: 'Task interrupted',
   failed: 'Task failed',
-  claudeExpired: 'Claude Code sign-in expired. Run “claude auth login --claudeai” in a terminal, then retry the task.',
+  runEnds: {
+    'step-limit': 'Step limit reached',
+    'context-full': 'Context full',
+    'server-crashed': 'Ollama crashed (probably out of memory)'
+  },
+  claudeExpired: 'Claude Code sign-in expired. Sign in to the account under Settings → Accounts, then retry the task.',
   closed: 'Session ended',
   lost: 'Connection lost · outcome unknown',
   proposal: 'Proposal',
-  observed: 'Observed change'
+  observed: 'Observed change',
+  changed: 'Changed'
 }

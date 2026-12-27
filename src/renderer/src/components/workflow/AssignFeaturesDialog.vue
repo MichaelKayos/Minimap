@@ -12,7 +12,15 @@ import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
 import { useWorkflowNavigationStore } from '../../stores/workflow-navigation'
-import { assignGroups, groupOpen, shownInGroup, type AssignGroup } from '../../workflow/assign-features'
+import {
+  afterCheck,
+  assignArrowTarget,
+  assignGroups,
+  groupOpen,
+  shownInGroup,
+  toggledGroups,
+  type AssignGroup
+} from '../../workflow/assign-features'
 import AssignFeatureGroup from './AssignFeatureGroup.vue'
 import './choice-list.css'
 import DialogCancelButton from './DialogCancelButton.vue'
@@ -56,21 +64,14 @@ const isOpen = (group: AssignGroup): boolean =>
   groupOpen(group, { hasLoose: hasLoose.value, searching: searching.value, opened: opened.value })
 
 function toggleGroup(group: AssignGroup, event: Event): void {
-  // Eine Suche öffnet die Gruppen von selbst; das gilt nicht als Wahl des Nutzers.
-  if (searching.value || !group.epic) return
-  const next = new Set(opened.value)
-  if ((event.target as HTMLDetailsElement).open) next.add(group.epic)
-  else next.delete(group.epic)
-  opened.value = next
+  const next = toggledGroups(opened.value, group, (event.target as HTMLDetailsElement).open, searching.value)
+  if (next) opened.value = next
 }
 
 function check(group: AssignGroup, id: string, on: boolean): void {
-  const next = new Set(checked.value)
-  if (on) next.add(id)
-  else next.delete(id)
-  checked.value = next
-  // Gewähltes soll nach der Suche sichtbar bleiben: Die Gruppe bleibt offen.
-  if (on && group.epic) opened.value = new Set(opened.value).add(group.epic)
+  const next = afterCheck({ checked: checked.value, opened: opened.value }, group, id, on)
+  checked.value = next.checked
+  opened.value = next.opened
 }
 
 /** Die Kästchen, die man sieht: nicht in einer zugeklappten Gruppe. */
@@ -79,22 +80,20 @@ const visibleInputs = (): HTMLInputElement[] =>
     (input) => !input.closest('details:not([open])')
   )
 
-function fromSearch(event: KeyboardEvent): void {
-  if (event.key !== 'ArrowDown') return
+/** Pfeiltasten in Suche und Liste (`assignArrowTarget`); in der Liste nur auf einem sichtbaren Kästchen. */
+function arrow(event: KeyboardEvent, from: number | 'search'): void {
+  const to = assignArrowTarget(event.key, from)
+  if (to === undefined) return
   event.preventDefault()
-  visibleInputs()[0]?.focus()
+  if (to === 'search') search.value?.focus()
+  else visibleInputs()[to]?.focus()
 }
 
-/** Pfeiltasten in der Liste: von Kästchen zu Kästchen, aus dem ersten zurück in die Suche. */
+const fromSearch = (event: KeyboardEvent): void => arrow(event, 'search')
+
 function inList(event: KeyboardEvent): void {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-  const inputs = visibleInputs()
-  const at = inputs.indexOf(document.activeElement as HTMLInputElement)
-  if (at < 0) return
-  event.preventDefault()
-  if (event.key === 'ArrowDown') inputs[at + 1]?.focus()
-  else if (at === 0) search.value?.focus()
-  else inputs[at - 1]?.focus()
+  const at = visibleInputs().indexOf(document.activeElement as HTMLInputElement)
+  if (at >= 0) arrow(event, at)
 }
 
 async function save(): Promise<void> {

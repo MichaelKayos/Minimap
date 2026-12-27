@@ -30,8 +30,10 @@ export async function deletePlanned(
     cli: Pick<GitCli, 'listWorktrees' | 'deleteBranchAt' | 'deleteBranch' | 'committedPaths' | 'sameContent'>
     files: WorktreeFiles
     platform: PathPlatform
+    protectRemoval?: ((root: string, branch: string | null, path?: string) => Promise<boolean>) | undefined
   }
 ): Promise<GitRun | undefined> {
+  if (await sources.protectRemoval?.(environmentPath, branch)) return undefined
   const { cli } = sources
   if (!squash) return cli.deleteBranch(environmentPath, branch)
   if (!tip || !squash.branch || !squash.head) return undefined

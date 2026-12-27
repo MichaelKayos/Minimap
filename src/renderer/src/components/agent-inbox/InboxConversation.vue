@@ -6,7 +6,9 @@ import { useInboxViewStore } from '../../stores/inbox-view'
 import { openQuestions } from '../../../../shared/agent-inbox/questions'
 import { sameByline, timelineGroups } from '../../agent-inbox/timeline'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
-import type { AgentProfile, InboxMessage } from '../../../../shared/agent-inbox/model'
+import { isOpenDelivery } from '../../agent-inbox/delivery-state'
+import type { InboxMessage } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { nameOf, type InboxRow } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import AppIcon from '../ui/AppIcon.vue'
@@ -35,9 +37,7 @@ const memory = useInboxViewStore()
 const delivery = useInboxDelivery()
 const groups = computed(() => {
   const blocked = new Set(
-    (delivery.byThread.get(props.row.thread.id) ?? [])
-      .filter((row) => !['completed', 'canceled'].includes(row.status))
-      .map((row) => row.messageId)
+    (delivery.byThread.get(props.row.thread.id) ?? []).filter(isOpenDelivery).map((row) => row.messageId)
   )
   const messages = props.row.thread.messages
   if (memory.preferences.search) for (const m of messages) blocked.add(m.id)

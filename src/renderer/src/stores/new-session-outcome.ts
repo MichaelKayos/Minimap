@@ -13,7 +13,7 @@ import { m } from '../composables/use-i18n'
 import { reportError } from '../errors/report-error'
 import * as steps from '../sessions/start-steps'
 import { cancelled, settled } from '../sessions/start-cancel'
-import type { NewSessionState } from './terminals'
+import type { NewSessionState } from '../sessions/new-session-state'
 
 /**
  * Was „Erneut versuchen“ nur im Vollbild zeigt, statt es zu versuchen: „Trotzdem

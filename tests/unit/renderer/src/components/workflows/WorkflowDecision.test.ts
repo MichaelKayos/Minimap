@@ -6,6 +6,9 @@ import { mountWithApp } from '@tests/unit/mount'
 import { startWorkflow, advanceWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import type { WorkflowRun } from '@src/shared/workflows/journal'
+import type { HistoryEntry } from '@src/shared/session'
+import { createFakeApi } from '@tests/unit/fake-api'
+import { sid } from '@tests/fakes/session-id'
 import WorkflowDecision from '@src/renderer/src/components/workflows/decisions/WorkflowDecision.vue'
 
 function question() {
@@ -107,5 +110,59 @@ describe('Lokale Workflow-Entscheidung', () => {
     await wrapper.setProps({ questionId: 'fremd' })
     expect(wrapper.find('form').exists()).toBe(false)
     wrapper.unmount()
+  })
+  describe('mit Werten aus der Session', () => {
+    const reply = (values: unknown): HistoryEntry[] => [
+      { kind: 'message', role: 'user', text: 'Nenne sie als ```minimap-values' },
+      { kind: 'message', role: 'assistant', text: '```minimap-values\n' + JSON.stringify(values) + '\n```' }
+    ]
+    /** Dieselbe Frage, gestellt von einem Auftrag an die Session `abc`. */
+    function openPrompt(history: () => Promise<HistoryEntry[]>) {
+      const { run, invocationId, questionId } = question()
+      const own = JSON.stringify({ ...JSON.parse(questionId), sessionId: sid('abc') })
+      const task = run.definition.nodes[1]!
+      task.kind = 'prompt'
+      task.settings = { completion: 'confirmation', outputs: [{ name: 'count', type: 'number', required: true }] }
+      const point = run.checkpoints[0]!
+      point.state.pending[0]!.questionId = own
+      const read = vi.fn(history)
+      const api = createFakeApi({ sessions: { history: read } })
+      return { read, ...mountWithApp(WorkflowDecision, { api, props: { run, invocationId, questionId: own } }) }
+    }
+
+    it('füllt sie als Vorschlag vor und gibt sie erst nach der Bestätigung weiter', async () => {
+      const { wrapper, read } = openPrompt(async () => reply({ count: 3, fremd: 1 }))
+      expect(read).not.toHaveBeenCalled()
+      await wrapper.get('select').setValue('accept')
+      await flushPromises()
+      expect(read).toHaveBeenCalledWith(sid('abc'))
+      expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('3')
+      expect(wrapper.text()).toContain('Vorschlag des Agenten')
+      await wrapper.get('form').trigger('submit')
+      expect(wrapper.emitted('answer')).toBeUndefined()
+      await wrapper.get('textarea').setValue('Bericht gelesen')
+      await wrapper.get('form').trigger('submit')
+      expect(wrapper.emitted('answer')![0]![0]).toEqual({ answer: expect.stringContaining('"values":{"count":3}') })
+      wrapper.unmount()
+    })
+    it('zeigt einen geänderten Wert nicht mehr als Vorschlag', async () => {
+      const { wrapper } = openPrompt(async () => reply({ count: 3 }))
+      await wrapper.get('select').setValue('accept')
+      await flushPromises()
+      await wrapper.get('input').setValue('4')
+      expect(wrapper.text()).not.toContain('Vorschlag des Agenten')
+      wrapper.unmount()
+    })
+    it.each([
+      ['falschem Typ', async () => reply({ count: 'drei' })],
+      ['nicht lesbarem Verlauf', async () => Promise.reject(new Error('weg'))]
+    ])('lässt das Feld bei %s leer', async (_, history) => {
+      const { wrapper } = openPrompt(history)
+      await wrapper.get('select').setValue('accept')
+      await flushPromises()
+      expect(wrapper.get<HTMLInputElement>('input').element.value).toBe('')
+      expect(wrapper.text()).not.toContain('Vorschlag des Agenten')
+      wrapper.unmount()
+    })
   })
 })

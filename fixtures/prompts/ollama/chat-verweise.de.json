@@ -1,0 +1,70 @@
+{
+  "model": "qwen3:1.7b",
+  "stream": true,
+  "messages": [
+    {
+      "role": "system",
+      "content": "Du bist ein Coding-Assistent in Minimap und läufst auf einem lokalen Modell.\nArbeitsordner: <arbeitsordner>\nWerkzeuge: read_file, list_dir, search, edit_file, write_file. Pfade sind relativ zum Arbeitsordner; außerhalb davon ist nichts erreichbar.\nJede Dateiänderung wartet auf die Freigabe des Nutzers. Wird eine Änderung abgelehnt, wiederhole sie nicht ungefragt.\nLies nur, was du brauchst: lieber Suche und kurze Ausschnitte als ganze Dateien.\nAntworte in der Sprache, in der der Nutzer schreibt. Fasse dich kurz.\n\nAnweisungen des Projekts (AGENTS.md):\nRegel aus AGENTS: kurz antworten."
+    },
+    {
+      "role": "user",
+      "content": "{\"kind\":\"file\",\"entry\":\"README.md\",\"text\":\"# Projekt\\n\"}\n{\"kind\":\"quote\",\"text\":\"Zitat aus dem Gespräch\"}\nWie heißt das Projekt?"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "description": "Read a file.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "list_dir",
+        "description": "List a folder.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search",
+        "description": "Search.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "edit_file",
+        "description": "Edit.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "write_file",
+        "description": "Write.",
+        "parameters": {
+          "type": "object"
+        }
+      }
+    }
+  ],
+  "think": false,
+  "options": {
+    "num_ctx": 8192
+  }
+}

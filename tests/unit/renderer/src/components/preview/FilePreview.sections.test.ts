@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { mountWithApp } from '@tests/unit/mount'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { renderMarkdownFile } from '@src/renderer/src/preview/markdown'
 import DocumentLayout from '@src/renderer/src/components/preview/DocumentLayout.vue'
 import { useEntryMenuStore } from '@src/renderer/src/stores/entry-menu'
@@ -62,7 +62,7 @@ describe('Abschnittsaktionen in der Datei', () => {
     expect(api.clipboard.writeText).toHaveBeenCalledWith('Plan.md#titel-1')
     await wrapper.get('dialog .fold-all').trigger('click')
     expect(wrapper.get('h4').isVisible()).toBe(false)
-    useViewStore().queueJump('p1', path, { line: 1, heading: 'tiefe' })
+    useViewOpenStore().queueJump('p1', path, { line: 1, heading: 'tiefe' })
     await flushPromises()
     expect(wrapper.get('h4').isVisible()).toBe(true)
     expect(wrapper.get('h4 .section-fold').attributes('aria-expanded')).toBe('true')

@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { randomUUID } from 'node:crypto'
 import { mkdir, mkdtemp, realpath, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -57,9 +58,9 @@ describe('Zustellung über den gemeinsamen Anspruch', () => {
       gitFiles,
       listWorktrees: async () =>
         repository
-          ? { stdout: `worktree ${root}\nHEAD ${'a'.repeat(40)}\nbranch refs/heads/main\n\n`, exitCode: 0, stderr: '' }
+          ? { value: `worktree ${root}\nHEAD ${'a'.repeat(40)}\nbranch refs/heads/main\n\n` }
           : { reason: 'missing' },
-      trackedInbox: async () => ({ stdout: '', stderr: '', exitCode: 0 }),
+      trackedInbox: async () => ({ value: '' }),
       writer: createInboxThreadWriter(files)
     })
     const entry = await coordinator.resolve(root)
@@ -73,10 +74,8 @@ describe('Zustellung über den gemeinsamen Anspruch', () => {
     await rm(root, { recursive: true, force: true })
   })
   const authority = () =>
-    createInboxAccess(
-      createAppData((...names) => absolutePath(join(root, 'data', ...names))),
-      coordinator
-    ).roles
+    createInboxAccess(jsonInbox(createAppData((...names) => absolutePath(join(root, 'data', ...names)))), coordinator)
+      .roles
   const dispatch = () =>
     createInboxDispatch(
       coordinator,
@@ -122,6 +121,19 @@ describe('Zustellung über den gemeinsamen Anspruch', () => {
     if ('reason' in result) throw new Error(result.reason)
     return result
   }
+  async function takeExternally() {
+    const offered = await dispatch().offer(root)
+    if ('reason' in offered || !offered.value[0]) throw new Error('Zustellung fehlt')
+    const { deliveryId, revision } = offered.value[0]
+    const common = { deliveryId, actor: target, holder: 'kunde' }
+    const reserved = await claims.reserve(
+      root,
+      { ...common, expectedRevision: revision, via: 'mailbox', leaseMs: 60000, idempotencyKey: 'extern' },
+      live
+    )
+    if ('reason' in reserved || !reserved.value.claimId) throw new Error('Anspruch fehlt')
+    return { ...common, claimId: reserved.value.claimId }
+  }
   async function engine(inspect?: (input: TurnInput, signal: AbortSignal) => Promise<void>, busy = false) {
     const journal = await loadDeliveryJournal(coordinator.openDelivery, root)
     if ('reason' in journal) throw new Error(journal.reason)
@@ -134,7 +146,7 @@ describe('Zustellung über den gemeinsamen Anspruch', () => {
       }
     })
     const file = (...names: string[]) => absolutePath(join(root, 'data', ...names))
-    const data = createAppData(file)
+    const data = jsonInbox(createAppData(file))
     const access = createInboxAccess(data, coordinator)
     const managed = createManagedInbox({
       coordinator,
@@ -378,49 +390,48 @@ describe('Zustellung über den gemeinsamen Anspruch', () => {
   it('zeigt die Übernahme im externen Postfach, ohne eine Ausführung zu starten', async () => {
     await profile('mailbox')
     await publish()
-    const offered = await dispatch().offer(root)
-    if ('reason' in offered || !offered.value[0]) throw new Error('Zustellung fehlt')
-    const row = offered.value[0]
-    const reserved = await claims.reserve(
-      root,
-      {
-        deliveryId: row.deliveryId,
-        actor: target,
-        expectedRevision: row.revision,
-        via: 'mailbox',
-        leaseMs: 60000,
-        idempotencyKey: 'extern',
-        holder: 'kunde'
-      },
-      live
-    )
-    expect(reserved).toHaveProperty('value')
+    await takeExternally()
     const service = await engine()
     await observe(service)
     expect(service.snapshot().deliveries[0]).toMatchObject({ reason: 'claimed' })
     expect(starts).toEqual([])
   }, 30000)
+  it('nennt den belegenden Auftrag und startet nach dessen Klärung von selbst', async () => {
+    await profile()
+    const { threadId, messageId } = await publish()
+    const { claimId, ...common } = await takeExternally()
+    const { deliveryId } = common
+    expect(
+      await claims.acknowledge(root, { ...common, claimId, phase: 'started', idempotencyKey: 'beginn' }, live)
+    ).toHaveProperty('value')
+    const second = await publish()
+    const service = await engine()
+    const waiting = () => service.snapshot().deliveries.find((row) => row.messageId === second.messageId)
+    const blocked = { status: 'blocked', reason: 'recipient-busy', blockedBy: { threadId, messageId } }
+    await observe(service)
+    expect(waiting()).toMatchObject(blocked)
+    claims = createInboxClaims(coordinator, () => Date.now() + 120_000)
+    const lost = await claims.list(root)
+    const row = 'value' in lost ? lost.value.find((item) => item.state === 'uncertain') : undefined
+    expect(row?.deliveryId).toBe(deliveryId)
+    await observe(service)
+    expect(waiting()).toMatchObject(blocked)
+    expect(starts).toEqual([])
+
+    const action = { kind: 'resolve', confirmed: true, note: 'Beendet' } as const
+    expect(await claims.decide(root, { deliveryId, revision: row!.revision, action }, live)).toHaveProperty('value')
+    await observe(service)
+    await vi.waitFor(() => expect(waiting()?.status).toBe('completed'), { timeout: 15000 })
+    expect(waiting()?.blockedBy).toBeUndefined()
+    expect(service.snapshot().deliveries.find((item) => item.id === deliveryId)?.reason).toBe('resolved')
+    expect(starts).toHaveLength(1)
+  }, 45000)
   it('verweigert den automatischen Start nach Übernahme und bei fehlender Antworterwartung', async () => {
     await profile()
     await publish(false)
     expect(await dispatch().offer(root)).toEqual({ value: [] })
     await publish()
-    const offered = await dispatch().offer(root)
-    if ('reason' in offered || !offered.value[0]) throw new Error('Zustellung fehlt')
-    const row = offered.value[0]
-    await claims.reserve(
-      root,
-      {
-        deliveryId: row.deliveryId,
-        actor: target,
-        expectedRevision: row.revision,
-        via: 'mailbox',
-        leaseMs: 60000,
-        idempotencyKey: 'extern',
-        holder: 'kunde'
-      },
-      live
-    )
+    await takeExternally()
     const service = await engine()
     await observe(service)
     expect(service.snapshot().deliveries).toMatchObject([{ reason: 'claimed' }])

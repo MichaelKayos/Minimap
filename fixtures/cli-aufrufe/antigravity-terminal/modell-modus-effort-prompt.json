@@ -1,0 +1,17 @@
+{
+  "args": [
+    "--model",
+    "gemini-4-neon-high",
+    "--mode",
+    "accept-edits",
+    "--effort",
+    "high",
+    "-i",
+    "Erkläre das Modul"
+  ],
+  "env": {
+    "PATH": "/usr/bin",
+    "MINIMAP_WORKTREE": "feat-x",
+    "MINIMAP_PORT_BASE": "4100"
+  }
+}

@@ -3,11 +3,13 @@
  * „Feature bearbeiten“: Name und Beschreibung in spec.md. Der Ordner bleibt,
  * damit Tickets, Sessions und Verweise gültig bleiben
  * (.scratch/workflow-board/issues/18-feature-bearbeiten.md). Hier wird ein
- * Feature auch eingestellt und wiederbelebt.
+ * Feature auch eingestellt und wiederbelebt. „Autopilot“ und „Fastlane“ setzen ihre
+ * Markierung in spec.md mit „Speichern“, wie die übrigen Felder (workflow-board/62, workflows/87).
  */
 import { computed, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useMadeEpic } from '../../composables/use-made-epic'
+import { useMarkFields } from '../../composables/use-mark-fields'
 import { errorText } from '../../errors/readable-error'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
@@ -16,7 +18,14 @@ import { useWorkflowWritesStore } from '../../stores/workflow-writes'
 import AppIcon from '../ui/AppIcon.vue'
 import { epicChanged, epicChoiceReady, noEpicChoice, type EpicChoice } from '../../workflow/epic-field'
 import EpicField from './EpicField.vue'
-import { canSaveEdit, canSunset, editDirty, editEffect, restoresTickets } from '../../workflow/feature-dialogs'
+import {
+  canSaveEdit,
+  canSunset,
+  editDirty,
+  editEffect,
+  featureEditRequest,
+  restoresTickets
+} from '../../workflow/feature-dialogs'
 import DialogCancelButton from './DialogCancelButton.vue'
 import WorkflowDialog from './WorkflowDialog.vue'
 
@@ -47,7 +56,11 @@ function leave(): void {
   emit('close')
 }
 const epicDirty = computed(() => epicChanged(epic.value, board.feature?.epic ?? ''))
-const dirty = computed(() => editDirty(board.feature, title.value, description.value, epicDirty.value))
+/** Die Markierungen, nur für ein aktives Feature. */
+const { values: marks, changes: markChanges, changed: marksChanged } = useMarkFields()
+const dirty = computed(() =>
+  editDirty(board.feature, title.value, description.value, epicDirty.value || marksChanged.value)
+)
 /** Tickets, die beim Einstellen wontfix wurden und es noch sind. */
 const restorable = computed(() => (board.featureId ? board.restorableOf(board.featureId).length : 0))
 const restoreTickets = ref(true)
@@ -106,13 +119,15 @@ async function save(): Promise<void> {
     }
     const epicId = chosen.id
     // Der Stand von jetzt: Nach einer Meldung „geändert“ gilt der neu gelesene.
-    const result = await writes.saveFeature({
-      feature: feature.id,
-      hash: feature.specHash,
-      title: title.value.trim(),
-      description: description.value,
-      ...(epicDirty.value ? { epic: epicId } : {})
-    })
+    const result = await writes.saveFeature(
+      featureEditRequest(
+        feature,
+        title.value,
+        description.value,
+        { changed: epicDirty.value, id: epicId },
+        markChanges.value
+      )
+    )
     const effect = editEffect(result)
     if (effect.kind === 'saved') {
       madeEpic.settle(epicId)
@@ -143,6 +158,16 @@ async function save(): Promise<void> {
       <textarea v-model="description" rows="4" maxlength="2000"></textarea>
     </label>
     <EpicField v-if="board.config" v-model="epic" :invalid="epicInvalid && !epicChoiceReady(epic)" />
+    <template v-if="board.feature && !board.feature.sunset">
+      <label class="toggle" data-field="autopilot">
+        <input v-model="marks.autopilot" type="checkbox" />
+        {{ t.autopilot.name }}
+      </label>
+      <label class="toggle" data-field="fastlane">
+        <input v-model="marks.fastlane" type="checkbox" />
+        {{ t.workflow.features.fastlane }}
+      </label>
+    </template>
     <div class="field">
       <span class="caption">{{ t.workflow.editFeature.folder }}</span>
       <p class="path">{{ board.feature?.path }}/</p>

@@ -5,7 +5,7 @@ import { startWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition } from '@src/shared/workflows/model'
 import type { WorkflowRun } from '@src/shared/workflows/journal'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import ServiceTestResult from '@src/renderer/src/components/workflows/monitor/ServiceTestResult.vue'
 import RunEvidence from '@src/renderer/src/components/workflows/monitor/RunEvidence.vue'
 
@@ -17,6 +17,8 @@ const job = {
   name: 'Review',
   settings: {
     session: 'selected',
+    rights: 'full',
+    isolation: 'workspace',
     sessionName: 'abc',
     completion: 'confirmation',
     outputs: [{ name: 'report', type: 'file' }]
@@ -82,9 +84,9 @@ function open(artifact: string, completed = true) {
 }
 it('öffnet die bekannte Session nur lesend und nur deklarierte relative Dateien', async () => {
   const { wrapper } = open('docs/check.md')
-  const view = useViewStore()
-  const read = vi.spyOn(view, 'showDetail').mockResolvedValue(true)
-  const file = vi.spyOn(view, 'showFile').mockResolvedValue(undefined)
+  const viewOpen = useViewOpenStore()
+  const read = vi.spyOn(viewOpen, 'showAlone').mockResolvedValue(true)
+  const file = vi.spyOn(viewOpen, 'showFile').mockResolvedValue(true)
   useSessionsStore().sessions = [
     {
       id: sid('abc'),
@@ -109,7 +111,7 @@ it('zeigt Artefakte isolierter Worktrees ohne Verweis auf eine gleichnamige Proj
   const { wrapper } = open('result.md')
   const { run } = wrapper.props()
   const nodes = run.definition.nodes.map((n) =>
-    n.id === job.id ? { ...job, settings: { ...job.settings, isolation: 'worktree', rights: 'edit' } } : n
+    n.id === job.id ? { ...job, settings: { ...job.settings, isolation: 'worktree' } } : n
   )
   await wrapper.setProps({ run: { ...run, definition: { ...run.definition, nodes } } })
   expect(wrapper.text()).toContain('Datei im isolierten Worktree · result.md')

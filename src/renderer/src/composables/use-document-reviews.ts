@@ -52,12 +52,15 @@ export function useDocumentReviews(doc: { path: string; source: string | undefin
     immediate: true
   })
 
-  // Für alle Rückmeldungen nur einmal pro Fassung den Text aufbereiten.
-  watch([notes, () => doc.source], ([items, source], _old, cleanup) => {
-    locations.value = new Map()
-    if (!items.length || source === undefined) return
+  // Für alle Rückmeldungen nur einmal pro Fassung den Text aufbereiten. Ändert sich nur eine Notiz (etwa ihr
+  // Status), bleiben die Orte bis zur neuen Aufbereitung stehen: Sonst verschwindet „Zu Zeile“ kurz, und die
+  // Knöpfe daneben rutschen unter dem Zeiger weg (testarchitektur/67).
+  watch([notes, () => doc.source], ([items, source], [previous, before], cleanup) => {
+    const empty = !items.length || source === undefined
+    locations.value = empty || source !== before ? new Map() : kept(items, previous ?? [])
+    if (empty) return
     let stale = false
-    const timer = setTimeout(async () => {
+    const locate = async (): Promise<void> => {
       const index = await reviewLocations(source).catch(() => undefined)
       if (stale) return
       if (!index) {
@@ -65,12 +68,22 @@ export function useDocumentReviews(doc: { path: string; source: string | undefin
         return
       }
       locations.value = new Map(items.map((item) => [item.note.id, index.find(item.note.anchor)]))
-    }, 100)
+    }
+    const timer = setTimeout(() => void locate(), 100)
     cleanup(() => {
       stale = true
       clearTimeout(timer)
     })
   })
+
+  /** Nur Orte, deren Notiz noch an derselben Stelle hängt; eine neu verankerte Notiz wartet auf die Aufbereitung. */
+  function kept(items: SavedReview[], previous: SavedReview[]) {
+    const anchors = new Map(previous.map(({ note }) => [note.id, JSON.stringify(note.anchor)]))
+    const same = new Set(
+      items.filter(({ note }) => anchors.get(note.id) === JSON.stringify(note.anchor)).map(({ note }) => note.id)
+    )
+    return new Map([...locations.value].filter(([id]) => same.has(id)))
+  }
 
   const unresolved = computed(() =>
     notes.value.flatMap(({ note, version }) => {

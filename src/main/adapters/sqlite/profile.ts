@@ -1,22 +1,16 @@
+import { readSources, sourceNames } from '../app-data/migration-source'
 import { createHash } from 'node:crypto'
 import { lstat, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { backup, DatabaseSync } from 'node:sqlite'
 import * as v from 'valibot'
-import { APP_FILES } from '../../ports/app-data'
 import { messages } from '../../../shared/i18n/current'
 import { templateIdOf } from '../../../shared/workflow/templates'
-import type { StorageReply } from '../../ports/session-storage'
+import type { MigrationProfile, SessionMigration } from '../../ports/session-migration'
+import type { SessionStorage, StorageReply } from '../../ports/session-storage'
 
 const database = 'sessions.sqlite'
 const templates = 'templates'
-const sourceNames = [
-  APP_FILES.nativeSessions,
-  APP_FILES.startedFrom,
-  APP_FILES.layouts,
-  APP_FILES.newSession,
-  APP_FILES.workflow
-]
 async function regular(path: string, folder = false) {
   const stat = await lstat(path).catch((error: unknown) => {
     if (v.is(v.object({ code: v.literal('ENOENT') }), error)) return undefined
@@ -27,7 +21,7 @@ async function regular(path: string, folder = false) {
   return true
 }
 
-export async function profileFiles(root: string) {
+async function profileFiles(root: string) {
   const files = new Map<string, Buffer>()
   for (const name of sourceNames) {
     const path = join(root, name)
@@ -44,7 +38,7 @@ export async function profileFiles(root: string) {
   return files
 }
 
-async function digest(root: string, files: Map<string, Buffer>) {
+async function digest(root: string, files: ReadonlyMap<string, Uint8Array>) {
   const hash = createHash('sha256')
   for (const [name, bytes] of files) hash.update(JSON.stringify([name, bytes.length])).update(bytes)
   const path = join(root, database)
@@ -52,7 +46,7 @@ async function digest(root: string, files: Map<string, Buffer>) {
   return hash.digest('hex')
 }
 
-async function writeCopies(path: string, files: Map<string, Buffer>) {
+async function writeCopies(path: string, files: ReadonlyMap<string, Uint8Array>) {
   await mkdir(join(path, templates), { mode: 0o700 })
   for (const [name, bytes] of files) await writeFile(join(path, name), bytes, { flag: 'wx', mode: 0o600 })
 }
@@ -81,7 +75,7 @@ async function copyDatabase(root: string, path: string) {
   }
 }
 
-export async function backupProfile(root: string, files: Map<string, Buffer>): Promise<StorageReply<string>> {
+async function backupProfile(root: string, files: ReadonlyMap<string, Uint8Array>): Promise<StorageReply<string>> {
   const path = await mkdtemp(join(root, 'session-backup-'))
   await writeCopies(path, files)
   if (!(await copyDatabase(root, path))) return { reason: 'corrupt' }
@@ -111,7 +105,7 @@ export async function restoreCopy(path: string): Promise<StorageReply<string>> {
 }
 
 /** SQLite gibt die exklusive Sperre auch nach einem Prozessabbruch wieder frei. */
-export async function withProfileLock(
+async function withProfileLock(
   root: string,
   run: (path: string, exists: boolean) => Promise<StorageReply<string>>
 ): Promise<StorageReply<string>> {
@@ -127,5 +121,54 @@ export async function withProfileLock(
     return { reason: 'storage' }
   } finally {
     db.close()
+  }
+}
+
+function migrationProfile(
+  root: string,
+  open: (path: string) => SessionStorage,
+  target: SessionStorage,
+  exists: boolean
+): MigrationProfile {
+  return {
+    target,
+    exists,
+    decode: readSources,
+    read: async () => ({ value: await profileFiles(root) }),
+    async backup(files) {
+      const saved = await backupProfile(root, files)
+      if ('reason' in saved) return saved
+      return {
+        value: {
+          location: saved.value,
+          async restoreCopy() {
+            const copy = await restoreCopy(saved.value)
+            return 'reason' in copy ? copy : { value: await profileFiles(copy.value) }
+          },
+          async openStage() {
+            const stage = join(saved.value, 'staging')
+            await mkdir(stage, { mode: 0o700 })
+            return { value: open(join(stage, database)) }
+          }
+        }
+      }
+    }
+  }
+}
+
+export function sqliteMigration(root: string, open: (path: string) => SessionStorage): SessionMigration {
+  return async (run) => {
+    try {
+      return await withProfileLock(root, async (path, exists) => {
+        const target = open(path)
+        try {
+          return await run(migrationProfile(root, open, target, exists))
+        } finally {
+          await target.close()
+        }
+      })
+    } catch {
+      return { reason: 'storage' }
+    }
   }
 }

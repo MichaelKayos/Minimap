@@ -13,6 +13,13 @@ const STEP = 16
 const BIG_STEP = 64
 /** Abstand zum Fensterrand, wenn die Seitenleiste als Schublade über dem Inhalt liegt. */
 const DRAWER_MARGIN = 24
+/**
+ * Das Ribbon eingeklappt und ausgeklappt (`AppRibbon.vue`, Entscheidung 5). Die Umgebung gibt
+ * beide als `--ribbon-width` und `--ribbon-open-width` an ihr CSS (`use-sidebar-drawer.ts`); im
+ * schmalen Fenster steht es eingeklappt links neben der Schublade (app-rahmen/68).
+ */
+export const RIBBON_WIDTH = 44
+export const RIBBON_OPEN_WIDTH = 176
 
 /** Höchstens die Hälfte des Fensters, nie mehr als 480 und nie unter dem Mindestwert. */
 export function maxWidthFor(windowWidth: number): number {
@@ -54,21 +61,7 @@ export function stepWidth(
   }
 }
 
-/** Als Schublade in einem schmalen Fenster: gemerkte Breite, aber mit Rand zum Fensterrand. */
+/** Als Schublade in einem schmalen Fenster: gemerkte Breite, rechts vom Ribbon und mit Rand zum Fensterrand. */
 export function drawerWidth(stored: number, windowWidth: number): number {
-  return Math.min(stored, windowWidth - DRAWER_MARGIN)
-}
-
-/** Eine andere Leiste als die Seitenleisten (die Git-Leiste, git/06): ihre Breite und ihre Grenzen. */
-export interface ResizedPanel {
-  shown: number
-  width: number
-  max: number
-  min: number
-  reset: number
-  /** Die `id` der Leiste für `aria-controls`. */
-  id: string
-  preview(px: number): void
-  save(px: number): void
-  saveSoon(px: number): void
+  return Math.min(stored, windowWidth - RIBBON_WIDTH - DRAWER_MARGIN)
 }

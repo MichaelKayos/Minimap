@@ -8,7 +8,7 @@
 
 **Status:** ready-for-agent
 
-Plan: [Politur](../../technik/specs/politur.md), Paket 1.11. Belege im [Review](../../../docs/review/foundation-review-2.md).
+Plan: [Politur](../../architecture/specs/politur.md), Paket 1.11. Belege im [Review](../../../docs/review/foundation-review-2.md).
 
 ## Entwurf
 

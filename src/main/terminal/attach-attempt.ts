@@ -29,6 +29,7 @@ export interface AttachSteps {
    */
   check(found: {
     attachId?: AttachId | undefined
+    direct?: true | undefined
     own: boolean
     launch?: LaunchContext | undefined
   }): Promise<AttachTarget | Failure | false>
@@ -90,13 +91,13 @@ export function attachAttempt({ attempt, steps, dispatch, forget, admit, busy }:
       if (effects.some((effect) => effect.kind === 'attach-rejected')) finish(outcome)
     }
     run = {
-      'look-up': ({ attachId, generation }) =>
-        void (attachId ? Promise.resolve(attachId) : steps.lookUp()).then(
+      'look-up': ({ attachId, direct, generation }) =>
+        void (attachId || direct ? Promise.resolve(attachId) : steps.lookUp()).then(
           (found) => dispatch({ type: 'looked-up', attempt, generation, ...(found && { attachId: found }) }),
           (error: unknown) => failed('looked-up', generation, () => reject(error))
         ),
-      check: ({ attachId, own, generation, launch }) =>
-        void steps.check({ attachId, own, launch }).then(
+      check: ({ attachId, direct, own, generation, launch }) =>
+        void steps.check({ attachId, direct, own, launch }).then(
           (checked) => {
             if (!checked) return failed('checked', generation, () => resolve(notAttached))
             if ('kind' in checked) return failed('checked', generation, () => resolve({ ok: false, failure: checked }))

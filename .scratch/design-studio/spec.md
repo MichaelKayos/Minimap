@@ -1,5 +1,6 @@
 ---
 title: "Design Studio"
+studio: "studio:assignTarget"
 description: "Weboberflächen in Minimap öffnen, Stellen markieren und kommentieren und das Feedback als prüfbaren Auftrag an eine Session übergeben."
 epic: "agentic-development"
 ---
@@ -9,6 +10,16 @@ epic: "agentic-development"
 Ein Browser im Minimap-Fenster einer Umgebung: Der Nutzer öffnet einen Clickdummy oder eine laufende Entwicklungsversion, markiert Elemente oder Bereiche, schreibt Rückmeldungen dazu und übergibt sie als Auftrag an eine Session. Liegt eine neue Fassung vor, findet er dieselben Stellen wieder, prüft das Ergebnis und erledigt die Rückmeldungen oder öffnet sie erneut. Auf gesonderte Freigabe darf der Agent in einem isolierten Prüftab eigene Prototypen bedienen und Belege zurückgeben.
 
 Stand: Konzept v0.4 vom 2026-12-11 übernommen, Grilling vom 2026-12-11 abgeschlossen (Q1–Q22, [01](issues/01-grilling-design-studio.md)), Clickdummy und Grilling Runde 2 abgenommen (N1–N15), Spikes 03–07 am 2026-12-12 ausgewertet (S1–S11); die Bau-Tickets sind triagiert. Der Bereich hieß bis zu Q1 `aigent-ready-integrated-browser`. Wo die Entscheidungen unten vom Konzept abweichen, gelten die Entscheidungen.
+
+## Produktstudio – erste Umsetzung
+
+**P1 · 15.12.2026 · Ideation zuerst.** Der erste User Flow des [Produktstudios](../../docs/produktstudio.md) führt von einer freien Feature-Idee über einen spielbaren Clickdummy und konkretes Feedback zur zweiten spielbaren Version. Die Feature-Recherche kann parallel laufen. Actor-Bibliothek, Whiteboard und formale Flow-Modellierung sind keine Voraussetzungen. [Ticket 28](issues/28-idee-bis-zur-zweiten-version.md) · [Clickdummy](prototype/produktstudio/README.md)
+
+**P2 · Umsetzung von P1.** Ein Studio-Einstieg genügt. Die Person gibt Idee und optionale Recherche gemeinsam frei. Getrennte, nur lesende Modellaufrufe liefern einen eigenständigen HTML-Entwurf und eine erste Untersuchung der Annahmen mit konkreten Gegenproben. Der Hauptprozess legt jede gelungene Version im Projekt getrennt ab. Nur die isolierte Studio-Ansicht spielt sie ab. Das Feedback bezieht sich auf den gewählten Stand. Ein Fehler oder Abbruch lässt dessen Datei und das eingegebene Feedback stehen.
+
+## Agents, Actors, and Personas
+
+[Das eigene Feature im Epic Agentic Development](../agents-actors-and-personas/spec.md) führt die Entscheidungen A1–A13 und I1–I35, die Pläne für Research und Interview sowie die bisherigen Tickets 29–38 unter ihren Nummern weiter. Der [direkte Einstieg über Ticket 28](issues/28-idee-bis-zur-zweiten-version.md) und der [gemeinsame Clickdummy](prototype/produktstudio-gesamt/README.md) bleiben hier.
 
 ## Pläne
 
@@ -89,7 +100,7 @@ Grundlage: die Berichte der Spikes 03–07 unter [research/spikes/](research/spi
 Vom Nutzer entschieden:
 
 - **S1 HTTPS:** Externes HTTPS bleibt aus. Ticket [21](issues/21-externes-https.md) ist geparkt, bis ein Egress-Proxy im Hauptprozess (selbst auflösen, jede Adresse prüfen, zur geprüften Adresse verbinden) einen eigenen Spike oder ein eigenes Ticket bekommt und auch unter macOS und Linux besteht. Projekt-HTML und lokale Dev-URL werden gebaut, mit den Bedingungen aus Spike 04 (S9). ([04](research/spikes/04-quellen-isolation.md))
-- **S2 Ablage schreiben:** Das Studio schreibt mit dem heutigen `update` des Datei-Ports und `expect` auf den Inhalts-Hash (SHA-256, `version`); nur der Hauptprozess schreibt. Der Entwurf übersteht jede Ablehnung; Konfliktanzeige wie C10, dazu „Inzwischen gelöscht“. Die Lücke beim externen Editor (Fenster von 2–4 ms, etwa 1 : 7.500 je Schreibvorgang) ist vorerst angenommen; `claimReplace` für alle Aufrufer des Ports ist [technik/193](../technik/issues/193-claim-replace-im-datei-port.md). ([07](research/spikes/07-ablage-studio.md))
+- **S2 Ablage schreiben:** Das Studio schreibt mit dem heutigen `update` des Datei-Ports und `expect` auf den Inhalts-Hash (SHA-256, `version`); nur der Hauptprozess schreibt. Der Entwurf übersteht jede Ablehnung; Konfliktanzeige wie C10, dazu „Inzwischen gelöscht“. Die Lücke beim externen Editor (Fenster von 2–4 ms, etwa 1 : 7.500 je Schreibvorgang) ist vorerst angenommen; `claimReplace` für alle Aufrufer des Ports ist [kern-und-ports/09](../kern-und-ports/issues/09-claim-replace-im-datei-port.md). ([07](research/spikes/07-ablage-studio.md))
 - **S3 Anker:** Schwellen automatisch ≥ 90, Abstand zum Zweiten ≥ 30, Vorschlag ≥ 45, Gewichte wie Konzept §7 (80 / 25 / 20 / 15 / 5), dazu zwei Pflichtregeln: Namenswiderspruch (der Schlüssel zählt nur 40, nie automatisch) und −40 für einen Kandidaten mit anderem Schlüssel. Ein Element ohne Projektschlüssel (`data-testid`) wird nie automatisch wiedergefunden, nur vorgeschlagen. ([05](research/spikes/05-anker-korpus.md))
 - **S4 Stufe 3 und `report_result`** (aus Spike 06, ohne Rückfrage): gebaut für Claude (Terminal und nativ) und Codex. Antigravity entfällt bis zu einer Live-Prüfung mit `agy acp`; bis dahin Dateiweg (Q15). Terminal-Sessions bekommen die MCP-Konfiguration bei ihrem ersten Start unter einem festen Pfad je Session in den App-Daten; vor jedem Wecken tauscht Minimap nur das Token, Fortsetzen geht ohne Flags (mit Flags entstünde eine Kopie). `report_result` gibt es damit nur für Terminal-Sessions, die das Studio gestartet hat. ([06](research/spikes/06-mcp-config.md))
 - **S5 Zustellstand lokal** (Korrektur zu N14 aus Spike 07): Zustellstände wie „Wartet“, „Zurückgehalten“, „verworfen“ und der Review-Zustand „Zugewiesen“ sind lokale App-Daten (Zustelljournal je Auftrag), nie in eingecheckten Auftrags- oder Rückmeldungsdateien. `review` in der Datei kennt nur `open`, `in-review`, `resolved`. Der Clickdummy weicht hier ab. ([07](research/spikes/07-ablage-studio.md))
@@ -117,3 +128,15 @@ Betroffen: Q3 und Q22 (S1, S4), Q4 (S6), Q6, Q7, Q10 und Q14 (S2, S5, S7, S8; `h
 ## Clickdummy
 
 Runde 2 am 2026-12-11 abgenommen ([Clickdummy](prototype/design-studio/clickdummy.html), [README](prototype/design-studio/README.md)). Er zeigt Q1–Q22 und N1–N15; bei 700 px liegt die rechte Leiste über der Seite.
+
+
+[Ticket 61](../agents-actors-and-personas/issues/61-research-zum-flow.md) erprobt die Übergabe vom laufenden Interview über die Research zum spielbaren User Flow im gemeinsamen Clickdummy. [Ticket 62](../agents-actors-and-personas/issues/62-elementfeedback.md) führt diesen Weg mit Kommentaren direkt am Prototyp, gemeinsamem Änderungsvorschlag und Freigabe der nächsten Version fort.
+
+
+[Ticket 63](../agents-actors-and-personas/issues/63-index-und-verwaltung.md) beschreibt den Schnellzugriff und die [gemeinsamen Index- und CRUD-Komponenten](../agents-actors-and-personas/specs/index-und-verwaltung.md).
+
+
+[Ticket 64](../agents-actors-and-personas/issues/64-feature-arbeitsflaeche.md) verbindet Research, User Flows und Prototypen mit einem getrennten Feature-Chat. [Feature öffnen](prototype/produktstudio-gesamt/clickdummy.html?bestand=gross#feature=F-04)
+
+
+[Ticket 65](../agents-actors-and-personas/issues/65-user-flow-ansichten.md) ergänzt den Weg über [Whiteboard und interaktive User Flows](prototype/produktstudio-gesamt/README.md#whiteboard-und-user-flows).

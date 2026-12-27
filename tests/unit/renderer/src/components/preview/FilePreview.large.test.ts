@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { open } from './file-preview.testutil'
 const worker = vi.hoisted(() => ({ render: vi.fn(), close: vi.fn() }))
 vi.mock('@src/renderer/src/preview/renderer', () => ({ createRenderer: () => worker }))
@@ -26,16 +26,16 @@ describe('Große Markdown-Dateien', () => {
         'z'.repeat(66000) +
         '\r\n## **Ziel**\r\n'
       const { wrapper, pinia } = await open({ ...preview, text, markdownMode }, { path })
-      const view = useViewStore(pinia)
-      view.queueJump('p1', path, { line: 4200, endLine: 4201 })
+      const viewOpen = useViewOpenStore(pinia)
+      viewOpen.queueJump('p1', path, { line: 4200, endLine: 4201 })
       await flushPromises()
       expect(wrapper.get('mark').text()).toMatch(/^Anfang\r?\nEnde$/)
       expect(wrapper.get('pre').text().length).toBeLessThanOrEqual(65536)
       expect(wrapper.find('textarea').exists()).toBe(false)
-      view.queueJump('p1', path, { line: 1, heading: 'ziel-1' })
+      viewOpen.queueJump('p1', path, { line: 1, heading: 'ziel-1' })
       await flushPromises()
       expect(wrapper.get('mark').text()).toBe('## **Ziel**')
-      expect(view.jumpOf('p1')).toBeUndefined()
+      expect(viewOpen.jumpOf('p1')).toBeUndefined()
     }
   )
   it('erklärt unerreichbare Sprünge bei gekürzter Vorschau', async () => {
@@ -44,7 +44,7 @@ describe('Große Markdown-Dateien', () => {
       { line: 4200, endLine: 4200 },
       { line: 1, heading: 'weg' }
     ]) {
-      useViewStore(pinia).queueJump('p1', path, target)
+      useViewOpenStore(pinia).queueJump('p1', path, target)
       await flushPromises()
       expect(wrapper.get('.large-markdown [role="alert"]').text()).toContain('gekürzten Vorschau')
       expect(wrapper.find('mark').exists()).toBe(false)

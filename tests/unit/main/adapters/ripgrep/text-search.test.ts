@@ -8,7 +8,8 @@ import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TextLineMatch } from '@src/shared/text-search'
 import type { TextSearchRun } from '@src/main/ports/text-search'
-import { ripgrepTextSearch, runRipgrep, unpackedPath } from '@src/main/adapters/ripgrep/text-search'
+import { unpackedPath } from '@src/main/adapters/ripgrep/process'
+import { ripgrepTextSearch, runRipgrep } from '@src/main/adapters/ripgrep/text-search'
 
 let root: string
 
@@ -84,6 +85,27 @@ describe('Textsuche mit ripgrep (suche/06)', () => {
     const paths = matches.map(({ path }) => path)
     expect(paths.toSorted()).toEqual(['.scratch/x/.versteckt.md', '.scratch/x/issues/01.md', 'src/b.ts'])
     expect(paths.at(-1)).toBe('src/b.ts')
+  })
+
+  it('sucht mit `scope` nur darunter, auch in node_modules und in einem ignorierten Ordner (ollama-integration/05)', async () => {
+    await file('.gitignore', 'gebaut/\n*.md\n')
+    await file('node_modules/paket/index.js', 'suche\n')
+    await file('node_modules/paket/node_modules/tief/a.js', 'suche\n')
+    await file('gebaut/a.js', 'suche\n')
+    await file('.scratch/x/01.md', 'suche\n')
+    await file('src/b.ts', 'suche\n')
+    const scoped = async (scope: string) => {
+      const matches: TextLineMatch[] = []
+      const end = await ripgrepTextSearch.search({ ...runOf('suche'), scope }, (found) => matches.push(...found))
+      expect(end).toEqual({ complete: true })
+      return matches.map(({ path }) => path).toSorted()
+    }
+    // Nur der genannte Ordner ist ausgenommen; ein node_modules darin bleibt draußen.
+    expect(await scoped('node_modules/paket')).toEqual(['node_modules/paket/index.js'])
+    expect(await scoped('node_modules')).toEqual(['node_modules/paket/index.js'])
+    expect(await scoped('gebaut')).toEqual(['gebaut/a.js'])
+    expect(await scoped('.scratch/x')).toEqual(['.scratch/x/01.md'])
+    expect(await scoped('src')).toEqual(['src/b.ts'])
   })
 
   it('hält die Grenze je Datei in .scratch und im übrigen Ordner', async () => {

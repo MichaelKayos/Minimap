@@ -2,7 +2,7 @@ import type { AbsolutePath, EntryPath } from '../../shared/brands'
 import { basename } from 'node:path'
 import type { SystemHost } from '../host'
 import { messages } from '../../shared/i18n/current'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { PlatformId } from '../ports/host-platform'
 import { startsProgram, type OpenTarget } from '../../shared/explorer/explorer-open'
 import { resolveEntry, statOfEntry } from './entries'
@@ -30,7 +30,7 @@ export async function openEntry(
   { files, host, system }: OpenEntryParts,
   environmentPath: AbsolutePath,
   entry: EntryPath,
-  asking: Page | null
+  asking: WindowConnection | null
 ): Promise<string | undefined> {
   const found = await resolveEntry(files, environmentPath, entry)
   const target = found?.target

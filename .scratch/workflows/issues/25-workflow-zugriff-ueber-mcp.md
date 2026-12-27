@@ -20,3 +20,5 @@
 ## Comments
 
 12.12.2026 · Zurückgestellt. Die benötigte Integration agent-inbox/31 ist im Ausgangsstand noch nicht freigegeben.
+
+20.12.2026 · Der Teil „Entwurf“ geht an [54](54-agenten-api-bereich-workflows.md) (Bereich `workflows` der Agenten-API nach ADR 0034, auch ohne App). Hier bleiben autorisierter Start, Fortschritt, Ergebnis und Rückfrage; sie gehören in denselben Katalog statt in einen eigenen MCP-Zugang. Plan: [Workflows mit Agenten entwerfen](../specs/workflows-mit-agenten-entwerfen.md).

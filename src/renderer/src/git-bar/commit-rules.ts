@@ -1,10 +1,9 @@
 /**
  * Regeln für Vormerken und Commit in der Git-Leiste (git-integration/05, I10):
  * welche Pfade ein ＋ oder − trifft, wie viele Dateien vorgemerkt sind, wann
- * „Commit“ und „Amend“ gehen und ob der letzte Commit schon gepusht ist. Nur
+ * ein bestätigter Commit möglich ist. Nur
  * ganze Dateien, nie Teile einer Datei.
  */
-import type { CheckoutStatus } from '../../../shared/git/checkout-status'
 import type { WorkingChange } from '../../../shared/git/working-changes'
 import type { GitFileRow } from './file-rows'
 
@@ -36,26 +35,16 @@ interface CommitFacts {
   busy: boolean
 }
 
-/** „Commit“ und „Commit & Push“: nur mit Nachricht und vorgemerkten Dateien. */
+/** „Commit“: nur mit Nachricht und vorgemerkten Dateien. */
 export function canCommit({ message, staged, busy }: CommitFacts): boolean {
   return !busy && staged > 0 && message.trim() !== ''
 }
 
-/** „Amend“: Es gibt einen letzten Commit und etwas zu ändern, eine Nachricht oder vorgemerkte Dateien. */
-export function canAmend({ message, staged, hasHead, busy }: CommitFacts): boolean {
+/** Die Nachricht allein darf einen vorhandenen Commit ersetzen. */
+export function canAmend({ message, staged, busy, hasHead }: CommitFacts): boolean {
   return !busy && hasHead && (staged > 0 || message.trim() !== '')
 }
 
-/**
- * Ist der letzte Commit schon gepusht? Ja, wenn der Branch einen Upstream hat
- * und nicht voraus ist: Dann steht `HEAD` schon auf dem Remote. Ohne lesbaren
- * Stand des Checkouts nein (dann fragt Git beim Push, I22).
- */
-export function lastCommitPushed(checkout: Pick<CheckoutStatus, 'ahead'> | null): boolean {
-  return checkout !== null && checkout.ahead === 0
-}
-
-/** Die Nachricht für Git: ohne Leerraum am Rand; beim Amend ohne Text keine (die alte bleibt). */
 export function cleanMessage(message: string): string | undefined {
   const trimmed = message.trim()
   return trimmed === '' ? undefined : trimmed

@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { randomUUID } from 'node:crypto'
 import { profilePresets } from '@src/shared/agent-inbox/profile-presets'
 import { measureInbox } from './inbox-measurement'
@@ -57,7 +58,7 @@ describe('MCP über zwei getrennte stdio-Prozesse', { timeout: 90000 }, () => {
       listWorktrees: async () => ({ reason: 'missing' }),
       writer: createInboxThreadWriter(files)
     })
-    const data = createAppData(file)
+    const data = jsonInbox(createAppData(file))
     access = createInboxAccess(data, coordinator)
     coordinator.onCommand(
       createInboxMcp({ coordinator, access, claims: createInboxClaims(coordinator), files, data, desktop: true }).handle
@@ -283,7 +284,7 @@ describe('MCP über zwei getrennte stdio-Prozesse', { timeout: 90000 }, () => {
     const journal = await loadDeliveryJournal(coordinator.openDelivery, root)
     if ('reason' in journal) throw new Error(journal.reason)
     const claims = createInboxClaims(coordinator)
-    const data = createAppData(file)
+    const data = jsonInbox(createAppData(file))
     const parts = { coordinator, access, claims, files, data }
     const managed = createManagedInbox({
       ...parts,

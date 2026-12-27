@@ -21,3 +21,4 @@ Bezug: [Spec](../spec.md), [Recherche](../research/README.md), Konzept „Native
 
 ## Comments
 - 2026-12-12: PR 34 (native Agenten-Sessions, Codex-Abo, TanStack-AI-Chat) ist offen. Entscheidung des Nutzers: erst diesen Lauf (18, 19, 24, 20, Prüfung) abschließen, danach auf PR 34 aufbauend 23 sowie die Chat-Teile von 15 (N6, Reiter „Chat“), 16 (Agenten-Chat folgt dem Tab) und N9 (bevorzugte Session-Art) als Folgearbeit.
+- 2026-12-19: ollama-integration/18 und /19 bauen auf diesem Ticket auf (Studio-Freigabe im Prozess und Übergabe an eine Ollama-Session).

@@ -8,7 +8,7 @@
 import { computed, onMounted, watch } from 'vue'
 import type { WorkingState } from '../../../../shared/git/working-changes'
 import { useMessages } from '../../composables/use-i18n'
-import { canFetch, canPull, canPush } from '../../git-bar/sync-rules'
+import { pushCaption, canFetch, canPull, canPush } from '../../git-bar/sync-rules'
 import { useGitActionsStore } from '../../stores/git-actions'
 import { useGitCheckoutStore } from '../../stores/git-checkout'
 import { useGitSyncStore } from '../../stores/git-sync'
@@ -31,9 +31,7 @@ const pullAllowed = computed(() => canPull(props.state, busy.value))
 const pushAllowed = computed(() => canPush(props.state, checkout.checkout, busy.value))
 
 const pullLabel = computed(() => t.value.gitSync.pullCount(behind.value))
-const pushLabel = computed(() =>
-  props.state.upstream === null ? t.value.gitSync.pushUpstream : t.value.gitSync.pushCount(ahead.value)
-)
+const pushLabel = computed(() => pushCaption(props.state, ahead.value))
 const pushBusy = computed(
   () => runningKind.value === 'push' || runningKind.value === 'push-upstream' || runningKind.value === 'force-push'
 )

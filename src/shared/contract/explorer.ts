@@ -61,7 +61,7 @@ export const explorer = {
     in: v.pipe(v.array(entry), v.maxLength(MAX_SHOWN_FOLDERS)),
     reads: true
   }),
-  listing: event('explorer.listing', listing),
+  listing: event('explorer.listing', listing, { role: 'state' }),
   /**
    * Zeigt das Rechtsklick-Menü einer Datei oder eines Ordners, auch für die
    * Kopfzeile der Vorschau. `canInsert`: „In Session einfügen“ ist wählbar.
@@ -80,34 +80,43 @@ export const explorer = {
       path: entry,
       canInsert: v.boolean(),
       insertTitle: v.optional(v.pipe(v.string(), v.maxLength(MAX_INSERT_TITLE))),
+      imported: v.optional(v.boolean()),
       canOpenBeside: v.boolean(),
       reload: v.optional(v.boolean()),
       paneLocked: v.optional(v.boolean()),
       paneLayout: v.optional(v.picklist(['free'])),
+      paneTab: v.optional(v.boolean()),
       inPane: v.optional(v.boolean()),
       newSession: v.boolean(),
       newSessionFiles: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_DELETED)))
     }),
     reads: true
   }),
-  insertChosen: event('explorer.insert-chosen', v.string()),
+  insertChosen: event('explorer.insert-chosen', v.string(), { role: 'command' }),
   /** „Feld aktivieren“: Die Datei steht schon in einem Feld (`inPane`). */
-  activateChosen: event('explorer.activate-chosen', v.string()),
-  paneLockChosen: event('explorer.pane-lock-chosen', v.string()),
+  activateChosen: event('explorer.activate-chosen', v.string(), { role: 'command' }),
+  /** „In neuem Tab öffnen“ an einer Datei (app-rahmen/92): ihr Pfad, wie bei `activateChosen`. */
+  newTabChosen: event('explorer.new-tab-chosen', v.string(), { role: 'command' }),
+  paneLockChosen: event('explorer.pane-lock-chosen', v.string(), { role: 'command' }),
   /** „Neu laden“ im Kopfmenü der Vorschau (`reload`). */
-  reloadChosen: event('explorer.reload-chosen', v.string()),
+  reloadChosen: event('explorer.reload-chosen', v.string(), { role: 'command' }),
   paneLayoutChosen: event(
     'explorer.pane-layout-chosen',
-    v.object({ path: v.string(), action: v.picklist(['move', 'balance']) })
+    v.object({ path: v.string(), action: v.picklist(['move', 'balance', 'tab']) }),
+    { role: 'command' }
   ),
-  besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) })),
-  newSessionChosen: event('explorer.new-session-chosen', v.string()),
+  besideChosen: event('explorer.beside-chosen', v.object({ path: v.string(), edge: v.picklist(['right', 'bottom']) }), {
+    role: 'command'
+  }),
+  newSessionChosen: event('explorer.new-session-chosen', v.string(), { role: 'command' }),
   /** „Terminal hier öffnen“ an einem Ordner (terminal/46): sein Pfad relativ zur Umgebung. */
-  terminalChosen: event('explorer.terminal-chosen', v.string()),
+  terminalChosen: event('explorer.terminal-chosen', v.string(), { role: 'command' }),
   /** „Im Studio öffnen“ an einer HTML-Datei (design-studio/08): ihr Pfad relativ zur Umgebung. */
-  studioChosen: event('explorer.studio-chosen', v.string()),
+  importChosen: event('explorer.import-chosen', v.string(), { role: 'command' }),
+  originChosen: event('explorer.origin-chosen', v.string(), { role: 'command' }),
+  studioChosen: event('explorer.studio-chosen', v.string(), { role: 'command' }),
   /** „Löschen …“ im Menü: Was gelöscht wird und die Rückfrage dazu bestimmt die Oberfläche. */
-  deleteChosen: event('explorer.delete-chosen', v.string()),
+  deleteChosen: event('explorer.delete-chosen', v.string(), { role: 'command' }),
   /**
    * Welche Einträge Dateien der Umgebung sind (terminal/59: Dateipfade im
    * Terminal). Je Eintrag in derselben Reihenfolge der Eintrag der

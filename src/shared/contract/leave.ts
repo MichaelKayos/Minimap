@@ -3,7 +3,7 @@
  * Empfänger. Ohne ihn antwortet der Client selbst: Eine Oberfläche, die noch
  * nicht angemeldet ist, hat nichts zu verlieren.
  */
-import type { Listen } from './client'
+import type { Listen } from './listen'
 
 export function leaveListener(
   listen: Listen,

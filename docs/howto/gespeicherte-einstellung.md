@@ -6,6 +6,8 @@ Gelesen wird nach dem Muster aus 2.12: Ein Wert, der nicht zum Schema passt, gil
 
 Beispiele: `workflowLayout` (Board oder Liste, nur die Oberfläche), `sidebarCollapsed` (Oberfläche und Häkchen im Menü), `language` (nur Hauptprozess).
 
+Gehört die Einstellung zu einer Kern-Erweiterung, steht ihr Schema in deren Daten (`settings` in `definePlugin`) statt in `SETTINGS`; der Schlüssel bleibt derselbe: Rezept [Neue Kern-Erweiterung](neue-kern-erweiterung.md) (erweiterungen/03).
+
 ## Dateien in dieser Reihenfolge
 
 1. Eintrag in `SETTINGS` (`src/shared/settings.ts`): Schlüssel, Schema mit Grenzen und Vorgabe, `v.optional(schema, vorgabe)`; eine Liste oder ein Objekt als Vorgabe als Funktion (`() => ({})`). Kein `v.transform`: Das Schema prüft auch die Eingabe über den Vertrag und geht ins Manifest.

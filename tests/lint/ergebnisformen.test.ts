@@ -1,11 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { sources } from './quellen'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
-// Sperrliste für alte Ergebnisformen (codebase-quality/82, docs/architecture.md, „Fehler und Ergebnisse“).
-// Als Muster gilt: ein exportierter `*Result`-Typ ist entweder eine Vereinigung mit `Refused<…>` (Wert oder
-// `reason` aus einer geschlossenen Menge) oder eine Vereinigung von `{ ok: true, … }` und `{ ok: false, failure }`.
+// Sperrliste für alte Ergebnisformen (architecture/110, docs/architecture.md, „Fehler und Ergebnisse“).
+// Als Muster gilt: ein exportierter `*Result`-Typ ist entweder eine Vereinigung mit `Refused<…>` oder einem Interface,
+// das es erweitert (Wert oder `reason` aus einer geschlossenen Menge), oder eine Vereinigung von `{ ok: true, … }` und `{ ok: false, failure }`.
 // Alles andere steht unten mit Namen. Die Liste darf nur schrumpfen: Ein neuer Abweichler lässt den Test
 // scheitern, ein umgebauter muss aus der Liste. Der Test sucht unter `src/` und nennt keine Pfade.
 
@@ -33,21 +32,14 @@ const OLD_FORMS = [
   'WindowsCommandResult'
 ]
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(path)
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : []
-  })
-}
-
 type Declaration = ts.TypeAliasDeclaration | ts.InterfaceDeclaration
 
 function collect(): { exported: Declaration[]; byName: Map<string, Declaration> } {
   const exported: Declaration[] = []
   const byName = new Map<string, Declaration>()
-  for (const file of sourceFiles('src')) {
-    const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+  for (const { file, text } of sources) {
+    if (!/\.tsx?$/.test(file) || file.endsWith('.d.ts')) continue
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
     for (const node of source.statements) {
       if (!ts.isTypeAliasDeclaration(node) && !ts.isInterfaceDeclaration(node)) continue
       byName.set(node.name.text, node)
@@ -80,7 +72,13 @@ function property(node: ts.Node, name: string): ts.PropertySignature | undefined
 function follows(declaration: Declaration, byName: Map<string, Declaration>): boolean {
   if (!ts.isTypeAliasDeclaration(declaration)) return false
   const parts = members(declaration.type, byName)
-  const isRefused = (part: ts.Node): boolean => ts.isTypeReferenceNode(part) && part.typeName.getText() === 'Refused'
+  // Eine Ablehnung ist `Refused<…>` selbst oder ein Interface, das es erweitert (etwa mit `ok: false` als Diskriminator).
+  const isRefused = (part: ts.Node): boolean =>
+    (ts.isTypeReferenceNode(part) && part.typeName.getText() === 'Refused') ||
+    (ts.isInterfaceDeclaration(part) &&
+      (part.heritageClauses ?? []).some((clause) =>
+        clause.types.some((type) => type.expression.getText() === 'Refused')
+      ))
   if (parts.some(isRefused)) return true
   return (
     parts.length > 0 &&

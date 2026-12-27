@@ -72,7 +72,7 @@ describe('ClaudeTroubleshootDialog (app-rahmen/32)', () => {
     expect(copy.text()).toBe('Kopieren')
   })
 
-  it('sagt nicht „Kopiert“, wenn nichts kopiert wurde (technik/98)', async () => {
+  it('sagt nicht „Kopiert“, wenn nichts kopiert wurde (reliability/06)', async () => {
     const { wrapper, api } = mountWithApp(ClaudeTroubleshootDialog, {
       attach: true,
       props: { problem: install, checking: false }

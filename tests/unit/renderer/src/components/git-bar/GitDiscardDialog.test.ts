@@ -48,20 +48,20 @@ function mountDialog() {
 }
 
 describe('GitDiscardDialog (git-integration/06)', () => {
-  it('nennt Dateien, neue Dateien eigens und laufende Sessions (I4, I5); Bestätigen verwirft und schließt', async () => {
+  it('nennt verfolgte Dateien und laufende Sessions (I4, I5); Bestätigen verwirft und schließt', async () => {
     const { wrapper, api, store } = mountDialog()
     api.answer(contract.gitActions.sessionsInFolder, () => [
       { id: sid('s1'), title: 'Ticket bauen', status: 'running' }
     ])
 
-    await store.request([row('src/a.ts', 'modified'), row('frisch.txt', 'untracked')])
+    await store.request([row('src/a.ts', 'modified'), row('frisch.txt', 'modified')])
     await flushPromises()
 
     const dialog = wrapper.get('.discard-dialog')
     expect(dialog.get('h1').text()).toBe('2 Änderungen verwerfen?')
     expect(dialog.text()).toContain('src/a.ts')
     expect(dialog.text()).toContain('frisch.txt')
-    expect(dialog.get('.untracked-warning').text()).toBe('1 Datei wird gelöscht')
+    expect(dialog.find('.untracked-warning').exists()).toBe(false)
     expect(dialog.get('.sessions-warning').text()).toBe('1 Session arbeitet in diesem Ordner: Ticket bauen')
     expect(dialog.get('.confirm').classes()).toContain('danger')
 
@@ -70,7 +70,7 @@ describe('GitDiscardDialog (git-integration/06)', () => {
 
     expect(api.gitActions.run).toHaveBeenCalledWith({
       requestId: 1,
-      action: { kind: 'discard', tracked: ['src/a.ts'], untracked: ['frisch.txt'] }
+      action: { kind: 'discard', tracked: ['src/a.ts', 'frisch.txt'], untracked: [] }
     })
     expect(api.gitBar.workingState).toHaveBeenCalledTimes(1)
     expect(wrapper.find('.discard-dialog').exists()).toBe(false)

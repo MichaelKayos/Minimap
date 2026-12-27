@@ -1,4 +1,4 @@
-// `v-html` nur, wo das HTML geprüft maskiert ist (codebase-quality/88): Code und Markdown der Vorschau. Die Sicherheit
+// `v-html` nur, wo das HTML geprüft maskiert ist (security/10): Code und Markdown der Vorschau. Die Sicherheit
 // selbst prüft tests/unit/renderer/src/preview/untrusted-html.test.ts.
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
@@ -9,14 +9,15 @@ const component =
 const vHtml = async (file: string) =>
   (await findings(file, component)).filter((finding) => finding.startsWith('vue/no-v-html'))
 
-describe('v-html nur für abgesichertes HTML (codebase-quality/88)', { timeout: 30_000 }, () => {
+describe('v-html nur für abgesichertes HTML (security/10)', { timeout: 30_000 }, () => {
   it('meldet v-html in einer Komponente', async () => {
     expect(await vHtml(probe.vue)).toHaveLength(1)
   })
 
   it.each([
     'src/renderer/src/components/preview/FilePreviewCode.vue',
-    'src/renderer/src/components/preview/MarkdownView.vue'
+    'src/renderer/src/components/preview/MarkdownView.vue',
+    'src/renderer/src/phone/views/MessageText.vue'
   ])('erlaubt die geprüfte Stelle %s', async (file) => {
     expect(await vHtml(file)).toEqual([])
   })
@@ -25,7 +26,9 @@ describe('v-html nur für abgesichertes HTML (codebase-quality/88)', { timeout: 
   // `v-html` setzt, wird hier gestoppt und muss sein HTML prüfen (und die Zahl samt Grund nennen).
   const places: Record<string, number> = {
     'src/renderer/src/components/preview/FilePreviewCode.vue': 2,
-    'src/renderer/src/components/preview/MarkdownView.vue': 1
+    'src/renderer/src/components/preview/MarkdownView.vue': 1,
+    // Markdown einer Nachricht, maskiert und ohne Ziele (tests/unit/renderer/src/phone/views/ChatMessage.test.ts).
+    'src/renderer/src/phone/views/MessageText.vue': 1
   }
   const countIn = (text: string): number => text.match(/\bv-html\s*=/g)?.length ?? 0
 

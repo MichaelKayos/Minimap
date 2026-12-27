@@ -40,13 +40,15 @@ function submit() {
     <div class="helpers">
       <button
         type="button"
-        class="button quiet propose"
+        class="button quiet propose small"
         :disabled="locked"
         @click="emit('propose', t.proposal(tool.name, tool.input))"
       >
         {{ t.propose }}
       </button>
-      <button type="button" class="button quiet reply" :disabled="locked" @click="useReply">{{ t.useReply }}</button>
+      <button type="button" class="button quiet reply small" :disabled="locked" @click="useReply">
+        {{ t.useReply }}
+      </button>
     </div>
     <p v-if="invalid" role="alert">{{ t.invalidReply }}</p>
     <label
@@ -69,11 +71,6 @@ function submit() {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-}
-.helpers .button {
-  padding: 3px 6px;
-  min-height: 26px;
-  font-size: var(--text-s);
 }
 textarea {
   font-family: var(--mono);

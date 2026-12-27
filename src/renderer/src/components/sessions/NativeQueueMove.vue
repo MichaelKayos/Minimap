@@ -14,7 +14,7 @@ const canRecover = computed(() => emptyComposer(props.draft) && !props.locked)
   <template v-if="queue.items.length > 1">
     <button
       type="button"
-      class="button quiet up"
+      class="button quiet up small"
       :title="t.earlier"
       :aria-label="t.earlier"
       :disabled="locked || index === 0"
@@ -24,7 +24,7 @@ const canRecover = computed(() => emptyComposer(props.draft) && !props.locked)
     </button>
     <button
       type="button"
-      class="button quiet down"
+      class="button quiet down small"
       :title="t.later"
       :aria-label="t.later"
       :disabled="locked || index === queue.items.length - 1"
@@ -45,9 +45,8 @@ const canRecover = computed(() => emptyComposer(props.draft) && !props.locked)
   </button>
 </template>
 <style scoped>
+/* Nur ein Pfeil: schmaler als `.button.small`, fast quadratisch. */
 .button {
-  min-height: 26px;
   padding: 2px 5px;
-  font-size: inherit;
 }
 </style>

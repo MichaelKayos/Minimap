@@ -308,6 +308,25 @@ export function makeFolderAt(target: string, parents: boolean): Promise<'created
   })
 }
 
+/**
+ * Löscht einen leeren Ordner mit `rmdir`, das an jedem Inhalt scheitert; `exists`, wenn etwas darin liegt. Einen
+ * Verweis nie: `rmdir` löschte unter Windows eine Junction.
+ */
+export function removeEmptyFolderAt(target: string): Promise<'removed' | 'missing' | 'exists' | 'not-a-file'> {
+  return marked(target, async () => {
+    try {
+      if (!(await lstat(target)).isDirectory()) return 'not-a-file'
+      await rmdir(target)
+      return 'removed'
+    } catch (error) {
+      const code = codeOf(error)
+      if (code === 'ENOENT') return 'missing'
+      if (code === 'ENOTEMPTY' || code === 'EEXIST') return 'exists'
+      throw error
+    }
+  })
+}
+
 /** Löscht einen Verweis, nie sein Ziel. */
 async function removeLink(path: string): Promise<void> {
   try {

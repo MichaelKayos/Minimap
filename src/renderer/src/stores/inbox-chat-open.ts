@@ -20,7 +20,7 @@ export const useInboxChatOpenStore = defineStore('inbox-chat-open', () => {
 
   /** Öffnet die Inbox mit dem Chat; `false`, wenn die Ansicht blieb (etwa „Abbrechen“ bei einer Canvas). */
   async function openChat(threadId: string, messageId?: string): Promise<boolean> {
-    const shown = await view.navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    const shown = await view.navigate({ type: 'page', kind: 'inbox' })
     if (shown) request.value = { threadId, ...(messageId !== undefined && { messageId }) }
     return shown
   }

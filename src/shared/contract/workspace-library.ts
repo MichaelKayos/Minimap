@@ -47,7 +47,9 @@ const viewChange = v.variant('kind', [
 
 const draftChange = v.variant('kind', [
   v.object({ kind: v.literal('open-draft'), draft: workspaceDraft, previousId: v.exactOptional(id) }),
-  v.object({ kind: v.literal('update-draft'), id, layout: storedLayout })
+  v.object({ kind: v.literal('update-draft'), id, layout: storedLayout }),
+  /** Verwirft die ungespeicherte Ansicht; war sie aktiv, gilt danach die Arbeitsanordnung. */
+  v.object({ kind: v.literal('discard-draft'), id })
 ])
 
 export const workspaceChange = v.variant('kind', [

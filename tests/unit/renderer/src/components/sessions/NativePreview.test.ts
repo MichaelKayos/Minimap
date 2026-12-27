@@ -10,7 +10,6 @@ import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
 import { useBrowserMarkingStore } from '@src/renderer/src/stores/browser-marking'
 import { useNativePreview } from '@src/renderer/src/stores/native-preview'
 import NativePreview from '@src/renderer/src/components/sessions/NativePreview.vue'
-import NativeActions from '@src/renderer/src/components/sessions/NativeActions.vue'
 
 const snapshot = parse(nativeSnapshot, {
   sessionId: '027b2e9a-bffc-4d8c-89e2-10665685212b',
@@ -145,28 +144,6 @@ it('verknüpft PNG und Referenz zusammen und behält bei Überlänge den alten E
   expect(addEvidence(draft, 'x'.repeat(1000000))).toBe(false)
   expect(draft.text).toBe('Bild')
 })
-it('öffnet die Session-Aktionen an der Tastatur und schließt sie mit Escape', async () => {
-  const { wrapper } = mountWithApp(NativeActions, {
-    props: {
-      snapshot,
-      disabled: false,
-      title: 'Chat',
-      draft: newDraft(),
-      rows: [],
-      texts: new Map(),
-      capabilities: undefined
-    },
-    attach: true
-  })
-  mounted.push(wrapper)
-  await wrapper.get('.session-actions').trigger('keydown', { key: 'ArrowDown' })
-  await flushPromises()
-  expect(wrapper.findAll('[role=menuitem]')).toHaveLength(4)
-  await wrapper.get('[role=menu]').trigger('keydown', { key: 'ArrowDown' })
-  await wrapper.get('[role=menu]').trigger('keydown', { key: 'Escape' })
-  expect(wrapper.find('[role=menu]').exists()).toBe(false)
-})
-
 it('zeigt die abgewiesene Adresse und deaktiviert die Aufnahme nach gesperrter Navigation', async () => {
   const { open, tabs, wrapper } = await setup()
   await open()

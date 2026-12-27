@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import SelectionActions from '@src/renderer/src/components/preview/SelectionActions.vue'
 import { renderMarkdownFile } from '@src/renderer/src/preview/markdown'
+import { useFileCursorStore } from '@src/renderer/src/stores/file-cursor'
 import { useSettingsStore } from '@src/renderer/src/stores/settings'
 
 it('ignoriert verspätete Scrollmeldungen von vor der Auswahl und schließt erst bei Bewegung', async () => {
@@ -61,4 +62,31 @@ it('wartet das Auswahlende ab und kopiert Markdown und Text getrennt', async () 
   expect(wrapper.find('[role=toolbar]').exists()).toBe(false)
   wrapper.unmount()
   body.remove()
+})
+
+it('meldet die markierten Zeilen der Quelle auch ohne Leiste und hebt sie mit einem Klick ins Dokument auf (agenten-zugriff/05)', async () => {
+  const source = 'Erster Absatz.\n\nZweiter Absatz.\n\nDritter Absatz.'
+  const { html, blocks } = await renderMarkdownFile(source, 'de')
+  const body = document.createElement('div')
+  body.innerHTML = '<article data-profile="file">' + html + '</article>'
+  document.body.append(body)
+  const doc = { path: 'C:/repo/Plan.md', source, body, blocks, active: true }
+  const { wrapper } = mountWithApp(SelectionActions, { props: { doc }, attach: true })
+  try {
+    useSettingsStore().set('markdownSelection', false)
+    const [, second, third] = [...body.querySelectorAll('p[data-source-block]')].map((p) => p.firstChild!)
+    const selection = window.getSelection()!
+    selection.setBaseAndExtent(second!, 0, third!, 7)
+    document.dispatchEvent(new Event('selectionchange'))
+    await flushPromises()
+    expect(useFileCursorStore().of('C:/repo/Plan.md')).toEqual({ line: 3, selection: { from: 3, to: 5 } })
+    expect(wrapper.find('[role=toolbar]').exists()).toBe(false)
+    selection.collapse(second!, 2)
+    document.dispatchEvent(new Event('selectionchange'))
+    await flushPromises()
+    expect(useFileCursorStore().of('C:/repo/Plan.md')).toBeUndefined()
+  } finally {
+    wrapper.unmount()
+    body.remove()
+  }
 })

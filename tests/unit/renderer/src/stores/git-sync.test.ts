@@ -6,7 +6,6 @@ import type { FakeApi } from '../../../fake-api'
 import type { GitAction } from '@src/shared/git/git-actions'
 import type { WorkingState } from '@src/shared/git/working-changes'
 import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
-import { useGitCheckoutStore } from '@src/renderer/src/stores/git-checkout'
 import { useGitSyncStore } from '@src/renderer/src/stores/git-sync'
 import { useGitWorkingStore } from '@src/renderer/src/stores/git-working'
 
@@ -54,26 +53,25 @@ describe('useGitSyncStore (git-integration/08)', () => {
     expect(api.gitBar.history).toHaveBeenCalled()
   })
 
-  it('pull nutzt ff-only und fragt bei laufenden Sessions im Ordner vorher nach (I4, I8)', async () => {
+  it('pull nutzt ff-only und überlässt die Freigabe dem Hauptprozess (I4, I8)', async () => {
     const sync = useGitSyncStore()
     const dialogs = useDialogsStore()
     api.gitActions.sessionsInFolder.mockResolvedValue([
       { id: 's1' as never, title: 'Feature bauen', status: 'running' }
     ])
+    api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'cancelled' })
     const pending = sync.pull()
     await flushPromises()
-    expect(dialogs.question).toMatchObject({ title: 'Pull?', action: 'Pull' })
-    expect(dialogs.question?.body).toContain('1 Session arbeitet in diesem Ordner')
-    expect(dialogs.question?.body).toContain('Feature bauen')
-    dialogs.answer(false)
+    expect(dialogs.question).toBeUndefined()
     expect(await pending).toBe(false)
-    expect(actions()).toEqual([])
-
-    const confirmed = sync.pull()
-    await flushPromises()
-    dialogs.answer(true)
-    expect(await confirmed).toBe(true)
+    expect(sync.failure).toBeUndefined()
     expect(actions()).toEqual([{ kind: 'pull', mode: 'ff-only' }])
+    expect(await sync.pull()).toBe(true)
+    expect(api.gitActions.sessionsInFolder).toHaveBeenCalledTimes(2)
+    expect(actions()).toEqual([
+      { kind: 'pull', mode: 'ff-only' },
+      { kind: 'pull', mode: 'ff-only' }
+    ])
   })
 
   it('pull bei diverged zeigt den Grund oder ruft die Nahtstelle für Ticket 09 auf', async () => {
@@ -114,32 +112,23 @@ describe('useGitSyncStore (git-integration/08)', () => {
     expect(actions()).toHaveLength(2)
   })
 
-  it('abgewiesener Push fragt nach „Force Push“ und führt --force-with-lease aus (I5, I22)', async () => {
+  it('ein abgewiesener Push bleibt abgewiesen, auch wenn sich der Branch ändert', async () => {
     const sync = useGitSyncStore()
     const dialogs = useDialogsStore()
-    useGitCheckoutStore().checkout = { changes: 0, conflicts: 0, ahead: 1, behind: 2, operation: null }
-
     api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'rejected', gitMessage: 'non-fast-forward' })
-    const declined = sync.push()
-    await flushPromises()
-    expect(dialogs.question).toMatchObject({
-      title: 'Push abgewiesen',
-      action: 'Force Push',
-      destructive: true
+    api.gitBar.workingState.mockResolvedValueOnce({
+      ok: true,
+      ...workingState(),
+      branch: 'feature',
+      upstream: 'origin/feature'
     })
-    expect(dialogs.question?.body).toContain('origin/main')
-    expect(dialogs.question?.body).toContain('2 Commits')
-    dialogs.answer(false)
-    expect(await declined).toBe(false)
-    expect(sync.failure).toMatchObject({ reason: 'rejected' })
-    expect(actions()).toEqual([{ kind: 'push' }])
-
-    api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'rejected' }).mockResolvedValueOnce({ ok: true })
-    const accepted = sync.push()
+    await useGitWorkingStore().load()
+    const pending = sync.push()
     await flushPromises()
-    dialogs.answer(true)
-    expect(await accepted).toBe(true)
-    expect(actions()).toEqual([{ kind: 'push' }, { kind: 'push' }, { kind: 'force-push' }])
+    expect(dialogs.question).toBeUndefined()
+    expect(await pending).toBe(false)
+    expect(sync.failure).toMatchObject({ reason: 'rejected', gitMessage: 'non-fast-forward' })
+    expect(actions()).toEqual([{ kind: 'push' }])
   })
 
   it('merkt commitKept, wenn ein Push nach „Commit & Push“ scheitert', async () => {
@@ -148,4 +137,49 @@ describe('useGitSyncStore (git-integration/08)', () => {
     expect(await sync.push({ afterCommit: true })).toBe(false)
     expect(sync.failure).toMatchObject({ reason: 'failed', commitKept: true, gitMessage: 'network error' })
   })
+})
+
+it('D31 verlangt ein einzelnes Ziel und übernimmt nur die ausdrückliche Auswahl', async () => {
+  const sync = useGitSyncStore()
+  const review = {
+    branch: 'main',
+    head: 'a'.repeat(40),
+    stamp: 'b'.repeat(64),
+    location: 'c'.repeat(64),
+    push: { remote: 'origin', target: '', endpoint: 'd'.repeat(64), choices: ['main', 'stable'] }
+  }
+  api.gitBar.workingState.mockResolvedValue({ ok: true, ...workingState({ review }) })
+  await useGitWorkingStore().load()
+  const cancel = sync.push()
+  expect(sync.remotePicker).toMatchObject({ remotes: ['origin/main', 'origin/stable'], preferred: '', target: true })
+  sync.cancelRemote()
+  expect(await cancel).toBe(false)
+  expect(actions()).toEqual([])
+  const job = sync.push()
+  sync.chooseRemote('origin/stable')
+  expect(await job).toBe(true)
+  expect(actions()).toMatchObject([{ kind: 'push', source: { push: { remote: 'origin', target: 'stable' } } }])
+})
+
+it('D31 nutzt beim ersten Push die geprüften Namen, nennt fehlende Ziele und fragt auch bei einem Remote', async () => {
+  const sync = useGitSyncStore()
+  const review = {
+    branch: 'main',
+    head: 'a'.repeat(40),
+    stamp: 'b'.repeat(64),
+    location: 'c'.repeat(64),
+    chooseRemote: true as const
+  }
+  await sync.firstPush('main', { ...review, firstTargets: [] })
+  expect(sync.failure?.reason).toBe('no-destination')
+  const job = sync.firstPush('main', {
+    ...review,
+    firstTargets: [{ remote: 'eingebunden', targets: ['main', 'anderer'] }]
+  })
+  expect(sync.remotePicker?.preferred).toBe('')
+  sync.chooseRemote('eingebunden')
+  await flushPromises()
+  expect(sync.remotePicker?.remotes).toEqual(['eingebunden/main', 'eingebunden/anderer'])
+  sync.chooseRemote('eingebunden/anderer')
+  expect(await job).toMatchObject({ remote: 'eingebunden', source: { firstTarget: 'anderer' } })
 })

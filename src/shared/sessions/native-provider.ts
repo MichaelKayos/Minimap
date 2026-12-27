@@ -19,7 +19,8 @@ import {
 } from './native-values'
 
 export const nativeConnection = v.variant('state', [
-  v.strictObject({ state: v.literal('ready'), subscription: v.literal(true), accountId }),
+  /** `subscription`: ob der Anbieter ein Abo nennt; Claude läuft auch ohne (mehrere-konten/04, D14). */
+  v.strictObject({ state: v.literal('ready'), subscription: v.boolean(), accountId }),
   v.strictObject({
     state: v.picklist(['missing', 'sign-in-required', 'unavailable', 'incompatible', 'signing-in']),
     subscription: v.literal(false),
@@ -40,11 +41,20 @@ const feature = v.picklist([
   'attachments',
   'sandbox',
   'workspace-write',
+  'bypass',
   'file-approval',
   'command-approval',
   'diff',
   'output',
-  'exit-code'
+  'exit-code',
+  // Die Interaktionsseiten über den Server `minimap` (agenten-zugriff/27); Claude und Codex.
+  'interactions',
+  // Werkzeuge für Arbeitsstände im laufenden Auftrag (M15, Ticket 66); fehlt der Nachweis, bleibt der Textweg.
+  'work-context-tools',
+  // Native Verdichtung (M15, Ticket 71): Beobachtung, Auftrag und korrelierter Abschluss getrennt nachgewiesen.
+  'compaction-observe',
+  'compaction-request',
+  'compaction-completion'
 ])
 const model = v.pipe(
   v.strictObject({
@@ -75,13 +85,24 @@ export function permittedNativeProfiles({ profiles, features }: NativeCapabiliti
     if (item === 'read-only') return sandbox || features['no-tools'] === 'confirmed'
     if (!sandbox || features['no-tools'] === 'confirmed') return false
     if (item === 'workspace') return features['workspace-write'] === 'confirmed'
+    if (item === 'full') return features.bypass === 'confirmed'
     return features['file-approval'] === 'confirmed' && (commands === 'confirmed' || commands === 'unsupported')
   })
 }
 
 export const nativeOpen = v.strictObject({ sessionId, accountId, cwd })
 export type NativeOpen = v.InferOutput<typeof nativeOpen>
-export const nativeResume = v.strictObject({ ...nativeOpen.entries, threadId, sequence, lastRun })
+/**
+ * `empty`: Minimap kennt zu diesem Gespräch keinen Auftrag. Nur dann darf der Anbieter einen Thread, zu dem auch er
+ * keinen Verlauf hat, durch einen neuen ersetzen und dessen `threadId` zurückgeben (cli-aufrufe/58).
+ */
+export const nativeResume = v.strictObject({
+  ...nativeOpen.entries,
+  threadId,
+  sequence,
+  lastRun,
+  empty: v.optional(v.literal(true))
+})
 export type NativeResume = v.InferOutput<typeof nativeResume>
 
 const line = v.pipe(v.number(), v.safeInteger(), v.minValue(1))
@@ -99,6 +120,8 @@ const reference = v.variant('kind', [
     text: v.pipe(v.string(), v.maxLength(4096))
   }),
   v.strictObject({ kind: v.literal('attachment'), name: attachmentName }),
+  // Der Blick des eigenen Fensters als Bild (agenten-zugriff/11); aufgenommen erst beim Senden, im Hauptprozess.
+  v.strictObject({ kind: v.literal('glance') }),
   v.strictObject({ kind: v.literal('skill'), id: skillId, version: v.optional(identifier) })
 ])
 export const nativeMessage = {
@@ -123,8 +146,23 @@ export const nativeStart = v.strictObject({ ...nativeInterrupt.entries, config, 
 export type NativeStart = v.InferOutput<typeof nativeStart>
 
 const target = { ...nativeInterrupt.entries, requestId, actionId, subject }
+const replied = v.strictObject({ ...target, decision: v.literal('reply'), text: subject })
+const decided = v.strictObject({ ...target, decision: v.picklist(['approve', 'deny']) })
+/**
+ * Die Antwort auf eine Anfrage. „approve-session“ (Für diese Session erlauben) prüft der Hauptprozess wie „approve“
+ * und hält die Erlaubnis selbst; der Anbieter bekommt nur ein „approve“ (`ProviderAnswer`).
+ */
 export const nativeAnswer = v.variant('decision', [
-  v.strictObject({ ...target, decision: v.picklist(['approve', 'deny']) }),
-  v.strictObject({ ...target, decision: v.literal('reply'), text: subject })
+  v.strictObject({ ...target, decision: v.picklist(['approve', 'approve-session', 'deny']) }),
+  replied
 ])
 export type NativeAnswer = v.InferOutput<typeof nativeAnswer>
+/** Was ein Anbieter als Antwort bekommt: ohne „approve-session“. */
+export const providerAnswer = v.variant('decision', [decided, replied])
+export type ProviderAnswer = v.InferOutput<typeof providerAnswer>
+
+/** Die Antwort für den Anbieter: „Für diese Session erlauben“ ist dort ein einfaches „approve“. */
+export function providerDecision(input: NativeAnswer): ProviderAnswer {
+  if (input.decision === 'reply') return input
+  return { ...input, decision: input.decision === 'deny' ? 'deny' : 'approve' }
+}

@@ -139,7 +139,7 @@ async function squashOf(
   return squash
 }
 
-/** Zustände, bei denen „Basis n neuer“ zählt; zusammengeführt ist die Basis immer neuer. */
+/** Zustände, bei denen „n Commits zurück“ zählt; zusammengeführt ist die Basis immer neuer. */
 const BEHIND_COUNTED: readonly WorktreeState['kind'][] = ['clean', 'dirty', 'ahead']
 
 /**

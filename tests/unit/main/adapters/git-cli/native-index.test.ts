@@ -1,3 +1,4 @@
+import { createGitHubClient } from '@src/main/adapters/github-cli'
 import { it, expect, vi } from 'vitest'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -11,15 +12,18 @@ it('ändert nur den Index im temporären Projekt und prüft vorher den alten Inh
   const cwd = absolutePath(await mkdtemp(join(tmpdir(), 'index-test-')))
   const path = entryPath('test [1].txt')
   const git = async (args: readonly string[]) => promisify(execFile)('git', args, { cwd, windowsHide: true })
-  const adapter = nativeIndex({
-    async runGit(args) {
-      try {
-        return { ...(await git(args)), exitCode: 0 }
-      } catch {
-        return { reason: 'failed' }
+  const adapter = nativeIndex(
+    {
+      async runGit(args) {
+        try {
+          return { ...(await git(args)), exitCode: 0 }
+        } catch {
+          return { reason: 'failed' }
+        }
       }
-    }
-  })
+    },
+    createGitHubClient(async () => undefined)
+  )
   try {
     await git(['init', '--quiet'])
     await git(['config', 'core.autocrlf', 'false'])
@@ -63,7 +67,10 @@ it('ändert nur den Index im temporären Projekt und prüft vorher den alten Inh
 })
 it('sperrt verschachtelte Projekte und erkennt Konflikte und unlesbare Inhalte', async () => {
   const runGit = vi.fn().mockResolvedValue({ stdout: '', exitCode: 0 })
-  const git = nativeIndex({ runGit })
+  const git = nativeIndex(
+    { runGit },
+    createGitHubClient(async () => undefined)
+  )
   const cwd = absolutePath('/test')
   runGit.mockResolvedValueOnce({ exitCode: 0, stdout: 'sub/\n' })
   expect(await git.list(cwd)).toBeUndefined()

@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
 const url = 'http://localhost:4173'
 async function show(page) {
-  await page.locator('.native-chat .session-actions').click()
-  await page.locator('[data-action=preview]').click()
+  await page.locator('.native-chat .pane-more').click()
+  await page.locator('[data-command=pane-native-preview]').click()
   const dialog = page.locator('dialog.chat-preview')
   await expect(dialog).toBeVisible()
   return dialog

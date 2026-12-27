@@ -1,0 +1,8 @@
+{
+  "args": [
+    "--mode",
+    "accept-edits",
+    "-i",
+    "Text "
+  ]
+}

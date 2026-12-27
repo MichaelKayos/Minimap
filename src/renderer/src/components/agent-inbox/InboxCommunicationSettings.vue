@@ -1,14 +1,18 @@
 <script setup lang="ts">
+/**
+ * Inbox › Kommunikation auf der Seite Einstellungen (app-rahmen/87, Plan Entscheidung 6): direkte Nachrichten,
+ * Matrix der Rollen, zu prüfende Rollen und die Zugriffe. Die Zugriffe stehen nur hier, nicht mehr unter Verbindungen.
+ */
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { inboxTrust, type InboxAccessDecision } from '../../../../shared/agent-inbox/access'
 import InboxRoleReview from './InboxRoleReview.vue'
 import InboxTeamDialog from './InboxTeamDialog.vue'
 import InboxGrantRow from './InboxGrantRow.vue'
-import { useMessages } from '../../composables/use-i18n'
+import SettingsRow from '../settings/SettingsRow.vue'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxAccess } from '../../stores/inbox-access'
-defineProps<{ connectionsOnly?: boolean }>()
-const messages = useMessages()
+const messages = useInboxProfileMessages()
 const text = computed(() => messages.value.inboxAccess)
 const access = useInboxAccess()
 const { snapshot, busy, failed } = storeToRefs(access)
@@ -30,23 +34,22 @@ onMounted(() => load())
 
 <template>
   <section class="inbox-access" :aria-busy="busy">
-    <label v-if="snapshot && !connectionsOnly" class="trust control-row">
-      {{ text.trust }}
-      <select class="inbox-select" :value="snapshot.trust" :disabled="busy" @change="changeTrust">
+    <SettingsRow v-if="snapshot" :label="text.trust" setting="trust">
+      <select name="trust" :value="snapshot.trust" :disabled="busy" @change="changeTrust">
         <option v-for="key in inboxTrust" :value="key" :key="key">{{ text.options[key] }}</option>
       </select>
-    </label>
-    <button v-if="!connectionsOnly" class="button" type="button" @click="matrix = true">
-      {{ messages.inboxProfile.matrix }}
-    </button>
+    </SettingsRow>
+    <p class="matrix">
+      <button class="button" type="button" @click="matrix = true">{{ messages.inboxProfile.matrix }}</button>
+    </p>
     <InboxTeamDialog v-if="matrix" mode="matrix" @close="matrix = false" />
-    <InboxRoleReview v-if="!connectionsOnly" />
-    <header class="control-row">
-      <h3>{{ text.heading }}</h3>
+    <InboxRoleReview />
+    <h2 class="with-action" data-setting="grants">
+      {{ text.heading }}
       <button class="button" type="button" :disabled="busy" @click="load()">{{ text.reload }}</button>
-    </header>
-    <p v-if="failed" role="alert">{{ text.failed }}</p>
-    <p v-else-if="snapshot && !snapshot.grants.length">{{ text.empty }}</p>
+    </h2>
+    <p v-if="failed" class="state error" role="alert">{{ text.failed }}</p>
+    <p v-else-if="snapshot && !snapshot.grants.length" class="state">{{ text.empty }}</p>
     <InboxGrantRow
       v-for="grant in snapshot?.grants"
       :key="grant.generation"
@@ -60,15 +63,10 @@ onMounted(() => load())
 
 <style scoped>
 .inbox-access {
-  max-width: 690px;
   overflow-wrap: anywhere;
 }
-header,
-.trust {
-  justify-content: space-between;
-}
-.trust {
-  margin-bottom: 20px;
+.matrix {
+  margin: 12px 0 0;
 }
 p {
   font-size: var(--text-m);

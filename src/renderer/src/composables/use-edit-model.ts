@@ -44,7 +44,20 @@ interface EditModelOptions {
   confirmOverwrite(): Promise<boolean>
   /** Die Ansicht soll diesen Stand der Datei zeigen. */
   show(preview: FilePreview): void
+  /**
+   * Eine neue Datei aus „Hinzufügen“ (native-agent-sessions/57): Solange `startsEmpty` gilt, beginnt eine fehlende Datei
+   * als leerer Editor (`startNew`); `found` meldet, dass es sie gibt (gespeichert oder von außen), danach zeigt ein
+   * späteres Löschen „fehlt“.
+   */
+  newFile?: { startsEmpty(): boolean; found(): void }
 }
+
+/**
+ * Was eine neue, noch fehlende Datei zeigt: leeren Text, bis sie gespeichert ist. Der Stand auf der Platte (`hash`
+ * `null`) steht im Editor (`startNew`); die erste Fassung für den Vergleich ist die erste gespeicherte.
+ */
+const blank: FilePreview = { kind: 'text', text: '', truncated: false, hash: '' }
+const isMissing = (preview: FilePreview) => preview.kind === 'unavailable' && preview.reason === 'missing'
 
 export function createEditModel(options: EditModelOptions) {
   const base = shallowRef<Base>()
@@ -64,9 +77,28 @@ export function createEditModel(options: EditModelOptions) {
   /** Die Datei ist bearbeitbar und der Editor zeigt sie. */
   const editing = computed(() => base.value !== undefined)
   const dirty = computed(() => !!base.value && (base.value.text === undefined || draft.value !== base.value.text))
+  /** Eine neue Datei (`startNew`) entsteht auch leer: Ohne Stand auf der Platte gibt es auch unverändert zu speichern. */
+  const needsSave = computed(() => dirty.value || (base.value?.hash === null && base.value.text !== undefined))
 
   /** Nimmt einen Stand der Datei auf, wie ihn die Vorschau meldet. */
   function accept(preview: FilePreview): void {
+    if (!keptEmpty(preview)) acceptState(preview)
+  }
+
+  /** Eine neue Datei (`newFile`) bleibt leer, solange sie fehlt; `true`: Der Stand ist damit erledigt. */
+  function keptEmpty(preview: FilePreview): boolean {
+    const { newFile } = options
+    if (!newFile?.startsEmpty()) return false
+    if (!isMissing(preview)) {
+      newFile.found()
+      return false
+    }
+    if (!startNew()) return false
+    options.show(blank)
+    return true
+  }
+
+  function acceptState(preview: FilePreview): void {
     latest.value = preview
     // Beim Speichern ändert sich der Stand der Datei selbst. Erst danach lässt
     // sich sagen, ob ein Stand von außen kommt.
@@ -102,7 +134,24 @@ export function createEditModel(options: EditModelOptions) {
       options.show(preview)
       return
     }
-    notice.value = preview.kind === 'unavailable' && preview.reason === 'missing' ? 'missing' : 'unreadable'
+    notice.value = isMissing(preview) ? 'missing' : 'unreadable'
+  }
+
+  /**
+   * Eine neue Datei, die noch fehlt (native-agent-sessions/57): leer und bearbeitbar, erwartet beim Speichern weiter
+   * keine Datei (`hash` `null`), überschreibt also keine, die inzwischen entstand. Speichern legt sie auch unverändert
+   * (leer) an. `false`: Der Editor kennt schon einen Stand der Datei oder hält Änderungen an einer gelöschten; dann
+   * gilt `accept`.
+   */
+  function startNew(): boolean {
+    const current = base.value
+    if (current) return current.hash === null && current.text !== undefined
+    if (dirty.value) return false
+    base.value = { text: '', hash: null }
+    draft.value = ''
+    notice.value = undefined
+    failure.value = ''
+    return true
   }
 
   /** „Neu laden“: Der Stand der Datei gilt, eigene Änderungen gehen. */
@@ -110,7 +159,7 @@ export function createEditModel(options: EditModelOptions) {
     if (!latest.value) return
     base.value = undefined
     notice.value = undefined
-    accept(latest.value)
+    acceptState(latest.value)
   }
 
   /** „Meine Fassung behalten“: Der Text im Editor bleibt, die Datei gilt als bekannt. */
@@ -149,14 +198,14 @@ export function createEditModel(options: EditModelOptions) {
     saving.value = false
     if (deferred && latest.value) {
       deferred = false
-      accept(latest.value)
+      acceptState(latest.value)
     }
   }
 
   async function saveNow(silent: boolean, merge?: MergeChoice): Promise<boolean> {
     if (merge && !canMerge(merge)) return false
     const current = base.value
-    if (!current || !dirty.value) return true
+    if (!current || !needsSave.value) return true
     saving.value = true
     failure.value = ''
     try {
@@ -191,7 +240,7 @@ export function createEditModel(options: EditModelOptions) {
     return result
   }
 
-  /** Der Editor nimmt einen Stand wieder auf, den eine frühere Ansicht derselben Datei hielt. */
+  /** Der Editor nimmt einen gesicherten Stand wieder auf, etwa den Entwurf nach dem Neustart (`use-markdown-draft`). */
   function restore(held: { draft: string; base: Base }): void {
     base.value = held.base
     draft.value = held.draft
@@ -208,6 +257,7 @@ export function createEditModel(options: EditModelOptions) {
     latest,
     base,
     accept,
+    startNew,
     reload,
     keep,
     save,

@@ -1,17 +1,20 @@
 import { nativeQueue } from './native-queue'
+import { nativeBlocks } from './native-blocks'
+import { nativeIntent } from './native-intent'
+import { nativeReading } from './native-reading'
 export const nativeChat = {
+  /** Ordner im Übergang (Start, Fortsetzen, Stopp) oder von einem unbeaufsichtigten Auftrag belegt (ADR 0024). */
   writer: {
-    separate: 'Neue Session im eigenen Worktree …',
-    choose: 'Zurück zur Ordnerwahl',
-    title: 'Ein anderer Auftrag kann diese Dateien ändern',
-    risk: 'Beide Aufträge könnten Änderungen überschreiben. Wähle möglichst einen eigenen Worktree oder warte, bis der Ordner frei ist.',
+    git: 'Git-Aktion',
+    gitRisk: 'Diese Git-Aktion kann Dateien ändern, an denen ein anderer Auftrag arbeitet.',
+    gitContinue: 'Einmal fortfahren',
+    gitCancel: 'Abbrechen',
     chat: 'Agent im Chat',
     direct: 'Agent im Terminal',
     terminal: 'Terminal-Session',
     automatic: 'Automatischer Auftrag',
     workflow: 'Workflow',
-    back: 'Zurück zur Auswahl',
-    continue: 'Einmal parallel starten'
+    busy: 'Ordner gerade belegt. Gleich erneut starten.'
   },
   historySave: {
     warning: 'Chatverlauf nicht gespeichert',
@@ -40,6 +43,9 @@ export const nativeChat = {
     assistant: 'Assistent'
   },
   queue: nativeQueue,
+  blocks: nativeBlocks,
+  intent: nativeIntent,
+  reading: nativeReading,
   nativeManagement: {
     close: 'Agenten-Session beenden',
     closeHint: 'Der Verlauf bleibt unter „Beendet“ lesbar. Du kannst die Session dort fortsetzen.',
@@ -49,6 +55,8 @@ export const nativeChat = {
       'Minimap löscht die Session und ihren Verlauf auf diesem Gerät endgültig. Es gibt keine Kopie im Archiv. Daten beim Anbieter und Dateien im Arbeitsordner bleiben erhalten.',
     busy: 'Beende die Session und schließe ihre Gesprächsfelder in allen Fenstern.',
     failed: 'Die Aktion ist fehlgeschlagen. Versuche es erneut.',
+    archiveBusy: 'Archivieren geht erst, wenn die Session beendet ist.',
+    archiveGone: 'Die Session gibt es nicht mehr.',
     disconnect: 'Codex abmelden',
     disconnectHint:
       'Minimap meldet Codex in allen Fenstern ab. Lokale Verläufe bleiben erhalten. Zum Fortsetzen brauchst du das ursprüngliche Konto.',
@@ -60,6 +68,9 @@ export const nativeChat = {
   },
   interrupting: 'Auftrag wird unterbrochen …',
   reconnecting: 'Verbindung wird geprüft …',
+  /** Das Konto ist jetzt anders angemeldet als beim Beginn des Chats (mehrere-konten/20). */
+  loginChanged: 'Das Konto ist jetzt anders angemeldet als zu Beginn dieses Chats.',
+  acceptLogin: 'Mit neuer Anmeldung fortsetzen',
   accountChanged: 'Melde dich zum Fortsetzen mit dem ursprünglichen Konto an.',
   threadMissing: 'Der Anbieter findet die ursprüngliche Session nicht. Der gespeicherte Verlauf bleibt lesbar.',
   folderMissing: 'Der ursprüngliche Arbeitsordner fehlt oder wurde ersetzt.',
@@ -160,10 +171,18 @@ export const nativeChat = {
   completed: 'Auftrag abgeschlossen',
   interrupted: 'Auftrag unterbrochen',
   claudeExpired:
-    'Die Anmeldung bei Claude Code ist abgelaufen. Führe „claude auth login --claudeai“ im Terminal aus und versuche den Auftrag erneut.',
+    'Die Anmeldung bei Claude Code ist abgelaufen. Melde das Konto unter Einstellungen → Konten an und versuche den Auftrag erneut.',
   failed: 'Auftrag fehlgeschlagen',
+  // Die Enden eines Laufs der eigenen Schleife von Ollama (ollama-integration/06, G7, G18, G27).
+  runEnds: {
+    'step-limit': 'Schrittgrenze erreicht',
+    'context-full': 'Kontext voll',
+    'server-crashed': 'Ollama abgestürzt (vermutlich zu wenig Speicher)'
+  },
   closed: 'Session beendet',
   lost: 'Verbindung verloren · Ausgang unbekannt',
   proposal: 'Vorschlag',
-  observed: 'Beobachtete Änderung'
+  observed: 'Beobachtete Änderung',
+  /** Eine abgeschlossene Dateiänderung ohne Patch des Anbieters: von Claude gemeldet oder von Minimap für Ollama ausgeführt. */
+  changed: 'Geändert'
 }

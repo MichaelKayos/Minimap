@@ -11,7 +11,7 @@ import type { FileProblem } from '../../shared/file-problem'
 import type { Language } from '../../shared/i18n'
 import { configText, parsedJson, parseRepoConfig } from '../../shared/workflow/repo-config'
 import { REPO_CONFIG_PATH, type WorkflowConfig, type WorkflowConfigState } from '../../shared/workflow/model'
-import type { AppData } from '../ports/app-data'
+import type { BoardConfig } from '../ports/board-config'
 import { workflowConfig, workflowDefaults } from './config-store'
 import { writeOutcome, type WriteOutcome } from './entries'
 import type { EnvironmentFiles } from '../ports/environment-files'
@@ -39,7 +39,7 @@ export async function readRepoConfig(
 
 /** Die Konfiguration der Umgebung: aus dem Repository, wenn es die Datei gibt und sie taugt, sonst die lokale. */
 export async function workflowConfigState(
-  data: AppData,
+  data: BoardConfig,
   files: EnvironmentFiles,
   environmentPath: AbsolutePath,
   language: Language

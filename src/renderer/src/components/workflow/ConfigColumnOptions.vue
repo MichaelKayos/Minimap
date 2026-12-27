@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Die Spalten als `<option>` einer Auswahl in „Workflow konfigurieren“; ohne Namen steht die ID. */
+/** Die Spalten als `<option>` einer Auswahl im Abschnitt „Workflow › Board“; ohne Namen steht die ID. */
 import type { WorkflowColumn } from '../../../../shared/workflow/model'
 
 defineProps<{ columns: readonly WorkflowColumn[] }>()

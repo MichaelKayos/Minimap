@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { MAX_PROMPT } from '../../../../shared/contract/values'
+import { computed, onMounted } from 'vue'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
-import type { ChangeFile } from '../../../../shared/sessions/native-changes'
+import { forkSeed } from '../../sessions/native-fork'
 import type { NativeRow } from '../../sessions/native-timeline'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
+import { useNativeFork } from '../../composables/use-native-fork'
 import { useTerminalsStore } from '../../stores/terminals'
 import { useNativeReviews } from '../../stores/native-reviews'
 import ModalDialog from '../ui/ModalDialog.vue'
@@ -13,7 +13,6 @@ const props = defineProps<{
   commandId: string
   snapshot: NativeSnapshot
   rows: NativeRow[]
-  texts: Map<string, string>
   title: string
 }>()
 const emit = defineEmits<{ close: [] }>()
@@ -21,111 +20,26 @@ const messages = useMessages()
 const t = computed(() => messages.value.nativeFork)
 const terminals = useTerminalsStore()
 const reviews = useNativeReviews()
-const { sessionId, sequence } = props.snapshot
-const query = { sessionId, commandId: props.commandId, scope: 'turn', since: true } as const
-const files = ref<ChangeFile[]>([])
-const selected = ref<string[]>([])
-const restored = ref<string[]>([])
-const branch = ref(true)
-const loading = ref(true)
-const busy = ref(false)
-const created = ref<NativeSnapshot['sessionId']>()
-const failure = ref<'failed' | 'conflict'>()
-function seed() {
-  const parts: string[] = []
-  for (const row of props.rows) {
-    if (row.kind === 'event') continue
-    const body = row.text ?? props.texts.get(row.id) ?? ''
-    if (row.id === 'u' + props.commandId) return [...parts, body].join('\n\n')
-    const author = row.kind === 'user' ? t.value.user : t.value.agent
-    if (body) parts.push(author + '\n' + body)
-  }
-  return ''
-}
-const text = ref(seed())
-const folders = ref<{ key: string; path: string }[]>([])
-const choice = ref('')
-const destination = computed(() => folders.value.find((item) => item.key === choice.value))
-async function loadFolders() {
-  const result = await api.native.folders().catch(() => undefined)
-  if (result && 'value' in result)
-    folders.value = result.value.filter((item) => !item.busy).map(({ key, path }) => ({ key, path }))
-}
-onMounted(() => void loadFolders())
-const tooLong = computed(() => text.value.length > MAX_PROMPT)
-const disabled = computed(
-  () =>
-    busy.value ||
-    props.snapshot.sequence !== sequence ||
-    (branch.value ? tooLong.value || !text.value.trim() : !selected.value.length)
-)
-const action = computed(() => {
-  if (!branch.value) return t.value.confirm
-  return selected.value.length ? t.value.both : t.value.start
-})
-onMounted(async () => {
-  try {
-    const result = await api.native.changes(query)
-    if ('value' in result) files.value = result.value.files.filter((item) => item.actions.includes('revert'))
-    else failure.value = 'conflict'
-  } catch {
-    failure.value = 'conflict'
-  } finally {
-    loading.value = false
-  }
-})
-async function open() {
-  const list = await api.native.overview()
-  const row = list.sessions.find((item) => item.id === created.value)
-  if (!row) {
-    failure.value = 'failed'
-    return
-  }
-  await terminals.openSession(row)
-  emit('close')
-}
-async function create() {
-  const reply = await reviews.fork({
-    sessionId,
+const fork = useNativeFork(
+  {
     commandId: props.commandId,
-    sequence,
-    text: text.value,
-    ...(destination.value ? { folder: { ...destination.value } } : {}),
-    name: (t.value.prefix + ' · ' + props.title).slice(0, 1000)
-  })
-  if ('reason' in reply) return false
-  created.value = reply.value.snapshot.sessionId
-  return true
-}
-async function restore() {
-  for (const file of files.value) {
-    if (!selected.value.includes(file.version) || restored.value.includes(file.version)) continue
-    const result = await reviews.apply({ ...query, entry: file.entry, version: file.version, action: 'revert' })
-    if ('reason' in result) return false
-    restored.value.push(file.version)
+    snapshot: () => props.snapshot,
+    title: () => props.title,
+    text: forkSeed(props.rows, props.commandId, t.value)
+  },
+  {
+    changes: (query) => api.native.changes(query),
+    folders: () => api.native.folders(),
+    fork: (request) => reviews.fork(request),
+    apply: (request) => reviews.apply(request),
+    overview: () => api.native.overview(),
+    openSession: (row) => terminals.openSession(row),
+    close: () => emit('close')
   }
-  return true
-}
-async function apply() {
-  if (disabled.value) return
-  busy.value = true
-  try {
-    if (branch.value && !created.value && !(await create())) {
-      failure.value = 'failed'
-      return
-    }
-    if (!(await restore())) {
-      failure.value = 'conflict'
-      return
-    }
-    if (created.value) await open()
-    else emit('close')
-  } catch {
-    failure.value = selected.value.length ? 'conflict' : 'failed'
-  } finally {
-    busy.value = false
-  }
-}
+)
+const { files, selected, restored, branch, loading, busy, created, failure, text, folders, choice } = fork
+const { tooLong, disabled, action, open, apply } = fork
+onMounted(() => void fork.load())
 </script>
 <template>
   <ModalDialog class="modal-dialog checkpoint" :busy="busy" return-focus :aria-label="t.title" @close="emit('close')">

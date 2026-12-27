@@ -1,5 +1,5 @@
 /**
- * Die Einträge einer Umgebung lesen und schreiben (technik/109): Jeder Aufruf
+ * Die Einträge einer Umgebung lesen und schreiben (architecture/52): Jeder Aufruf
  * nimmt Umgebung und relativen Eintrag, löst ihn auf (`resolve.ts`), prüft,
  * dass er in der Umgebung liegt, und benutzt genau dieses Ziel. Fehler werden
  * hier zu Gründen (`FileReason`); Codes und Meldungen des Systems bleiben hier.
@@ -15,6 +15,7 @@ import type {
   FileBytes,
   FolderEntry,
   ReadTextResult,
+  ReadLinesResult,
   Refused,
   TextOptions,
   WriteExpectation,
@@ -23,10 +24,20 @@ import type {
 } from '../../ports/environment-files'
 import { decodeText } from '../../../shared/text-shape'
 import { kindOf, readBytesAt, readDir, type ReadResult } from './read'
+import { LINES_BYTES, readLinesAt } from './read-lines'
 import { sha256OfBytes, sha256OfText } from '../node-hash'
 import { platform } from '../platform'
 import { checkReference, resolve } from './resolve'
-import { codeOf, createExclusiveAt, locked, makeFolderAt, marked, removeAt, writeUnlocked } from './write'
+import {
+  codeOf,
+  createExclusiveAt,
+  locked,
+  makeFolderAt,
+  marked,
+  removeAt,
+  removeEmptyFolderAt,
+  writeUnlocked
+} from './write'
 
 /** So groß darf ein Text ohne `maxBytes` sein. */
 const TEXT_BYTES = 1_000_000
@@ -143,6 +154,17 @@ export async function readText(environment: string, entry: string, options: Text
   return found.exists ? readAt(found.target, options.maxBytes ?? TEXT_BYTES) : { reason: 'missing' }
 }
 
+export async function readLines(
+  environment: string,
+  entry: string,
+  range: { from: number; count: number },
+  options: TextOptions = {}
+): Promise<ReadLinesResult> {
+  const found = await place(environment, entry)
+  if ('reason' in found) return found
+  return found.exists ? readLinesAt(found.target, range, options.maxBytes ?? LINES_BYTES) : { reason: 'missing' }
+}
+
 /** Das Ergebnis eines Schreibens an `target`: die `version` von `text` oder der Grund. */
 async function written(
   target: string,
@@ -225,6 +247,15 @@ export async function remove(
   // Der Eintrag selbst, bei einem Verweis der Verweis.
   const expected = options.expect && { sha256: options.expect.version }
   const result = await caught(() => removeAt(found.path, options.recursive ?? false, expected))
+  return typeof result === 'string' && result !== 'removed' ? { reason: result } : result
+}
+
+export async function removeEmptyFolder(environment: string, entry: string): Promise<'removed' | Refused> {
+  const found = await resolve(environment, entry)
+  // Ein Verweis ist kein Ordner der Umgebung: Ihn löscht nur `remove`.
+  if (found.kind === 'link') return { reason: 'not-a-file' }
+  if (found.kind !== 'entry') return notThere(found)
+  const result = await caught(() => removeEmptyFolderAt(found.path))
   return typeof result === 'string' && result !== 'removed' ? { reason: result } : result
 }
 
@@ -357,6 +388,7 @@ export async function stat(environment: string, entry: string): Promise<EntrySta
       // `stat` folgt dem Verweis: Ein Verweis ist es hier nie.
       kind: kindOf(info) as EntryStat['kind'],
       identity: `${dev}:${ino}`,
+      modifiedAt: Number(mtimeNs / 1_000_000n),
       stamp: [dev, ino, mode, size, mtimeNs, ctimeNs].join(':'),
       executable: (mode & 0o111n) !== 0n,
       writable

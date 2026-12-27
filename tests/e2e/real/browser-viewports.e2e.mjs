@@ -158,6 +158,8 @@ test.describe('Viewports: Layoutbreite über CDP-Emulation (design-studio/12)', 
   })
 
   test('verkleinert ein Preset breiter als die Fläche: Die View hat die Größe des Rahmens, ihr Bild zeigt die ganze Layoutbreite', async () => {
+    // testarchitektur/22: Unter Linux (xvfb) fehlt der Streifen im Bild; nachts prüfen macOS und Windows.
+    test.fixme(process.platform === 'linux', 'testarchitektur/22: Bildaufnahme der View unter xvfb')
     const rect = { x: 40, y: 60, width: 576, height: 360 }
     const desktop = { width: 1440, height: 900 }
     await openShown(`${a}/`, rect, desktop)
@@ -179,18 +181,22 @@ test.describe('Viewports: Layoutbreite über CDP-Emulation (design-studio/12)', 
     )
   })
 
-  test('ohne Verkleinerung ist die View in DIP so breit wie innerWidth, ohne unbedeckte Pixel (Windows)', async () => {
-    test.skip(process.platform !== 'win32', 'Die Pixelprüfung gilt für Windows (Spike 03); macOS misst Ticket 22.')
-    const rect = { x: 40, y: 60, width: 400, height: 320 }
-    await paintSurface(rect)
-    await openShown(`${a}/`, rect, { width: 400, height: 320 })
-    await sees(a, { width: 400, height: 320, narrow: true, after: '"mobile"' }, 'Eigene Größe 400 × 320')
-    const view = await bounds(a)
-    expect(view).toEqual(rect)
-    expect(await host.browser.run(a, 'innerWidth')).toBe(view.width)
-    const scale = await host.browser.scaleFactor(page())
-    test.info().annotations.push({ type: 'Skalierung', description: String(scale) })
-    await pause(300)
-    expect(await host.browser.magentaPixels(page())).toBe(0)
-  })
+  // Die Pixelprüfung gilt für Windows (Spike 03); macOS misst Ticket 22. `@nur-windows`: siehe playwright.config.mjs.
+  test(
+    'ohne Verkleinerung ist die View in DIP so breit wie innerWidth, ohne unbedeckte Pixel (Windows)',
+    { tag: '@nur-windows' },
+    async () => {
+      const rect = { x: 40, y: 60, width: 400, height: 320 }
+      await paintSurface(rect)
+      await openShown(`${a}/`, rect, { width: 400, height: 320 })
+      await sees(a, { width: 400, height: 320, narrow: true, after: '"mobile"' }, 'Eigene Größe 400 × 320')
+      const view = await bounds(a)
+      expect(view).toEqual(rect)
+      expect(await host.browser.run(a, 'innerWidth')).toBe(view.width)
+      const scale = await host.browser.scaleFactor(page())
+      test.info().annotations.push({ type: 'Skalierung', description: String(scale) })
+      await pause(300)
+      expect(await host.browser.magentaPixels(page())).toBe(0)
+    }
+  )
 })

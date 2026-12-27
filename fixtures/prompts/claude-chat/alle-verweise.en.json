@@ -1,0 +1,70 @@
+{
+  "type": "user",
+  "session_id": "8205d849-41ed-46ae-b51c-d64d21359215",
+  "parent_tool_use_id": null,
+  "message": {
+    "role": "user",
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"kind\":\"file\",\"entry\":\"docs/a.md\",\"version\":\"v1\",\"text\":\"# A\\n\"}"
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"quote\",\"text\":\"Zitat aus dem Chat\"}"
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"review-line\",\"sequence\":3,\"entry\":\"src/b.ts\",\"side\":\"diff\",\"version\":\"abc\",\"line\":7,\"text\":\"const c = 3\"}"
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"attachment\",\"name\":\"notiz.txt\",\"text\":\"Notiz\\tmit Tab\\n\"}"
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"attachment\",\"name\":\"foto.JPG\"}"
+      },
+      {
+        "type": "image",
+        "source": {
+          "type": "base64",
+          "media_type": "image/jpeg",
+          "data": "/9j/"
+        }
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"glance\"}"
+      },
+      {
+        "type": "image",
+        "source": {
+          "type": "base64",
+          "media_type": "image/png",
+          "data": "iVBORw0KGgo="
+        }
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"attachment\",\"name\":\"bild.webp\"}"
+      },
+      {
+        "type": "image",
+        "source": {
+          "type": "base64",
+          "media_type": "image/webp",
+          "data": "UklGRgAAAABXRUJQ"
+        }
+      },
+      {
+        "type": "text",
+        "text": "{\"kind\":\"skill\",\"id\":\"review\",\"version\":\"s1\",\"instructions\":\"# Review\\nPrüfe jede Änderung gegen das Ticket.\"}"
+      },
+      {
+        "type": "text",
+        "text": "Vergleiche."
+      }
+    ]
+  }
+}

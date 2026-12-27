@@ -8,9 +8,11 @@
  * eingelöst hat; eine `sessionId` in der Eingabe wird nur abgeglichen.
  */
 import * as v from 'valibot'
+import { redeemEntries } from '../mcp-pipe'
 import { containsPath, type PathPlatform } from '../path-containment'
 import { MAX_AGENT_FIELD } from './handoff-result'
 import { CHECK_TOOL_NAMES } from './check-tab'
+import { DEV_TOOL_NAMES } from './dev-browser'
 import { MAX_HANDOFF_ITEMS } from './handoff'
 import { isStudioId } from './ids'
 import { STUDIO_REFUSALS, type StudioRefusal } from './studio-refusal'
@@ -50,22 +52,21 @@ export function studioMcpConfig(server: StudioServerCommand, pipe: string, token
   return `${JSON.stringify(config, null, 2)}\n`
 }
 
-/**
- * Alle Werkzeuge des Servers für `--allowedTools`, einzeln genannt wie gemessen:
- * `report_result` und die des Prüftabs (design-studio/20). Die gespeicherten
- * Optionen einer Session gelten ab dem ersten Start; ob ein Prüftab-Werkzeug
- * etwas darf, entscheidet allein die Freigabe am Gateway.
- */
-const STUDIO_TOOLS = [REPORT_RESULT_TOOL, ...CHECK_TOOL_NAMES.map((name) => `mcp__${STUDIO_SERVER}__${name}`)]
+/** Der Name des Servers in der Datei für `--mcp-config` (Werkzeugsatz „studio“, erweiterungen/36). */
+export const STUDIO_TOOLS_SERVER = STUDIO_SERVER
 
 /**
- * Die Schalter für den ersten Start einer Session, die das Studio startet
- * (Spike 06 §2.3): nur dieser Server, nur seine Werkzeuge. Beim Fortsetzen
- * fehlen sie; mit ihnen entstünde eine Kopie.
+ * Alle Werkzeuge des Servers für `--allowedTools`, einzeln genannt wie gemessen:
+ * `report_result`, die des Prüftabs (design-studio/20) und die des Dev-Browsers
+ * (agent-driven-interactions/61). Die gespeicherten
+ * Optionen einer Session gelten ab dem ersten Start; ob ein Prüftab-Werkzeug
+ * etwas darf, entscheidet allein die Freigabe am Gateway. Die Schalter setzt
+ * der Aufrufweg `claude.background` (`backgroundStartCall` in `shared/cli-calls/claude-runs.ts`), nur beim ersten Start.
  */
-export function studioStartArguments(configPath: string): string[] {
-  return ['--mcp-config', configPath, '--strict-mcp-config', '--allowedTools', ...STUDIO_TOOLS]
-}
+export const STUDIO_ALLOWED_TOOLS: readonly string[] = [
+  REPORT_RESULT_TOOL,
+  ...[...CHECK_TOOL_NAMES, ...DEV_TOOL_NAMES].map((name) => `mcp__${STUDIO_SERVER}__${name}`)
+]
 
 const idOf = (prefix: 'ho' | 'an') =>
   v.pipe(
@@ -115,14 +116,7 @@ export const reportResultInputSchema = {
 
 /** Die Nachrichten des MCP-Prozesses an das Gateway, eine je Zeile. */
 export const pipeRequestSchema = v.variant('op', [
-  v.object({
-    id: v.number(),
-    op: v.literal('redeem'),
-    token: v.pipe(v.string(), v.maxLength(200)),
-    pid: v.number(),
-    ppid: v.number(),
-    cwd: v.pipe(v.string(), v.maxLength(4000))
-  }),
+  v.object({ id: v.number(), ...redeemEntries }),
   v.object({ id: v.number(), op: v.literal('call'), tool: v.pipe(v.string(), v.maxLength(200)), input: v.unknown() })
 ])
 

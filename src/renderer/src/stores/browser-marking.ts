@@ -16,6 +16,7 @@ import { useBrowserTabsStore } from './browser-tabs'
 
 /** Was die Fläche gerade zeigt: das eingefrorene Bild eines Dokuments und die Layoutgröße der Seite. */
 interface SeenPage {
+  image?: string | undefined
   tabId: string
   documentEpoch: number
   viewport: ViewportSize

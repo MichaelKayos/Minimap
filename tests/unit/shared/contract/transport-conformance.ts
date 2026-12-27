@@ -5,7 +5,7 @@
  * spielt den Hauptprozess hinter dem Router.
  */
 import * as v from 'valibot'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { apiOf, connect, type Transport } from '@src/shared/contract/client'
 import { event, message, request } from '@src/shared/contract/define'
 import { Failed, ipcError, remoteFailure } from '@src/shared/failure'
@@ -25,13 +25,17 @@ export interface TransportUnderTest {
 export const area = {
   ask: request('t.ask', { in: v.optional(v.number()), out: v.string() }),
   note: message('t.note', { in: v.number() }),
-  changed: event('t.changed', v.number())
+  changed: event('t.changed', v.number(), { role: 'state' })
 }
 
-export function transportConformance(name: string, create: () => TransportUnderTest): void {
+/** `create` darf asynchron sein: Ein Transport über Rahmen steht erst nach dem `welcome` (architecture/114). */
+export function transportConformance(
+  name: string,
+  create: () => TransportUnderTest | Promise<TransportUnderTest>
+): void {
   describe(`Zusagen des Transports: ${name}`, () => {
     it('Anmelden: Ein Ereignis, das der Hauptprozess vor der Antwort sendet, kommt nach der Anmeldung an, vor der Antwort', async () => {
-      const { transport, handle, emit } = create()
+      const { transport, handle, emit } = await create()
       const seen: string[] = []
       handle('t.ask', () => {
         emit('t.changed', 1)
@@ -45,7 +49,7 @@ export function transportConformance(name: string, create: () => TransportUnderT
     })
 
     it('Anmelden: Ein Ereignis direkt nach der ersten Anfrage kommt beim Abonnenten an', async () => {
-      const { transport, handle, emit } = create()
+      const { transport, handle, emit } = await create()
       handle('t.ask', () => {
         emit('t.changed', 7)
         return 'ja'
@@ -61,7 +65,7 @@ export function transportConformance(name: string, create: () => TransportUnderT
     })
 
     it('Reihenfolge: Nachrichten und Anfragen kommen in der Reihenfolge der Aufrufe an', async () => {
-      const { transport, handle } = create()
+      const { transport, handle } = await create()
       const received: unknown[] = []
       handle('t.ask', (input) => {
         received.push(input)
@@ -83,7 +87,7 @@ export function transportConformance(name: string, create: () => TransportUnderT
     })
 
     it('Fehlerform: Eine Ablehnung ist ein Error mit dem markierten Fehler, ohne Vorsatz', async () => {
-      const { transport, handle } = create()
+      const { transport, handle } = await create()
       handle('t.ask', (input) => {
         if (input === 1) throw new Failed('gone', 'Weg.')
         throw new TypeError('x ist kein Ordner.')
@@ -100,7 +104,7 @@ export function transportConformance(name: string, create: () => TransportUnderT
     })
 
     it('Abmelden: Nach dem Abmelden kommt nichts mehr an, andere Abonnenten bekommen weiter', async () => {
-      const { transport, emit } = create()
+      const { transport, emit } = await create()
       const connection = connect(transport, ['t.changed'])
       await connection.ready()
       const api = apiOf(area, connection, connection.listen)
@@ -109,9 +113,12 @@ export function transportConformance(name: string, create: () => TransportUnderT
 
       const stop = api.onChanged((value) => first.push(value))
       api.onChanged((value) => second.push(value))
+      // Ein Transport über einen Strom stellt erst nach einem Takt zu: abwarten, nicht weniger erwarten.
       emit('t.changed', 1)
+      await vi.waitFor(() => expect(second).toEqual([1]))
       stop()
       emit('t.changed', 2)
+      await vi.waitFor(() => expect(second).toEqual([1, 2]))
 
       expect(first).toEqual([1])
       expect(second).toEqual([1, 2])

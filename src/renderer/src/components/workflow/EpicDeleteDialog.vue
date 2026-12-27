@@ -9,6 +9,7 @@ import { computed, nextTick, ref } from 'vue'
 import { useMessages } from '../../composables/use-i18n'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
 import { useWorkflowNoticesStore } from '../../stores/workflow-notices'
+import { epicDeleteNotice } from '../../workflow/epic-field'
 import WorkflowDialog from './WorkflowDialog.vue'
 
 const props = defineProps<{ epicId: string }>()
@@ -41,9 +42,7 @@ async function remove(): Promise<void> {
       return
     }
     emit('close')
-    boardNotices.notifyPage(
-      result.failed.length ? words.value.partial(title, result.failed) : words.value.deleted(title, result.members)
-    )
+    boardNotices.notifyPage(epicDeleteNotice(title, result, words.value))
     // Die Seite des Epics ist weg: Der Fokus gehört auf die Überschrift der Übersicht.
     void nextTick(() => document.getElementById('features-title')?.focus())
   } finally {

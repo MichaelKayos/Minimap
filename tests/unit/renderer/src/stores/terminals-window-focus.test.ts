@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import type { ResumeSessionResult } from '@src/shared/session'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
 import { sid } from '@tests/fakes/session-id'
 import { fakeApi } from '../../../api-module'
 
@@ -34,13 +35,14 @@ it.each(['Öffnen', 'A-B-A', 'Fokus'] as const)(
     setActivePinia(createPinia())
     const terminals = useTerminalsStore()
     const view = useViewStore()
+    const viewOpen = useViewOpenStore()
     const button = document.createElement('button')
     document.body.append(button)
     try {
       const first = terminals.open(sid('frueher'))
       if (change === 'Öffnen') await terminals.open(sid('spaeter'))
       if (change === 'A-B-A') {
-        await view.showFile('neu.md')
+        await viewOpen.showFile('neu.md')
         await view.navigate({ type: 'leave' })
       }
       if (change === 'Fokus') button.focus()
@@ -83,7 +85,7 @@ it.each([false, true])(
     const terminals = useTerminalsStore()
     const sessionId = sid('anders')
     const resuming = terminals.resume(sessionId)
-    if (switches) await useViewStore().showFile('später.md')
+    if (switches) await useViewOpenStore().showFile('später.md')
     answer({ outcome: 'elsewhere' })
     await resuming
 

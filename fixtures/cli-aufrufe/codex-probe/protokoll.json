@@ -1,0 +1,20 @@
+{
+  "file": "<codex>",
+  "args": [
+    "app-server",
+    "generate-json-schema",
+    "--out",
+    "<schema>"
+  ],
+  "cwd": "<schema>",
+  "inheritsAll": false,
+  "env": {
+    "ACCESS_TOKEN": "",
+    "CODEX_HOME": "<schema>",
+    "LC_ALL": "de_DE.UTF-8",
+    "PATH": "<bin>",
+    "SystemRoot": "C:\\Windows",
+    "TEMP": "C:\\Temp",
+    "windir": "C:\\Windows"
+  }
+}

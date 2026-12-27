@@ -1,13 +1,14 @@
+import { jsonProviderRules } from '@src/main/adapters/app-data/provider-profile'
 import { expect, it, vi } from 'vitest'
 import { createProviderPolicy } from '@src/main/providers'
 import { aid, sid } from '@tests/fakes/session-id'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { world, ENVIRONMENT } from './terminal-route-harness'
 
 const session = sid('job')
 const owner = fakePage(7)
 function policy(value: Record<string, unknown>) {
-  return createProviderPolicy({ readChecked: () => ({ ok: true, value }) }, 'posix', 'test')
+  return createProviderPolicy(jsonProviderRules({ read: () => ({ ok: true, value }) }), 'posix', 'test')
 }
 it('prüft beim eigenen Anhängen Worktree und Modell, startet den Helfer aber im Hauptordner', async () => {
   const worktree = '/umgebung.worktrees/karte-12'
@@ -16,7 +17,7 @@ it('prüft beim eigenen Anhängen Worktree und Modell, startet den Helfer aber i
   await app.start(owner, ENVIRONMENT, 'sonnet', worktree).finish(session, 'kurz')
   expect(await app.attach(session, owner)).toEqual({ ok: true, attached: true })
   expect(app.sessions.attachCwd).not.toHaveBeenCalled()
-  expect(allowed).toHaveBeenLastCalledWith(ENVIRONMENT, worktree, 'sonnet')
+  expect(allowed).toHaveBeenLastCalledWith(ENVIRONMENT, worktree, 'sonnet', undefined)
   expect(app.ptys.last().request).toMatchObject({ cwd: ENVIRONMENT, args: ['attach', 'kurz'] })
   app.ptys.last().exit()
 })
@@ -27,7 +28,7 @@ it('prüft bei einem gelisteten Job dessen Arbeitsordner, ohne ihn mit der PTY z
   app.sessions.attachCwd.mockResolvedValue(jobCwd)
   app.sessions.listedNow.mockResolvedValue({ attachId: aid('kurz') })
   expect(await app.attach(session, owner)).toEqual({ ok: true, attached: true })
-  expect(allowed).toHaveBeenLastCalledWith(ENVIRONMENT, jobCwd, undefined)
+  expect(allowed).toHaveBeenLastCalledWith(ENVIRONMENT, jobCwd, undefined, undefined)
   expect(app.ptys.last().request.cwd).toBe(ENVIRONMENT)
   app.ptys.last().exit()
 })

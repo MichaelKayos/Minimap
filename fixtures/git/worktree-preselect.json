@@ -1,5 +1,5 @@
 {
-  "comment": "Vorauswahl und Rückfrage beim Start (worktree-management/05, Spec Q2, Q9, Q12): welcher Worktree an einem Einstieg vorausgewählt ist und welche laufende Session im gewählten Worktree die Rückfrage auslöst. `among`: der Worktree eines Tickets für Autopilot und Warteschlange nach derselben Regel (Q48: vorhandener Ordner zuerst, dann der neueste nach `since`, dann nach Name). `expected` der Vorauswahl: `none`, `new` oder der Pfad; von `among`: der Pfad oder `null`; der Rückfrage: die ID der Session oder `null`.",
+  "comment": "Vorauswahl beim Start (worktree-management/05, Spec Q2, Q9): welcher Worktree an einem Einstieg vorausgewählt ist. `among`: der Worktree eines Tickets für Autopilot und Warteschlange nach derselben Regel (Q48: vorhandener Ordner zuerst, dann der neueste nach `since`, dann nach Name). `expected` der Vorauswahl: `none`, `new` oder der Pfad; von `among`: der Pfad oder `null`.",
   "preselect": [
     {
       "name": "Ticket mit eigenem Worktree: seiner",
@@ -223,52 +223,6 @@
       "ticket": { "feature": "board", "number": "12" },
       "worktrees": [
         { "path": "/r.worktrees/board-13", "owner": { "kind": "ticket", "feature": "board", "number": "13" }, "state": { "kind": "clean" }, "since": 2 }
-      ],
-      "expected": null
-    }
-  ],
-  "busy": [
-    {
-      "name": "eine laufende Session im Worktree: fragen",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "running", "location": "app", "archived": false }
-      ],
-      "expected": "a"
-    },
-    {
-      "name": "die dringendste zuerst",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "running", "location": "app", "archived": false },
-        { "id": "b", "worktree": "/r.worktrees/board-12", "status": "needs-you", "location": "terminal", "archived": false }
-      ],
-      "expected": "b"
-    },
-    {
-      "name": "frei im Hintergrund zählt: der Prozess lebt",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "free", "location": "background", "archived": false }
-      ],
-      "expected": "a"
-    },
-    {
-      "name": "beendet, ohne Ort oder archiviert: nicht fragen",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board-12", "status": "ended", "location": "nowhere", "archived": false },
-        { "id": "b", "worktree": "/r.worktrees/board-12", "status": "free", "location": "nowhere", "archived": false },
-        { "id": "c", "worktree": "/r.worktrees/board-12", "status": "running", "location": "app", "archived": true }
-      ],
-      "expected": null
-    },
-    {
-      "name": "eine Session in einem anderen Worktree oder im Hauptordner: nicht fragen",
-      "path": "/r.worktrees/board-12",
-      "sessions": [
-        { "id": "a", "worktree": "/r.worktrees/board", "status": "running", "location": "app", "archived": false },
-        { "id": "b", "status": "running", "location": "app", "archived": false }
       ],
       "expected": null
     }

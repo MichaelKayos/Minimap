@@ -7,7 +7,7 @@ import { nativeSessionId as sessionId } from '@src/shared/sessions/native-values
 import NativeReview from '@src/renderer/src/components/sessions/NativeReview.vue'
 import { lineTop } from '@src/renderer/src/preview/line-target'
 const id = parse(sessionId, '027b2e9a-bffc-4d8c-89e2-10665685212b')
-function setup() {
+function setup(line?: number) {
   const value = parse(nativeReview, {
     entry: 'app.ts',
     cwd: '/repo',
@@ -20,7 +20,10 @@ function setup() {
     patch: '+  first'
   })
   const review = vi.fn().mockResolvedValue({ value })
-  const mounted = mountWithApp(NativeReview, { props: { sessionId: id, sequence: 4 }, api: { native: { review } } })
+  const mounted = mountWithApp(NativeReview, {
+    props: { sessionId: id, sequence: 4, line },
+    api: { native: { review } }
+  })
   return { ...mounted, review, value }
 }
 it('bindet Prüfung und Zeilenbezug an Datei, Seite und Fassung', async () => {
@@ -86,4 +89,12 @@ it('erklärt den leeren Vergleich und erlaubt das Zurücknehmen der Prüfung', a
   expect(mark.attributes('aria-pressed')).toBe('true')
   await mark.trigger('click')
   expect(mark.attributes('aria-pressed')).toBe('false')
+})
+
+it('öffnet einen Belegsprung an seiner Zeile; der Zeilenbezug nimmt sie in den Composer', async () => {
+  const { wrapper } = setup(2)
+  await flushPromises()
+  expect((wrapper.get('input').element as HTMLInputElement).value).toBe('2')
+  await wrapper.get('button.reference').trigger('click')
+  expect(wrapper.emitted('reference')?.[0]?.[0]).toMatchObject({ kind: 'review-line', line: 2, text: '  second' })
 })

@@ -1,0 +1,7 @@
+/grilling @docs/notiz.md
+
+Read CLAUDE.md and docs/agents/issue-tracker.md first. There is no ticket yet: first ask me what it is about.
+
+Ask me one question at a time. At the end, sum up the decisions and open questions and propose where to record them.
+
+When grilling or drafting tickets, propose a check and expected outcome for each criterion. Agree on depth with me based on risk. Use standard for the planned check, review to add independent review and critical to require human confirmation as well. Add one line directly below the criterion in the form `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. The reference is manual, studio or workflow:ID@Version. Never include a command. A plan grants no permission and counts as no evidence.

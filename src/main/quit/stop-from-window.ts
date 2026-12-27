@@ -5,17 +5,17 @@ import type { StopPhase } from '../../shared/session-progress'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
 import { runningOf, stopRunning, type StopDependencies } from './stop'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { StopQuestions } from './stop-question'
 import { showNotice } from '../page/window-notice'
 import type { DialogHost } from '../ports/host-dialog'
-import type { ScopeOf } from '../page/window-scope'
+import type { ScopeOf } from '../page/connection-scope'
 import type { SessionId } from '../../shared/brands'
 
 /** In der Oberfläche des Fensters, nicht als Meldung des Systems. */
 function confirmed(
   { askStop }: Pick<StopQuestions, 'askStop'>,
-  contents: Page,
+  contents: WindowConnection,
   scopeOf: ScopeOf,
   title: string,
   attached = false
@@ -35,7 +35,7 @@ interface StopRequest {
   question: Pick<StopQuestions, 'askStop'>
   sessionId: SessionId
   title: string
-  contents: Page
+  contents: WindowConnection
   progress: (phase: StopPhase) => void
 }
 
@@ -102,7 +102,7 @@ async function stopListed(
 
 /**
  * „Beenden“ aus einem Fenster. Die Sessions, für die eine Rückfrage oder das Beenden noch läuft, gehören zu diesem
- * Objekt, im Zusammenbau gebaut (technik/170).
+ * Objekt, im Zusammenbau gebaut (architecture/94).
  */
 export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
   const requested = new Set<string>()
@@ -112,7 +112,7 @@ export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
     deps: StopFromWindowDependencies,
     sessionId: SessionId,
     title: string,
-    contents: Page,
+    contents: WindowConnection,
     progress: (phase: StopPhase) => void
   ): Promise<StopSessionResult> {
     if (requested.has(sessionId)) return notStopped
@@ -125,8 +125,9 @@ export function createStopFromWindow(question: Pick<StopQuestions, 'askStop'>) {
     }
     try {
       const fresh = deps.platform.id === 'win32'
+      const isDirect = deps.terminals.isDirectTerminal?.(sessionId) ?? false
       const result =
-        fresh && deps.terminals.hasTerminalWork(sessionId)
+        isDirect || (fresh && deps.terminals.hasTerminalWork(sessionId))
           ? await stopWithTerminal(request)
           : await stopListed(request, fresh)
       return result.ok ? result : failed(result.failure)

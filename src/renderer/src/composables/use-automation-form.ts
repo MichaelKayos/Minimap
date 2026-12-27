@@ -5,18 +5,23 @@ import type { Automation, AutomationConfig } from '../../../shared/sessions/nati
 import { providerId } from '../../../shared/sessions/native-values'
 import { permittedNativeProfiles } from '../../../shared/sessions/native-provider'
 import type { GitPublishStatus } from '../../../shared/sessions/native-git'
+import { providerOfInstance } from '../../../shared/accounts/instance'
 import { api } from '../app/api'
+import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useNativeStartStore } from '../stores/native-start'
 
 type Agent = Extract<AutomationConfig, { kind: 'agent' }>
 export function useAutomationForm(snapshot: NativeSnapshot, job: Automation | undefined) {
   const start = useNativeStartStore()
+  const settings = useProviderSettingsStore()
   const previous = job?.config
   const kind = ref<AutomationConfig['kind']>(previous?.kind ?? 'tickets')
   const minutes = ref<AutomationConfig['minutes']>(previous?.minutes ?? 1440)
   const instruction = ref(previous?.instruction ?? '')
   const accepted = ref(false)
-  const provider = ref<string>(previous?.kind === 'agent' ? previous.providerId : '')
+  const provider = ref<string>(previous?.kind === 'agent' ? providerOfInstance(previous.providerId) : '')
+  /** Das Konto des Auftrags (mehrere-konten/08): Ein bestehender behält seins, ein neuer nimmt das Standardkonto. */
+  const instance = ref<string>()
   const targets = ref<string[]>([])
   const models = ref<string[]>([])
   const account = ref<Agent['accountId']>()
@@ -26,7 +31,13 @@ export function useAutomationForm(snapshot: NativeSnapshot, job: Automation | un
   const loading = ref(false)
   let generation = 0
   onScopeDispose(() => generation++)
-  async function loadProvider(id: string, token: number) {
+  function instanceOf(id: string) {
+    const kept = previous?.kind === 'agent' && providerOfInstance(previous.providerId) === id
+    return kept ? previous.providerId : settings.startInstance(id)
+  }
+  async function loadProvider(chosen: string, token: number) {
+    const id = await instanceOf(chosen)
+    if (!id) return
     const [connection, info] = await Promise.all([start.connect('connection', id), api.native.capabilities(id)])
     if (token !== generation || connection.state !== 'ready' || 'reason' in info) return
     if (!permittedNativeProfiles(info.value).includes('read-only')) return
@@ -36,6 +47,7 @@ export function useAutomationForm(snapshot: NativeSnapshot, job: Automation | un
         ? previous.model
         : (models.value[0] ?? '')
     account.value = connection.accountId
+    instance.value = id
   }
   async function loadBranch(token: number) {
     const result = await api.native.gitStatus({ sessionId: snapshot.sessionId, base: null })
@@ -47,6 +59,7 @@ export function useAutomationForm(snapshot: NativeSnapshot, job: Automation | un
   async function refresh() {
     const token = ++generation
     account.value = undefined
+    instance.value = undefined
     models.value = []
     git.value = undefined
     loading.value = true
@@ -75,7 +88,7 @@ export function useAutomationForm(snapshot: NativeSnapshot, job: Automation | un
       if (!info?.repository || !base.value) return undefined
       return { ...common, kind: 'ci', branch: info.branch, repository: info.repository, base: base.value }
     }
-    const id = safeParse(providerId, provider.value)
+    const id = safeParse(providerId, instance.value)
     if (!id.success || !account.value || !model.value || !targets.value.includes(provider.value)) return undefined
     return {
       ...common,

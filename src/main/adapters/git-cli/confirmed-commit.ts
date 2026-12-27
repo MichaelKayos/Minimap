@@ -25,7 +25,8 @@ export async function confirmedCommit(
   { branch, head }: Pick<ConfirmedIndex, 'branch' | 'head'>,
   message: string,
   matches: (raw: string) => boolean,
-  allowed: () => boolean | Promise<boolean>
+  allowed: () => boolean | Promise<boolean>,
+  policy: GitCall
 ) {
   const confirmed = await confirmedTree(run, cwd, head, matches)
   if (!confirmed) return stale
@@ -34,6 +35,8 @@ export async function confirmedCommit(
   if (!hash || !oid.test(hash)) return failed
   const now = await identity(run, cwd)
   if (now?.branch !== branch || now.head !== head || (await stagedDiff(run, cwd, head)) !== raw) return stale
+  // Auch während der Baumprüfung können Hooks, Signaturpflicht oder ein Merge hinzukommen.
+  if (!(await ready(policy, cwd, false))) return stale
   if (!(await allowed())) return denied
   const changed = await run(cwd, [
     'update-ref',
@@ -65,7 +68,8 @@ export async function workflowCommit(
     index,
     message,
     matches,
-    allowed
+    allowed,
+    git(platform, true)
   )
   if ('reason' in result) return result.reason === 'failed' ? failed : refused
   return { stdout: result.hash, stderr: '', exitCode: 0 }

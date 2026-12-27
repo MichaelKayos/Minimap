@@ -1,0 +1,26 @@
+[
+  {
+    "type": "text",
+    "text": "{\"kind\":\"quote\",\"text\":\"Zitat\"}\n"
+  },
+  {
+    "type": "text",
+    "text": "{\"kind\":\"review-line\",\"sequence\":4,\"entry\":\"src/a.ts\",\"side\":\"diff\",\"version\":\"v1\",\"line\":7,\"text\":\"const a = 1\"}\n"
+  },
+  {
+    "type": "text",
+    "text": "{\"kind\":\"glance\"}\n"
+  },
+  {
+    "type": "image",
+    "url": "data:image/png;base64,iVBORw0KGgo="
+  },
+  {
+    "type": "text",
+    "text": "{\"kind\":\"attachment\",\"name\":\"leer.png\",\"text\":\"\"}\n"
+  },
+  {
+    "type": "text",
+    "text": "Was zeigt der Blick?"
+  }
+]

@@ -14,7 +14,7 @@ Map: [Session-App (Minimap)](../specs/session-app-map.md)
 
 ## Question
 
-Kachel, Vollbild und Leseansicht zeigen die Subagents mit ihrem Status als Wort ([Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md), [Benachrichtigungen](05-benachrichtigungen.md)). [Technik festlegen](../../technik/issues/01-technik-festlegen.md) legt aber nur fest, woher die **Anzahl** der Subagents kommt (JSONL), nicht ihr Status. Hooks sind ausgeschlossen. Gefunden beim [Spezifikation zusammensetzen](06-spezifikation-zusammensetzen.md).
+Kachel, Vollbild und Leseansicht zeigen die Subagents mit ihrem Status als Wort ([Fenster-Layout](../../app-rahmen/issues/01-fenster-layout.md), [Benachrichtigungen](05-benachrichtigungen.md)). [Technik festlegen](../../architecture/issues/01-technik-festlegen.md) legt aber nur fest, woher die **Anzahl** der Subagents kommt (JSONL), nicht ihr Status. Hooks sind ausgeschlossen. Gefunden beim [Spezifikation zusammensetzen](06-spezifikation-zusammensetzen.md).
 
 Zu prüfen:
 - Liefert `claude agents --json` Subagents mit eigenem Status?

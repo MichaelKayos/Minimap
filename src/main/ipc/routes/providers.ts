@@ -1,9 +1,9 @@
+import { isFurtherAccount } from '../../../shared/accounts/instance'
 import { providers } from '../../../shared/contract/providers'
-import type { ScopeOf } from '../../page/window-scope'
-import type { Page } from '../../ports/page'
+import type { ScopeOf } from '../../page/connection-scope'
+import type { Connection } from '../../ports/connection'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { ProviderRegistry, ProviderPolicy, ProviderPreferencesPort } from '../../providers'
-import type { DialogHost } from '../../ports/host-dialog'
 import type { AppRouter } from '../sender'
 
 export function routeProviders(
@@ -13,17 +13,24 @@ export function routeProviders(
   scopeOf: ScopeOf,
   policy?: ProviderPolicy,
   preferences?: ProviderPreferencesPort,
-  dialog?: DialogHost,
   settingsChanged?: () => void
 ) {
-  const rootOf = (page: Page) => (page.isDestroyed() ? undefined : windows.environmentOf(page)?.path)
+  const rootOf = (page: Connection) => (page.isClosed() ? undefined : windows.environmentOf(page)?.path)
   const missing = { reason: 'missing-environment' } as const
   const unavailable = { reason: 'unavailable' } as const
-  function settingsFor(page: Page) {
+  function settingsFor(page: Connection) {
     const root = rootOf(page)
     if (root && preferences) return { root, preferences }
   }
   return router.area(providers, {
+    quotaIds: (_, page) => (rootOf(page) ? registry.quota.ids() : []),
+    quota: async ({ instanceId, age }, page) => {
+      const root = rootOf(page)
+      const empty = { instanceId, source: 'unavailable' as const, windows: [] }
+      if (!root) return empty
+      const result = await registry.quota.read(instanceId, age)
+      return root === rootOf(page) ? result : empty
+    },
     preferences: (_, page) => {
       const settings = settingsFor(page)
       return settings ? settings.preferences.get(settings.root) : unavailable
@@ -39,19 +46,15 @@ export function routeProviders(
       const settings = settingsFor(page)
       return settings ? settings.preferences.remember(settings.root, target) : unavailable
     },
-    executable: (action, page) => {
-      const root = rootOf(page)
-      if (!root || !preferences) return unavailable
-      const scope = scopeOf(page)
-      return preferences.executable(
-        action,
-        () => dialog?.chooseExecutable?.(page) ?? Promise.resolve(null),
-        () => scope.alive && rootOf(page) === root
-      )
+    executable: (_action, page) => {
+      if (!rootOf(page) || !preferences) return unavailable
+      return preferences.executable()
     },
     targets: (which, page) => {
       if (!rootOf(page)) return []
-      return which === 'all' && preferences ? preferences.registered() : registry.targets()
+      const targets = which === 'all' && preferences ? preferences.registered() : registry.targets()
+      // Ein Ziel nennt den Anbieter; sein Konto wählt der Startdialog oder das Standardkonto (mehrere-konten/08).
+      return targets.filter(({ instanceId }) => !isFurtherAccount(instanceId))
     },
     offer: async (input, page) => {
       const root = rootOf(page)

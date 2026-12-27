@@ -12,10 +12,10 @@
 
 - [ ] `SECURITY.md` nennt Kontakt, unterstützte Versionen und den Ablauf einer Meldung.
 - [ ] `npm audit` am Release-SHA ist ohne offene hohe oder kritische Befunde, oder jeder steht begründet im Changelog.
-- [ ] Die Lizenzliste der Drittanbieter ist vollständig (siehe `codebase-quality/08`) und liegt dem Paket bei.
+- [ ] Die Lizenzliste der Drittanbieter ist vollständig (siehe `compliance/01`) und liegt dem Paket bei.
 - [ ] Die Punkte der Electron Security Checklist sind einzeln mit Beleg abgehakt und in `docs/` festgehalten.
 - [ ] Regressionstests decken fremde Eingaben ab: Markdown, HTML-Vorschau, Canvas und Dateilinks lösen keinen privilegierten IPC-Aufruf aus und verlassen den Ordner nicht (Testfall A11).
 
 ## Comments
 
-- 2026-12-10, angelegt aus der Produktrecherche vom 2026-12-10, Research-ID R08, Testfall A11. Vorhandene Härtung: `technik/181`, `technik/182`, `technik/184`, `technik/189`, `codebase-quality/88`.
+- 2026-12-10, angelegt aus der Produktrecherche vom 2026-12-10, Research-ID R08, Testfall A11. Vorhandene Härtung: `security/06`, `security/07`, `security/08`, `security/09`, `security/10`.

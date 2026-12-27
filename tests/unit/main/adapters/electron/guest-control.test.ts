@@ -59,3 +59,20 @@ it('scrollt ohne Tasteneingabe, prüft die tatsächliche Seitengröße und sperr
   visible.mockReturnValue(false)
   expect(await interact(doc, scroll, () => true)).toHaveProperty('reason')
 })
+it('wählt eine Option über die feste Seitenfunktion mit getrenntem Namen und scrollt an einem Punkt (62)', async () => {
+  const { command, interact } = setup()
+  command.mockResolvedValueOnce({ object: { objectId: 'liste' } }).mockResolvedValueOnce({ result: { value: true } })
+  expect(await interact(doc, { kind: 'select', node: 4, label: 'Österreich' }, () => true)).toBe(true)
+  const request = command.mock.calls[1]?.[2]
+  expect(request.arguments).toEqual([{ value: 'Österreich' }])
+  expect(request.functionDeclaration).toContain('HTMLSelectElement')
+  expect(request.functionDeclaration).not.toContain('Österreich')
+  command.mockResolvedValueOnce({ object: { objectId: 'liste' } }).mockResolvedValueOnce({ result: { value: false } })
+  expect(await interact(doc, { kind: 'select', node: 4, label: 'Schweiz' }, () => true)).toEqual({ reason: 'failed' })
+  expect(await interact(doc, { kind: 'scroll', deltaY: -40, at: { x: 100.6, y: 55 } }, () => true)).toBe(true)
+  expect(command).toHaveBeenLastCalledWith(
+    doc,
+    'Input.dispatchMouseEvent',
+    expect.objectContaining({ type: 'mouseWheel', x: 100, y: 55, deltaY: -40 })
+  )
+})

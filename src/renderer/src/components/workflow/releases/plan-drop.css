@@ -1,0 +1,13 @@
+/*
+ * Eine Fläche der Planungsfläche, die Karten annimmt (Bahn und Backlog): Während des Ziehens zeigt der gestrichelte
+ * Rahmen, wer die Karte nimmt (`.accepting`), und der getönte Grund, wo sie landet (`.over`). Mit dem
+ * Element davor, damit die Regeln vor dem Rahmen der Fläche selbst gelten.
+ */
+:is(section, aside).accepting {
+  border-style: dashed;
+  border-color: var(--line-accent);
+}
+
+:is(section, aside).over {
+  background: var(--accent-bg);
+}

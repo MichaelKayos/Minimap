@@ -191,9 +191,11 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 
 ### Named Rules
 
-**The Colour Is State Rule.** Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word ("erledigt"), and errors and failed writes are `red`.
+**The Colour Is State Rule.** Amber, blue, green and gray mean the four session statuses everywhere and nothing else: amber *needs you*, blue *running*, green *ready*, gray *ended*. Never use a status hue for decoration, branding, a board column, a count or a ticket state. On the workflow board, amber appears only where a linked session needs you. Ticket states use other means: *blocked* is `muted` text with a lock icon and the word, *open* has no coloured dot, *resolved* is a word ("erledigt"), and errors and failed writes are `red`. One exception (worktree-management, decision Q50): a diff, in the Git Bar and in a worktree's view, marks added lines with a faint green ground (`diff-added-bg`) and removed lines with a faint red one (`diff-removed-bg`), in the same low strength. The sign (+/−) and the line numbers stay the first signal, the ground is the second.
 
 **The Word Beside the Colour Rule.** A status colour never appears alone: the status word (*needs you*, *running*, *ready*, *ended*) is always on screen with it, and frames and dots are a second signal, not the first. *One exception:* the session tree in the side panel (sessions/42) shows only the 7px dot beside a title, because the narrow column has no room for words; the word is in the row's `aria-label` and in its tooltip (mouse and keyboard focus), and headings carry only an amber dot when a session below needs you.
+
+**The Quiet End Rule.** In a chat, a run that ends without errors shows only a small check in `hidden` grey, never a status colour; the sentence (*Task completed*) stays in the check's status for screen readers and in its tooltip. A run with errors or retries keeps its sentence on screen (native-agent-sessions/78).
 
 **The One Light Rule.** Each view has at most one primary (pale blue) button. If two actions seem primary, one of them is not.
 
@@ -207,6 +209,7 @@ A low-contrast blue-gray night palette, with four status hues and one cool accen
 ### Hierarchy
 
 - **Display** (700, 29px, 1.2, -0.035em): page headings such as a feature name on the board, the start page, the ended-sessions list.
+- **Page** (700, 20px, 1.25, `--text-page`): page headings on the Remote Control phone page only, where Display is too wide; the header of an opened session or pull request there uses Title.
 - **Title** (700, 16px, 1.35): dialog titles and section headings.
 - **Body** (400, 14px, 1.5): the default for UI text and Markdown.
 - **Body Small** (400, 13px, 1.5): card titles (at 620 weight), secondary lines, list rows.

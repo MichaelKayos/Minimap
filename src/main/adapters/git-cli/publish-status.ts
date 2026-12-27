@@ -11,7 +11,7 @@ const github = new RegExp(
   '^(?:https://github\\.com/|git@github\\.com:|ssh://git@github\\.com/)(' + owner + '/[a-zA-Z0-9_.-]+?)(?:\\.git)?$'
 )
 
-function repo(url: string | undefined) {
+export function githubRepository(url: string | undefined) {
   if (!url) return null
   const name = github.exec(url)?.[1]
   if (!name || name.endsWith('/.') || name.endsWith('/..')) return null
@@ -24,23 +24,24 @@ async function endpoint(run: GitCall, cwd: string) {
   ])
   const fetch = read?.replace(/\r?\n$/, '')
   const push = write?.replace(/\r?\n$/, '')
-  return push && fetch === push && repo(push) ? push : null
+  return push && fetch === push && githubRepository(push) ? push : null
 }
 
 // Die Rohfassung enthält beide Objekt-IDs, Dateimodi und den gesamten Pfad.
+const rawOptions = [
+  '--raw',
+  '-z',
+  '--no-abbrev',
+  '--no-renames',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--ignore-submodules=none'
+]
+export function rootDelta(hash: string) {
+  return ['diff-tree', '--root', '-r', '--no-commit-id', ...rawOptions, hash, '--']
+}
 export function stagedArgs(head: string, tree?: string) {
-  return [
-    'diff',
-    '--raw',
-    '-z',
-    '--no-abbrev',
-    '--no-renames',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--ignore-submodules=none',
-    ...(tree ? [head, tree] : ['--cached', head]),
-    '--'
-  ]
+  return ['diff', ...rawOptions, ...(tree ? [head, tree] : ['--cached', head]), '--']
 }
 export function stagedDiff(run: GitCall, cwd: string, head: string, tree?: string) {
   return run(cwd, stagedArgs(head, tree))
@@ -167,7 +168,7 @@ export async function inspect(
     ...state,
     cwd,
     staged,
-    repository: repo(destination ?? undefined),
+    repository: githubRepository(destination ?? undefined),
     subject,
     ...details,
     version

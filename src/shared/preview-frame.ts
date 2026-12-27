@@ -13,11 +13,14 @@ import type { PaneId } from './pane'
 export const PREVIEW_SCHEME = 'minimap-preview'
 
 /**
- * Die CSP der Antwort, wörtlich aus dem Plan: Skripte ja, Netz, Rahmen und
- * Formulare nein. Gilt auch für Projekt-HTML im Studio (design-studio/11).
+ * Die CSP der Antwort, wie im Plan: Skripte ja, Netz, Rahmen und Formulare
+ * nein. Gilt auch für Projekt-HTML im Studio (design-studio/11). Ohne
+ * `webrtc 'block'` aus dem Plan: Electron 45 kennt die Direktive nicht, übergeht
+ * sie und meldet das in jedem Rahmen (infrastructure/27). WebRTC bleibt eine bekannte
+ * Grenze (ADR 0018, dateien/33).
  */
 export const FRAME_CSP =
-  "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'; webrtc 'block'"
+  "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'"
 
 /** Ein Ticket der Vorschau: 64 Hex-Zeichen, klein. Wer es hat, hat es geprüft oder ausgestellt. */
 export type PreviewTicket = string & { readonly __brand: 'PreviewTicket' }

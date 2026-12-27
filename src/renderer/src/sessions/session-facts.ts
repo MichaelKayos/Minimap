@@ -1,18 +1,35 @@
 /**
- * Was Kachel (`SessionTile.vue`) und Kopfzeile (`SessionHeader.vue`) über eine
- * Session sagen: Titel, Status, Herkunft, Subagents und, auf der Kachel, die
+ * Was Kachel (`SessionTile.vue`), Kopfzeile (`SessionHeader.vue`) und Fußzeile
+ * (`SessionFooter.vue`) über eine Session sagen: Titel, Status, Herkunft, Subagents und, auf der Kachel, die
  * Fläche, solange das Terminal kein Bild hat. Reine Funktionen; die Texte
- * kommen in der Sprache der App. Beide Stellen nehmen dieselben Regeln, damit
+ * kommen in der Sprache der App. Alle Stellen nehmen dieselben Regeln, damit
  * eine Session überall gleich heißt.
  */
+import type { SessionId } from '../../../shared/brands'
 import type { Session, SessionStatus, Subagent } from '../../../shared/session'
 import { m } from '../composables/use-i18n'
 import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
-import { originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
+import { originIcon, originTitle, originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
 
 /** Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. */
 export function canOpen(session: Pick<Session, 'location'>): boolean {
   return session.location !== undefined
+}
+
+/** Die Session geht auf: Ihr Ort ist bekannt, oder ihr Terminal hängt hier schon an (auch mit Fehler). */
+export function openable(session: Pick<Session, 'location'> & { id: string }, openIds: readonly string[]): boolean {
+  return canOpen(session) || openIds.includes(session.id)
+}
+
+/**
+ * Die Session zur ID aus der Liste, die eine Komponente bekommt. Nur die genaue ID zählt (anders
+ * als `sessionByAnyId`); fehlt sie in der Liste, `undefined`.
+ */
+export function sessionOf<T extends Pick<Session, 'id'>>(
+  sessions: readonly T[],
+  id: string | undefined
+): T | undefined {
+  return sessions.find((session) => session.id === id)
 }
 
 /** Eine neue Session „startet“, bis ihr Terminal das erste Bild zeigt (L2, L5, T7). */
@@ -87,10 +104,36 @@ export function tileSurface(input: {
   return isComplete(build) ? undefined : { text: stepLine(build), retry: false }
 }
 
+/** Woher die Kachel ihr Terminal kennt (`useTerminalsStore()`). */
+interface TileTerminals {
+  openIds: readonly SessionId[]
+  builds: ReadonlyMap<SessionId, Build>
+  /** Der Start einer neuen Session ohne ID. */
+  newSession: { build: Build; failure?: unknown } | undefined
+  /** Das Terminal wartet, bis es anhängen darf. */
+  waitsForTurn: (id: SessionId) => boolean
+}
+
+/**
+ * Das Terminal auf der Kachel einer Session (infrastructure/27): ob es eins gibt, sein Aufbau (ohne ID
+ * der des Starts), ob sie startet oder scheiterte, und was die Terminal-Fläche zeigt, solange es
+ * kein Bild gibt (T1). Eine Fläche hat die Kachel, sobald es ein Terminal gibt oder die Session
+ * startet (`provisional`).
+ */
+export function tileTerminal(id: SessionId | '', provisional: boolean, terminals: TileTerminals) {
+  const hasTerminal = !!id && terminals.openIds.includes(id)
+  const build = id ? terminals.builds.get(id) : terminals.newSession?.build
+  const hasSurface = hasTerminal || provisional
+  const failed = hasFailed(build, !id && !!terminals.newSession?.failure)
+  const queued = !!id && terminals.waitsForTurn(id)
+  const surface = tileSurface({ hasSurface, build, failed, queued })
+  return { hasTerminal, hasSurface, build, starting: isStarting(build), failed, surface }
+}
+
 /**
  * Die Herkunft auf der Kachel. Leer, wenn sich nichts sagen lässt, statt „–“:
  * Auf vielen Kacheln wäre der Strich nur Rauschen (sessions/40). Leer auch bei
- * einer startenden Session. Die Kopfzeile nimmt `originWord` mit „–“.
+ * einer startenden Session.
  */
 export function tileOrigin(
   session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>,
@@ -102,15 +145,32 @@ export function tileOrigin(
 }
 
 /**
- * Die Herkunft in der Kopfzeile, „–“, wenn sich nichts sagen lässt. Im Worktree
- * stehen Worktree und Branch an ihrer Stelle (Clickdummy worktree-management);
- * eine Session des Autopiloten behält dort den Zusatz „automatisch“ (always-on-agents/06).
+ * Die Herkunft auf der Kachel mit Symbol und Tooltip; fehlt bei nativen Sessions und wenn
+ * sich nichts sagen lässt (`tileOrigin`). Mit Symbol erklärt der Tooltip die Herkunft,
+ * sonst wiederholt er das Wort.
  */
-export function headerOrigin(
+export function tileOriginLine(
+  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic' | 'kind'>>,
+  provisional: boolean
+): { icon: ReturnType<typeof originIcon>; text: string; title: string } | undefined {
+  if (session.kind === 'native') return undefined
+  const icon = originIcon(session)
+  const text = tileOrigin(session, provisional)
+  return text ? { icon, text, title: icon ? originTitle(session) : text } : undefined
+}
+
+/**
+ * Die Herkunft in der Fußzeile einer Session (sessions/65); leer, wenn sich
+ * nichts sagen lässt, wie auf der Kachel (`tileOrigin`): Eine fehlende Angabe
+ * fehlt ganz, ohne „–“. Im Worktree stehen Worktree und Branch an ihrer Stelle
+ * (Clickdummy worktree-management); eine Session des Autopiloten behält dort
+ * den Zusatz „automatisch“ (always-on-agents/06).
+ */
+export function footerOrigin(
   session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>,
   inWorktree: boolean
 ): string {
-  if (!inWorktree) return originWord(session)
+  if (!inWorktree) return tileOrigin(session, false)
   return session.automatic ? m().status.originAutomatic : ''
 }
 
@@ -146,14 +206,14 @@ export function pulseDelay(status: SessionStatus | undefined, now: number): stri
   return status === 'needs-you' ? `${-(now % PULSE_MS)}ms` : undefined
 }
 
-/** „3 Subagents“ für die Kopfzeile; leer ohne Subagents. */
+/** „3 Subagents“ für die Fußzeile; leer ohne Subagents. */
 export function subagentCount(subagents: readonly Subagent[] | undefined): string {
   const count = subagents?.length
-  return count ? m().environment.sessionHeader.subagentCount(count) : ''
+  return count ? m().environment.sessionFooter.subagentCount(count) : ''
 }
 
 /**
- * Der Tooltip zur Zahl in der Kopfzeile: je Subagent eine Zeile mit Name und
+ * Der Tooltip zur Zahl in der Fußzeile: je Subagent eine Zeile mit Name und
  * Status. Die Namen stammen vom Model, darum nur als Text.
  */
 export function subagentTooltip(subagents: readonly Subagent[] | undefined): string | undefined {

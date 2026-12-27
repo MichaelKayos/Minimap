@@ -1,5 +1,5 @@
+import { documentWords } from '@tests/support/studio-document'
 import { describe, expect, it } from 'vitest'
-import { messages } from '@src/shared/i18n/current'
 import {
   assignedNotes,
   deliveryStep,
@@ -9,7 +9,7 @@ import {
   type HandoffContent
 } from '@src/shared/studio/handoff'
 
-const words = () => messages().studio.handoff.document
+const words = () => documentWords()
 
 const content: HandoffContent = {
   id: 'ho-01m9j8wh4r6m9wcn36',

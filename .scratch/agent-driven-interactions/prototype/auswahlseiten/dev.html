@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dev-Browser · Minimap</title>
+    <link rel="stylesheet" href="dev.css" />
+  </head>
+  <body>
+    <header>
+      <strong>Minimap</strong><span>Dev-Browser</span><small id="connection">Lokale Vorschau</small
+      ><span class="space"></span><button id="leave">Schließen</button>
+    </header>
+    <main>
+      <section class="workspace">
+        <div class="tools">
+          <div class="group" aria-label="Ansicht">
+            <button id="mine" aria-pressed="true">Mein Entwurf</button
+            ><button id="test" aria-pressed="false">Prüftab</button>
+          </div>
+          <select id="width" aria-label="Vorschaubreite">
+            <option value="0">Einpassen</option>
+            <option value="390">Mobil · 390 px</option>
+            <option value="768">Tablet · 768 px</option>
+            <option value="1280">Desktop · 1280 px</option>
+          </select>
+          <button id="reload" title="Aktuelle Ansicht neu laden">Neu laden</button>
+          <button id="mark" aria-pressed="false">Stelle markieren</button>
+        </div>
+        <div class="address"><code id="file">index.html</code><span class="space"></span><small id="size"></small></div>
+        <div class="viewport">
+          <div id="stage">
+            <iframe id="userPage" title="Dein Clickdummy" sandbox="allow-scripts"></iframe>
+            <iframe id="testPage" title="Isolierter Prüftab" sandbox="allow-scripts" hidden></iframe>
+            <img id="capture" alt="Letzte Aufnahme der Agentenprüfung" hidden />
+            <button id="surface" aria-label="Position für Rückmeldung wählen" hidden></button
+            ><span id="pin" hidden>1</span>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <section>
+          <h2>Agentenzugriff</h2>
+          <p id="rights" role="status">Nicht freigegeben</p>
+          <p id="explain">Der Agent arbeitet in einer eigenen Kopie. Deine Eingaben bleiben privat.</p>
+          <div id="choices">
+            <button id="observe">Nur beobachten</button><button id="allow">Lesen und testen</button>
+          </div>
+          <button id="stop" hidden>Freigabe widerrufen</button>
+        </section>
+        <section>
+          <h2>Rückmeldung</h2>
+          <p id="point">Ganze Ansicht</p>
+          <textarea
+            id="message"
+            maxlength="2000"
+            rows="4"
+            placeholder="Was soll sich ändern?"
+            aria-label="Rückmeldung"
+          ></textarea>
+          <button id="send" class="primary" disabled>Hinweis senden</button>
+          <p id="status" role="status"></p>
+        </section>
+        <section>
+          <h2>Verlauf</h2>
+          <ol id="log"></ol>
+        </section>
+      </aside>
+    </main>
+    <script src="dev.js"></script>
+  </body>
+</html>

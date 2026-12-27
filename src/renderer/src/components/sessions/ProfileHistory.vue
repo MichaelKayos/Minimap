@@ -26,7 +26,6 @@ const transfer = computed(() =>
         snapshot: props.snapshot,
         draft,
         rows: [],
-        texts: new Map<string, string>(),
         title: t.value.title,
         excerpt: excerpt.value,
         disabled: !!props.disabled

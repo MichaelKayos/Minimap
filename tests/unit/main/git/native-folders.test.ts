@@ -2,6 +2,7 @@ import { it, expect, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeFolders } from '@src/main/git/native-folders'
 import { createWorktreeUse } from '@src/main/git/worktree-use'
+import type { Occupancy } from '@src/shared/sessions/checkout-occupancy'
 
 const root = absolutePath('C:/root')
 const linked = 'C:/linked'
@@ -19,14 +20,17 @@ it('prüft direkte und automatische Schreiber auch bei Unterordnern und gleicher
   expect(await folders.claim(root, undefined, true)).toHaveProperty('value')
 })
 
-it('bestätigt genau die sichtbare Belegung und hält die zweite Reservierung bis zum Ende', async () => {
+it('teilt einen belegten Ordner mit einem Start mit Menschen davor, ohne Rückfrage, und hält beide Reservierungen bis zum Ende', async () => {
   const { folders, use } = setup()
-  const first = await folders.claim(root, undefined, true, { kind: 'chat', label: 'Chat 1', canShare: () => true })
+  const first = await folders.claim(root, undefined, true, {
+    kind: 'chat',
+    label: 'Chat 1',
+    attended: true,
+    canShare: () => true
+  })
   if ('reason' in first) throw Error(first.reason)
-  const approve = vi.fn(async () => true)
-  const second = await folders.claimWriter(root, root, { kind: 'direct', confirm: approve })
+  const second = await folders.claimWriter(root, root, { kind: 'direct', attended: true })
   if ('reason' in second) throw Error(second.reason)
-  expect(approve).toHaveBeenCalledExactlyOnceWith(root, [{ kind: 'chat', label: 'Chat 1' }])
   first.value.dispose()
   first.value.dispose()
   expect(await folders.claimWriter(root, root, { kind: 'workflow' })).toEqual({ reason: 'busy' })
@@ -35,21 +39,33 @@ it('bestätigt genau die sichtbare Belegung und hält die zweite Reservierung bi
   expect(use.reserveCleanup(root)).toBeDefined()
 })
 
-it('übernimmt keine Zustimmung bei veränderter Belegung oder während des Beendens', async () => {
+it('teilt keinen Ordner mit einem unbeaufsichtigten oder endenden Schreiber', async () => {
   const { folders } = setup()
+  const workflow = await folders.claimWriter(root, root, { kind: 'workflow', canShare: () => true })
+  if ('reason' in workflow) throw Error(workflow.reason)
+  expect(await folders.claim(root, undefined, true, { kind: 'chat', attended: true })).toEqual({ reason: 'busy' })
+  workflow.value.dispose()
   let ending = false
-  const first = await folders.claimWriter(root, root, { kind: 'workflow', canShare: () => !ending })
-  if ('reason' in first) throw Error(first.reason)
-  const confirm = vi.fn(async () => {
-    ending = true
-    return true
-  })
-  expect(await folders.claim(root, undefined, true, { kind: 'chat', confirm })).toEqual({ reason: 'busy' })
-  expect(await folders.claim(root, undefined, true, { kind: 'chat', confirm })).toEqual({ reason: 'busy' })
-  expect(confirm).toHaveBeenCalledOnce()
+  const chat = await folders.claim(root, undefined, true, { kind: 'chat', attended: true, canShare: () => !ending })
+  if ('reason' in chat) throw Error(chat.reason)
+  ending = true
+  expect(await folders.claimWriter(root, root, { kind: 'terminal', attended: true })).toEqual({ reason: 'busy' })
   expect(await folders.claim(root, undefined, false)).toHaveProperty('value')
 })
-function setup() {
+
+it('teilt mit fremden Sessions nur bei einem Start mit Menschen davor und nie in einem Übergang', async () => {
+  let occupancy: Occupancy = { ids: ['a'], labels: ['A'] }
+  const { folders } = setup(() => occupancy)
+  expect(await folders.claimWriter(root, root, { kind: 'workflow' })).toEqual({ reason: 'busy' })
+  expect(await folders.claimWriter(root, root, { kind: 'automatic' })).toEqual({ reason: 'busy' })
+  const manual = await folders.claimWriter(root, root, { kind: 'terminal', attended: true })
+  if ('reason' in manual) throw Error(manual.reason)
+  manual.value.dispose()
+  occupancy = 'blocked'
+  expect(await folders.claimWriter(root, root, { kind: 'terminal', attended: true })).toEqual({ reason: 'busy' })
+})
+
+function setup(occupancy: () => Occupancy = () => false) {
   const use = createWorktreeUse('win32')
   const directoryId = vi.fn(async (path: string) => (path === linked ? 'A' : 'B'))
   const realPath = vi.fn(async (path: string) => path)
@@ -59,7 +75,7 @@ function setup() {
     realPath,
     directoryId,
     reserve: use.reserveShellFolder,
-    occupied: async () => () => false
+    occupied: async () => () => occupancy()
   })
   return { folders, use, realPath, directoryId }
 }

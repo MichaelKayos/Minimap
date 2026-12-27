@@ -4,7 +4,7 @@
  * Upstream-Stand, Sperrgründe beim Löschen, Zuordnung lokaler Branches zu
  * `origin`, Prüfung neuer Namen und Erkennung eines Wechsel-Stashes.
  */
-import type { LocalBranch } from '../../../shared/git/branches'
+import type { RemoteBranchInfo, LocalBranch } from '../../../shared/git/branches'
 import type { GitActionReason } from '../../../shared/git/git-actions'
 import { isSafeRefName } from '../../../shared/git/ref-name'
 import type { Stash } from '../../../shared/git/stashes'
@@ -55,4 +55,11 @@ export function findSwitchStash(stashes: readonly Stash[], branch: string): Stas
 export function branchOutcomeText(reason: GitActionReason): string {
   const { gitActions, gitBranches } = m()
   return gitBranches.outcome(gitActions.reasons[reason])
+}
+
+export function remoteDelete(row: RemoteBranchInfo, defaultRemote: string | null | undefined, busy: boolean) {
+  const words = m().gitBranches.remote
+  if (row.name === defaultRemote) return { deleteDisabled: true, deleteTitle: words.defaultLocked }
+  if (!row.proof || !row.tip) return { deleteDisabled: true, deleteTitle: words.deleteUnavailable }
+  return { deleteDisabled: busy, deleteTitle: words.deleteTitle(row.name) }
 }

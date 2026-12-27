@@ -7,7 +7,7 @@ export const inboxExchange: typeof German = {
     folder: 'Export folder',
     import: 'Import folder as history',
     share: 'Save profile as a global template',
-    activate: 'Activate template in this environment'
+    activate: 'Activate template in this folder'
   },
   folder: 'Project-relative folder path',
   file: 'Project-relative Markdown path',

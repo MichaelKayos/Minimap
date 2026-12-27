@@ -13,8 +13,16 @@ import EpicChips from './EpicChips.vue'
 import EpicStand from './EpicStand.vue'
 import type { FeatureStats } from '../../workflow/feature-list'
 
-/** `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). */
-const props = defineProps<{ feature: Feature; stats: FeatureStats; epic?: string | undefined }>()
+/**
+ * `epic`: der Titel seines Epics für die Zeile „in <Epic>“ (flache Suche, workflow-board/49). `fastlane`: der Wert, den der
+ * Schalter zeigt, auch während er geschrieben wird (workflows/87).
+ */
+const props = defineProps<{
+  feature: Feature
+  stats: FeatureStats
+  epic?: string | undefined
+  fastlane?: boolean | undefined
+}>()
 
 const boardSessions = useWorkflowSessionsStore()
 const t = useMessages()
@@ -27,7 +35,8 @@ const attention = computed(() => boardSessions.attentionOf(props.feature.id))
     <span class="label">
       <span class="name">
         <strong>{{ feature.title }}</strong>
-        <span v-if="feature.sunset" class="badge">{{ t.workflow.features.sunsetBadge }}</span>
+        <span v-if="feature.sunset" class="quiet-badge">{{ t.workflow.features.sunsetBadge }}</span>
+        <span v-if="fastlane" class="quiet-badge">{{ t.workflow.features.fastlane }}</span>
       </span>
       <span v-if="feature.description" class="description">{{ feature.description }}</span>
       <span v-if="epic" class="in-epic">{{ t.workflow.features.epics.inEpic }} <b>{{ epic }}</b></span>
@@ -52,7 +61,7 @@ const attention = computed(() => boardSessions.attentionOf(props.feature.id))
   gap: 12px 16px;
   box-sizing: border-box;
   width: 100%;
-  padding: 12px 48px 12px 16px;
+  padding: 12px 142px 12px 16px;
   font: inherit;
   color: inherit;
   text-align: left;
@@ -102,16 +111,6 @@ const attention = computed(() => boardSessions.attentionOf(props.feature.id))
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-.badge {
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: var(--text-s);
-  line-height: 1.5;
-  white-space: nowrap;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-round);
 }
 
 .description {
@@ -185,7 +184,7 @@ const attention = computed(() => boardSessions.attentionOf(props.feature.id))
 @container workflow (max-width: 720px) {
   .feature-row {
     grid-template-columns: minmax(0, 1fr) 16px;
-    padding: 12px 44px 12px 12px;
+    padding: 12px 138px 12px 12px;
   }
 
   .go {

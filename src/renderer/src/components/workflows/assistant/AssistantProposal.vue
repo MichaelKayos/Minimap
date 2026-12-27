@@ -5,6 +5,7 @@ import { applySuggestion, type Suggestion } from '../../../../../shared/workflow
 import type { WorkflowHistory } from '../../../../../shared/workflows/edit'
 import { validateWorkflow } from '../../../../../shared/workflows/validation'
 import { workflowPreview } from '../../../../../shared/workflows/preview'
+import { proposalSummary } from '../../../workflows/proposal-summary'
 import WorkflowPreview from '../WorkflowPreview.vue'
 
 const props = defineProps<{ history: WorkflowHistory; suggestion: Suggestion }>()
@@ -25,21 +26,7 @@ const target = computed(() => {
   const found = [...doc.nodes, ...doc.flows, ...doc.lanes].find((n) => n.id === id)
   return found?.name || id
 })
-function describe(op: Suggestion['change']): string {
-  switch (op.kind) {
-    case 'rename':
-      return op.name
-    case 'instruction':
-      return op.prompt
-    case 'condition':
-      return op.condition
-    case 'task':
-      return [t.value.workflows.canvas.kinds[op.type], op.name, op.agentId, op.skill, op.prompt]
-        .filter(Boolean)
-        .join(' · ')
-  }
-}
-const summary = computed(() => describe(change.value))
+const summary = computed(() => proposalSummary(change.value, t.value.workflows.canvas.kinds))
 </script>
 <template>
   <article class="proposal">

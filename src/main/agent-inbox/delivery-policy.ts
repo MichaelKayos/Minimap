@@ -1,14 +1,20 @@
-import { effectiveLimits, held, waiting } from './chain-controls'
+import { chosen, effectiveLimits, held, waiting } from './chain-controls'
 import { managedPrompt } from './managed-context'
-import type {
-  DeliveryChain,
-  DeliverySnapshot,
-  DeliveryControl,
-  DeliveryReason,
-  DeliverySettings,
-  DeliveryStatus
+import { catalogueTexts, type PromptTextOf } from '../../shared/prompts/text-of'
+import { assignmentInput, legacyInboxPrompt } from '../../shared/prompts/inbox'
+import {
+  isProviderStop,
+  type DeliveryChain,
+  type DeliverySnapshot,
+  type DeliveryControl,
+  type DeliveryReason,
+  type DeliverySettings,
+  type DeliveryStatus
 } from '../../shared/agent-inbox/delivery'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import { isStuck } from '../../shared/agent-inbox/stuck'
+import type { ProviderAuthStatus } from '../../shared/agent-provider'
+import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import { deliveryView, type DeliveryJournal, type DeliveryRecord } from './delivery-journal'
 
 type Chat = InboxSnapshot['threads'][number]
@@ -75,7 +81,9 @@ export function authorized(
 function deliveryChains(journal: DeliveryJournal, now: number): DeliveryChain[] {
   const records = journal.deliveries.values()
   const chains = new Map<string, DeliveryChain>()
-  for (const { correlationId, attempt, delegated, firstStartedAt } of records) {
+  for (const row of records) {
+    const { correlationId, delegated, firstStartedAt } = row
+    const attempt = activations(row)
     const current = chains.get(correlationId) ?? { correlationId, activations: 0, delegations: 0, minutes: 0 }
     current.activations += attempt
     if (delegated) current.delegations += attempt
@@ -89,14 +97,17 @@ function deliveryChains(journal: DeliveryJournal, now: number): DeliveryChain[] 
   })
 }
 
+/** Die Versuche, die für die Kette zählen: Ein Bündel ist je Kette eine Aktivierung. */
+const activations = ({ attempt, uncounted = 0 }: DeliveryRecord) => attempt - uncounted
+
 function chainUsage(row: DeliveryRecord, records: Iterable<DeliveryRecord>, now: number) {
   let starts = 0
   let delegations = 0
   let first = now
   for (const other of records) {
     if (other.correlationId !== row.correlationId || other.attempt === 0) continue
-    starts += other.attempt
-    if (other.delegated) delegations += other.attempt
+    starts += activations(other)
+    if (other.delegated) delegations += activations(other)
     first = Math.min(first, other.firstStartedAt ?? now)
   }
   return { starts, delegations, first }
@@ -134,36 +145,29 @@ export function chainLimit(
   return undefined
 }
 
+/** Der Prompt eines Turns; Wortlaut und Kürzen in `shared/prompts/inbox.ts`, die Texte in der Sprache der App. */
 export function turnPrompt(
   profile: AgentProfile,
   thread: Chat,
   message: InboxMessage,
   selected: DeliveryRecord['history'],
-  template?: string
+  template?: string,
+  text: PromptTextOf = catalogueTexts('en')
 ): string {
-  if (message.schemaVersion === 2) return managedPrompt(profile, thread, message, selected, template)
-  const maxBytes = 64 * 1024
-  const toBytes = (text: string) => Buffer.from(text, 'utf8')
+  if (message.schemaVersion === 2) return managedPrompt(profile, thread, message, selected, template, text)
   const fingerprints = new Map(selected.map(({ id, fingerprint }) => [id, fingerprint]))
-  const history = thread.messages
-    .filter(({ id, fingerprint }) => fingerprints.get(id) === fingerprint)
-    .map(({ from, body }) => from + '\n' + body)
-    .join('\n\n')
   // Die adressierte Nachricht hat Vorrang. Pfade werden für den Turn nicht gelesen.
-  const references = message.references.map((reference) => ('path' in reference ? reference.path : reference.id))
-  const details = references.length ? '\nReferences: ' + references.join(', ') : ''
-  const assignment = toBytes('Assignment from ' + message.from + ':\n' + message.body + details).subarray(
-    0,
-    maxBytes / 2
+  return legacyInboxPrompt(
+    {
+      role: profile.body,
+      template,
+      recipients: profile.allowedTargets,
+      from: message.from,
+      assignment: assignmentInput(message.body, message.references),
+      history: thread.messages.filter(({ id, fingerprint }) => fingerprints.get(id) === fingerprint)
+    },
+    text
   )
-  const role = toBytes(
-    [profile.body, template, 'Allowed recipients: ' + profile.allowedTargets.join(', ')].filter(Boolean).join('\n\n')
-  ).subarray(0, maxBytes / 4)
-  const prefix = 'Role:\n' + role.toString('utf8') + '\n\n' + assignment.toString('utf8') + '\n\n'
-  const historyBytes = toBytes(history)
-  const limit = maxBytes - toBytes(prefix).length - 100
-  const marker = historyBytes.length > limit ? 'History truncated:\n' : 'History:\n'
-  return prefix + marker + historyBytes.subarray(Math.max(0, historyBytes.length - limit)).toString('utf8')
 }
 
 function eligible(row: DeliveryRecord, active: DeliveryRecord[], paused: string[]): boolean {
@@ -172,19 +176,21 @@ function eligible(row: DeliveryRecord, active: DeliveryRecord[], paused: string[
   return !active.some(({ threadId, recipient }) => threadId === row.threadId || recipient === row.recipient)
 }
 
-export function nextCandidate(
-  journal: DeliveryJournal,
-  active: DeliveryRecord[],
-  seen: ReadonlySet<string>,
-  lastThread: string | undefined
-): DeliveryRecord | undefined {
-  const records = [...journal.deliveries.values()]
-  const choices = records.filter(
+/** Alles, was jetzt starten dürfte, in der Folge des Journals. */
+export function startableRows(journal: DeliveryJournal, active: DeliveryRecord[], seen: ReadonlySet<string>) {
+  return [...journal.deliveries.values()].filter(
     (row) => !seen.has(row.id) && !held(journal, row) && eligible(row, active, journal.pausedThreads)
   )
-  const prioritized = choices.filter(({ approved }) => approved)
+}
+
+export function nextCandidate(
+  journal: DeliveryJournal,
+  choices: DeliveryRecord[],
+  lastThread: string | undefined
+): DeliveryRecord | undefined {
+  const prioritized = choices.filter(chosen)
   const group = prioritized.length ? prioritized : choices
-  const threadIds = [...new Set(records.map(({ threadId }) => threadId))]
+  const threadIds = [...new Set(Array.from(journal.deliveries.values(), ({ threadId }) => threadId))]
   const offset = threadIds.indexOf(lastThread ?? '') + 1
   for (const threadId of [...threadIds.slice(offset), ...threadIds.slice(0, offset)]) {
     const row = group.find((candidate) => candidate.threadId === threadId)
@@ -198,16 +204,29 @@ export function controlledDelivery(
   action: DeliveryControl['action'],
   now: number
 ): DeliveryRecord | undefined {
-  if (row.managed && action !== 'run') return undefined
+  // Koordiniert lässt sich nur wiederholen, was am Limit noch gar nicht begann; ein beendeter Anspruch startet nie erneut.
+  const limited = row.status === 'blocked' && row.reason === 'rate-limited'
+  if (row.managed && action !== 'run' && !(action === 'retry' && limited)) return undefined
   if (action === 'cancel' && row.status !== 'running') return transition(row, 'canceled', now)
   if (action === 'run' && row.status === 'awaiting_approval' && row.reason !== 'permission-contact-unavailable')
-    return transition({ ...row, approved: true }, 'queued', now)
-  if (action === 'retry' && canRetry(row)) return transition(row, 'queued', now)
+    return transition({ ...row, approved: true, limitLifted: undefined, bundle: undefined }, 'queued', now)
+  // Am Limit ohne Zeitpunkt entscheidet der Nutzer mit dem erneuten Ausführen (mehrere-konten/08).
+  const limitLifted = row.reason === 'rate-limited' || undefined
+  if (action === 'retry' && canRetry(row)) return transition({ ...row, limitLifted, bundle: undefined }, 'queued', now)
   return undefined
 }
 
+/** Was der Anbieter gegen einen Start sagt. Eine nicht lesbare Anmeldung hält nichts auf, wo der Turn sie prüft (D14). */
+export function providerStop(
+  kind: AgentProfile['provider'],
+  status: ProviderAuthStatus = 'unavailable'
+): DeliveryReason | undefined {
+  if (status === 'signed-in' || (status === 'unknown' && kind !== 'gemini')) return undefined
+  return status === 'signed-out' ? status : 'provider-unavailable'
+}
+
 function canRetry({ status, reason }: DeliveryRecord): boolean {
-  return status === 'failed' || status === 'uncertain' || (status === 'blocked' && reason === 'provider-unavailable')
+  return status === 'failed' || status === 'uncertain' || (status === 'blocked' && isProviderStop(reason))
 }
 
 export function interruptedDeliveries(rows: Iterable<DeliveryRecord>, now: number): DeliveryRecord[] {
@@ -215,6 +234,12 @@ export function interruptedDeliveries(rows: Iterable<DeliveryRecord>, now: numbe
     const next = row.status === 'running' ? transition(row, 'uncertain', now, 'interrupted') : undefined
     return next ? [next] : []
   })
+}
+
+/** Woran die Zustellung merkt, dass eine Frist ablief: dieselbe Folge heißt derselbe Stand. */
+export function stuckIds({ deliveries, settings }: DeliveryJournal, now: number): string {
+  const rows = [...deliveries.values()].filter((row) => isStuck(row, settings, now))
+  return rows.map(({ id }) => id).join()
 }
 
 export function deliverySnapshot(
@@ -226,9 +251,10 @@ export function deliverySnapshot(
 ): DeliverySnapshot {
   return {
     revision,
-    deliveries: Array.from(journal.deliveries.values(), (row) =>
-      deliveryView(row, row.managed ? undefined : active.get(row.id)?.prefix)
-    ),
+    deliveries: Array.from(journal.deliveries.values(), (row) => ({
+      ...deliveryView(row, row.managed ? undefined : active.get(row.id)?.prefix),
+      ...(isStuck(row, journal.settings, now) ? { stuck: true } : {})
+    })),
     settings: journal.settings,
     pausedThreads: journal.pausedThreads,
     authStatus,

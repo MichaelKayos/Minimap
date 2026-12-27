@@ -2,7 +2,7 @@
  * Ein geskriptetes Programm in einer PTY, wie node-pty es den Adaptern zeigt:
  * Ausgabe und Ende kommen später (nie während `spawn`), `resize` wirft bei
  * Größen unter 1 wie node-pty, ein Signal beendet das Programm, außer es
- * ignoriert es. Die Schleifen-Treiber der Konformitätssuite (technik/115)
+ * ignoriert es. Die Schleifen-Treiber der Konformitätssuite (architecture/58)
  * verdrahten es mit `unixPty` und mit dem Helfer `ptyHost`.
  */
 import { StringDecoder } from 'node:string_decoder'
@@ -141,6 +141,8 @@ const programs: ProgramHandlers<[Script], void> = {
   stubborn: (_program, { emit }) => later(() => emit('ready')),
   // Nur für Treiber mit echten Prozessen (`needs: processes`); hier still wie sleep.
   tree: still,
+  // Nur für Treiber, deren Programme Kindprozesse zeigen (`needs: tree`); hier still wie sleep.
+  child: still,
   'size-report': (_program, { emit, exit, size }) =>
     later(() => {
       const [cols, rows] = size()

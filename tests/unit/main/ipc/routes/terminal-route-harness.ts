@@ -1,7 +1,9 @@
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { routeHarness } from '@tests/support/route-harness'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { CliCalls } from '@src/main/ports/agent-cli'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 import type { AttachId, Backgrounded } from '@src/main/ports/claude-cli'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import type { Whereabouts } from '@src/main/sessions/activity'
@@ -12,29 +14,33 @@ import { stopRunning } from '@src/main/quit/stop'
 import { renameSession } from '@src/main/rename'
 import { createTerminals } from '@src/main/terminal/terminals'
 import { fakePtyPort } from '@tests/fakes/pty'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { vi } from 'vitest'
 import { terminal } from '@src/shared/contract/terminal'
 import { aid } from '@tests/fakes/session-id'
+import { deferred } from '@tests/support/deferred'
+
+export { deferred }
 
 export const ENVIRONMENT = absolutePath('/umgebung')
 
-/** Ein Versprechen, das der Test erfüllt. */
-export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>((done) => (resolve = done))
-  return { promise, resolve }
-}
-
 const id = aid
 
-/** Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. */
-export function world(terminalAllowed?: TerminalDependencies['terminalAllowed']) {
-  const scopes = createWindowScopes(vi.fn())
+/**
+ * Der Zusammenbau für einen Fall: echte Bausteine, Attrappen nur für die Ports. Der Befehl von `claude attach`
+ * entsteht über den Startdienst, wie im Zusammenbau.
+ */
+export function world(
+  terminalAllowed?: TerminalDependencies['terminalAllowed'],
+  given?: CliCalls,
+  attachPlace?: TerminalDependencies['attachPlace'],
+  accountStop?: TerminalDependencies['accountStop']
+) {
+  const scopes = createConnectionScopes(vi.fn())
   const ptys = fakePtyPort()
-  const log = { error: vi.fn(), info: vi.fn() }
+  const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
   const home: OpenEnvironment = { path: ENVIRONMENT, name: 'umgebung' }
-  const environmentOf = vi.fn<(page: { id: number }) => OpenEnvironment | null>(() => home)
+  const environmentOf = vi.fn<(page: Pick<Page, 'id'>) => OpenEnvironment | null>(() => home)
   const focusPage = vi.fn<(pageId: number) => void>()
   const pages = new Set<Page>()
   const registry = { environmentOf, focusPage, pages: () => [...pages] }
@@ -48,9 +54,17 @@ export function world(terminalAllowed?: TerminalDependencies['terminalAllowed'])
   const platform = {
     claudeTerminal: (args: readonly string[]) => ({ file: 'claude', args: [...args], env: {}, startMarker: null })
   }
+  const claudeCalls = given ?? cliCallsOn(platform)
   // Der eine Zustand für Terminals und Zugang, wie im Zusammenbau.
+  const runtime = vi.fn(() => vi.fn())
   const terminals = createTerminals({
-    attachSession: (id) => platform.claudeTerminal(['attach', id]),
+    runtime,
+    runtimeEnvironment: () => home.path,
+    attachSession({ prepared }) {
+      const command = claudeCalls.terminal(prepared!)
+      if ('reason' in command) throw new Error(command.reason)
+      return command
+    },
     pty: ptys.port,
     log,
     scopeOf: scopes.scopeOf
@@ -63,7 +77,10 @@ export function world(terminalAllowed?: TerminalDependencies['terminalAllowed'])
     terminals,
     log,
     pty: ptys.port,
-    ...(terminalAllowed && { terminalAllowed })
+    claudeCalls,
+    ...(terminalAllowed && { terminalAllowed }),
+    ...(attachPlace && { attachPlace }),
+    ...(accountStop && { accountStop })
   }
   const route = routeHarness<Page>((router) => routeTerminal(router, dependencies))
 
@@ -73,6 +90,8 @@ export function world(terminalAllowed?: TerminalDependencies['terminalAllowed'])
 
   return {
     scopes,
+    runtime,
+    terminals,
     ptys,
     sessions,
     registry,
@@ -95,7 +114,7 @@ export function world(terminalAllowed?: TerminalDependencies['terminalAllowed'])
       route.call(terminal.showElsewhere, includeResuming ? { sessionId, includeResuming: true } : sessionId, asking),
     commitFocus: (permit: number, asking: Page) => route.call(terminal.focusElsewhere, permit, asking),
     detach: (sessionId: SessionId, owner: Page, movedTo?: SessionId) =>
-      terminals.detachTerminal(sessionId, owner, movedTo),
+      terminals.close({ kind: 'session', sessionId }, owner, movedTo),
     /** Die kurze ID, mit der die letzte PTY anhängt. */
     attachedWith: (): string | undefined => ptys.spawned.at(-1)?.request.args[1],
     /** Ein Start im Fenster; er läuft, bis `finish` ihm Session und kurze ID gibt. */

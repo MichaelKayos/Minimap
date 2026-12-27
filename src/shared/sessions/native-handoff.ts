@@ -2,6 +2,7 @@ import * as v from 'valibot'
 import { filledEntry, name, MAX_PROMPT, sessionId } from '../contract/values'
 import { providerId, accountId, nativeSessionId, cwd, identifier, sequence } from './native-values'
 import { relativePath } from '../workflow/paths'
+import { attachedSchema } from '../work-contexts/session-links'
 
 const id = v.pipe(v.string(), v.uuid())
 const target = v.picklist(['native', 'terminal'])
@@ -27,7 +28,13 @@ export const handoffDraft = v.strictObject({
     v.maxLength(49),
     v.check((items) => new Set(items).size === items.length)
   ),
-  name
+  name,
+  /**
+   * Der geprüfte Arbeitsstand (Ticket 59): Fassung und Prüfsumme des Grundkontexts, wie die Vorschau
+   * sie zeigte. Er bleibt mit dem Entwurf über einen Neustart erhalten; angehängt wird er erst nach
+   * der Übergabe an den neuen Chat, übermittelt erst mit dessen erstem ausdrücklichem Auftrag.
+   */
+  workContext: v.optional(v.strictObject({ id, ...attachedSchema.entries }))
 })
 export type HandoffDraft = v.InferOutput<typeof handoffDraft>
 export const handoffRequest = v.strictObject({

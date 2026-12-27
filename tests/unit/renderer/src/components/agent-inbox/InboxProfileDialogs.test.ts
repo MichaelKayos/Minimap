@@ -1,6 +1,7 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentProfile, InboxSnapshot } from '@src/shared/agent-inbox/model'
+import type { InboxSnapshot } from '@src/shared/agent-inbox/model'
+import type { AgentProfile } from '@src/shared/agent-profiles/model'
 import InboxProfileDialogs from '@src/renderer/src/components/agent-inbox/InboxProfileDialogs.vue'
 import { useInboxStore } from '@src/renderer/src/stores/inbox'
 import { mountWithApp } from '@tests/unit/mount'
@@ -12,7 +13,7 @@ const profile: AgentProfile = {
   description: 'Prüft Änderungen',
   body: 'Nur prüfen',
   activation: 'manual',
-  capabilityProfile: 'edit',
+  capabilityProfile: 'workspace',
   allowedTargets: ['human:owner'],
   model: 'default',
   effort: 'default',
@@ -27,9 +28,10 @@ const snapshot: InboxSnapshot = {
 }
 let mounted: VueWrapper | undefined
 
-function show(initial: 'list' | 'new', overrides = {}) {
+function show(initial: 'list' | 'new', overrides = {}, attach = false) {
   const { wrapper, pinia, api } = mountWithApp(InboxProfileDialogs, {
     props: { initial },
+    attach,
     api: {
       inbox: {
         previewProfile: vi.fn().mockResolvedValue({ ok: true, id: 'tester', markdown: '---' }),
@@ -51,12 +53,14 @@ afterEach(() => {
 })
 
 describe('Agentenprofile in der Inbox', () => {
-  it('beginnt mit dem Namen, bietet sieben optionale Vorlagen und isoliert externe Postfächer', async () => {
+  it('beginnt mit dem Namen, bietet die Koordinationsrollen und isoliert externe Postfächer', async () => {
     const { wrapper, api } = show('new')
     expect(wrapper.find('input,select').attributes('name')).toBe('agent-name')
     const preset = wrapper.get<HTMLSelectElement>('[name=agent-preset]')
     expect(preset.element.value).toBe('')
-    expect(preset.findAll('option')).toHaveLength(8)
+    expect(preset.findAll('option').map((item) => item.text())).toEqual(
+      expect.arrayContaining(['Chief of Staff', 'Orchestrator'])
+    )
     await wrapper.get('[name=agent-name]').setValue('Bau')
     await preset.setValue('implementation')
     await wrapper.get('[name=agent-provider]').setValue('mailbox')
@@ -119,4 +123,44 @@ describe('Agentenprofile in der Inbox', () => {
     expect(wrapper.get('[role="alert"]').text()).not.toBe('')
     expect(wrapper.get<HTMLInputElement>('input[autofocus]').element.value).toBe('Tester')
   })
+})
+
+it('behält Gemini und das gewählte Modell vom ersten Schritt bis zum Speichern', async () => {
+  const { wrapper, api } = show('new')
+  await wrapper.get('[name=agent-name]').setValue('Gemini')
+  await wrapper.get('[name=agent-provider]').setValue('gemini')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const option = wrapper.get('option[value="gemini-test-dynamic"]')
+  const select = wrapper.findAll('select').find((item) => item.element.contains(option.element))!
+  await select.setValue('gemini-test-dynamic')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(api.inbox.saveProfile).toHaveBeenCalledWith(
+    expect.objectContaining({ fields: expect.objectContaining({ provider: 'gemini', model: 'gemini-test-dynamic' }) })
+  )
+})
+
+it('fragt beim Speichern mit `full` an Ort und Stelle nach und schreibt erst nach „Bestätigen“ (cli-aufrufe/41)', async () => {
+  const { wrapper, api } = show('new', {}, true)
+  await wrapper.get('[name=agent-name]').setValue('Bau')
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('[name=inbox-capability][value=full]').setValue(true)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const group = wrapper.get('.full-confirmation')
+  expect(group.attributes('aria-label')).toBe('eigene Einstellungen')
+  expect(group.get('.state').text()).toBe('Bestätigung offen')
+  expect(document.activeElement).toBe(group.get('.confirm').element)
+  await wrapper.get('form').trigger('submit')
+  await group.get('.cancel').trigger('click')
+  await flushPromises()
+  expect(api.inbox.saveProfile).not.toHaveBeenCalled()
+  expect(wrapper.find('.full-confirmation').exists()).toBe(false)
+  await wrapper.get('form').trigger('submit')
+  await wrapper.get('.full-confirmation .confirm').trigger('click')
+  await flushPromises()
+  expect(api.inbox.saveProfile).toHaveBeenCalledWith(
+    expect.objectContaining({ fields: expect.objectContaining({ capabilityProfile: 'full' }) })
+  )
 })

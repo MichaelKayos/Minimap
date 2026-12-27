@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { isIncoming, type InboxRow } from '../agent-inbox/threads'
+import { awayFromEnd } from '../sessions/reading'
 import { useInboxViewStore } from '../stores/inbox-view'
 import { observeInboxMessages } from './use-inbox-visibility'
 
@@ -27,7 +28,7 @@ export function useInboxTimeline(timeline: Ref<HTMLElement | null>, row: () => I
   function scroll() {
     const box = timeline.value
     if (!box?.clientHeight) return
-    const reading = box.scrollHeight - box.scrollTop - box.clientHeight > 40
+    const reading = awayFromEnd(box)
     if (reading && !away.value) tail.value = last.value
     away.value = reading
     pending = { id: thread.value.id, value: Math.max(0, box.scrollTop) }

@@ -2,6 +2,7 @@
 import { sessions } from '../../../shared/contract/sessions'
 import type { ResumeSessionResult } from '../../../shared/session'
 import { timeOperation } from '../../../shared/util/timing'
+import { Failed } from '../../../shared/failure'
 import { messages } from '../../../shared/i18n/current'
 import {
   archiveSession,
@@ -9,29 +10,34 @@ import {
   resumeSession,
   type ResumeDependencies,
   type Sessions,
-  historyInEnvironment
+  historyInEnvironment,
+  sessionHandover,
+  type NativeSessions
 } from '../../sessions'
 import { renameSession, type RenameDependencies } from '../../rename'
 import { showSessionMenu } from '../../menu'
-import type { WindowScopes } from '../../page/window-scope'
+import type { ConnectionScopes } from '../../page/connection-scope'
 import type { Logger } from '../../ports/logger'
 import type { MenuHost } from '../../ports/menu-host'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { Quit, StopFromWindowDependencies } from '../../quit'
 import type { Terminals } from '../../terminal'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import { environmentPathIn, reportSessionProgress } from './window'
+import { environmentPathIn, reportSessionProgress, windowStillIn } from './window'
 import type { SessionId } from '../../../shared/brands'
-import { manualReservation, type ManualCheckout } from './confirm-writer'
+import type { PromptTextOf } from '../../../shared/prompts/text-of'
+import { manualReservation, type ManualCheckout } from './manual-reservation'
 
 export interface SessionsDependencies {
   checkout?: ManualCheckout
-  writerAnswer?: (id: number, confirmed: boolean, sender: Page) => void
+  nativeSessions?: Pick<NativeSessions, 'find'> | undefined
+  /** Die Prompttexte aus dem einen Dienst, für die erste Nachricht aus einer fremden Session. */
+  promptText: PromptTextOf
   resume: ResumeDependencies
   stop: StopFromWindowDependencies
-  /** Beenden aus einem Fenster, mit dem Zustand aus dem Zusammenbau (technik/170). */
+  /** Beenden aus einem Fenster, mit dem Zustand aus dem Zusammenbau (architecture/94). */
   quit: Pick<Quit, 'stopFromWindow' | 'stopAnswerReceived'>
   rename: RenameDependencies
   archive: ArchiveDependencies
@@ -45,11 +51,11 @@ export interface SessionsDependencies {
     | 'sessionOverviews'
     | 'sessionInEnvironment'
   > &
-    Partial<Pick<Sessions, 'isInboxSession'>>
+    Partial<Pick<Sessions, 'isHiddenSession'>>
   registry: Pick<WindowRegistry, 'environmentOf'>
   /** Das Rechtsklick-Menü einer Kachel (Port `MenuHost`). */
   menus: Pick<MenuHost, 'popup'>
-  scopes: Pick<WindowScopes, 'scopeOf'>
+  scopes: Pick<ConnectionScopes, 'scopeOf'>
   terminals: Pick<Terminals, 'terminalOwner'>
   log: Pick<Logger, 'error'>
 }
@@ -65,11 +71,11 @@ async function resumeFrom(
     checkout
   }: Pick<SessionsDependencies, 'list' | 'registry' | 'scopes' | 'terminals' | 'checkout'>,
   sessionId: SessionId,
-  asking: Page
+  asking: WindowConnection
 ): Promise<ResumeSessionResult> {
   const scope = scopes.scopeOf(asking)
   const path = registry.environmentOf(asking)?.path
-  if (list.isInboxSession && (await list.isInboxSession(sessionId)))
+  if (list.isHiddenSession && (await list.isHiddenSession(sessionId)))
     return { outcome: 'failed', failure: { kind: 'gone', message: messages().failures.resume.noHistory } }
   const owner = terminals.terminalOwner(sessionId)
   const allowedElsewhere =
@@ -77,19 +83,18 @@ async function resumeFrom(
     owner.id !== asking.id &&
     path !== undefined &&
     (await list.sessionInEnvironment(path, sessionId))
-  if (!scope.alive || asking.isDestroyed() || registry.environmentOf(asking)?.path !== path)
-    return { outcome: 'elsewhere' }
+  if (!scope.alive || !windowStillIn(registry, asking, path)) return { outcome: 'elsewhere' }
   const currentOwner = terminals.terminalOwner(sessionId)
-  if (currentOwner && !currentOwner.isDestroyed()) {
+  if (currentOwner && !currentOwner.isClosed()) {
     return { outcome: allowedElsewhere && currentOwner.id !== asking.id ? 'elsewhere' : 'resumed' }
   }
   const root = path ?? environmentPathIn(registry)(asking)
-  const current = () => scope.alive && !asking.isDestroyed() && registry.environmentOf(asking)?.path === root
+  const current = () => scope.alive && windowStillIn(registry, asking, root)
   const guarded: ResumeDependencies = checkout
     ? {
         ...dependencies,
         canLaunch: async () => (!dependencies.canLaunch || (await dependencies.canLaunch())) && current(),
-        reserveManual: manualReservation(checkout, root, asking, current, sessionId, sessionId)
+        reserveManual: manualReservation(checkout, root, current, sessionId, sessionId)
       }
     : dependencies
   const result = await resumeSession(guarded, root, sessionId, asking)
@@ -101,6 +106,11 @@ async function resumeFrom(
 export function routeSessions(router: AppRouter, dependencies: SessionsDependencies): Disposable {
   const { list, registry, log } = dependencies
   const environmentPathOf = environmentPathIn(registry)
+  const historyParts = () => ({
+    cwdInEnvironment: list.cwdInEnvironment,
+    historyOf: list.sessionHistory,
+    native: dependencies.nativeSessions
+  })
   return router.area(sessions, {
     list: async (_input, sender) => {
       const environment = registry.environmentOf(sender)
@@ -115,21 +125,21 @@ export function routeSessions(router: AppRouter, dependencies: SessionsDependenc
     },
     // Nur aus der Umgebung dieses Fensters (A17).
     history: (sessionId, sender) =>
-      timeOperation('sessions:history', () =>
-        historyInEnvironment(
-          { cwdInEnvironment: list.cwdInEnvironment, historyOf: list.sessionHistory },
-          environmentPathOf(sender),
-          sessionId
-        )
-      ),
+      timeOperation('sessions:history', async () => {
+        const read = await historyInEnvironment(historyParts(), environmentPathOf(sender), sessionId)
+        if ('value' in read) return read.value
+        if (read.reason === 'denied') throw new Failed('gone', messages().failures.resume.noHistory)
+        return []
+      }),
+    handover: (input, sender) =>
+      sessionHandover({ ...historyParts(), promptText: dependencies.promptText }, environmentPathOf(sender), input),
     overviews: () => list.sessionOverviews(),
     resume: (sessionId, sender) => resumeFrom(dependencies.resume, dependencies, sessionId, sender),
-    answerWriter: ({ requestId, confirmed }, sender) => dependencies.writerAnswer?.(requestId, confirmed, sender),
     answerStop: ({ requestId, confirmed }, sender) =>
       dependencies.quit.stopAnswerReceived(requestId, confirmed, sender),
     stop: ({ sessionId, title, requestId }, sender) =>
       timeOperation('sessions:stop', async () => {
-        if (await list.isInboxSession?.(sessionId)) return { ok: true as const, stopped: false }
+        if (await list.isHiddenSession?.(sessionId)) return { ok: true as const, stopped: false }
         return dependencies.quit.stopFromWindow(dependencies.stop, sessionId, title, sender, (phase) =>
           reportSessionProgress(sender, { kind: 'stop', requestId, sessionId, phase })
         )

@@ -1,0 +1,1 @@
+{ "id": "stapel", "name": "X", "version": "1.0.0", "minAppVersion": "0.1.0", "contributes": { "pages": { "seite": { "title": "notes" } }, "ribbonAreas": { "liste": { "title": "notes", "icon": "list", "overview": true, "page": "fremd" } } }, "messages": { "en": { "notes": "Notes" } } }

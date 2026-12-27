@@ -1,3 +1,5 @@
+import { callRefusals } from './call-refusals'
+
 export const workflowAssistant = {
   title: 'Workflow-Assistent',
   instructions: 'Anweisungen',
@@ -28,6 +30,7 @@ export const workflowAssistant = {
     auth: 'Anmeldung beim Anbieter erforderlich.',
     sensitive: 'Vertrauliche Angaben erkannt.',
     invalid: 'Eingabe oder Antwort ist ungültig.',
+    ...callRefusals,
     failed: 'KI-Anfrage fehlgeschlagen.',
     cancelled: 'KI-Anfrage abgebrochen.'
   },

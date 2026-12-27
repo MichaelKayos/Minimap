@@ -1,8 +1,9 @@
+import type { AutomationStore } from '../../ports/automation-store'
 import type { AbsolutePath } from '../../../shared/brands'
 import { native } from '../../../shared/contract/native'
 import { columnOf, openBlockers } from '../../../shared/workflow/board'
 import { publish } from '../../page/publish'
-import type { AppData } from '../../ports/app-data'
+import type { BoardConfig } from '../../ports/board-config'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { WindowRegistry } from '../../ports/window-registry'
 import { createNativeAutomations, type NativeSessions } from '../../sessions'
@@ -10,19 +11,18 @@ import { workflowState, type Board } from '../../workflow'
 
 interface Parts {
   nativeSessions: NativeSessions
-  appData: AppData
+  automations: AutomationStore
+  boardConfig: BoardConfig
   files: EnvironmentFiles
   registry: Pick<WindowRegistry, 'environmentPages'>
   board: { state: Pick<Board['state'], 'readWorkflow'> }
 }
 export function scheduledChecks(parts: Parts) {
   const pages = (root: AbsolutePath) =>
-    parts.registry
-      .environmentPages()
-      .filter(({ environment, page }) => environment.path === root && !page.isDestroyed())
+    parts.registry.environmentPages().filter(({ environment, page }) => environment.path === root && !page.isClosed())
   return createNativeAutomations({
     sessions: parts.nativeSessions,
-    data: parts.appData,
+    store: parts.automations,
     active: (root) => pages(root).length > 0,
     notify(root, notice) {
       for (const { page } of pages(root)) publish(page, native.automationNotice, notice)

@@ -3,16 +3,16 @@ import { computed } from 'vue'
 import { useInboxViewStore } from '../../stores/inbox-view'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
 import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
-import type { AgentProfile } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { nameOf, profileOf, type InboxRow } from '../../agent-inbox/threads'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import AppIcon from '../ui/AppIcon.vue'
 import InboxLabels from './InboxLabels.vue'
 import InboxReferences from './InboxReferences.vue'
 
 const props = defineProps<{ row: InboxRow; profiles: AgentProfile[] }>()
 const emit = defineEmits<{ close: [] }>()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const delivery = useInboxDelivery()
 const memory = useInboxViewStore()
 const expanded = computed(() => memory.preferences.expanded ?? [])

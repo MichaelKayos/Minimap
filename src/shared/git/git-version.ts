@@ -1,9 +1,9 @@
 /**
- * Die Mindestversion von `git` (ADR 0016, 0017): `worktree add --lock` und
- * `worktree remove` gibt es ab 2.17, `--no-optional-locks` ab 2.15,
- * `status --porcelain=v2` ab 2.11.
+ * Gemeinsame Mindestversion für die Entwicklung (D23). Der Vergleich mit
+ * HEAD braucht --no-lazy-fetch, damit Lesen keinen Download auslöst.
  */
-const MIN_GIT_VERSION: readonly [number, number] = [2, 17]
+const MIN_GIT_VERSION: readonly [number, number] = [2, 45]
+export const gitMinimum = MIN_GIT_VERSION.join('.')
 
 /** Die Version aus `git --version`, etwa „git version 2.43.0.windows.1“; sonst nichts. */
 export function gitVersionOf(output: string): [number, number] | undefined {

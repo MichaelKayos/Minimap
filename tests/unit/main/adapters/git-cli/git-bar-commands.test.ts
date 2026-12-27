@@ -27,6 +27,7 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.history('/repo', 101),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
         'log',
         '--no-color',
         '--no-show-signature',
@@ -43,6 +44,7 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.mergedCommits('/repo', A, B),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
         'log',
         '--no-color',
         '--no-show-signature',
@@ -58,6 +60,7 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.commitMessage('/repo', A),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
         'show',
         '-s',
         '--no-color',
@@ -73,10 +76,15 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.commitFiles('/repo', A),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
+        '-c',
+        'log.diffMerges=separate',
         'show',
         '--no-color',
         '--no-ext-diff',
         '--no-textconv',
+        '--no-show-signature',
+        '--root',
         '-m',
         '--first-parent',
         '-z',
@@ -93,11 +101,16 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.commitPatch('/repo', A, ['-neu.md', 'alt.md']),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
+        '-c',
+        'log.diffMerges=separate',
         '--literal-pathspecs',
         'show',
         '--no-color',
         '--no-ext-diff',
         '--no-textconv',
+        '--no-show-signature',
+        '--root',
         '-m',
         '--first-parent',
         '-M',
@@ -113,6 +126,7 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.workingFiles('/repo', true),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
         'diff',
         '--cached',
         '--no-color',
@@ -130,6 +144,7 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
       (git: GitBarCli) => git.workingPatch('/repo', false, ['a b.txt']),
       [
         '--no-optional-locks',
+        '--no-replace-objects',
         '--literal-pathspecs',
         'diff',
         '--no-color',
@@ -143,7 +158,17 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
     [
       'stagedDiff',
       (git: GitBarCli) => git.stagedDiff('/repo'),
-      ['--no-optional-locks', 'diff', '--cached', '--no-color', '--no-ext-diff', '--no-textconv', '-M', '--']
+      [
+        '--no-optional-locks',
+        '--no-replace-objects',
+        'diff',
+        '--cached',
+        '--no-color',
+        '--no-ext-diff',
+        '--no-textconv',
+        '-M',
+        '--'
+      ]
     ]
   ])('%s', async (_name, call, expected) => {
     expect(await argsOf(call)).toEqual(expected)
@@ -154,11 +179,23 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
     expect(await argsOf((git) => git.history('/repo', 0))).toContain('--max-count=1')
   })
 
+  it.each(['HEAD', 'main', 'd'.repeat(8), 'D'.repeat(40), `${'d'.repeat(40)}^`, `-${'d'.repeat(40)}`, ''])(
+    'ein einzelner Commit nur mit vollem Hash, nicht %j',
+    async (name) => {
+      const { runGit, cli: git } = cli()
+      expect(await git.commitMessage('/r', name)).toEqual({ reason: 'refused' })
+      expect(await git.commitFiles('/r', name)).toEqual({ reason: 'refused' })
+      expect(await git.commitPatch('/r', name, ['a.txt'])).toEqual({ reason: 'refused' })
+      expect(runGit).not.toHaveBeenCalled()
+    }
+  )
+
   it.each([
     ['ein Name statt Hash', (git: GitBarCli) => git.commitMessage('/r', 'main')],
     ['eine Option als Hash', (git: GitBarCli) => git.commitFiles('/r', '--output=/tmp/x')],
     ['ein Elter kein Hash', (git: GitBarCli) => git.mergedCommits('/r', A, 'HEAD')],
     ['kein Pfad', (git: GitBarCli) => git.commitPatch('/r', A, [])],
+    ['ein leerer Pfad im Commit', (git: GitBarCli) => git.commitPatch('/r', A, ['a.txt', ''])],
     ['ein leerer Pfad', (git: GitBarCli) => git.workingPatch('/r', true, [''])]
   ])('%s startet kein git', async (_name, call) => {
     const { runGit, cli: git } = cli()
@@ -180,12 +217,16 @@ describe('gitCliOn: Lesebefehle der Git-Leiste (git/06, ADR 0022)', () => {
     ])
     for (const [args] of runGit.mock.calls) {
       expect(args[0]).toBe('--no-optional-locks')
-      expect(['log', 'show', 'diff']).toContain(args.find((arg) => !arg.startsWith('-')))
+      // Die eine Einstellung je Aufruf: ein Merge gegen seinen ersten Elter.
+      const at = args.indexOf('-c')
+      const own = at < 0 ? args : args.toSpliced(at, 2)
+      if (at >= 0) expect(args[at + 1]).toBe('log.diffMerges=separate')
+      expect(own).not.toContain('-c')
+      expect(['log', 'show', 'diff']).toContain(own.find((arg) => !arg.startsWith('-')))
       if (args.includes('diff') || args.includes('--raw') || args.includes('-M'))
         expect(args).toEqual(expect.arrayContaining(['--no-ext-diff', '--no-textconv']))
     }
     const all = runGit.mock.calls.flatMap(([args]) => args)
-    for (const word of ['fetch', 'config', 'commit', 'checkout', 'reset', '--force', '-c'])
-      expect(all).not.toContain(word)
+    for (const word of ['fetch', 'config', 'commit', 'checkout', 'reset', '--force']) expect(all).not.toContain(word)
   })
 })

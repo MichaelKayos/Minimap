@@ -1,14 +1,18 @@
 /**
- * Die reinen Teile des Adapters „Claude-CLI“: Argumente für `claude` und das
- * Lesen seiner Ausgabe, ohne Prozess und ohne Node. Aufgezeichnete Ausgaben
- * einer echten CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude`
- * startet, steht in `src/main/adapters/claude-cli/`.
+ * Die reinen Teile des Adapters „Claude-CLI“: das Lesen der Ausgabe von `claude`, ohne Prozess und ohne Node, und die
+ * Argumente für die PTY aus dem Aufrufkatalog (`claude.terminal`, cli-aufrufe/03). Aufgezeichnete Ausgaben einer echten
+ * CLI liegen unter `fixtures/claude-cli/<Version>/` im Wurzelordner. Was `claude` startet, steht in
+ * `src/main/adapters/claude-cli/`.
  */
 import { sessionIdFrom } from '../brands'
 import type { Failure } from '../failure'
 import type { Messages } from '../i18n'
 import type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
-import { studioStartArguments } from '../studio/studio-tool'
+import { backgroundStartCall } from '../cli-calls/claude-runs'
+import { startMode, startPath } from '../cli-calls/start-profiles'
+import type { PathOverrides, PerCall } from '../cli-calls/types'
+import type { Refused } from '../file-problem'
+import type { PromptReason } from '../prompts/reasons'
 
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../sessions/provider-io'
 import { stripVTControlCharacters } from '../terminal/vt-control'
@@ -22,11 +26,40 @@ export const commandNames = {
   stop: 'claude stop'
 } as const
 
+/** Ein Aufruf des Wegs `claude.terminal`: Werte, Profil, Eingabe und Kontext des Starts, die der Startdienst zusammensetzt. */
+export type TerminalCall = Pick<PerCall, 'values' | 'input' | 'template' | 'profile'>
+
 /**
- * Interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`,
- * den `--bg` nur verlangt, aber nie selbst zeigt (Claude Code 2.1.337).
+ * Ein Start in der PTY (`claude.terminal`): `claude --bg` mit den Werten des Dialogs, oder `bypass-disclaimer`:
+ * interaktiv gestartet zeigt Claude Code damit den Hinweis zu `bypassPermissions`, den `--bg` nur verlangt, aber nie
+ * selbst zeigt (Claude Code 2.1.337). Einen Prompt über der Grenze weist der Schutzsatz ab (`too-large`).
  */
-export const bypassDisclaimerArguments: readonly string[] = ['--dangerously-skip-permissions']
+export function terminalCall(start: 'bypass-disclaimer'): TerminalCall
+export function terminalCall(start: StartInput): TerminalCall | Refused<PromptReason>
+export function terminalCall(start: StartInput | 'bypass-disclaimer'): TerminalCall | Refused<PromptReason> {
+  if (start === 'bypass-disclaimer')
+    return { values: { 'dangerously-skip-permissions': 'present' }, input: { kind: 'argument', value: '' } }
+  const call = backgroundStartCall(start)
+  if ('reason' in call) return call
+  return { ...call, values: { background: 'present', ...call.values } }
+}
+
+/** `claude attach` in der PTY (`claude.terminal`), mit der kurzen ID der Session. */
+export const attachCall = (attachId: AttachId): TerminalCall => ({
+  values: { attach: { value: [attachId] } },
+  input: { kind: 'argument', value: '' }
+})
+
+/**
+ * Ob ein Start im Terminal den Hinweis zu `bypassPermissions` verlangt: nach dem Modus, den das Profil mit den
+ * gespeicherten Abweichungen von `claude.terminal` setzt, nicht nach der Kennung des Profils (cli-aufrufe/31).
+ */
+export function needsBypassDisclaimer(
+  profile: StartInput['profile'],
+  overrides: { of(path: string): PathOverrides } | undefined
+): boolean {
+  return startMode('claude', profile, overrides?.of(startPath('claude')) ?? {}) === 'bypassPermissions'
+}
 
 /**
  * Eine kurze ID enthält weder Leerzeichen noch sonstige Sonderzeichen und
@@ -90,32 +123,6 @@ export function isAttachHelp(output: string): boolean {
   return /^Usage: claude attach\b/m.test(output)
 }
 
-/** Argumente für `claude --bg`. Ohne Wahl fehlt der Schalter. Mit `mcpConfig` nur der Server „studio“. */
-export function newSessionArguments(input: StartInput): string[] {
-  // Ein Nullzeichen passt in keinen Befehl.
-  const clean = (text = ''): string => text.replaceAll('\0', '')
-  const option = (flag: string, value: string | undefined): string[] => (value ? [`${flag}=${value}`] : [])
-  const prompt = clean(input.prompt)
-  const args = [
-    '--bg',
-    ...option('--model', input.model),
-    ...option('--effort', input.effort),
-    ...option('--permission-mode', input.permissionMode),
-    // `-n` in der Langform: Mit „=“ gilt auch ein Name mit „-“ am Anfang als Name.
-    ...option('--name', clean(input.name).trim()),
-    // Nur beim ersten Start einer Session aus dem Studio; Fortsetzen geht ohne (Spike 06 §2.3).
-    ...(input.mcpConfig ? studioStartArguments(input.mcpConfig) : [])
-  ]
-  if (prompt.trim()) {
-    // Nach „--“ ist auch ein Text mit „-“ am Anfang kein Schalter. Ein
-    // Unterbefehl wäre ein einzelnes Wort wie „update“ trotzdem: `claude -- mcp`
-    // ruft `mcp` auf. Mit dem Leerzeichen ist es keiner.
-    const text = /\s/.test(prompt) ? prompt : `${prompt} `
-    args.push('--', text)
-  }
-  return args
-}
-
 /**
  * Die kurze ID aus der Zeile „backgrounded · <ID> …“. Aus einem Terminal steht
  * davor oft noch der Fenstertitel oder eine Bewegung der Schreibmarke statt
@@ -134,7 +141,7 @@ export function announcedCopy(output: string): AttachId | undefined {
 
 /**
  * Ohne Fenstertitel und andere OSC-Folgen samt Inhalt. `stripVTControlCharacters`
- * lässt einen Titel mit „\“ halb stehen, etwa den Pfad unter Windows.
+ * lässt einen Titel mit `\` halb stehen, etwa den Pfad unter Windows.
  */
 function withoutOsc(output: string): string {
   const [first = '', ...rest] = output.split('\u001b]')

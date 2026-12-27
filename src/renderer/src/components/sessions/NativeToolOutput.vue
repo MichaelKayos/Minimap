@@ -1,26 +1,24 @@
 <script setup lang="ts">
-import { useTemplateRef, watch, nextTick } from 'vue'
+import { useTemplateRef } from 'vue'
+import { useFollowEnd } from '../../composables/use-follow-end'
 import { useMessages } from '../../composables/use-i18n'
-const props = defineProps<{ text: string; copied: boolean }>()
+import { selectionInside } from '../../sessions/native-reading'
+const props = defineProps<{ text: string; copied: boolean; label?: string }>()
 defineEmits<{ copy: [text: string] }>()
 const messages = useMessages()
 const output = useTemplateRef('output')
-watch(
-  () => props.text,
-  () => {
-    const el = output.value
-    if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 8)
-      void nextTick(() => {
-        el.scrollTop = el.scrollHeight
-      })
-  }
+// Dieselbe Logik wie im Verlauf: unten lesen folgt, hochrollen und eine Textauswahl halten an.
+const { scroll } = useFollowEnd(
+  output,
+  () => typeof document !== 'undefined' && !!output.value && selectionInside(document.getSelection(), output.value),
+  [() => props.text]
 )
 </script>
 <template>
   <div class="output">
-    <pre ref="output" data-find-text tabindex="0">{{ text }}</pre>
-    <button class="button quiet" type="button" @click="$emit('copy', text)">
-      {{ copied ? messages.nativeChat.copied : messages.nativeExecution.copy }}
+    <pre ref="output" data-find-text tabindex="0" @scroll="scroll">{{ text }}</pre>
+    <button class="button quiet small" type="button" @click="$emit('copy', text)">
+      {{ copied ? messages.nativeChat.copied : (label ?? messages.nativeExecution.copy) }}
     </button>
   </div>
 </template>
@@ -41,9 +39,6 @@ pre {
   outline-offset: -2px;
 }
 .button {
-  font-size: var(--text-s);
-  padding: 3px 8px;
-  min-height: 26px;
   margin: 0 0 4px 4px;
 }
 </style>

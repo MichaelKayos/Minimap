@@ -6,7 +6,7 @@ import { HISTORY_PAGE, MAX_HISTORY_COMMITS, type History } from '../../../shared
 import { api } from '../app/api'
 import { reportError } from '../errors/report-error'
 import { latest } from '../util/latest'
-import { useViewStore } from './view'
+import { useGitBarStore } from './git-bar'
 
 /** Was die Leiste über den Verlauf weiß. */
 type HistoryRead = { kind: 'reading' } | { kind: 'read'; history: History } | { kind: 'failed'; reason: GitBarReason }
@@ -16,6 +16,19 @@ export type CommitRead =
   | { kind: 'reading' }
   | { kind: 'read'; details: CommitDetails }
   | { kind: 'failed'; reason: GitBarReason }
+
+/** Gleiche Commitdetails für Leiste und Hauptseite, jeweils mit eigener Auswahl. */
+export async function readGitCommit(hash: string): Promise<CommitRead> {
+  let answer: CommitRead
+  try {
+    const result = await api.gitBar.commit({ hash })
+    answer = result.ok ? { kind: 'read', details: result } : { kind: 'failed', reason: result.reason }
+  } catch (error) {
+    reportError('Commit der Git-Leiste lesen', error)
+    answer = { kind: 'failed', reason: 'git' }
+  }
+  return answer
+}
 
 /**
  * „Verlauf“ der Git-Leiste (git/06, G4): die Linie des aktuellen Branches mit
@@ -73,20 +86,13 @@ export const useGitHistoryStore = defineStore('git-history', () => {
       return
     }
     selected.value = { hash, read: { kind: 'reading' } }
-    let answer: CommitRead
-    try {
-      const result = await api.gitBar.commit({ hash })
-      answer = result.ok ? { kind: 'read', details: result } : { kind: 'failed', reason: result.reason }
-    } catch (error) {
-      reportError('Commit der Git-Leiste lesen', error)
-      answer = { kind: 'failed', reason: 'git' }
-    }
+    const answer = await readGitCommit(hash)
     if (current()) selected.value = { hash, read: answer }
   }
 
   /** Zeigt den Diff einer Datei im Feld (git/06). */
   function openDiff(target: GitDiffTarget): void {
-    void useViewStore().showOverlay({ kind: 'gitDiff', target })
+    void useGitBarStore().showInWorkspace({ kind: 'gitDiff', target })
   }
 
   /** „Hash kopieren“: in die Zwischenablage; `true`, wenn es ging. */

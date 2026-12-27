@@ -25,20 +25,35 @@ function transcript(items: object[], modelUsage: unknown = { main: { contextWind
   return usage.mock.calls.flat()
 }
 
-it('bevorzugt den direkten Bericht, lässt Überläufe sichtbar und setzt bei Verdichtung zurück', () => {
+it('bevorzugt den direkten Bericht als gemeldet, kennzeichnet berechnete Werte als geschätzt, lässt Überläufe sichtbar und setzt bei Verdichtung zurück', () => {
   expect(transcript([assistant, report, { ...compact, agent_id: 'other' }, compact])).toEqual([
-    { used: 201, limit: 200 },
+    { used: 201, limit: 200, origin: 'reported' },
     null
   ])
   expect(transcript([assistant, compact])).toEqual([null])
-  expect(transcript([compact, assistant])).toEqual([null, { used: 40, limit: 256 }])
+  expect(transcript([compact, assistant])).toEqual([null, { used: 40, limit: 256, origin: 'estimated' }])
+})
+
+it('meldet die Verdichtung des Hauptlaufs vor dem Zurücksetzen der Messung, die eines Unteragenten nicht', () => {
+  const calls: string[] = []
+  const output = readOutput(session_id, vi.fn(), vi.fn(), {
+    profile: 'read-only',
+    initialized: vi.fn(),
+    control: vi.fn(),
+    activity: vi.fn(),
+    usage: (value) => calls.push(value === null ? 'reset' : 'usage'),
+    compacted: () => calls.push('compacted')
+  })
+  const lines = [{ type: 'system', subtype: 'init', tools: [] }, { ...compact, agent_id: 'other' }, compact]
+  output.read(lines.map((item) => JSON.stringify({ ...item, session_id }) + '\n').join(''))
+  expect(calls).toEqual(['compacted', 'reset'])
 })
 
 it('verwendet bei vorläufigen Blöcken die abschließenden Zähler, keine Zwischenstände', () => {
   const message = { ...assistant.message, stop_reason: null }
   const start = stream({ type: 'message_start', message })
   const end = stream({ type: 'message_delta', usage: { output_tokens: 9, cache_read_input_tokens: null } })
-  expect(transcript([start, { ...assistant, message }, end])).toEqual([{ used: 45, limit: 256 }])
+  expect(transcript([start, { ...assistant, message }, end])).toEqual([{ used: 45, limit: 256, origin: 'estimated' }])
   expect(transcript([start, { ...assistant, message }])).toEqual([])
   expect(transcript([start, compact, end])).toEqual([null])
   expect(transcript([start, { ...end, parent_tool_use_id: 'other' }])).toEqual([])
@@ -50,7 +65,7 @@ it('berücksichtigt nur die letzte Modelliteration und keine Verdichtungskosten'
     ...assistant,
     message: { ...assistant.message, usage: { ...counts, iterations: [step, last] } }
   })
-  expect(transcript([multiple(step)])).toEqual([{ used: 22, limit: 256 }])
+  expect(transcript([multiple(step)])).toEqual([{ used: 22, limit: 256, origin: 'estimated' }])
   expect(transcript([multiple({ ...step, type: 'compaction' })])).toEqual([])
 })
 

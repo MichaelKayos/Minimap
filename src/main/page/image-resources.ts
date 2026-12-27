@@ -1,5 +1,5 @@
 /**
- * Bildadressen gehören dem Fenster-Bereich, der sie ausgestellt hat (technik/87).
+ * Bildadressen gehören dem Fenster-Bereich, der sie ausgestellt hat (architecture/48).
  * Wie bei der HTML-Vorschau bekommt das Schema nur die Adresse. Sie enthält
  * weder einen Pfad noch einen Ordner, nur 32 zufällige Bytes. Gemerkt wird das
  * Ziel, die Bilddaten liest erst der Abruf über den Datei-Port.
@@ -10,9 +10,9 @@ import { MAX_TICKET_IMAGE_BYTES } from '../../shared/workflow/model'
 import { imageTypeOfPath, sniffImageType } from '../../shared/workflow/images'
 import type { SchemeResponse } from '../ports/app-shell'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import type { Page } from '../ports/page'
+import type { Connection } from '../ports/connection'
 import type { WindowRegistry } from '../ports/window-registry'
-import { WindowPart, type ScopeOf } from './window-scope'
+import { WindowPart, type ScopeOf } from './connection-scope'
 
 export const IMAGE_SCHEME = 'minimap-image'
 /** Grenzen auch für eine Seite, die ihre Adressen nie zurückgibt. */
@@ -45,7 +45,7 @@ function imageUrl(): string {
   return IMAGE_SCHEME + '://' + id + '/'
 }
 
-/** In Textwerten, Kommentaren und Verarbeitungsanweisungen sind auch ] und > gewöhnlicher Text. */
+/** In Textwerten, Kommentaren und Verarbeitungsanweisungen sind auch `]` und `>` gewöhnlicher Text. */
 function literalEnd(text: string, offset: number): string | undefined {
   const mark = text[offset]
   if (mark === '"' || mark === "'") return mark
@@ -134,14 +134,14 @@ export function createImageResources({ files, registry, scopeOf, rootsOf }: Imag
   }
 
   return {
-    forPage(page: Page) {
+    forPage(page: Connection) {
       const scope = scopeOf(page)
       const { urls, revoke } = windows.of(scope, createOwner)
       const environment = registry.environmentOf(page)?.path
       function issue(target: ImageTarget): string | undefined {
         const current = () =>
           scope.alive &&
-          !page.isDestroyed() &&
+          !page.isClosed() &&
           environment !== undefined &&
           registry.environmentOf(page)?.path === environment &&
           (target.root === environment || rootsOf(environment).includes(target.root))

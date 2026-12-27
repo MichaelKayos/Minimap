@@ -86,7 +86,7 @@ Nur reguläre Dateien und echte Ordner sind zulässig. Pfade über symbolische V
 
 ## Austausch und globale Vorlagen ab V2.2
 
-In **Einstellungen → Protokoll und Dateien → Austausch und globale Vorlagen** die gewünschte Aktion wählen und die Vorschau prüfen. Die Ziele sind relative Pfade im bestätigten Hauptordner. Der übergeordnete Ordner muss bestehen. Vorhandene Ziele bleiben unangetastet.
+In **Einstellungen → Allgemein → Austausch und globale Vorlagen** die gewünschte Aktion wählen und die Vorschau prüfen. Die Ziele sind relative Pfade im bestätigten Hauptordner. Der übergeordnete Ordner muss bestehen. Vorhandene Ziele bleiben unangetastet.
 
 - **Markdown exportieren** erzeugt eine einzelne lesbare Datei, etwa `Review.md`. **Ordner exportieren** erzeugt unter `Review-Archiv` eine archivierte Unterhaltung mit `thread.md` und je einer Datei pro Nachricht. Beide Formate enthalten den Nachrichtentext. Nur Inhalte teilen, die für den Empfänger bestimmt sind. Rollenprofile, lokale Rechte, Sitzungsdaten, Zugangsdaten aus der Konfiguration und Anhangdateien gehören nicht zum Export.
 - **Ordner als Historie importieren** liest beispielsweise `Review-Archiv`. Eine bereits vergebene Gesprächs-ID erscheint in der Vorschau als Konflikt. Nach Bestätigung sichert Minimap die eingelesenen Dokumente und im Konfliktfall den gleichnamigen Bestand im lokalen Nutzerdatenordner unter `inbox-history-<Prüfsumme>.json`. Die archivierte Kopie erhält neue IDs. Antworten bleiben verknüpft. Frühere Fragen werden zu passiven Statusmeldungen, automatische Starts und offene Freigaben werden nicht übernommen. Die Obergrenzen sind 512 Einträge, 64 KiB pro Dokument und 10 MiB insgesamt.
@@ -94,7 +94,7 @@ In **Einstellungen → Protokoll und Dateien → Austausch und globale Vorlagen*
 
 ## Rollenfreigabe und lokale Prüfung
 
-Vor der ersten verwalteten Ausführung in der Inbox **Rollen prüfen** öffnen. Unter **Einstellungen → Kommunikation** die bisherige und die vorgeschlagene Rolle vergleichen. Anbieter, Aktivierung, Rechte, Kontakte und die wirksame Vorlage prüfen. Die Zustimmung schließt offene Aufträge ein. Ohne Zustimmung bleibt die Ausführung gesperrt. Eine nachträgliche Änderung erfordert eine neue Prüfung.
+Vor der ersten verwalteten Ausführung in der Inbox **Rollen prüfen** öffnen. Unter **Einstellungen → Inbox › Kommunikation** die bisherige und die vorgeschlagene Rolle vergleichen. Anbieter, Aktivierung, Rechte, Kontakte und die wirksame Vorlage prüfen. Die Zustimmung schließt offene Aufträge ein. Ohne Zustimmung bleibt die Ausführung gesperrt. Eine nachträgliche Änderung erfordert eine neue Prüfung.
 
 Die Desktop-App sucht für verwaltete Ausführungen das mitgelieferte Programm `minimap-inbox` unter `resources/bin`, unter Windows mit der Endung `.exe`. Fehlt es etwa bei `npm run dev`, wird der Turn vor dem Aufruf von Claude abgewiesen. Die App sucht keinen Ersatz im Suchpfad.
 

@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import ConfigSetupApproval from '@src/renderer/src/components/workflow/ConfigSetupApproval.vue'
 
-/** „Workflow konfigurieren › Worktrees“: erteilte Zustimmung zur Vorbereitung sehen und entziehen (worktree-management/19). */
+/** „Einstellungen › Workflow › Board“, Worktrees: erteilte Zustimmung zur Vorbereitung sehen und entziehen (worktree-management/19). */
 describe('ConfigSetupApproval', () => {
   it('zeigt die zugelassenen Befehle des Ordners und entzieht die Zustimmung', async () => {
     const revoke = vi.fn(async () => ({ ok: true }))
@@ -17,7 +17,7 @@ describe('ConfigSetupApproval', () => {
       attach: true
     })
     await flushPromises()
-    expect(wrapper.get('.caption').text()).toBe('Zugelassene Befehle der Vorbereitung')
+    expect(wrapper.get('.settings-row-label').text()).toBe('Zugelassene Befehle der Vorbereitung')
     expect(wrapper.get('.setup-commands').text()).toBe('npm ci\nnpm run gen')
     const button = wrapper.get('button')
     expect(button.text()).toBe('Zustimmung entziehen')

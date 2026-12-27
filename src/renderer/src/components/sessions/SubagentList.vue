@@ -7,8 +7,8 @@ import { subagentLabel, subagentName } from '../../sessions/status'
 
 /**
  * Die Subagents einer Session mit Name und Subagent-Status, in der Kachel als
- * Liste, begrenzt hoch und scrollbar. Im Vollbild stehen sie in der Kopfzeile
- * (Feinschliff 10), in der Leseansicht in `SubagentStrip`.
+ * Liste, begrenzt hoch und scrollbar. Im Vollbild nennt die Fußzeile ihre Zahl
+ * (Feinschliff 10, sessions/65), in der Leseansicht steht `SubagentStrip`.
  */
 const props = defineProps<{
   /** Fehlt, wenn sich nichts über sie sagen lässt. */

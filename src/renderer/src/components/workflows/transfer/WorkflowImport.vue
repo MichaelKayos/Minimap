@@ -2,7 +2,8 @@
 import { computed, ref, shallowRef } from 'vue'
 import { useMessages } from '../../../composables/use-i18n'
 import { useWorkflowsStore } from '../../../stores/workflows'
-import { workflowFile, libraryError } from '../../../workflows/library'
+import { libraryError } from '../../../workflows/library'
+import { workflowFile } from '../../../../../shared/workflows/autopilots/library'
 import { maxTransferBytes, type ImportSummary, type ImportRequest } from '../../../../../shared/contract/workflows'
 
 const props = defineProps<{ environment: string }>()

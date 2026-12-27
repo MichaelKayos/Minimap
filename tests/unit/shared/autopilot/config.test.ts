@@ -41,7 +41,7 @@ describe('Gespeicherte Konfiguration lesen (Q4)', () => {
       templates: { 'auto-ticket': 'eigene', 'auto-bug-ticket': 'bug-eigene' },
       model: 'opus',
       effort: 'high',
-      permissionMode: 'acceptEdits'
+      profile: 'approval'
     }
     expect(readAutopilotConfig(stored)).toEqual(stored)
   })
@@ -63,8 +63,19 @@ describe('Gespeicherte Konfiguration lesen (Q4)', () => {
     })
   })
 
-  it('liest „Alles erlauben“ nie als Berechtigungsmodus (Q15)', () => {
-    expect(readAutopilotConfig({ permissionMode: 'bypassPermissions' }).permissionMode).toBeUndefined()
+  it('liest „Alles erlauben“ nie, weder als Profil noch als altes Wort (Q15)', () => {
+    expect(readAutopilotConfig({ profile: 'full' }).profile).toBeUndefined()
+    expect(readAutopilotConfig({ permissionMode: 'bypassPermissions' }).profile).toBeUndefined()
+  })
+
+  it('liest das alte Wort als Profil (cli-aufrufe Q45); ein gespeichertes Profil geht vor', () => {
+    expect(readAutopilotConfig({ permissionMode: 'plan' })).toEqual({ ...DEFAULT_AUTOPILOT, profile: 'read-only' })
+    expect(readAutopilotConfig({ permissionMode: 'manual' }).profile).toBe('approval')
+    expect(readAutopilotConfig({ permissionMode: 'auto' }).profile).toBe('workspace')
+    expect(readAutopilotConfig({ permissionMode: 'acceptEdits' }).profile).toBe('workspace')
+    expect(readAutopilotConfig({ permissionMode: 'dontAsk' }).profile).toBe('read-only')
+    expect(readAutopilotConfig({ permissionMode: 'plan', profile: 'approval' }).profile).toBe('approval')
+    expect(readAutopilotConfig({ permissionMode: 'plan' })).not.toHaveProperty('permissionMode')
   })
 
   it('erlaubt 1 bis 4 Sessions zugleich (Q8)', () => {
@@ -88,7 +99,7 @@ describe('Gespeicherte Konfiguration mit den Grenzen des Vertrags (Integration P
 })
 
 describe('Einstellungen des Starts aus der Konfiguration', () => {
-  it('gibt Vorlagen, Auslöserspalte (Q76), Modell, Effort und Modus weiter, ohne Standardwerte', () => {
+  it('gibt Vorlagen, Auslöserspalte (Q76), Modell, Effort und Profil weiter, ohne Standardwerte', () => {
     expect(startSettingsOf(DEFAULT_AUTOPILOT)).toEqual({ templates: {}, trigger: 'ready' })
     expect(
       startSettingsOf({
@@ -96,14 +107,14 @@ describe('Einstellungen des Starts aus der Konfiguration', () => {
         templates: { 'auto-ticket': 'x' },
         model: 'sonnet',
         effort: 'low',
-        permissionMode: 'plan'
+        profile: 'read-only'
       })
     ).toEqual({
       templates: { 'auto-ticket': 'x' },
       trigger: 'ready',
       model: 'sonnet',
       effort: 'low',
-      permissionMode: 'plan'
+      profile: 'read-only'
     })
   })
 })

@@ -9,6 +9,10 @@ export async function flowState() {
   const { ref } = await import('vue')
   return {
     fitView: vi.fn(),
+    fitBounds: vi.fn(),
+    setViewport: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
     selectedNodes: ref<{ id: string }[]>([]),
     selectedEdges: ref<{ id: string }[]>([]),
     viewport: ref({ x: 0, y: 0, zoom: 1 }),
@@ -48,6 +52,8 @@ export async function xyflowModule(flow: FlowState) {
         'reconnect',
         'reconnectEnd',
         'nodeDoubleClick',
+        'nodeContextMenu',
+        'edgeContextMenu',
         'nodeDragStart',
         'nodeDrag',
         'nodeDragStop',
@@ -62,7 +68,11 @@ export async function xyflowModule(flow: FlowState) {
     }),
     setupVueFlow: () => ({
       fitView: flow.fitView,
+      fitBounds: flow.fitBounds,
       setCenter: vi.fn(),
+      setViewport: flow.setViewport,
+      zoomIn: flow.zoomIn,
+      zoomOut: flow.zoomOut,
       screenToFlowPosition: (point: { x: number; y: number }) => point,
       updateNode: vi.fn(),
       updateNodeDimensions: noop,
@@ -70,7 +80,10 @@ export async function xyflowModule(flow: FlowState) {
       getSelectedEdges: flow.selectedEdges,
       addSelectedNodes: vi.fn((nodes: { id: string }[]) => (flow.selectedNodes.value = nodes)),
       addSelectedEdges: vi.fn((edges: { id: string }[]) => (flow.selectedEdges.value = edges)),
-      removeSelectedNodes: vi.fn(() => (flow.selectedNodes.value = [])),
+      removeSelectedNodes: vi.fn((nodes?: { id: string }[]) => {
+        const gone = new Set(nodes?.map(({ id }) => id))
+        flow.selectedNodes.value = nodes ? flow.selectedNodes.value.filter(({ id }) => !gone.has(id)) : []
+      }),
       removeSelectedEdges: vi.fn(() => (flow.selectedEdges.value = [])),
       getNode: (id: string) => ({ id }),
       getInternalNode: vi.fn(),

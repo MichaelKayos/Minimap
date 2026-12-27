@@ -4,10 +4,10 @@
  * sind dieselben wie in „Verknüpfen …“ (`linkGroups`), nur flach, für eine
  * Liste mit Pfeiltasten.
  */
-import type { Feature, Ticket } from '../../../shared/workflow/model'
+import type { Feature, Ticket, WorkflowEpic } from '../../../shared/workflow/model'
 import { linkGroups } from '../workflow/link-ticket'
 import { statusLabel, statusTitle } from '../workflow/ticket-words'
-import { isFeatureLink, type SessionLink } from './dialog-preset'
+import { isEpicLink, isFeatureLink, type BoardLink, type SessionLink } from './dialog-preset'
 
 /**
  * Eine wählbare Zeile der Liste: ein Feature, das als Überschrift seiner Gruppe
@@ -21,8 +21,8 @@ interface LinkRow {
    * der Filter nur Tickets des Features trifft.
    */
   group?: string | undefined
-  /** Was die Wahl bedeutet: ein Ticket nur verknüpft, ohne Wechsel der Spalte. */
-  link: SessionLink
+  /** Was die Wahl bedeutet: ein Ticket nur verknüpft, ohne Wechsel der Spalte. Ein Epic lässt sich nicht wählen. */
+  link: BoardLink
   /** „#03“; leer beim Feature. */
   number?: string | undefined
   title: string
@@ -62,13 +62,18 @@ export function linkRows(features: readonly Feature[], tickets: readonly Ticket[
   ])
 }
 
-/** Die Wahl im Feld: „Alpha“ für ein Feature, „Alpha #03 Titel“ für ein Ticket; `''` ohne Wahl. */
+/**
+ * Die Wahl im Feld: „Alpha“ für ein Feature, „Alpha #03 Titel“ für ein Ticket,
+ * der Titel des Epics aus „Neue Session in diesem Epic“ (kosten/13); `''` ohne Wahl.
+ */
 export function linkLabel(
   link: SessionLink | undefined,
   features: readonly Pick<Feature, 'id' | 'title'>[],
-  tickets: readonly Pick<Ticket, 'path' | 'feature' | 'number' | 'title'>[]
+  tickets: readonly Pick<Ticket, 'path' | 'feature' | 'number' | 'title'>[],
+  epics: readonly Pick<WorkflowEpic, 'id' | 'title'>[] = []
 ): string {
   if (!link) return ''
+  if (isEpicLink(link)) return epics.find(({ id }) => id === link.epic)?.title ?? link.epic
   const titleOf = (id: string): string => features.find((feature) => feature.id === id)?.title ?? id
   if (isFeatureLink(link)) return titleOf(link.feature)
   const ticket = tickets.find(({ path }) => path === link.path)

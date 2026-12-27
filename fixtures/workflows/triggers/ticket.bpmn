@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:mm="urn:minimap:workflows:1" targetNamespace="urn:example">
+  <process id="Trigger_ticket" name="Trigger ticket" isExecutable="false">
+    <startEvent id="Start" mm:settings="{&quot;trigger&quot;:{&quot;kind&quot;:&quot;ticket&quot;,&quot;path&quot;:&quot;.scratch/board/issues/01-start.md&quot;}}"/>
+    <userTask id="Wait" name="Wait" mm:settings="{&quot;completion&quot;:&quot;result&quot;,&quot;wait&quot;:{&quot;kind&quot;:&quot;ticket&quot;,&quot;path&quot;:&quot;.scratch/board/issues/01-start.md&quot;}}"/>
+    <endEvent id="End"/>
+    <sequenceFlow id="First" sourceRef="Start" targetRef="Wait"/>
+    <sequenceFlow id="Second" sourceRef="Wait" targetRef="End"/>
+  </process>
+</definitions>

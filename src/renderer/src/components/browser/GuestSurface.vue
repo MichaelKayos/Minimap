@@ -14,11 +14,13 @@ import { useGuestFreeze } from '../../composables/use-guest-freeze'
 import { useMessages } from '../../composables/use-i18n'
 import { useBrowserMarkingStore } from '../../stores/browser-marking'
 import { useBrowserTabsStore } from '../../stores/browser-tabs'
+import { useWhiteboardStore } from '../../stores/whiteboard'
 import MarkingLayer from './MarkingLayer.vue'
 
 const props = defineProps<{ tabId: string; hidden: boolean; viewport: Viewport; inDialog?: boolean }>()
 const store = useBrowserTabsStore()
 const marking = useBrowserMarkingStore()
+const whiteboard = useWhiteboardStore()
 const t = useMessages()
 const area = useTemplateRef<HTMLElement>('area')
 const surface = useTemplateRef<HTMLElement>('surface')
@@ -42,7 +44,9 @@ const { image, concealed, seen, renew } = useGuestFreeze({
   ownerDialog: () => !!props.inDialog,
   holding: () => store.mode !== 'browse'
 })
-watch(seen, (page) => marking.setSeen(page ? { tabId: props.tabId, ...page } : undefined), { immediate: true })
+watch(seen, (page) => marking.setSeen(page ? { tabId: props.tabId, ...page, image: image.value } : undefined), {
+  immediate: true
+})
 // Das Bild gehört zu einem älteren Dokument: neu einfrieren, neu treffen.
 watch(() => marking.stale, renew)
 watch(
@@ -51,6 +55,37 @@ watch(
     if (store.mode !== 'browse' && seen.value && epoch > seen.value.documentEpoch) renew()
   }
 )
+/**
+ * Unter dem Whiteboard bleiben mit dem Laserpointer Adresse, Viewport und Teiler bedienbar (app-whiteboards/04): Lädt die
+ * Seite neu, wechselt der Tab oder ändert sich ihr Rahmen, kommt ein neues Bild. Gebündelt, weil ein Teiler viele Größen
+ * meldet. Eine frisch gezeigte Seite hat oft noch nichts gemalt, dann scheitert die Aufnahme: Es folgen weitere Versuche,
+ * begrenzt, weil die Seite bei jedem kurz über dem Whiteboard steht.
+ */
+const RENEW_MS = 200
+const MAX_RETRIES = 3
+let renewal: ReturnType<typeof setTimeout> | undefined
+let retries = 0
+function renewSoon(): void {
+  clearTimeout(renewal)
+  if (whiteboard.shown && !store.active?.guest?.loading) renewal = setTimeout(renew, RENEW_MS)
+}
+watch(
+  () => [
+    props.tabId,
+    store.active?.guest?.documentEpoch,
+    !!store.active?.guest?.loading,
+    frame.value.width,
+    frame.value.height
+  ],
+  () => {
+    retries = 0
+    renewSoon()
+  }
+)
+watch(concealed, (hidden) => {
+  if (hidden && whiteboard.shown && retries++ < MAX_RETRIES) renewSoon()
+})
+onScopeDispose(() => clearTimeout(renewal))
 watch([concealed, () => store.mode], ([hidden, mode]) => {
   if (hidden && mode !== 'browse') marking.unavailable()
 })

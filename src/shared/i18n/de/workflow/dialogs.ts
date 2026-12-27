@@ -128,9 +128,12 @@ export const dialogs = {
     },
     /** Hinweise nach dem Schreiben. */
     notReady: 'Die Einstellungen werden noch gelesen.',
-    invalid: 'Der Basisordner der Einstellungen ist nicht mehr gültig. Prüfe „Workflow konfigurieren“.',
+    invalid:
+      'Der Basisordner der Einstellungen ist nicht mehr gültig. Prüfe ihn unter Einstellungen › Workflow › Board.',
     tooMany: 'Mehr Epics sind nicht möglich.',
     gone: 'Das Epic gibt es nicht mehr.',
+    /** „Neue Session in diesem Epic“: Die Session läuft, nur ihre lokale Verknüpfung fehlt (kosten/13). */
+    sessionLinkFailed: 'Die Session läuft, aber die Verknüpfung mit dem Epic ist gescheitert.',
     invalidId: (id: string) =>
       `„${id}“ ist keine gültige Epic-ID (Kleinbuchstaben, Ziffern, - und _, höchstens 40 Zeichen). Ändere epic: in den spec.md der Features.`,
     /** Features, deren spec.md nicht geschrieben wurde. */
@@ -154,7 +157,7 @@ export const dialogs = {
     exists: 'Ein Eintrag mit diesem Ordnernamen existiert bereits. Er bleibt unverändert.',
     invalidName: 'Der Ordnername ist ungültig.',
     reserved: 'Windows reserviert diesen Ordnernamen.',
-    invalidRoot: 'Der Basisordner aus der Konfiguration taugt nicht. Prüfe ihn unter „Workflow konfigurieren“.',
+    invalidRoot: 'Der Basisordner aus der Konfiguration taugt nicht. Prüfe ihn unter Einstellungen › Workflow › Board.',
     partial: (created: readonly string[]) =>
       created.length
         ? `Teilweise angelegt: ${created.join(', ')}. Vorhandene Inhalte blieben unverändert.`

@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { afterEach, beforeEach, describe, it, expect } from 'vitest'
 import { mkdtemp, realpath, readdir, readFile, writeFile, rm, mkdir, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,14 +16,14 @@ import { nodeGitFiles as gitFiles } from '@src/main/adapters/node-files/git-file
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
 import { createInboxScanner } from '@src/main/agent-inbox/scan'
 import type { ExchangeCommand } from '@src/shared/agent-inbox/exchange'
-import { readProfile } from '@src/main/agent-inbox/markdown'
+import { readProfile } from '@src/main/agent-profiles'
 
 describe('Lokaler Austausch von Inbox-Inhalten', { timeout: 30000 }, () => {
   let directory: string, root: AbsolutePath, other: AbsolutePath, threadId: string
   let coordinator: InboxCoordinator
   const file = (...names: string[]) => absolutePath(join(directory, 'lokal', ...names))
   const send = (command: ExchangeCommand, context = root) =>
-    exchangeInbox({ files, data: createAppData(file), coordinator, context, live: () => true }, command)
+    exchangeInbox({ files, data: jsonInbox(createAppData(file)), coordinator, context, live: () => true }, command)
   async function apply(command: Exclude<ExchangeCommand, { kind: 'templates' }>, context = root) {
     const plan = await send(command, context)
     if ('reason' in plan || plan.state !== 'preview') throw new Error(JSON.stringify(plan))

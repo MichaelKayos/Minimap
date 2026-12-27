@@ -32,10 +32,11 @@ it('lässt nur den Hauptprozess Ordner und Laufkennung bestimmen', () => {
     expect(v.is(native.start.input, { ...draft, ...extra })).toBe(false)
   }
 })
-it('verlangt bestätigte Abo-Nutzung und verwirft Zugangsdaten', () => {
+it('nennt, ob ein Abo gilt, und verwirft Zugangsdaten', () => {
   const connection = { state: 'ready', subscription: true, accountId: 'account' }
   expect(v.is(native.connection.output, connection)).toBe(true)
-  expect(v.is(native.connection.output, { ...connection, subscription: false })).toBe(false)
+  expect(v.is(native.connection.output, { ...connection, subscription: false })).toBe(true)
+  expect(v.is(native.connection.output, { ...connection, subscription: undefined })).toBe(false)
   expect(v.is(native.connection.output, { ...connection, token: 'secret' })).toBe(false)
 })
 it('verwirft Lücken, Duplikate und unbekannte Fehlergründe beim Nachladen', () => {

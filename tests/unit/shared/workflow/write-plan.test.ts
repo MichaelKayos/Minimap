@@ -129,6 +129,8 @@ describe('Namen und Ordner', () => {
   })
   it('featureShape: ohne spec, map und issues ist es kein Feature', () => {
     expect(featureShape({ folders: [], files: ['x.md'] }, undefined)).toBeUndefined()
+    // `releases/` mit nur `plan/` darin (releases/03, Festlegung 4).
+    expect(featureShape({ folders: ['plan'], files: [] }, undefined)).toBeUndefined()
     expect(featureShape({ folders: [], files: ['spec.md'] }, undefined)).toEqual({
       hasSpec: true,
       hasMap: false,
@@ -176,6 +178,27 @@ describe('Vermerk und Spezifikation', () => {
     expect(
       editedFeatureSpec(current, { title: 'T' }, { title: 'Neu', description: 'D', epic: '' }, 'de')
     ).not.toContain('epic')
+  })
+
+  it('editedFeatureSpec: setzt oder entfernt autopilot: true mit „Speichern“, ohne Angabe bleibt es (always-on-agents/20)', () => {
+    const current = '---\ntitle: T\nepic: e1\n---\n'
+    expect(editedFeatureSpec(current, { title: 'T' }, { title: 'T', description: '', autopilot: true }, 'de')).toBe(
+      '---\ntitle: T\nepic: e1\nautopilot: true\n---\n'
+    )
+    const marked = '---\ntitle: T\nautopilot: true\nepic: e1\n---\n'
+    expect(editedFeatureSpec(marked, { title: 'T' }, { title: 'T', description: '' }, 'de')).toBe(marked)
+    expect(editedFeatureSpec(marked, { title: 'T' }, { title: 'T', description: '', autopilot: false }, 'de')).toBe(
+      current
+    )
+    expect(
+      editedFeatureSpec(undefined, { title: 'T' }, { title: 'Neu', description: '', autopilot: true }, 'de')
+    ).toMatch(/^---\ntitle: "Neu"\nautopilot: true\n---\n/)
+  })
+
+  it('editedFeatureSpec: ändert beide Markierungen in einem Schreiben (workflows/87)', () => {
+    const current = '---\ntitle: T\nautopilot: true\n---\n'
+    const input = { title: 'T', description: '', autopilot: false, fastlane: true }
+    expect(editedFeatureSpec(current, { title: 'T' }, input, 'de')).toBe('---\ntitle: T\nfastlane: true\n---\n')
   })
 })
 

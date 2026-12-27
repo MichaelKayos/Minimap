@@ -24,11 +24,16 @@ export const gitCommit = {
     push: 'Push nach dem Commit'
   },
   failure: (step: string, reason: string) => `${step}: ${reason}`,
-  /** Die Rückfrage vor Amend auf einem gepushten Commit (I10, I22). */
-  amendPushed: {
-    title: 'Gepushten Commit ändern?',
-    body: (commit: string | undefined) =>
-      `${commit ? `„${commit}“ ist` : 'Der letzte Commit ist'} schon auf dem Remote. Danach geht Push nur als „Force Push“.`,
+  refused: 'Stand oder Ziel geändert. Bitte erneut prüfen.',
+  unavailable: 'Kein bestätigter Stand. Bitte erneut prüfen.',
+  pushFailed: (reason: string) => 'Commit bleibt erhalten · ' + reason,
+  amendWarning: {
+    title: 'Letzten Commit ändern?',
+    body: (branch: string, head: string) =>
+      branch +
+      ' · ' +
+      head +
+      '\nDer Commit ist veröffentlicht oder sein Veröffentlichungsstand ist unklar. Ein späterer Push kann einen Force Push erfordern.',
     action: 'Commit ändern'
   }
 }

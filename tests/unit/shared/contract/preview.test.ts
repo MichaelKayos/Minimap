@@ -2,13 +2,12 @@ import * as v from 'valibot'
 import { describe, expect, it } from 'vitest'
 import { PREVIEW_TEXT_BYTES } from '@src/shared/explorer'
 import { app } from '@src/shared/contract/app'
-import { canvas } from '@src/shared/contract/canvas'
 import { preview } from '@src/shared/contract/preview'
 
 const accepts = (schema: v.GenericSchema, input: unknown): boolean => v.safeParse(schema, input).success
 
 describe('Vertrag Vorschau', () => {
-  it('Vorschau und Canvas tragen bei Bildern die Adresse, keine Bytes', () => {
+  it('Vorschau trägt bei Bildern die Adresse, keine Bytes', () => {
     const old = { kind: 'image', mimeType: 'image/png', data: new Uint8Array() }
     const current = { kind: 'image', url: 'minimap-image://bild/' }
     const slot = 'p1'
@@ -18,7 +17,6 @@ describe('Vertrag Vorschau', () => {
       [current, true]
     ] as const) {
       expect(accepts(preview.update.value, { slot, path, preview: image })).toBe(expected)
-      expect(accepts(canvas.files.value, { slot, files: { [path]: { path, preview: image } } })).toBe(expected)
     }
   })
 
@@ -50,13 +48,6 @@ describe('Vertrag Vorschau', () => {
       expect(accepts(preview.show.input, { slot, path: 'a.txt' })).toBe(false)
     }
     expect(accepts(preview.show.input, { slot: 'p1', path: 3 })).toBe(false)
-  })
-
-  it('Canvas: dieselbe Prüfung für Anzeige, Dateiknoten und Ereignis', () => {
-    expect(accepts(canvas.show.input, { slot: 'p2', path: 'a.canvas' })).toBe(true)
-    expect(accepts(canvas.show.input, { slot: 'secondary', path: 'a.canvas' })).toBe(false)
-    expect(accepts(canvas.watchFiles.input, { slot: 'p2', canvasPath: 'a.canvas', files: [] })).toBe(true)
-    expect(accepts(canvas.watchFiles.input, { slot: '../p2', canvasPath: 'a.canvas', files: [] })).toBe(false)
   })
 
   it('nimmt zum Speichern Pfad, Text, Stand und Überschreiben', () => {
@@ -114,5 +105,9 @@ describe('Vertrag Verlassen', () => {
     }
     expect(accepts(app.answerQuit.input, { requestId: 2, choice: 'quit' })).toBe(false)
     expect(accepts(app.answerQuit.input, { requestId: 2, choice: true })).toBe(false)
+    const withSandbox = (id: string, choice: string) => ({ requestId: 2, choice: 'keep', sandboxes: [{ id, choice }] })
+    expect(accepts(app.answerQuit.input, withSandbox('abc234', 'remove'))).toBe(true)
+    expect(accepts(app.answerQuit.input, withSandbox('abc234', 'delete'))).toBe(false)
+    expect(accepts(app.answerQuit.input, withSandbox('../x', 'remove'))).toBe(false)
   })
 })

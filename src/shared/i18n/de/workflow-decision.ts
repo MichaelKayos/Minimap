@@ -12,6 +12,7 @@ export const workflowDecision = {
   choice: 'Entscheidung',
   choose: 'Bitte auswählen',
   evidence: 'Nachweis oder Begründung',
+  proposed: 'Vorschlag des Agenten',
   accept: 'Bestätigen',
   reject: 'Ablehnen',
   revise: 'Überarbeiten',

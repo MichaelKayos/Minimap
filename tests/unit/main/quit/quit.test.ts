@@ -7,19 +7,20 @@ import { session as buildSession } from '@tests/unit/builders'
 const windows = {
   environmentPages: vi.fn(() => [] as { page: unknown }[]),
   focusedPage: vi.fn(() => null),
-  pages: vi.fn(() => [] as { id: number }[]),
+  pages: vi.fn(() => [] as { pageId: number }[]),
   setProgress: vi.fn()
 }
 const host = fakeSystemHost()
-const leave = { askToLeave: vi.fn(async (_page: unknown) => true) }
+const leave = { stillAllowed: vi.fn(() => true), askToLeave: vi.fn(async (_page: unknown) => true) }
 const question = {
-  askQuit: vi.fn(
-    async (_count: number, _host: unknown, _shells?: number): Promise<'keep' | 'stop' | 'cancel'> => 'keep'
-  )
+  askQuit: vi.fn(async (_reasons: object, _host: unknown): Promise<{ choice: 'keep' | 'stop' | 'cancel' }> => ({
+    choice: 'keep'
+  }))
 }
+const nothing = { running: 0, outside: 0, shells: 0, work: [], native: 0, sandboxes: [] }
 /** Shells mit laufendem Programm in allen Fenstern (terminal/44); gelesen erst beim Beenden. */
 const runningShells = vi.fn(async () => 0)
-const runningInboxTurns = vi.fn(() => 0)
+const runningWork = vi.fn((): readonly string[] => [])
 const stop = vi.hoisted(() => ({
   stopsSucceeded: vi.fn(async () => true),
   runningOf: vi.fn(),
@@ -37,17 +38,20 @@ const log = { error: vi.fn(), info: vi.fn() }
 
 let sessions: Session[]
 /** Die Rückfrage, der erste Schritt im Ablauf beim Beenden (`app/quit-flow.ts`, dort die Fälle mit zweitem Beenden). */
-const ask = (openSessions: () => Promise<Session[]> = async () => sessions): Promise<boolean> =>
+const ask = (
+  openSessions: () => Promise<Session[]> = async () => sessions,
+  isDirectTerminal?: (id: string) => boolean
+): Promise<boolean> =>
   mayQuit({
     openSessions,
     runningShells,
-    runningInboxTurns,
+    runningWork,
     windows,
     dialog: host.dialog,
     log,
     leave,
     quitQuestion: question,
-    terminals: { stopsSucceeded: stop.stopsSucceeded }
+    terminals: { stopsSucceeded: stop.stopsSucceeded, ...(isDirectTerminal && { isDirectTerminal }) }
   } as never)
 
 beforeEach(() => {
@@ -56,9 +60,9 @@ beforeEach(() => {
   windows.environmentPages.mockReturnValue([])
   leave.askToLeave.mockResolvedValue(true)
   stop.stopsSucceeded.mockResolvedValue(true)
-  question.askQuit.mockResolvedValue('keep')
+  question.askQuit.mockResolvedValue({ choice: 'keep' })
   runningShells.mockResolvedValue(0)
-  runningInboxTurns.mockReturnValue(0)
+  runningWork.mockReturnValue([])
 })
 
 describe('Die Rückfrage beim Beenden der App', () => {
@@ -68,10 +72,13 @@ describe('Die Rückfrage beim Beenden der App', () => {
   })
 
   it('fragt bei laufenden Inbox-Turns auch ohne Sessions oder Terminals', async () => {
-    runningInboxTurns.mockReturnValue(2)
-    question.askQuit.mockResolvedValue('cancel')
+    runningWork.mockReturnValue(['2 Inbox-Turns werden beendet.'])
+    question.askQuit.mockResolvedValue({ choice: 'cancel' })
     expect(await ask()).toBe(false)
-    expect(question.askQuit).toHaveBeenCalledWith(0, expect.anything(), 0, 2)
+    expect(question.askQuit).toHaveBeenCalledWith(
+      { ...nothing, work: ['2 Inbox-Turns werden beendet.'] },
+      expect.anything()
+    )
     expect(stop.runningOf).not.toHaveBeenCalled()
   })
 
@@ -84,19 +91,22 @@ describe('Die Rückfrage beim Beenden der App', () => {
       running('d', { status: 'idle' } as never)
     ]
     expect(await ask()).toBe(true)
-    expect(question.askQuit).toHaveBeenCalledWith(2, expect.objectContaining({ windows, dialog: host.dialog }), 0)
+    expect(question.askQuit).toHaveBeenCalledWith(
+      { ...nothing, running: 2, outside: 2, shells: 0 },
+      expect.objectContaining({ windows, dialog: host.dialog })
+    )
   })
 
   it('fragt auch ohne laufende Session, wenn in Terminals Programme laufen, und beendet bei „Beenden“ (terminal/44)', async () => {
     runningShells.mockResolvedValue(2)
     expect(await ask()).toBe(true)
-    expect(question.askQuit).toHaveBeenCalledWith(0, expect.anything(), 2)
+    expect(question.askQuit).toHaveBeenCalledWith({ ...nothing, running: 0, outside: 0, shells: 2 }, expect.anything())
     expect(stop.runningOf).not.toHaveBeenCalled()
   })
 
   it('bleibt ohne Session bei „Abbrechen“ offen, die Terminals bleiben', async () => {
     runningShells.mockResolvedValue(1)
-    question.askQuit.mockResolvedValue('cancel')
+    question.askQuit.mockResolvedValue({ choice: 'cancel' })
     expect(await ask()).toBe(false)
   })
 
@@ -104,7 +114,7 @@ describe('Die Rückfrage beim Beenden der App', () => {
     sessions = [running('a')]
     runningShells.mockResolvedValue(1)
     expect(await ask()).toBe(true)
-    expect(question.askQuit).toHaveBeenCalledWith(1, expect.anything(), 1)
+    expect(question.askQuit).toHaveBeenCalledWith({ ...nothing, running: 1, outside: 1, shells: 1 }, expect.anything())
   })
 
   it('fragt ohne Stand der Terminals nur nach den Sessions', async () => {
@@ -116,18 +126,18 @@ describe('Die Rückfrage beim Beenden der App', () => {
 
   it('bleibt bei „Abbrechen“ offen', async () => {
     sessions = [running('a')]
-    question.askQuit.mockResolvedValue('cancel')
+    question.askQuit.mockResolvedValue({ choice: 'cancel' })
     expect(await ask()).toBe(false)
   })
 
   it('beendet die Sessions bei „beenden“ und bleibt offen, wenn eine scheitert', async () => {
     sessions = [running('a')]
-    question.askQuit.mockResolvedValue('stop')
+    question.askQuit.mockResolvedValue({ choice: 'stop' })
     stop.runningOf.mockRejectedValue(new Error('kaputt'))
-    windows.pages.mockReturnValue([{ id: 4 }, { id: 9 }])
+    windows.pages.mockReturnValue([{ pageId: 4 }, { pageId: 9 }])
     expect(await ask()).toBe(false)
     expect(host.dialog.message).toHaveBeenCalledOnce()
-    // Fortschritt an jedem Fenster, nach der `id` seiner Seite, und danach wieder weg (technik/118).
+    // Fortschritt an jedem Fenster, nach der `id` seiner Seite, und danach wieder weg (architecture/61).
     expect(windows.setProgress.mock.calls).toEqual([
       [4, expect.any(String)],
       [9, expect.any(String)],
@@ -138,7 +148,7 @@ describe('Die Rückfrage beim Beenden der App', () => {
 
   it('nennt den Grund aus dem Ergebnis eines gescheiterten Beendens in der Meldung (sessions/50)', async () => {
     sessions = [running('a', { title: 'Entwurf' } as never), running('b')]
-    question.askQuit.mockResolvedValue('stop')
+    question.askQuit.mockResolvedValue({ choice: 'stop' })
     stop.runningOf.mockImplementation(async (_deps: unknown, id: string) => ({ id }))
     const message = 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
     stop.stopRunning.mockImplementation(async (_deps: unknown, id: string) =>
@@ -171,4 +181,26 @@ describe('Die Rückfrage beim Beenden der App', () => {
     expect(question.askQuit).not.toHaveBeenCalled()
     expect(log.error).toHaveBeenCalledWith('Laufende Sessions vor dem Beenden lesen', expect.any(Error))
   })
+
+  it('zählt offene direkte App-Terminals (z. B. Gemini) beim Beenden mit und stoppt sie bei „Beenden“', async () => {
+    sessions = [buildSession({ id: 'gemini-direct', status: 'free', location: 'app' })]
+    question.askQuit.mockResolvedValue({ choice: 'stop' })
+    stop.stopRunning.mockResolvedValue({ ok: true, stopped: true })
+    expect(await ask(undefined, (id) => id === 'gemini-direct')).toBe(true)
+    expect(question.askQuit).toHaveBeenCalledWith({ ...nothing, running: 1, outside: 1, shells: 0 }, expect.anything())
+    expect(stop.stopRunning).toHaveBeenCalledWith(expect.anything(), 'gemini-direct')
+    expect(stop.runningOf).not.toHaveBeenCalled()
+  })
+})
+
+it('bricht nach Widerruf eines Fensters während der gemeinsamen Rückfrage vor dem Beenden ab', async () => {
+  sessions = [running('a')]
+  windows.environmentPages.mockReturnValue([{ page: 'p1' }, { page: 'p2' }])
+  question.askQuit.mockImplementationOnce(async () => {
+    leave.stillAllowed.mockReturnValueOnce(false)
+    return { choice: 'stop' }
+  })
+  expect(await ask()).toBe(false)
+  expect(leave.askToLeave).toHaveBeenCalledTimes(2)
+  expect(stop.stopRunning).not.toHaveBeenCalled()
 })

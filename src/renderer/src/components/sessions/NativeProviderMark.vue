@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isClaudeInstance } from '../../../../shared/accounts/instance'
 import { Cpu } from '@lucide/vue'
 defineProps<{ provider: string }>()
 // Simple Icons 14.15.0 (CC0), https://github.com/simple-icons/simple-icons/tree/14.15.0/icons
@@ -9,7 +10,7 @@ const openai =
 </script>
 <template>
   <svg
-    v-if="provider === 'claude' || provider === 'codex'"
+    v-if="isClaudeInstance(provider) || provider === 'codex'"
     :data-provider="provider"
     width="15"
     height="15"
@@ -17,7 +18,7 @@ const openai =
     fill="currentColor"
     aria-hidden="true"
   >
-    <path :d="provider === 'claude' ? claude : openai" />
+    <path :d="isClaudeInstance(provider) ? claude : openai" />
   </svg>
   <Cpu v-else :size="15" aria-hidden="true" />
 </template>

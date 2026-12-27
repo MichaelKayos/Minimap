@@ -3,7 +3,6 @@ import {
   type ManageChain,
   type DeliveryCommandResult,
   type DeliveryControl,
-  type DeliveryProvider,
   type DeliverySettings,
   type DeliverySnapshot
 } from '../../shared/agent-inbox/delivery'
@@ -11,7 +10,6 @@ import type { EnvironmentFiles } from '../ports/environment-files'
 import type { MigrationCommand, MigrationResult } from '../../shared/agent-inbox/migration'
 import type { InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import type { AgentProvider } from '../ports/agent-provider'
 import type { Disposable } from '../ports/disposable'
 import type { OpenInboxJournal } from '../ports/inbox-journal'
 import type { Logger } from '../ports/logger'
@@ -35,7 +33,6 @@ type WatchInbox = (
 ) => Disposable & { read(): Promise<InboxSnapshot> }
 
 interface DeliveryServiceParts extends DeliveryRuntime {
-  provider: DeliveryRuntime['provider'] & Pick<AgentProvider, 'sessions'>
   openJournal: OpenInboxJournal
   watchInbox: WatchInbox
   log: Pick<Logger, 'error'>
@@ -182,14 +179,6 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
       let count = 0
       for (const environment of environments.values()) count += environment.runningCount()
       return count
-    },
-    /** Nur auf ausdrückliche Anfrage im Einstellungsdialog. Der Probe folgt kein Modellaufruf. */
-    async probeProvider(): Promise<DeliveryProvider> {
-      const [authStatus, version] = await Promise.all([
-        parts.provider.authStatus().catch(() => 'unknown' as const),
-        parts.provider.sessions?.probes.version().catch(() => undefined)
-      ])
-      return { authStatus, version: version?.slice(0, 64) }
     },
     subscribe,
     async read(root: AbsolutePath): Promise<DeliverySnapshot> {

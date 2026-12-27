@@ -2,7 +2,7 @@ import { messages } from '../../shared/i18n/current'
 import { MAX_PROMPT } from '../../shared/contract/values'
 import { remainingSteps, validSteps } from '../../shared/sessions/native-plan'
 import type { NativeEntry } from './native-store'
-import type { NativeSteer } from '../../shared/sessions/native-provider'
+import type { NativeInterrupt, NativeSteer } from '../../shared/sessions/native-provider'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { NativeReason } from '../../shared/sessions/native-values'
 import type { NativeDraft } from '../../shared/contract/native'
@@ -19,7 +19,40 @@ export async function steerTurn(
   if (!connected || state.control || state.pending.length) return { reason: 'busy' }
   return provider.steer?.(input) ?? { reason: 'unsupported' }
 }
-export function providerPrompt({ planAction, prompt }: NativeDraft) {
+/** Unterbricht den laufenden Auftrag; eine Ablehnung hebt die Markierung wieder auf, ein Verlust beendet. */
+export async function interruptRun(
+  provider: NativeAgentProvider,
+  current: () => Conversation['snapshot'],
+  refresh: (state: Conversation['snapshot']) => void,
+  lost: () => void,
+  input: NativeInterrupt
+): Promise<NativeReply<true>> {
+  const state = current()
+  if (state.phase !== 'active' || input.runId !== state.runId) return { reason: 'wrong-run' }
+  if (state.control) return { reason: 'busy' }
+  refresh({ ...state, control: 'interrupting' })
+  const result = await provider.interrupt(input)
+  const latest = current()
+  if ('reason' in result && latest.phase === 'active' && latest.runId === state.runId) {
+    if (result.reason === 'connection-lost') lost()
+    else refresh({ ...latest, control: undefined })
+  }
+  return result
+}
+export function recordPrompt(history: Conversation['history'], draft: NativeDraft) {
+  const { commandId, prompt, references } = draft
+  const sent = providerPrompt(draft)
+  history.push({
+    commandId,
+    prompt,
+    references,
+    events: [],
+    submittedAt: Date.now(),
+    ...(draft.planAction && { promptPrefix: sent.slice(0, sent.length - prompt.length).trimEnd() })
+  })
+  return sent
+}
+function providerPrompt({ planAction, prompt }: NativeDraft) {
   if (!planAction) return prompt
   const t = messages().nativePlan
   return (planAction === 'draft' ? t.request : t.execute) + '\n\n' + prompt

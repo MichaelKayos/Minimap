@@ -8,7 +8,6 @@ import ConfigSourceLine from '@src/renderer/src/components/workflow/ConfigSource
 interface Setup {
   source?: 'repo' | 'local'
   problem?: WorkflowConfigState['problem']
-  dirty?: boolean
   conflict?: 'save' | 'outside'
   busy?: boolean
 }
@@ -19,11 +18,7 @@ function render(setup: Setup = {}): Promise<string> {
   const workflow = useWorkflowStateStore()
   workflow.configSource = setup.source ?? 'local'
   workflow.configProblem = setup.problem
-  return renderHtml(
-    ConfigSourceLine,
-    { dirty: setup.dirty ?? false, conflict: setup.conflict, busy: setup.busy ?? false },
-    (app) => app.use(pinia)
-  )
+  return renderHtml(ConfigSourceLine, { conflict: setup.conflict, busy: setup.busy ?? false }, (app) => app.use(pinia))
 }
 
 describe('ConfigSourceLine', () => {
@@ -31,7 +26,7 @@ describe('ConfigSourceLine', () => {
     const html = await render({ source: 'repo' })
     expect(html).toContain('<section class="config-source" aria-label="Ort der Konfiguration">')
     expect(html).toContain('Liegt im Repository: <code>.minimap/workflow.json</code>')
-    expect(html).toContain('<p class="source-hint">Gilt für alle im Team. Speichern schreibt diese Datei.</p>')
+    expect(html).not.toContain('source-hint')
     expect(html).not.toContain('class="button store"')
     expect(html).not.toContain('class="source-result"')
     expect(html).not.toContain('config-notice')
@@ -44,14 +39,8 @@ describe('ConfigSourceLine', () => {
     expect(html).not.toContain('id="config-source-dirty"')
   })
 
-  it('sagt bei geändertem Entwurf, was „Im Repository speichern“ anlegt, und verweist den Knopf darauf', async () => {
-    const html = await render({ dirty: true, busy: true })
-    expect(html).toMatch(/<button type="button" class="button store" disabled aria-describedby="config-source-dirty">/)
-    expect(html).toContain('<p id="config-source-dirty" class="source-result">Legt den gespeicherten Stand an;')
-  })
-
   it('zeigt eine kaputte Datei im Repository rot und ohne Angebot zum Speichern', async () => {
-    const html = await render({ problem: 'version', dirty: true })
+    const html = await render({ problem: 'version' })
     expect(html).toContain('<p class="config-notice error" role="alert">')
     expect(html).toContain('<span>\n<code>.minimap/workflow.json</code> stammt aus einer neueren Minimap.')
     expect(html).not.toContain('class="button store"')
@@ -65,7 +54,7 @@ describe('ConfigSourceLine', () => {
     expect(saved).toContain('<button type="button" class="button" disabled>Neu laden</button>')
     expect(saved).toContain('<button type="button" class="button quiet" disabled>Weiter bearbeiten</button>')
     const outside = await render({ conflict: 'outside' })
-    expect(outside).toContain('<strong>Die Konfiguration wurde geändert, während dieser Dialog offen war.</strong>')
+    expect(outside).toContain('<strong>Die Konfiguration wurde außerhalb geändert.</strong>')
     expect(outside).toContain('<button type="button" class="button">Neu laden</button>')
   })
 })

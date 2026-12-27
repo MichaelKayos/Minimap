@@ -148,7 +148,11 @@ describe('readGitBranch und claudeDefaults lesen eine .git-Datei gleich', () => 
       readsLocalSettingsAtRepositoryRoot: true,
       desktopSessionsDirs: () => []
     }
-    const data = claudeData(places, { error: () => undefined, info: () => undefined }, fakeFileWatcher())
+    const data = claudeData(
+      places,
+      { error: () => undefined, warn: () => undefined, info: () => undefined, debug: () => undefined },
+      fakeFileWatcher()
+    )
     return (await data.claudeDefaults(start, {})).model
   }
 

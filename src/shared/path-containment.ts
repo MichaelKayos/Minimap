@@ -35,7 +35,7 @@ function resolveSegments(parts: string[]): string[] {
 }
 
 /**
- * Faltet nur A bis Z (technik/113). NTFS vergleicht mit seiner eigenen
+ * Faltet nur A bis Z (architecture/56). NTFS vergleicht mit seiner eigenen
  * Großbuchstaben-Tabelle, nicht mit Unicode: `toLowerCase` machte etwa `K`
  * (U+212A, Kelvin) und `k` oder `ẞ` und `ß` gleich, NTFS nicht. Nur ASCII zu
  * falten irrt nur in die sichere Richtung: `Ä` und `ä` gelten hier als zwei
@@ -108,7 +108,7 @@ export function containsPath(root: string, candidate: string, platform: PathPlat
  * Ob der Arbeitsordner einer Session zur Umgebung gehört. Nachsichtig: Das
  * Agent SDK liefert Pfade in NFC, die Festplatte nicht unbedingt, darum gilt
  * NFC auf jedem System. Unter macOS zählt auch die Schreibung von A bis Z
- * nicht (technik/113): APFS unterscheidet sie meist nicht, und eine Session in
+ * nicht (architecture/56): APFS unterscheidet sie meist nicht, und eine Session in
  * `~/Projekte/app`, gestartet als `~/projekte/app`, soll nicht fehlen. Keine
  * Sicherheitsprüfung, dafür `containsPath`.
  */
@@ -127,6 +127,15 @@ export function cwdMatches(environment: string, cwd: string, platform: PathPlatf
  */
 export function sameFolder(a: string, b: string, platform: PathPlatform): boolean {
   return cwdMatches(a, b, platform) && cwdMatches(b, a, platform)
+}
+
+/**
+ * Derselbe Pfad nach den strengen Regeln von `containsPath`, in beide Richtungen: für eine Sicherheitsprüfung auf
+ * Gleichheit (der Entwicklungsordner ist genau der Ordner einer Erweiterung, erweiterungen/13). Anders als
+ * `sameFolder` nicht nachsichtig.
+ */
+export function samePath(a: string, b: string, platform: PathPlatform): boolean {
+  return containsPath(a, b, platform) && containsPath(b, a, platform)
 }
 
 /**

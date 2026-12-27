@@ -1,0 +1,27 @@
+{
+  "description": "Antworten auf NameHasOwner(org.kde.StatusNotifierWatcher) am Session-DBus (app-rahmen/81): owner true nur bei eindeutigem true.",
+  "cases": [
+    { "name": "gdbus: Besitzer da", "output": "(true,)\n", "owner": true },
+    { "name": "gdbus: kein Besitzer", "output": "(false,)\n", "owner": false },
+    {
+      "name": "dbus-send: Besitzer da",
+      "output": "method return time=1797413273.850221 sender=org.freedesktop.DBus -> destination=:1.23378 serial=3 reply_serial=2\n   boolean true\n",
+      "owner": true
+    },
+    {
+      "name": "dbus-send: kein Besitzer",
+      "output": "method return time=1797413273.850221 sender=org.freedesktop.DBus -> destination=:1.23378 serial=3 reply_serial=2\n   boolean false\n",
+      "owner": false
+    },
+    {
+      "name": "dbus-send: Fehlermeldung",
+      "output": "Error org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable\n",
+      "owner": false
+    },
+    { "name": "Müll", "output": "true", "owner": false },
+    { "name": "Müll mit true darin", "output": "(true, true)\n", "owner": false },
+    { "name": "zwei Antworten", "output": "(true,)\n(false,)\n", "owner": false },
+    { "name": "boolean true ohne Kopfzeile", "output": "   boolean true\n", "owner": false },
+    { "name": "leer", "output": "", "owner": false }
+  ]
+}

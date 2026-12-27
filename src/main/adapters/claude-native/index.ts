@@ -1,10 +1,11 @@
+import { usageEvents } from './usage-events'
 import * as v from 'valibot'
 import type { SessionId } from '../../../shared/brands'
 import { pathPlatformFor } from '../../../shared/path-containment'
 import type { NativeEvent, NativeSnapshot } from '../../../shared/sessions/native-session'
 import {
   nativeStart,
-  type NativeAnswer,
+  type ProviderAnswer,
   type NativeOpen,
   type NativeResume,
   type NativeStart,
@@ -16,16 +17,24 @@ import type { HostPlatform } from '../../ports/host-platform'
 import type { Disposable } from '../../ports/disposable'
 import type { CheckoutOwners } from '../../ports/checkout-owners'
 import { claudeTurnSettings } from '../claude-provider/turn-settings'
-import { inspectClaude } from './protocol'
-import { checkAccess, type Print } from './access'
+import { sealedReview } from './sealed-review'
+import { inspectClaude, probeClaude, type ClaudeRuntime } from './protocol'
+import { checkAccess } from './access'
 import { readOutput } from './output'
+import { quotaReports } from '../provider-quota'
 import { decisions } from './decisions'
-import { capabilities, printArgs, promptText } from './request'
+import { capabilities, claudeInput, interactionsFeature, printCall, startPrint } from './request'
 import { projectSkills, type SkillFiles } from './project-skills'
+import type { SessionAgentApi, SessionServerCommand } from '../../../shared/agent-api/session-server'
+import type { CliCalls } from '../../ports/agent-cli'
+import type { PromptTextOf } from '../../../shared/prompts/text-of'
+import type { ComposedInput } from '../../../shared/prompts/compose'
 
-const id = v.parse(providerId, 'claude')
 type Emit = (event: NativeEvent) => void
-type Place = Pick<HostPlatform, 'id' | 'printClaude' | 'claudeDir' | 'managedSettingsDir' | 'shellVariables'>
+type Place = Pick<HostPlatform, 'id' | 'printClaude' | 'claudeDir' | 'managedSettingsDir' | 'shellVariables'> & {
+  /** Die Instanz (mehrere-konten/04); ohne sie das erste Konto. */
+  instanceId?: string
+}
 interface Session {
   skills: ReturnType<typeof projectSkills>
   state: Extract<NativeSnapshot, { phase: 'free' }>
@@ -33,10 +42,25 @@ interface Session {
   emit: Emit
   resume: boolean
   previous: NativeStart['runId'] | undefined
-  pending: boolean
-  active?:
-    | { input: NativeStart; stop: AbortController; done: Promise<void>; answers: ReturnType<typeof decisions> }
-    | undefined
+  /** Ein Start vor seinem Prozess; das Schließen der Session bricht sein Warten ab. */
+  pending?: AbortController | undefined
+  /** Das Fehlen von `minimap` im init ist für diese Session schon gemeldet. */
+  serverMissingReported?: boolean
+  active?: Active | undefined
+}
+interface Active {
+  input: NativeStart
+  stop: AbortController
+  done: Promise<void>
+  answers: ReturnType<typeof decisions>
+  /** Der Server `minimap` für diesen Turn (agenten-zugriff/11), wenn die Session ihn bekommt. */
+  server?: SessionServerCommand | undefined
+  /** Meldet, dass `minimap` im init fehlt (`SessionAgentApi.missing`). */
+  missing?: (() => void) | undefined
+  /** Die Interaktionsseiten sind für den Ordner an (`SessionAgentApi.interactions`). */
+  interactions: boolean
+  /** Ob das init sie nannte; nur mit `interactions`. */
+  interactionsSeen(outcome: 'connected' | 'missing'): void
 }
 type Result = NativeReply<true>
 const ok: Result = { value: true }
@@ -46,7 +70,14 @@ function needsApproval(input: NativeStart) {
     input.config.profile !== 'read-only' || input.config.shell || input.references.some((item) => item.kind === 'skill')
   )
 }
-function bind(input: NativeOpen | NativeResume, emit: Emit, files?: SkillFiles): Session {
+/** Profile ohne Einzelfreigabe brauchen den passenden, in `--help` belegten Modus. */
+function supportsProfile(runtime: ClaudeRuntime, { profile }: NativeStart['config']) {
+  if (profile === 'workspace') return runtime.modes.workspace
+  if (profile === 'full') return runtime.modes.bypass
+  return true
+}
+type Bound = NativeOpen | NativeResume
+function bind(id: NativeSnapshot['providerId'], input: Bound, emit: Emit, files?: SkillFiles): Session {
   const { sessionId, accountId, cwd } = input
   const sequence = 'sequence' in input ? input.sequence : 0
   const lastRun = 'lastRun' in input ? input.lastRun : null
@@ -65,17 +96,17 @@ function bind(input: NativeOpen | NativeResume, emit: Emit, files?: SkillFiles):
     emit,
     skills: projectSkills(cwd, files),
     resume: lastRun !== null,
-    previous: lastRun?.runId,
-    pending: false
+    previous: lastRun?.runId
   }
 }
 
 async function run(
-  print: Print,
+  calls: CliCalls,
   session: Session,
   active: NonNullable<Session['active']>,
-  stdin: string,
+  stdin: ComposedInput,
   accept: () => void,
+  quota: (data: unknown) => void,
   owners?: CheckoutOwners
 ) {
   const { input, answers, stop } = active
@@ -83,9 +114,21 @@ async function run(
   let bound = false
   const send = (text: string) =>
     session.emit({ kind: 'text-delta', text, runId, sessionId, sequence: ++session.state.sequence })
+  const shell = config.shell === true
+  const call = printCall(input, session.resume, false, active.server, stdin)
   const output = readOutput(sessionId, send, () => stop.abort(), {
-    profile: config.profile === 'approval' ? 'approval' : 'read-only',
-    shell: config.shell === true,
+    profile: config.profile,
+    shell,
+    // Dieselbe Abbildung, die der Start gleich zusammensetzt (cli-aufrufe/29).
+    mapping: calls.profile(call.path, { id: config.profile, shell }),
+    agentApi: active.server !== undefined,
+    interactions: active.interactions,
+    interactionsSeen: (outcome) => active.interactionsSeen(outcome),
+    serverMissing() {
+      if (session.serverMissingReported) return
+      session.serverMissingReported = true
+      active.missing?.()
+    },
     initialized() {
       bound = true
       session.resume = true
@@ -105,14 +148,17 @@ async function run(
         sequence: ++session.state.sequence
       })
     },
-    usage(usage) {
-      session.emit({ kind: 'context-usage', usage, runId, sessionId, sequence: ++session.state.sequence })
+    reasoning(text, redacted) {
+      const observedAt = Date.now()
+      const event = { kind: 'reasoning', text, observedAt, runId, sessionId } as const
+      session.emit({ ...event, ...(redacted ? { redacted } : {}), sequence: ++session.state.sequence })
     },
+    quota,
+    ...usageEvents(session, input),
     settled: answers.settled,
     denied: answers.denied,
     result: answers.end
   })
-  const args = printArgs(input, session.resume)
   const { accountId, threadId } = session.state
   let denied = false
   const beforeInput = async (pid: number | undefined, exited: Promise<void>) => {
@@ -120,15 +166,16 @@ async function run(
     denied = !lease
     return !!lease
   }
-  const result = await print(
-    args,
+  const result = await startPrint(
+    calls,
+    call,
     {
       cwd: config.cwd,
+      agentSession: sessionId,
       deadline: Date.now() + 30 * 60 * 1000,
-      stdin,
       signal: stop.signal,
       onInput: answers.onInput,
-      ...(owners && config.profile === 'approval' && { beforeInput })
+      ...(owners && config.profile !== 'read-only' && { beforeInput })
     },
     output.read
   )
@@ -143,22 +190,35 @@ export function nativeClaudeProvider(
   platform: Place,
   policy = claudeTurnSettings(platform),
   files?: SkillFiles,
-  owners?: CheckoutOwners
+  owners?: CheckoutOwners,
+  /** Die Agenten-API für die Turns (agenten-zugriff/11); ohne sie bekommt kein Turn den Server `minimap`. */
+  agentApi?: SessionAgentApi,
+  /** Der Startdienst (cli-aufrufe/02): Er setzt den Aufruf der Turns und der Prüfung zusammen; ohne ihn keine Turns. */
+  calls?: CliCalls,
+  /** Die Prompttexte in der Sprache der App (cli-aufrufe/42), etwa der Satz einer Ablehnung; ohne die englischen. */
+  texts?: PromptTextOf
 ): NativeAgentProvider & Disposable {
-  const print = platform.printClaude?.bind(platform)
+  // Turns und Proben brauchen die CLI über Pipes und den Startdienst.
+  const id = v.parse(providerId, platform.instanceId ?? 'claude')
+  const print = calls?.pipes ? calls : undefined
+  const turns = print
+  const reports = quotaReports()
   const sessions = new Map<SessionId, Session>()
   const lifetime = new AbortController()
+  /** Was der letzte Lauf zeigte, der die Interaktionsseiten bekommen sollte. */
+  let serverSeen: 'connected' | 'missing' | undefined
   const signal = lifetime.signal
   const available = () => policy.available()
   const connection = () => checkAccess(print, available, signal)
   const inspectRuntime = () => inspectClaude(print, available, signal)
-  async function verify({ accountId, cwd }: NativeOpen): Promise<Result> {
-    const auth = await checkAccess(print, available, signal, cwd)
+  async function verify({ accountId, cwd }: NativeOpen, within = signal): Promise<Result> {
+    const auth = await checkAccess(print, available, within, cwd, { accountId })
     if (signal.aborted) return { reason: 'unavailable' }
+    if (within.aborted) return { reason: 'canceled' }
     if (auth.state !== 'ready') return { reason: auth.reason }
     return auth.accountId === accountId ? ok : { reason: 'wrong-account' }
   }
-  async function open(input: NativeOpen | NativeResume, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
+  async function open(input: Bound, emit: Emit): Promise<NativeReply<NativeSnapshot>> {
     const key = input.sessionId
     if ('threadId' in input && String(input.threadId) !== key) return { reason: 'wrong-session' }
     if ('lastRun' in input && input.lastRun?.result.kind === 'unknown') return { reason: 'unclear' }
@@ -169,11 +229,11 @@ export function nativeClaudeProvider(
     const runtime = await inspectRuntime()
     if (runtime.protocol === 'blocked') return { reason: runtime.reason ?? 'incompatible' }
     if (sessions.has(key) || signal.aborted) return { reason: 'busy' }
-    const session = bind(input, emit, files)
+    const session = bind(id, input, emit, files)
     sessions.set(key, session)
     return { value: { ...session.state } }
   }
-  function launch(print: Print, session: Session, input: NativeStart, stdin: string): Promise<Result> {
+  function launch(calls: CliCalls, session: Session, input: NativeStart, stdin: ComposedInput): Promise<Result> {
     const { runId, sessionId } = input
     session.previous = runId
     const stop = new AbortController()
@@ -181,14 +241,19 @@ export function nativeClaudeProvider(
       input,
       (change) => session.emit({ ...change, sessionId, runId, sequence: ++session.state.sequence }),
       () => stop.abort(),
-      pathPlatformFor(platform.id)
+      pathPlatformFor(platform.id),
+      texts
     )
     let acknowledge!: (result: Result) => void
     const started = new Promise<Result>((resolve) => {
       acknowledge = resolve
     })
     let accepted = false
-    const timer = setTimeout(() => stop.abort(), 30000)
+    const { cwd } = input.config
+    const server = agentApi?.enabled(cwd) ? agentApi.server : undefined
+    // Mit dem Server startet `claude` erst den MCP-Prozess (das Programm der App), bevor es das init meldet; mit
+    // Claude Code 2.1.353 gemessen bis etwa 27 s beim Fortsetzen (Ticket 05). Darum dann mehr Zeit bis zum init.
+    const timer = setTimeout(() => stop.abort(), server ? 90000 : 30000)
     timer.unref()
     const accept = () => {
       clearTimeout(timer)
@@ -196,10 +261,22 @@ export function nativeClaudeProvider(
       acknowledge(ok)
     }
     // Vor dem ersten Ereignis ist der Schreibplatz reserviert, auch bei synchroner Test-CLI.
-    const active = { input, stop, answers, done: Promise.resolve() }
+    const missing = server && agentApi?.missing?.bind(agentApi)
+    const active: Active = {
+      input,
+      stop,
+      answers,
+      done: Promise.resolve(),
+      server,
+      missing,
+      interactions: agentApi?.interactions?.(cwd) === true,
+      interactionsSeen: (outcome) => {
+        serverSeen = outcome
+      }
+    }
     session.active = active
     active.done = Promise.resolve()
-      .then(() => run(print, session, active, stdin, accept, owners))
+      .then(() => run(calls, session, active, stdin, accept, reports.fromClaude, owners))
       .catch(() => ({ kind: 'connection-lost' }) as const)
       .then((outcome) => {
         session.active = undefined
@@ -219,11 +296,12 @@ export function nativeClaudeProvider(
       })
     return started
   }
-  async function authorize(session: Session, input: NativeStart): Promise<Result> {
-    const runtime = await inspectRuntime()
+  async function authorize(session: Session, input: NativeStart, signal: AbortSignal): Promise<Result> {
+    const runtime = await probeClaude(print, available, signal)
     if (runtime.protocol === 'blocked') return { reason: runtime.reason ?? 'incompatible' }
     if (runtime.protocol !== 'approval' && needsApproval(input)) return { reason: 'unsupported' }
-    return verify({ ...session.state, cwd: input.config.cwd })
+    if (!supportsProfile(runtime, input.config)) return { reason: 'unsupported' }
+    return verify({ ...session.state, cwd: input.config.cwd }, signal)
   }
   async function start(input: NativeStart): Promise<Result> {
     const session = sessions.get(input.sessionId)
@@ -232,18 +310,19 @@ export function nativeClaudeProvider(
     if (session.previous === input.runId) return { reason: 'wrong-run' }
     if (!v.is(nativeStart, input)) return { reason: 'invalid-input' }
     if (session.cwd !== input.config.cwd) return { reason: 'missing-folder' }
-    if (!print) return { reason: 'unsupported' }
-    session.pending = true
+    if (!turns) return { reason: 'unsupported' }
+    const pending = new AbortController()
+    session.pending = pending
     try {
       const skills = await session.skills.resolve(input.references)
-      const stdin = skills && promptText(input, skills)
+      const stdin = skills && claudeInput(input, skills)
       if (!stdin) return { reason: 'unsupported' }
-      const result = await authorize(session, input)
+      const result = await authorize(session, input, AbortSignal.any([signal, pending.signal]))
       if ('reason' in result) return result
       if (sessions.get(input.sessionId) !== session || signal.aborted) return { reason: 'connection-lost' }
-      return await launch(print, session, input, stdin)
+      return await launch(turns, session, input, stdin)
     } finally {
-      session.pending = false
+      session.pending = undefined
     }
   }
   async function interrupt({ sessionId, runId }: NativeInterrupt): Promise<Result> {
@@ -256,6 +335,7 @@ export function nativeClaudeProvider(
   async function close(sessionId: SessionId): Promise<Result> {
     const session = sessions.get(sessionId)
     if (!session) return { reason: 'wrong-session' }
+    session.pending?.abort()
     if (session.active) {
       session.active.stop.abort()
       await session.active.done
@@ -270,7 +350,10 @@ export function nativeClaudeProvider(
   }
   return {
     id,
+    quota: reports.read,
+    limit: reports.limit,
     inspectRuntime,
+    review: sealedReview(calls, available, signal),
     connection,
     open,
     resume: open,
@@ -283,16 +366,19 @@ export function nativeClaudeProvider(
     cancelSignIn: connection,
     signOut: connection,
     async capabilities() {
-      const runtime = await inspectRuntime()
+      const runtime = await probeClaude(print, available, signal)
       if (runtime.protocol === 'blocked' || !runtime.version) return { reason: runtime.reason ?? 'incompatible' }
-      return { value: capabilities(!!files, runtime.version, runtime.protocol === 'approval') }
+      const approval = runtime.protocol === 'approval'
+      const feature = interactionsFeature(agentApi?.interactions !== undefined, serverSeen)
+      return { value: capabilities(!!files, runtime.version, approval, runtime.modes, feature) }
     },
+    projectSkills: (cwd) => projectSkills(cwd, files).list(),
     async skills(sessionId) {
       const session = sessions.get(sessionId)
       if (!session) return { reason: 'wrong-session' }
       return session.skills.list()
     },
-    async answer(answer: NativeAnswer) {
+    async answer(answer: ProviderAnswer) {
       const active = sessions.get(answer.sessionId)?.active
       if (!active || active.stop.signal.aborted) return { reason: 'wrong-run' }
       return active.answers.answer(answer)

@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { vi } from 'vitest'
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, type Component, type PropType } from 'vue'
 import { session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import type { Environment } from '@src/shared/environment'
@@ -63,14 +63,29 @@ export const stubs = {
   SidePanel: SidePanelStub
 }
 
+/** Die Seite Inbox als Muster: Ohne die Kern-Erweiterung trifft es nichts (Probe „Entfernen“, erweiterungen/22). */
+const inboxView = import.meta.glob('/src/renderer/src/components/agent-inbox/InboxView.vue')
+
+/**
+ * Lädt die Seite Inbox vorab, die MainPages erst beim Öffnen nachlädt (defineAsyncComponent).
+ * Als `beforeAll` gehört das erste, kalte Laden nicht in die Frist der Fälle, die nur ihr Öffnen prüfen.
+ */
+export const loadInbox = (): Promise<unknown> => Promise.all(Object.values(inboxView).map((load) => load()))
+
 export const environment: Environment = { name: 'demo', path: '/projekte/demo' } as Environment
 
 export const review = session({ id: 'a', title: 'Review', status: 'needs-you', location: 'background' })
 export const finished = session({ id: 'b', title: 'Fertig', status: 'free', location: 'background' })
 export const live = session({ id: 'c', title: 'Live', status: 'free', location: 'background' })
 
-/** `view` für eine Testdatei: `remember` bekommt die Ansicht, damit die Datei sie nach dem Fall abbaut. */
-export function viewFor(remember: (wrapper: { unmount(): void }) => void) {
+/**
+ * `view` für eine Testdatei: `remember` bekommt die Ansicht, damit die Datei sie nach dem Fall abbaut. `extra` ersetzt
+ * einzelne Stubs, etwa die Seitenleiste durch die echte Gliederung der Einstellungen.
+ */
+export function viewFor(
+  remember: (wrapper: { unmount(): void }) => void,
+  extra: Partial<Record<keyof typeof stubs, Component | boolean>> = {}
+) {
   async function view(sessions: Session[] = [review, finished, live]) {
     const pinia = createPinia()
     setActivePinia(pinia)
@@ -84,7 +99,7 @@ export function viewFor(remember: (wrapper: { unmount(): void }) => void) {
         newSession: { choices: () => Promise.resolve({ folder: '' }) }
       },
       pinia,
-      stubs,
+      stubs: { ...stubs, ...extra },
       attach: true
     })
     remember(wrapper)

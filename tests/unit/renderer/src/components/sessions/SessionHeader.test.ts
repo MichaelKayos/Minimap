@@ -2,22 +2,21 @@ import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { flushPromises } from '@vue/test-utils'
 import { openView, session } from '@tests/unit/builders'
 import { mountWithApp } from '@tests/unit/mount'
 import { unexpected } from '@src/shared/failure'
-import type { Session, Subagent } from '@src/shared/session'
+import type { Session } from '@src/shared/session'
 import { attachBuild, fail, startBuild } from '@src/renderer/src/sessions/start-steps'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { useSessionMenuStore } from '@src/renderer/src/stores/session-menu'
 import { useNoticesStore } from '@src/renderer/src/stores/notices'
 import { useViewStore } from '@src/renderer/src/stores/view'
-import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import SessionHeader from '@src/renderer/src/components/sessions/SessionHeader.vue'
 import { sid } from '@tests/fakes/session-id'
 import type { SessionId } from '@src/shared/brands'
 
-type Props = { sessionId?: SessionId; sessions: Session[]; reading?: boolean; takeOver?: boolean; pane?: string }
+type Props = { sessionId?: SessionId; sessions: Session[]; reading?: boolean; pane?: string }
 
 function header(props: Props, prepare?: (terminals: ReturnType<typeof useTerminalsStore>) => void) {
   const pinia = createPinia()
@@ -59,129 +58,19 @@ describe('SessionHeader', () => {
     expect(word.attributes('title')).toBe('Claude Code beendet die Session …')
   })
 
-  it('zeigt Worktree, Zustand als Wort und Branch (worktree-management/08)', async () => {
-    const path = 'C:/repos/app.worktrees/board-12'
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, worktree: path }] })
-    expect(wrapper.find('.worktree-state').exists()).toBe(false)
-    useWorktreesStore().worktrees = [
-      {
-        path,
-        branch: 'minimap/board/12-karte',
-        base: 'main',
-        owner: { kind: 'ticket', feature: 'board', number: '12' },
-        state: { kind: 'ahead', commits: 3 },
-        since: 0
-      }
-    ]
-    await nextTick()
-    expect(wrapper.get('.worktree-name').text()).toBe('board-12')
-    expect(wrapper.get('.worktree-state').text()).toBe('3 Commits voraus')
-    expect(wrapper.get('.worktree-branch').text()).toBe('minimap/board/12-karte')
-  })
-
-  it('im Worktree stehen Worktree und Branch an Stelle des Orts, wie im Clickdummy', async () => {
-    const path = 'C:/repos/app.worktrees/board-12'
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, worktree: path }] })
-    const facts = () => wrapper.findAll('.facts > .fact').map((fact) => fact.classes())
-    const before = facts().length
-    useWorktreesStore().worktrees = [
-      {
-        path,
-        branch: 'minimap/board/12-karte',
-        base: 'main',
-        owner: { kind: 'none' },
-        state: { kind: 'clean' },
-        since: 0
-      }
-    ]
-    await nextTick()
-    expect(wrapper.find('.session-worktree').exists()).toBe(true)
-    // Model bleibt, der Ort fällt weg, der Worktree kommt dazu.
-    expect(facts().length).toBe(before)
-  })
-
-  it('ein Klick auf den Worktree öffnet seine Ansicht; ein unbekannter ist kein Weg (worktree-management/22)', async () => {
-    const path = 'C:/repos/app.worktrees/board-12'
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, worktree: path }] })
-    expect(wrapper.find('button.worktree-link').exists()).toBe(false)
-    expect(wrapper.get('.worktree-name').text()).toBe('board-12')
-    useWorktreesStore().worktrees = [
-      {
-        path,
-        branch: 'minimap/board/12-karte',
-        base: 'main',
-        owner: { kind: 'none' },
-        state: { kind: 'clean' },
-        since: 0
-      }
-    ]
-    await nextTick()
-    const link = wrapper.get('button.worktree-link')
-    expect(link.find('.worktree-name').text()).toBe('board-12')
-    await link.trigger('click')
-    await flushPromises()
-    expect(useViewStore().view).toEqual({ kind: 'worktree', path })
-  })
-
-  it('ohne Worktree keine Angaben dazu', () => {
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished] })
-    expect(wrapper.find('.worktree').exists()).toBe(false)
-    expect(wrapper.find('.worktree-branch').exists()).toBe(false)
-  })
-
-  it('zeigt Titel, Status und Model ganz', () => {
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished] })
-    expect(wrapper.get('h1').text()).toBe('Fertige Session')
-    expect(wrapper.get('.status-word').text()).toBe('frei')
-    expect(wrapper.text()).toContain('claude-opus-5')
-    expect(wrapper.classes()).toContain('status-free')
-  })
-
-  it('ohne Herkunft „–“ mit dem Tooltip „Herkunft unbekannt.“ (sessions/40)', () => {
+  it('zeigt Titel und Status ganz, in einer Zeile ohne die Angaben der Session (sessions/65)', () => {
     const { wrapper } = header({
       sessionId: sid('s1'),
-      sessions: [session({ id: 's1', title: 'X', status: 'free', location: 'terminal' })]
+      sessions: [{ ...finished, origin: 'vscode', subagents: [{ id: 'a', name: 'Suche', status: 'running' }] }]
     })
-    const origin = wrapper.get('.facts span[title="Herkunft unbekannt."]')
-    expect(origin.text()).toBe('–')
-  })
-
-  it('mit Herkunft ihr Wort', () => {
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, origin: 'vscode' }] })
-    expect(wrapper.text()).toContain('VS Code · Hintergrund')
-  })
-
-  it('eine Session des Autopiloten mit „automatisch“, im Worktree an Stelle der Herkunft (always-on-agents/06)', () => {
-    const automatic = { ...finished, origin: 'cli' as const, automatic: true as const }
-    expect(header({ sessionId: sid('s1'), sessions: [automatic] }).wrapper.text()).toContain(
-      'CLI · Hintergrund · automatisch'
-    )
-    const worktree = 'C:/repos/app.worktrees/a'
-    const inWorktree = header({ sessionId: sid('s1'), sessions: [{ ...automatic, worktree }] })
-    expect(inWorktree.wrapper.text()).toContain('automatisch')
-    expect(inWorktree.wrapper.text()).not.toContain('CLI · Hintergrund')
-  })
-
-  it('nennt 30 Subagents in der Kopfzeile, Namen und Status im Tooltip je Zeile (L4, U5)', () => {
-    const subagents: Subagent[] = Array.from({ length: 30 }, (_, n) => ({
-      id: `b${29 - n}`,
-      name: `general-purpose · Aufgabe ${29 - n} ${'lang '.repeat(3).trim()}`,
-      status: n === 0 ? 'running' : 'finished'
-    }))
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [{ ...finished, subagents }] })
-    const count = wrapper.get('.subagent-count')
-    expect(count.text()).toBe('30 Subagents')
-    const lines = count.attributes('title')!.split('\n')
-    expect(lines).toHaveLength(30)
-    expect(lines[0]).toMatch(/^general-purpose · Aufgabe 29 .* · läuft$/)
-    expect(lines[1]).toMatch(/ · fertig$/)
-    // Keine eigene Zeile für die Liste.
-    expect(wrapper.find('.subagents').exists()).toBe(false)
-  })
-
-  it('ohne Subagents keine Zahl', () => {
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished] })
-    expect(wrapper.find('.subagent-count').exists()).toBe(false)
+    expect(wrapper.get('h1').text()).toBe('Fertige Session')
+    expect(wrapper.get('.status-word').text()).toBe('frei')
+    expect(wrapper.classes()).toContain('status-free')
+    // Anbieter, Model, Herkunft und Subagents stehen in der Fußzeile (SessionFooter.vue).
+    expect(wrapper.find('.facts').exists()).toBe(false)
+    expect(wrapper.find('.provider-badge, .provider-icon').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('claude-opus-5')
+    expect(wrapper.text()).not.toContain('VS Code')
     expect(wrapper.text()).not.toContain('Subagent')
   })
 
@@ -257,6 +146,7 @@ describe('SessionHeader', () => {
   it('in einer Anordnung mit mehreren Feldern: ✕ schließt das Feld, und die Kopfzeile des aktiven ist hervorgehoben', async () => {
     const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished], pane: 'p1' })
     const mainView = useViewStore()
+    const mainViewPanes = useViewPanesStore()
     void mainView.navigate({
       type: 'restore',
       view: openView(
@@ -268,15 +158,8 @@ describe('SessionHeader', () => {
     expect(wrapper.classes()).toContain('active-pane')
     expect(wrapper.get('button.close-pane').attributes('aria-label')).toBe('Feld schließen')
     expect(await menuLabels(wrapper)).toContain('Feld schließen')
-    mainView.activate('p2')
+    mainViewPanes.activate('p2')
     await wrapper.vm.$nextTick()
     expect(wrapper.classes()).not.toContain('active-pane')
-  })
-
-  it('meldet „Übernehmen“', async () => {
-    const { wrapper } = header({ sessionId: sid('s1'), sessions: [finished], takeOver: true })
-    const button = wrapper.findAll('button').find((b) => b.text() === 'Übernehmen')!
-    await button.trigger('click')
-    expect(wrapper.emitted('take-over')).toHaveLength(1)
   })
 })

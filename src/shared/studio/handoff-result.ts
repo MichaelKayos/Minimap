@@ -71,6 +71,8 @@ export interface HandoffBodyWords {
   resultHint: string
   /** Der Hinweis statt `resultHint`, wenn die Session das Werkzeug `report_result` hat (design-studio/24). */
   toolHint: string
+  /** Der Hinweis eines „Übernehmen“-Auftrags (design-systems/09); fehlt in Wörtern von vorher. */
+  applyHint?: string | undefined
   fields: Record<AgentField, string>
 }
 
@@ -145,7 +147,10 @@ function resultOf(
   words: readonly HandoffBodyWords[],
   notes: readonly string[]
 ): AgentReport | undefined {
-  const hints = new Set(words.flatMap(({ resultHint, toolHint }) => [resultHint.trim(), toolHint.trim()]))
+  const hints = new Set(
+    words.flatMap(({ resultHint, toolHint, applyHint }) => [resultHint, toolHint, applyHint ?? ''].map((h) => h.trim()))
+  )
+  hints.delete('')
   const kept = lines.filter((line) => !hints.has(line.trim()))
   if (!clean(kept)) return undefined
   const general: string[] = []

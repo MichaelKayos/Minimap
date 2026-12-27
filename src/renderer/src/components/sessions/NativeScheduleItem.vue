@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import type { Automation } from '../../../../shared/sessions/native-automation'
 import type { SessionId } from '../../../../shared/brands'
+import { isProjectStop } from '../../../../shared/cli-calls/types'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { providerName } from '../../sessions/session-identity'
 const props = defineProps<{ job: Automation; disabled: boolean }>()
@@ -18,11 +19,17 @@ const config = computed(() => props.job.config)
 const last = computed(() => props.job.last)
 const statusHint = computed(() => {
   const result = last.value
+  if (isProjectStop(result?.reason)) return messages.value.failures.refusals[result.reason]
   if (result?.reason) return t.value.blocked
   if (result?.state === 'uncertain') return t.value.unknown
   return result?.partial ? t.value.partial : undefined
 })
-const next = computed(() => (props.job.enabled ? t.value.next + ' · ' + date(props.job.next) : t.value.paused))
+const next = computed(() => {
+  const { enabled, hold, next } = props.job
+  if (!enabled) return t.value.paused
+  // Wartet auf das Konto und läuft danach einmal nach (mehrere-konten/23).
+  return hold ? messages.value.failures.refusals[hold] : t.value.next + ' · ' + date(next)
+})
 const active = computed(() => last.value?.state === 'running' || last.value?.state === 'waiting')
 const target = computed(() => {
   const c = config.value
@@ -34,7 +41,7 @@ const controls = computed(() => {
   const labels = t.value
   const result: { label: string; action: 'run' | 'pause' | 'edit' | 'remove' }[] = []
   if (props.job.enabled) {
-    if (!active.value) result.push({ label: labels.run, action: 'run' })
+    if (!active.value && !props.job.hold) result.push({ label: labels.run, action: 'run' })
     result.push({ label: labels.pause, action: 'pause' })
   }
   if (!active.value)

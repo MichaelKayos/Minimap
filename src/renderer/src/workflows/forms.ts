@@ -1,6 +1,6 @@
 import * as v from 'valibot'
-import { templateReferences } from '../../../shared/workflows/bindings'
-import type { WorkflowDefinition } from '../../../shared/workflows/model'
+import { fillReferences } from '../../../shared/workflows/bindings'
+import type { WorkflowDefinition, WorkflowNode } from '../../../shared/workflows/model'
 import { taskSettingsSchema, definitionSettingsSchema, type WorkflowField } from '../../../shared/workflows/settings'
 import { relativePath } from '../../../shared/workflow/paths'
 
@@ -62,17 +62,12 @@ export function previewPrompt(
   sources: Source[],
   examples: ReadonlyMap<string, string>
 ): { text: string } | { reason: 'syntax' | 'invalid' | 'unknown' } {
-  const keys = templateReferences(prompt)
-  if (!keys) return { reason: 'syntax' }
-  const values = new Map<string, string>()
-  for (const key of keys) {
+  return fillReferences(prompt, (key) => {
     const source = sources.find((item) => item.key === key)
     if (!source) return { reason: 'unknown' }
     const value = exampleValue(source.type, examples.get(key) ?? '')
-    if (value === undefined) return { reason: 'invalid' }
-    values.set(key, String(value))
-  }
-  return { text: prompt.replace(/\{\{([^{}]*)\}\}/gu, (_, key: string) => values.get(key.trim()) ?? '') }
+    return value === undefined ? { reason: 'invalid' } : { value: String(value) }
+  })
 }
 type Settings = Record<string, unknown>
 function update(current: Settings | undefined, patch: Settings) {
@@ -80,6 +75,13 @@ function update(current: Settings | undefined, patch: Settings) {
   for (const key of Object.keys(patch)) if (patch[key] === undefined) delete next[key]
   return next
 }
+/** Die anderen Dienste des Ablaufs als mögliche Ziele der Rücknahme, mit Namen oder ID (infrastructure/27). */
+export function previousServices(doc: WorkflowDefinition, node: WorkflowNode): { id: string; title: string }[] {
+  return doc.nodes
+    .filter((n) => n.kind === 'service' && n.id !== node.id)
+    .map((n) => ({ id: n.id, title: n.name || n.id }))
+}
+
 export function applySettings(doc: WorkflowDefinition, id: string, patch: Settings) {
   if (doc.id === id) return { ...doc, settings: update(doc.settings, patch) }
   if (!doc.nodes.some((n) => n.id === id)) return doc
@@ -94,7 +96,9 @@ export const completions = ['result', 'confirmation', 'artifact', 'command', 'ti
 export function completionRules(value: unknown) {
   const parsed = v.safeParse(taskSettingsSchema.entries.completion, value)
   if (!parsed.success || !parsed.output) return []
-  return Array.isArray(parsed.output) ? parsed.output : [parsed.output]
+  if (Array.isArray(parsed.output)) return parsed.output
+  // Geprüfte Bedingungen (workflows/73) stehen für sich, nicht neben einer Regel.
+  return typeof parsed.output === 'object' ? [] : [parsed.output]
 }
 export function skillName(path: string) {
   const parts = path.split('/')

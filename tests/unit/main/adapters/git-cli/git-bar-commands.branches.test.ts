@@ -15,6 +15,7 @@ describe('gitBarCommands: Branches (git-integration/11)', () => {
         '/repo',
         [
           '--no-optional-locks',
+          '--no-replace-objects',
           'for-each-ref',
           '--sort=-committerdate',
           `--format=${LOCAL_BRANCHES_FORMAT}`,
@@ -25,6 +26,7 @@ describe('gitBarCommands: Branches (git-integration/11)', () => {
         '/repo',
         [
           '--no-optional-locks',
+          '--no-replace-objects',
           'for-each-ref',
           '--sort=-committerdate',
           `--format=${REMOTE_BRANCHES_FORMAT}`,

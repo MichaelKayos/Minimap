@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import { sessionIdSchema } from '../brands'
-import { turnFailureReasonSchema } from '../agent-provider'
+import { renameStored } from '../util/rename-stored'
 
 export const identifier = v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))
 export const nativeSessionId = v.pipe(sessionIdSchema, v.uuid())
@@ -13,7 +13,17 @@ export const accountId = v.pipe(identifier, v.brand('NativeAccountId'))
 export const threadId = v.pipe(identifier, v.brand('NativeThreadId'))
 export const subject = v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096))
 export const cwd = v.pipe(subject, v.regex(/^(?:[A-Za-z]:[\\/]|\/|\\\\)/), v.brand('AbsolutePath'))
-export const profile = v.picklist(['read-only', 'approval', 'workspace'])
+export const profile = v.picklist(['read-only', 'approval', 'workspace', 'full'])
+export type NativeProfile = v.InferOutput<typeof profile>
+/**
+ * Gespeicherte Sessions von vor cli-aufrufe/28 nennen `full` noch `bypass` (Q10): benennt jedes `profile` mit dem
+ * alten Namen um, in jeder Tiefe; alles andere bleibt, wie es ist.
+ */
+export const renameStoredProfiles = (value: unknown): unknown => renameStored(value, 'profile', 'bypass', 'full')
+/** Ändert ohne Einzelfreigabe: gilt nur für den gewählten Auftrag, nie für gespeicherte oder wartende Entwürfe. */
+export function isUnattended(item: NativeProfile): item is 'workspace' | 'full' {
+  return item === 'workspace' || item === 'full'
+}
 // Die Shell bleibt eine eigene Wahl innerhalb der Einzelfreigabe.
 export const options = v.strictObject({
   model: identifier,
@@ -21,31 +31,16 @@ export const options = v.strictObject({
   profile,
   shell: v.optional(v.literal(true))
 })
-// Ein nicht bestätigter Aufwand steht als null im Lauf, auch bei einer Vorgabe im Entwurf.
-export const config = v.strictObject({ ...options.entries, cwd })
-export const nativeReason = v.picklist([
-  ...turnFailureReasonSchema.options,
-  'incompatible',
-  'not-entitled',
-  'expired',
-  'revoked',
-  'missing-folder',
-  'folder-busy',
-  'connection-lost',
-  'unsupported',
-  'busy',
-  'wrong-account',
-  'wrong-request',
-  'wrong-run',
-  'wrong-session',
-  'corrupt',
-  'unsupported-version',
-  'storage',
-  'missing',
-  'unavailable',
-  'invalid'
-])
-export type NativeReason = v.InferOutput<typeof nativeReason>
+// Ein nicht bestätigter Aufwand steht als null im Lauf, auch bei einer Vorgabe im Entwurf. `abilities`: was das
+// Modell beim Start konnte, vom Anbieter gesetzt, der es weiß (Ollama, G37); so brauchen „Nur Chat“ und „Cloud“ danach keinen Server.
+export const config = v.strictObject({
+  ...options.entries,
+  cwd,
+  abilities: v.optional(
+    v.strictObject({ tools: v.boolean(), thinking: v.boolean(), cloud: v.optional(v.literal(true)) })
+  )
+})
+export { nativeReason, type NativeReason } from './native-reason'
 
 export const tool = v.strictObject({
   actionId,
@@ -53,6 +48,7 @@ export const tool = v.strictObject({
   durationMs: v.optional(sequence),
   exploration: v.optional(v.picklist(['read', 'search'])),
   previewPath: v.optional(subject),
+  previous: v.optional(subject),
   action: v.picklist(['command', 'file', 'read', 'other']),
   target: v.optional(subject),
   cwd: v.optional(cwd),

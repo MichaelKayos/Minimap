@@ -53,6 +53,21 @@ export function notesToReview(
 }
 
 /**
+ * Setzt dieser Stand den `guidance_hash` eines „Übernehmen“-Auftrags
+ * (design-systems/09, D17, D28)? Wenn er gesendet ist und sein Ergebnis
+ * zurückkam: Text unter `## Ergebnis` oder ein erfolgreicher Lauf, wie bei den
+ * Rückmeldungen (N11). Ein unterbrochener oder unbekannter Lauf ohne Text setzt
+ * nichts; der Prototyp bleibt „Designsystem geändert“. Nur einmal.
+ */
+export function appliesGuidance(
+  record: Pick<HandoffRecord, 'state' | 'outcome' | 'apply'>,
+  result: AgentReport | undefined
+): boolean {
+  if (!record.apply || record.apply.applied || record.state !== 'sent') return false
+  return result !== undefined || record.outcome === 'done'
+}
+
+/**
  * Wo die Auftragsdateien gesucht werden, in dieser Reihenfolge (S8, Spike 07
  * §5): erst die aktiven Worktrees der Sessions, an die Aufträge gingen, dann
  * der Ordner des Fensters. Gleiche ID heißt derselbe Auftrag; solange der

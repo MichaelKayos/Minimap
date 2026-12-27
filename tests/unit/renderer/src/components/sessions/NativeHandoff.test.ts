@@ -11,6 +11,7 @@ import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { newDraft } from '@src/renderer/src/sessions/native-queue'
 import NativeHandoff from '@src/renderer/src/components/sessions/NativeHandoff.vue'
 import NativeTerminalLink from '@src/renderer/src/components/sessions/NativeTerminalLink.vue'
+import { tid } from '@tests/fakes/terminal-id'
 
 const snapshot = parse(nativeSnapshot, {
   sessionId: 'ec678d71-042f-4024-ad50-21a833240cd1',
@@ -71,9 +72,8 @@ async function setup(pending?: boolean, offline = false) {
       disabled: false,
       rows: [
         { kind: 'user', id: 'u1', text: 'Frage' },
-        { kind: 'assistant', id: 'a2' }
-      ],
-      texts: new Map([['a2', 'Antwort']])
+        { kind: 'assistant', id: 'a2', text: 'Antwort', state: 'done' }
+      ]
     },
     api: {
       providers: {
@@ -220,7 +220,7 @@ it('übernimmt die PTY nur bei passendem Anbieter und Ort und öffnet sie beim n
   const shellId = 'agent-a'
   const target = parse(destination, { ...link, sessionId: shellId, kind: 'terminal', providerId: 'codex' })
   api.native.transfer.mockResolvedValueOnce({ value: target })
-  const shell = { shellId, shell: 'codex', agent: 'codex', folder: link.cwd, ended: false }
+  const shell = { shellId, terminalId: tid(1), shell: 'codex', agent: 'codex', folder: link.cwd, ended: false }
   api.shell.kept.mockResolvedValueOnce([{ ...shell, folder: '/other' }]).mockResolvedValueOnce([shell])
   await prepare('terminal:codex')
   await confirm()

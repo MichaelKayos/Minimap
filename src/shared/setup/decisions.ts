@@ -6,6 +6,7 @@
  */
 import { childEntry, type EntryPath } from '../brands'
 import type { Language } from '../i18n'
+import { catalogueTexts, type PromptTextOf } from '../prompts/text-of'
 import { stripBom } from '../text-shape'
 import { pathProblem, relativePath } from '../workflow/paths'
 import { REPO_CONFIG_PATH } from '../workflow/model'
@@ -20,22 +21,24 @@ import {
   type SetupTemplateId
 } from './model'
 import { contentItems, type ContentStep, type ResolvedTemplate } from './plan'
-import { builtinTemplates, fillPlaceholders, fillSection, firstFeature } from './templates'
+import { builtinSetupTemplates, fillSetupPlaceholders, fillSection, firstFeature } from './templates'
 
 /**
  * Alle Vorlagen mit eingesetzten Platzhaltern; eine Benutzervorlage gilt statt
  * der eingebauten. `userTexts`: je Vorlage der gelesene Text der Benutzervorlage.
+ * `texts`: die wirksamen Prompttexte für Bausteine (cli-aufrufe/23), sonst die Vorgaben der Sprache.
  */
 export function resolveTemplates(
   userTexts: Readonly<Partial<Record<SetupTemplateId, string>>>,
   language: Language,
   project: string,
-  tickets: string
+  tickets: string,
+  texts: PromptTextOf = catalogueTexts(language)
 ): Record<SetupTemplateId, ResolvedTemplate> {
   const entries = setupTemplateIds.map((id) => {
-    const builtin = builtinTemplates[id]
+    const builtin = builtinSetupTemplates[id]
     const user = userTexts[id] === undefined ? undefined : stripBom(userTexts[id])
-    let text = fillPlaceholders(user ?? builtin.text[language], { project, tickets })
+    let text = fillSetupPlaceholders(user ?? builtin.text[language], { project, tickets }, texts)
     if (!text.endsWith('\n')) text += '\n'
     // Ohne Kennzeichen fände eine spätere Einrichtung den Abschnitt nicht wieder.
     if (id === 'agents-section' && !text.includes(SECTION_START)) text = `${SECTION_START}\n${text}${SECTION_END}\n`

@@ -1,0 +1,14 @@
+Role: Arbeite an der gestellten Frage.
+
+Allowed recipients: human:owner, agent:architekt, agent:tester, agent:pruefer
+
+Thread: 00000000-0000-4000-8000-000000000900 · Message: 00000000-0000-4000-8000-000000000001 · Actor: agent:architekt
+
+Use read_thread only for this thread. send_message is for passive status updates. Return the final decision once as structured output.
+
+Assignment from human:owner:
+Prüfe die Anmeldung.
+
+Requirements and references: {"kind":"assignment","expects_response":true,"references":[]}
+
+Recent history:

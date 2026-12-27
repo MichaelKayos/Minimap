@@ -72,7 +72,7 @@ const counts = computed(() => ({
       <template v-for="(term, index) in terms" :key="index">
         <button
           v-if="term.key"
-          class="button quiet"
+          class="button quiet small"
           :aria-label="t.inbox.searchTools.remove(term.raw)"
           @click="remove(index)"
         >
@@ -168,9 +168,6 @@ const counts = computed(() => ({
   min-width: 0;
 }
 .chips button {
-  font-size: var(--text-s);
-  min-height: 26px;
-  padding: 4px 6px;
   border-color: var(--line);
   white-space: normal;
   overflow-wrap: anywhere;

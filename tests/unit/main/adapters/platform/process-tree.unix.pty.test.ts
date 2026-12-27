@@ -18,6 +18,8 @@ import {
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { skipAllIf } from '@tests/support/skip'
+import { absolutePath } from '@src/shared/brands'
 import table from '@fixtures/platform/process-tree.json'
 import { unixPty } from '@src/main/adapters/node-pty/unix'
 import { createUnixPlatform } from '@src/main/adapters/platform/unix'
@@ -36,7 +38,7 @@ const WAIT_MS = 10_000
 /** Länger als die Sekunde bis zum SIGKILL an die Sitzung (terminal/54). */
 const SETTLE_MS = 1_500
 const SYSTEM_PATH = '/usr/bin:/bin'
-const log = { error: () => {}, info: () => {} }
+const log = { error: () => {}, warn: () => {}, info: () => {}, debug: () => {} }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -117,7 +119,8 @@ async function measure(test: TreeCase, shellPath: string): Promise<void> {
     resolveScript: '',
     fallbackLocale: 'C.UTF-8',
     managedSettingsDir: '',
-    desktopSessionsDirs: () => []
+    desktopSessionsDirs: () => [],
+    defaultProfileDirs: () => ({ userData: absolutePath('/daten'), sandboxes: absolutePath('/daten/sandboxes') })
   })
   // Noch nicht aufgelöst: Die Startzeile geht über die Login-Shell.
   const { file, args } = platform.claudeTerminal(table.args)
@@ -156,9 +159,17 @@ async function measure(test: TreeCase, shellPath: string): Promise<void> {
   }
 }
 
-describe.skipIf(process.platform === 'win32')('Prozessbaum nach force über die Login-Shell', () => {
+describe('Prozessbaum nach force über die Login-Shell', () => {
+  skipAllIf(process.platform === 'win32', 'nur unter Unix: Login-Shell und Prozessgruppen')
   for (const test of table.cases as TreeCase[]) {
     const shellPath = findShell(test.shell)
-    it.skipIf(!shellPath)(test.name, () => measure(test, shellPath!), 20_000)
+    it(
+      test.name,
+      ({ skip }) => {
+        skip(!shellPath, `${test.shell} fehlt auf diesem Rechner`)
+        return measure(test, shellPath!)
+      },
+      20_000
+    )
   }
 })

@@ -27,9 +27,10 @@ Ausgangsstand der [Abnahme](../spec.md#abnahme) ist `625d6f70d`. Die Planung bau
 | später | [21 Gemeinsame Agenten und Inbox einbinden](../issues/21-gemeinsame-agenten-und-inbox-einbinden.md) | 14, 16, 17, agent-inbox/29, agent-inbox/32, agent-inbox/34, agent-inbox/37 | `main/workflows/inbox/`, `renderer/src/components/workflows/agents/` | — |
 | 7 | [22 KI-Entwurf und Qualitätsanalyse](../issues/22-ki-entwurf-und-qualitaetsanalyse.md) | 10, 11, 14, 17 | `main/workflows/assistant/`, `renderer/src/components/workflows/assistant/` | Codex |
 | 8 | [23 Externe Dienste und Veröffentlichung](../issues/23-externe-dienste-und-veroeffentlichung.md) | 18, 19 | `main/workflows/integrations/`, `main/ports/`, `main/adapters/` | Codex |
-| später | [24 Autopilot auf gemeinsamen Ablauf abbilden](../issues/24-autopilot-auf-gemeinsamen-ablauf-abbilden.md) | 19, 20, 21, always-on-agents/04, always-on-agents/08 | `main/workflows/autopilot/`, `main/app/`, `renderer/src/components/workflows/` | — |
+| später | [24 Autopilot auf gemeinsamen Ablauf abbilden](../issues/24-autopilot-auf-gemeinsamen-ablauf-abbilden.md) | 19, 20, 21, 28, always-on-agents/04, autopilot-dialog/04 | `main/workflows/autopilot/`, `main/app/`, `renderer/src/components/workflows/` | — |
 | später | [25 Workflow-Zugriff über MCP](../issues/25-workflow-zugriff-ueber-mcp.md) | 20, 21, agent-inbox/31 | `main/workflows/mcp/`, `shared/contract/` | — |
 | später | [26 Gemeinsame Übernahme und entfernte Aufgaben](../issues/26-gemeinsame-uebernahme-und-entfernte-aufgaben.md) | 20, 21 | `main/workflows/coordination/` | — |
+| jetzt | [28 Ein Ticket-Anspruch für Autopilot und Workflow-Auslöser](../issues/28-ein-ticket-anspruch-fuer-autopilot-und-workflow-ausloeser.md) | — | `shared/workflow/`, `main/app/`, `main/autopilot/`, `main/workflows/triggers/` | — |
 
 ## Integrationsregeln
 

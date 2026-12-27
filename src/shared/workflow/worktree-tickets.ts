@@ -10,8 +10,8 @@
  * (Anzeige und Schreiben meinen dieselbe Datei); jeder Worktree für Tickets,
  * die es im Hauptordner nicht gibt; der Worktree eines Features für ein Ticket
  * seines Features nur, wenn sein Agent es dort geändert hat: Die Fassung weicht
- * vom Hauptordner ab, und die Datei ist dort geändert, nicht committet (`git
- * status` im Worktree nennt sie) oder committet (auf seinem Branch seit der
+ * vom Hauptordner ab, und die Datei ist dort geändert, nicht committet
+ * (`git status` im Worktree nennt sie) oder committet (auf seinem Branch seit der
  * Abzweigung von der Basis). Eine alte Kopie aus dem Anlegen verdrängt so nie
  * die Fassung im Hauptordner.
  */

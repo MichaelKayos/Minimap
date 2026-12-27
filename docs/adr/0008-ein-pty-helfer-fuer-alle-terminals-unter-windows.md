@@ -17,6 +17,6 @@ Was es kostet: Ein Absturz trifft alle Terminals zugleich, nicht nur eines. node
 
 Grundlage: Ticket `terminal/10` (`.scratch/terminal/issues/10-ein-pty-prozess-mit-buendeln-und-bremse.md`), gehärtet in `terminal/13`, Bündeln in `terminal/15`, Neu verbinden in `sessions/31`. Umgesetzt am 4. Dezember 2026, als ADR nachgetragen in Feinschliff 23.
 
-## Nachtrag: weiter ein Helfer (technik/204, 14. Dezember 2026)
+## Nachtrag: weiter ein Helfer (reliability/15, 14. Dezember 2026)
 
 Im parallelen E2E-Lauf hielt das Beenden eines Terminals den Helfer unter Last 1,6 bis 1,9 s an, und mit ihm alle Terminals. Drei Helfer waren kurz gebaut und sind wieder entfernt. Die langen Stopps kamen nur in Apps vor, deren Helfer mit dem eingebauten ConPTY von Windows lief, weil ein E2E-Fall `OpenConsole.exe` vorübergehend umbenannt hatte. Mit dem mitgelieferten ConPTY schloss kein Terminal langsamer als 1 s (0 von 278 in zwei Läufen), auch nicht unter erzeugter Last oder wenn das Programm das Schließen ignoriert (rund 40 ms). Der Grund für mehrere Helfer bleibt darum aus. Fehlt das mitgelieferte ConPTY, kann das Schließen unter Last den Helfer wieder anhalten; die App schreibt das Fehlen ins Protokoll.

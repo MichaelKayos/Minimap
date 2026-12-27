@@ -36,13 +36,13 @@ const actions = computed(() => (props.file.state === 'unavailable' ? [] : props.
       </div>
       <div class="row controls">
         <span>{{ t.origin[file.origin] }}</span>
-        <button v-if="showEditor" type="button" class="button quiet" :disabled="disabled" @click="$emit('open')">
+        <button v-if="showEditor" type="button" class="button quiet small" :disabled="disabled" @click="$emit('open')">
           {{ t.openFile }}
         </button>
         <button
           v-if="sections.length"
           type="button"
-          class="button mark"
+          class="button mark small"
           :aria-pressed="marked"
           :disabled="disabled"
           @click="$emit('toggle')"
@@ -69,7 +69,7 @@ const actions = computed(() => (props.file.state === 'unavailable' ? [] : props.
       @select="$emit('select', $event)"
       @request="(action, index) => $emit('request', action, index)"
     />
-    <button v-if="sections.length > limit" type="button" class="button" @click="limit += 25">{{ t.more }}</button>
+    <button v-if="sections.length > limit" type="button" class="button small" @click="limit += 25">{{ t.more }}</button>
   </section>
 </template>
 <style scoped>
@@ -105,11 +105,6 @@ strong {
 }
 .row span {
   margin-right: auto;
-}
-.button {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: var(--text-s);
 }
 .mark[aria-pressed='true'] {
   border-color: var(--line-accent);

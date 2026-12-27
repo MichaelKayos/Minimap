@@ -1,0 +1,15 @@
+/tdd Implement .scratch/anmeldung/issues/01-login.md.
+
+Read CLAUDE.md and docs/agents/issue-tracker.md first. Use .scratch/anmeldung/spec.md.
+
+File references:
+- docs/login.md
+- src/login.ts
+
+Implement the ticket. Check the acceptance criteria and record the results in the ticket. Then tick every criterion that is met and checked, and move the ticket to the column "Nachprüfen": set stage: verify in the frontmatter. Do not set the status to resolved; the ticket is closed only after the review.
+
+Under each ticked criterion, record evidence as `  - Beleg: <art> · <text> · <commit>` with the commit you checked.
+
+Report the result, the checks you ran and open decisions. Add deviations under "Comments".
+
+Under ## Comments explain every change outside the original assignment and handed-off review notes, one line per file: `- Zusatzänderung: <project-relative path> · <reason>`. Record unimplemented ideas separately as `- Vorschlag: <text>`.

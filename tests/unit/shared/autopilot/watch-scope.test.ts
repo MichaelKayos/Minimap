@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_AUTOPILOT, type AutopilotConfig, type AutopilotScope } from '@src/shared/autopilot/config'
+import { DEFAULT_AUTOPILOT, type AutopilotConfig } from '@src/shared/autopilot/config'
 import { autopilotQueue, type AutopilotQueue } from '@src/shared/autopilot/queue'
 import {
   keptFailures,
@@ -19,7 +19,7 @@ import { feature, session, ticket as buildTicket } from '../../builders'
 /** Das leere Gedächtnis des Wächters. */
 const EMPTY_MEMORY: AutopilotMemory = { streak: 0, failures: [] }
 
-/** Gescheiterte Starts außerhalb der Auswahl (always-on-agents Q57, präzisiert Q51). */
+/** Gescheiterte Starts nicht markierter Features (always-on-agents Q57, präzisiert Q51; Markierung Q86). */
 
 const workflow = defaultConfig(
   { inbox: 'Eingang', clarify: 'Klären', ready: 'Bereit', build: 'Bauen', verify: 'Nachprüfen', closed: 'Geschlossen' },
@@ -42,7 +42,6 @@ const worktreeOf = (number: string): View => ({
   since: 1
 })
 
-const elsewhere: AutopilotScope = { kind: 'picked', features: ['g'], epics: [] }
 const on: AutopilotConfig = { ...DEFAULT_AUTOPILOT, on: true }
 
 function queueOf(
@@ -50,14 +49,14 @@ function queueOf(
   {
     worktrees = [],
     sessions = [],
-    scope = elsewhere,
+    marked = false,
     sunset = false
-  }: { worktrees?: View[]; sessions?: Session[]; scope?: AutopilotScope; sunset?: boolean } = {}
+  }: { worktrees?: View[]; sessions?: Session[]; marked?: boolean; sunset?: boolean } = {}
 ): AutopilotQueue {
   return autopilotQueue({
     workflow,
-    autopilot: { ...DEFAULT_AUTOPILOT, scope },
-    features: [feature({ id: 'f', path: '.scratch/f', title: 'f', sunset })],
+    autopilot: DEFAULT_AUTOPILOT,
+    features: [feature({ id: 'f', path: '.scratch/f', title: 'f', sunset, autopilot: marked })],
     tickets,
     worktrees,
     sessions
@@ -84,10 +83,10 @@ function facts(queue: AutopilotQueue, failures: FailedStart[]): WatchFacts {
 
 const since = { seenSince: 1_000 }
 
-describe('Gescheiterter Start, dessen Feature nicht ausgewählt ist (Q57)', () => {
+describe('Gescheiterter Start, dessen Feature nicht markiert ist (Q57)', () => {
   const withWorktree = failed('01', { worktree: '/wt/f-01' })
 
-  it('führt Tickets nicht ausgewählter Features aus der Auslöserspalte unter `unpicked`, nie zum Abholen', () => {
+  it('führt Tickets nicht markierter Features aus der Auslöserspalte unter `unpicked`, nie zum Abholen', () => {
     const blocked = ticket('02', { blockedBy: ['09'] })
     const queue = queueOf([ticket('01'), blocked], { worktrees: [worktreeOf('01')] })
     expect(queue.unpicked).toEqual([
@@ -115,8 +114,8 @@ describe('Gescheiterter Start, dessen Feature nicht ausgewählt ist (Q57)', () =
     expect(ticketsToStart(facts(queue, [withWorktree]))).toEqual([])
   })
 
-  it('startet ihn nach erneuter Auswahl nicht still neu, er bleibt hängengeblieben', () => {
-    const queue = queueOf([ticket('01')], { worktrees: [worktreeOf('01')], scope: { kind: 'all' } })
+  it('startet ihn nach erneutem Markieren nicht still neu, er bleibt hängengeblieben', () => {
+    const queue = queueOf([ticket('01')], { worktrees: [worktreeOf('01')], marked: true })
     expect(keptFailures([withWorktree], queue, since)).toEqual([withWorktree])
     expect(ticketsToStart(facts(queue, [withWorktree]))).toEqual([])
     expect(watchState(facts(queue, [withWorktree])).stuck).toEqual([
@@ -124,11 +123,11 @@ describe('Gescheiterter Start, dessen Feature nicht ausgewählt ist (Q57)', () =
     ])
   })
 
-  it('vergisst ihn wie in der Auswahl, sobald sein Worktree aufgeräumt ist (Q37)', () => {
+  it('vergisst ihn wie markiert, sobald sein Worktree aufgeräumt ist (Q37)', () => {
     expect(keptFailures([withWorktree], queueOf([ticket('01')]), { ...since, gone: [path('01')] })).toEqual([])
   })
 
-  it('vergisst ihn wie in der Auswahl, sobald am Ticket eine Session lebt', () => {
+  it('vergisst ihn wie markiert, sobald am Ticket eine Session lebt', () => {
     const queue = queueOf([ticket('01', { sessions: ['s'] })], {
       worktrees: [worktreeOf('01')],
       sessions: [session({ id: 's', status: 'running', location: 'background' })]
@@ -141,7 +140,7 @@ describe('Gescheiterter Start, dessen Feature nicht ausgewählt ist (Q57)', () =
     expect(keptFailures([withWorktree], queue, since)).toEqual([withWorktree])
   })
 
-  it('sieht den neuen Worktree auch außerhalb der Auswahl', () => {
+  it('sieht den neuen Worktree auch ohne Markierung', () => {
     const waiting = [{ ticket: path('01'), until: 2_000 }]
     expect(stillWaiting(waiting, queueOf([ticket('01')], { worktrees: [worktreeOf('01')] }), 1_500)).toEqual([])
   })
@@ -157,21 +156,21 @@ describe('Gescheitert und blockiert (Q61)', () => {
   const blockedTicket = ticket('01', { blockedBy: ['09'] })
   const withWorktree = failed('01', { worktree: '/wt/f-01' })
 
-  it('steht unter „Blockiert“, nicht unter „Hängengeblieben“, auch außerhalb der Auswahl', () => {
+  it('steht unter „Blockiert“, nicht unter „Hängengeblieben“, auch ohne Markierung', () => {
     const queue = queueOf([blockedTicket], { worktrees: [worktreeOf('01')] })
     const state = watchState(facts(queue, [withWorktree]))
     expect(state.held).toEqual([{ ticket: path('01'), reason: 'blocked' }])
     expect(state.stuck).toEqual([])
   })
 
-  it('in der Auswahl ebenso', () => {
-    const queue = queueOf([blockedTicket], { worktrees: [worktreeOf('01')], scope: { kind: 'all' } })
+  it('markiert ebenso', () => {
+    const queue = queueOf([blockedTicket], { worktrees: [worktreeOf('01')], marked: true })
     const state = watchState(facts(queue, [withWorktree]))
     expect(state.held).toEqual([{ ticket: path('01'), reason: 'blocked' }])
     expect(state.stuck).toEqual([])
   })
 
-  it('ohne Fehlstart zeigt der Dialog ein blockiertes Ticket außerhalb der Auswahl nicht', () => {
+  it('ohne Fehlstart zeigt der Dialog ein blockiertes Ticket eines nicht markierten Features nicht', () => {
     const queue = queueOf([blockedTicket], { worktrees: [worktreeOf('01')] })
     expect(watchState(facts(queue, [])).held).toEqual([])
   })

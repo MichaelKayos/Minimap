@@ -4,7 +4,7 @@ import type { EffectPlan } from '../../../shared/workflows/effects'
 import type { WorkflowNode } from '../../../shared/workflows/model'
 import { serviceInputs } from '../../../shared/workflows/service'
 import { taskSettingsSchema } from '../../../shared/workflows/settings'
-import type { Page } from '../../ports/page'
+import type { WindowConnection } from '../../ports/connection'
 import type { createWorkflowLibrary } from '../library'
 import type { createWorkflowPolicy } from '../policy'
 import type { createWorkflowRuns } from '../runs'
@@ -42,7 +42,7 @@ function testPlan(plan: EffectPlan, nodeId: string, keys: string[]) {
 export function createServiceTests(parts: Parts) {
   return async function testService(
     input: ServiceTest,
-    page?: Page
+    page?: WindowConnection
   ): Promise<{ runId: string } | { reason: RunReason }> {
     if (!input.confirmed) return { reason: 'denied' }
     const { nodeId, run } = input

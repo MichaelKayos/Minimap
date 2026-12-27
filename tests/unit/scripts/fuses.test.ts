@@ -1,4 +1,4 @@
-// Die Prüfung der Fuses (technik/102, technik/181): das Urteil über die Ausgabe von `electron-fuses read`, ohne Paket.
+// Die Prüfung der Fuses (security/03, security/06): das Urteil über die Ausgabe von `electron-fuses read`, ohne Paket.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -22,7 +22,7 @@ describe('fuseMismatches', () => {
     expect(fuseMismatches(wanted)).toEqual([])
   })
 
-  it('meldet GrantFileProtocolExtraPrivileges, wenn file:// noch Sonderrechte hat (technik/181)', () => {
+  it('meldet GrantFileProtocolExtraPrivileges, wenn file:// noch Sonderrechte hat (security/06)', () => {
     const output = wanted.replace(
       'GrantFileProtocolExtraPrivileges is Disabled',
       'GrantFileProtocolExtraPrivileges is Enabled'

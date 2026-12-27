@@ -64,13 +64,19 @@ function approve() {
 <template>
   <section class="preview-control" :aria-label="t.title">
     <div class="top">
-      <button v-if="!agent" type="button" class="button quiet" :aria-expanded="expanded" @click="expanded = !expanded">
+      <button
+        v-if="!agent"
+        type="button"
+        class="button quiet small"
+        :aria-expanded="expanded"
+        @click="expanded = !expanded"
+      >
         <ShieldCheck :size="14" aria-hidden="true" />{{ t.title }}
       </button>
       <span role="status" :class="{ active: !!agent }">{{ status }}</span>
       <template v-if="agent">
         <span>{{ t[agent.scope] }} · {{ t.expires }} {{ until }}</span>
-        <button class="button revoke" type="button" :disabled="updating" @click="change({ kind: 'revoke' })">
+        <button class="button revoke small" type="button" :disabled="updating" @click="change({ kind: 'revoke' })">
           {{ t.revoke }}
         </button>
       </template>
@@ -82,7 +88,7 @@ function approve() {
           <option value="observe">{{ t.observe }}</option>
           <option value="test">{{ t.test }}</option>
         </select>
-        <button type="button" class="button primary grant" :disabled="blocked" @click="approve">
+        <button type="button" class="button primary grant small" :disabled="blocked" @click="approve">
           {{ t.grant }}
         </button>
       </div>
@@ -123,7 +129,6 @@ function approve() {
   gap: 4px 8px;
   flex-wrap: wrap;
 }
-.button,
 select {
   min-height: 26px;
   padding: 2px 6px;

@@ -57,10 +57,11 @@
   --sidebar: #15191f;
   --surface: #1a1f27;
   --inset: #13171d;
-  --composer-background: #181818;
-  --composer-edge: #343434;
-  --composer-label: #afafaf;
-  --composer-control: #262626;
+  /* Das Eingabefeld im Chat: dieselben Flächen und Linien wie der Rest der Oberfläche. */
+  --composer-background: var(--surface);
+  --composer-edge: var(--line);
+  --composer-label: var(--muted);
+  --composer-control: var(--hover);
   --composer-radius: var(--radius-l);
   --hover: #242c36;
   --line: #2b333e;
@@ -96,9 +97,20 @@
   --primary-fill: #c3d6ff;
   --primary-fill-hover: #d7e4ff;
   --on-primary: #17233a;
+  /* Haken und Strich auf einem gewählten Häkchen (styles/fields.css). */
+  --on-accent: var(--on-primary);
+  /* Der Griff der Scrollbalken (styles/base.css). */
+  --scroll-thumb: #3c4656;
   --danger-fill-hover: #ffc4c6;
   --on-danger: #3a1214;
   --button-line-hover: #46546a;
+  /* Whiteboard über der App. */
+  --note-ground: #f3e3b3;
+  --note-ink: #2a2417;
+  --laser: #ff3b47;
+  --laser-edge: #ffd9db;
+  /* Der Schatten einer Haftnotiz auf der Zeichenfläche (CanvasNode.vue). */
+  --sticky-shadow: rgb(0 0 0 / 28%);
   /* Suchtreffer und Rückmeldungen im Dokument. */
   --find-match: #ffe291;
   --find-match-text: #1f242d;
@@ -144,6 +156,19 @@
   --file-red: #e8a7ae;
   --file-indigo: #bac6ed;
   --file-folder: #b5c7e4;
+  /*
+   * Stilauswahl (agent-driven-interactions/47): die benannten Farbwelten der Beispieldaten, je Grund, Text und
+   * Akzent (Text und Akzent mindestens 4,5 : 1 auf dem Grund). Sie gelten nur in den Proben, nie im Rahmen.
+   */
+  --style-ink-ground: #202435;
+  --style-ink-text: #f3f5ff;
+  --style-ink-accent: #bbb5ff;
+  --style-paper-ground: #f6f0df;
+  --style-paper-text: #30271c;
+  --style-paper-accent: #93341b;
+  --style-mint-ground: #d4f5e1;
+  --style-mint-text: #072e2c;
+  --style-mint-accent: #116655;
   --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --reader-sans: 'Inter', var(--sans);
   --reader-serif: 'Source Serif 4', Georgia, serif;
@@ -155,6 +180,8 @@
   --text-base: 14px;
   --text-reader: 15px;
   --text-l: 16px;
+  /* Seitenüberschrift auf dem Handy: 29 px sind dort zu breit, 16 px trägt schon der Kopf des Geöffneten. */
+  --text-page: 20px;
   --text-display: 29px;
   --radius-s: 4px;
   --radius-m: 7px;
@@ -170,7 +197,6 @@
   --page-inline: clamp(22px, 3.2cqw, 48px);
   --page-top: 28px;
   --page-top-back: 14px;
-  scrollbar-color: #3c4656 transparent;
 }
 
 /* Die Dokumentfläche bleibt vom Rahmen und den Dialogen getrennt. */
@@ -215,6 +241,7 @@
   --muted: var(--reader-muted);
   --hidden: var(--reader-muted);
   --accent: var(--reader-link);
+  --on-accent: #fff;
   --inset: var(--reader-wash);
   --surface: var(--reader-wash);
   --hover: var(--reader-hover);

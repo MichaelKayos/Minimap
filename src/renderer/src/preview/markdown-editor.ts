@@ -17,7 +17,7 @@ import {
   HighlightStyle,
   defaultHighlightStyle
 } from '@codemirror/language'
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, toggleComment } from '@codemirror/commands'
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search'
 import type { LineTarget } from './line-target'
 
@@ -42,6 +42,15 @@ const sourceTheme = EditorView.theme(
   { dark: true }
 )
 
+/**
+ * Cmd+/ öffnet unter macOS die Übersicht der Tastenkürzel (hotkeys-anzeigen/04); der Editor
+ * nimmt sich die Taste dort nicht. Unter Windows und Linux bleibt Strg+/ „Kommentar umschalten“.
+ */
+const editorKeymap = [
+  ...defaultKeymap.filter((binding) => binding.key !== 'Mod-/'),
+  { win: 'Mod-/', linux: 'Mod-/', run: toggleComment }
+]
+
 /** Auch in der geteilten Ansicht verwendbar, ohne Zugriff auf Dateien oder Fenster. */
 export function markdownExtensions() {
   return [
@@ -59,7 +68,7 @@ export function markdownExtensions() {
     highlightSelectionMatches(),
     sourceTheme,
     syntaxHighlighting(sourceHighlight),
-    keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap])
+    keymap.of([...editorKeymap, ...historyKeymap, ...searchKeymap, ...foldKeymap])
   ]
 }
 

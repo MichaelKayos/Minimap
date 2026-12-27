@@ -8,10 +8,13 @@ describe('gitCliOn', () => {
   it('status liest nur, ohne den Index zu sperren (ADR 0017)', async () => {
     const runGit = vi.fn(async () => ok)
     await gitCliOn({ runGit }).status('/repo')
-    expect(runGit).toHaveBeenCalledWith(['--no-optional-locks', 'status', '--porcelain=v2', '--branch', '-z'], {
-      cwd: '/repo',
-      timeoutMs: expect.any(Number)
-    })
+    expect(runGit).toHaveBeenCalledWith(
+      ['--no-optional-locks', '--no-replace-objects', 'status', '--porcelain=v2', '--branch', '-z'],
+      {
+        cwd: '/repo',
+        timeoutMs: expect.any(Number)
+      }
+    )
   })
 
   it('liest nur einen wörtlichen Pfad und ein vollständiges Objekt ohne Netz', async () => {
@@ -38,6 +41,26 @@ describe('gitCliOn', () => {
     expect(runGit).toHaveBeenCalledTimes(2)
   })
 
+  it('prüft beide Pfade und die Refs vor dem wörtlichen Vergleich (ADR 0023)', async () => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    const cli = gitCliOn({ runGit })
+    for (const paths of [[], ['-p'], ['f', '../alt'], ['f', '-alt'], ['/a'], ['a/'], ['a', 'b', 'c']]) {
+      expect(await cli.branchPatch('/repo', 'main', 'topic', paths)).toEqual({ reason: 'refused' })
+      expect(await cli.openPatch('/wt', paths)).toEqual({ reason: 'refused' })
+    }
+    await cli.branchPatch('/repo', '--help', 'topic', ['f'])
+    await cli.branchPatch('/repo', 'main', 'topic..other', ['f'])
+    expect(runGit).not.toHaveBeenCalled()
+    const files = ['a[1]', 'alt']
+    await cli.branchPatch('/repo', 'main', 'topic', files)
+    await cli.openPatch('/wt', files)
+    const start = ['--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv']
+    expect(runGit.mock.calls.map(([args, options]) => [options.cwd, ...args])).toEqual([
+      ['/repo', ...start, '-M', 'main...topic', '--', ...files],
+      ['/wt', ...start, 'HEAD', '--', ...files]
+    ])
+  })
+
   it('version ohne Ordner', async () => {
     const runGit = vi.fn(async () => ok)
     await gitCliOn({ runGit }).version()
@@ -53,6 +76,7 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
     return runGit.mock.calls[0]
   }
   const longPaths = ['-c', 'core.longpaths=true', 'worktree']
+  const fileDiff = ['--literal-pathspecs', 'diff', '--no-color', '--no-ext-diff', '--no-textconv']
 
   it.each([
     ['head', (cli) => cli.head('/repo'), ['rev-parse', '--verify', '--quiet', 'HEAD']],
@@ -112,6 +136,16 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
         'main...minimap/feat/01-a',
         '--'
       ]
+    ],
+    [
+      'fileDiff committet: drei Punkte, bei Umbenennung beide Pfade, wörtlich',
+      (cli) => cli.fileDiff('/repo', { base: 'main', branch: 'minimap/feat/01-a' }, ['-neu[1].md', 'alt.md']),
+      [...fileDiff, '-M', 'main...minimap/feat/01-a', '--', '-neu[1].md', 'alt.md']
+    ],
+    [
+      'fileDiff offen: gegen HEAD im Ordner, bei Umbenennung beide Pfade',
+      (cli) => cli.fileDiff('/repo', 'HEAD', ['src/a b.ts', 'alt.ts']),
+      [...fileDiff, '-M', 'HEAD', '--', 'src/a b.ts', 'alt.ts']
     ],
     [
       'isMerged',
@@ -237,6 +271,8 @@ describe('gitCliOn: Befehle für Worktrees (ADR 0016)', () => {
       cli.committedPaths('/r', 'main', 'b', '.scratch/f/issues/'),
       cli.commitLog('/r', 'main', 'b'),
       cli.changedFiles('/r', 'main', 'b'),
+      cli.fileDiff('/r', { base: 'main', branch: 'b' }, ['a.txt']),
+      cli.fileDiff('/r', 'HEAD', ['a.txt']),
       cli.isMerged('/r', 'b', 'main'),
       cli.sameContent('/r', 'main', 'b', ['a.txt']),
       cli.unlockWorktree('/r', '/w'),
@@ -268,6 +304,8 @@ describe('gitCliOn: Namen, die git als Option lesen könnte, starten kein git', 
     ['commitLog (Branch)', (cli, name) => cli.commitLog('/r', 'main', name)],
     ['changedFiles (Basis)', (cli, name) => cli.changedFiles('/r', name, 'b')],
     ['changedFiles (Branch)', (cli, name) => cli.changedFiles('/r', 'main', name)],
+    ['fileDiff (Basis)', (cli, name) => cli.fileDiff('/r', { base: name, branch: 'b' }, ['a'])],
+    ['fileDiff (Branch)', (cli, name) => cli.fileDiff('/r', { base: 'main', branch: name }, ['a'])],
     ['isMerged (Branch)', (cli, name) => cli.isMerged('/r', name, 'main')],
     ['isMerged (Basis)', (cli, name) => cli.isMerged('/r', 'b', name)],
     ['deleteBranch', (cli, name) => cli.deleteBranch('/r', name)],
@@ -291,6 +329,14 @@ describe('gitCliOn: Namen, die git als Option lesen könnte, starten kein git', 
     const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
     expect(await call(gitCliOn({ runGit }), 'minimap/feat/01-a')).toEqual(ok)
     expect(runGit).toHaveBeenCalledOnce()
+  })
+
+  it.each([[[]], [['']], [['a.txt', '']]])('fileDiff ohne Pfad (%j) zeigt nicht den ganzen Branch', async (paths) => {
+    const runGit = vi.fn<HostPlatform['runGit']>(async () => ok)
+    const cli = gitCliOn({ runGit })
+    expect(await cli.fileDiff('/r', 'HEAD', paths)).toEqual({ reason: 'refused' })
+    expect(await cli.fileDiff('/r', { base: 'main', branch: 'b' }, paths)).toEqual({ reason: 'refused' })
+    expect(runGit).not.toHaveBeenCalled()
   })
 
   it('ein Pfad mit führendem - steht hinter -- und bleibt Pfad (mit git 2.48 geprüft)', async () => {

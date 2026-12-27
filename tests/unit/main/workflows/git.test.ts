@@ -1,3 +1,6 @@
+import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
+import { pullOriginSchema } from '@src/shared/workflows/pull-origin'
+import * as v from 'valibot'
 import { isRecord } from '@src/shared/util/as-object'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,6 +12,7 @@ import { absolutePath } from '@src/shared/brands'
 import { startWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
 import { createWorkflowGit, type WorkflowExecution } from '@src/main/workflows'
+import { gitWorkflow } from '@src/main/git'
 import { fakeGitCli, gitOutput } from '@tests/fakes/git-cli'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { gitCliOn } from '@src/main/adapters/git-cli/git-cli'
@@ -53,13 +57,14 @@ function execution(target: string): WorkflowExecution {
 }
 function setup() {
   let stored: Record<string, unknown> | undefined
-  const data: Pick<AppData, 'readChecked' | 'update'> = {
-    readChecked: () => ({ ok: true, value: stored }),
+  const data: Pick<AppData, 'read' | 'update'> = {
+    read: () => ({ ok: true, value: stored }),
     update: (_, apply) => {
       const next = apply(stored)
-      if (next === undefined) return
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
       if (!isRecord(next)) throw new Error('Ungültige Testdaten')
       stored = next
+      return { ok: true }
     }
   }
   const cli = fakeGitCli({
@@ -85,16 +90,64 @@ function setup() {
   const create = vi.fn(async () => ({ path: tree, branch: 'demo' }))
   const remove = vi.fn(async () => true)
   const parts = {
-    cli,
-    data,
+    git: gitWorkflow(cli),
+    data: jsonWorkflows(data),
     create,
     remove,
+    automatic: () => false,
+    occupy: async () => ({ dispose: () => undefined }),
     real: async (path: string) => path,
     status: async () => status,
     hash: memoryFiles({}).hash.sha256OfText
   }
   return { ...createWorkflowGit(parts), parts, cli, status, create, remove }
 }
+
+it.each([
+  ['liegt zurück', 0, 1, { cwd: tree }, tip],
+  ['ist voraus', 1, 0, { cwd: tree }, hash],
+  ['lief auseinander', 1, 1, { reason: 'branch-diverged' }, undefined]
+] as const)(
+  'beginnt parallele Äste am geholten Stand des Pull Requests: lokal %s',
+  async (_, behind, ahead, expected, base) => {
+    const { parts, create } = setup()
+    const cli = fakeGitCli({
+      workflowSafe: gitOutput('', 1),
+      workflowTip: gitOutput(hash),
+      remoteTip: gitOutput(tip),
+      fetchBranch: gitOutput(''),
+      isMerged: (_repo, branch) => gitOutput('', branch === hash ? behind : ahead),
+      listWorktrees: gitOutput(
+        `worktree /project\nHEAD ${hash}\nbranch refs/heads/main\n\nworktree /tree\nHEAD ${tip}\nbranch refs/heads/demo\n\n`
+      )
+    })
+    const { prepareWorkspace } = createWorkflowGit({ ...parts, git: gitWorkflow(cli) })
+    const input = execution('commit')
+    input.run.pull = v.parse(pullOriginSchema, { number: '2', branch: 'feature/2' })
+    for (const { state } of input.run.checkpoints)
+      for (const token of state.tokens) token.forks = [{ id: 1, count: 2, branch: 'one' }]
+    // Zwei Äste zugleich: ein Holen, denn zwei stritten um dieselbe Referenz.
+    const both = await Promise.all([prepareWorkspace(input), prepareWorkspace(input)])
+    expect(both[0]).toEqual(expected)
+    expect(cli.calls.filter(({ command }) => command === 'fetchBranch')).toHaveLength(1)
+    expect(create.mock.calls.map((call: unknown[]) => call[1])).toEqual(base ? [base] : [])
+  }
+)
+
+it('legt die isolierte Wiederholung am geprüften Commit statt am HEAD des Hauptordners an', async () => {
+  const { create, prepareWorkspace } = setup()
+  const input = execution('commit')
+  input.run.review = {
+    id: 'wf',
+    version: 'v1',
+    index: 0,
+    path: '.scratch/demo/issues/01-test.md',
+    hash: 'v1',
+    head: tip
+  }
+  await prepareWorkspace(input)
+  expect(create).toHaveBeenCalledWith(root, tip, expect.any(String), undefined)
+})
 
 /** Testet den geprüften Workflow bis zum tatsächlichen Referenzwechsel in einem eigenen Repository. */
 async function commitRace() {
@@ -130,7 +183,7 @@ async function commitRace() {
       return run(args)
     }
   })
-  const { executor } = createWorkflowGit({ ...setup().parts, cli, hash: sha256OfText })
+  const { executor } = createWorkflowGit({ ...setup().parts, git: gitWorkflow(cli), hash: sha256OfText })
   const input = { ...execution('commit:HEAD'), cwd, environment: cwd }
   const answer = (await executor.execute(input)).value
   if (answer.kind !== 'ask') throw Error('Rückfrage fehlt')
@@ -147,11 +200,18 @@ async function commitRace() {
     before,
     stage,
     allowed,
-    submit: async () => (await executor.execute({ ...resume, stillAllowed: allowed })).value.kind
+    submit: async () => (await executor.execute({ ...resume, stillAllowed: allowed })).value.kind,
+    outcome: async () => (await executor.execute({ ...resume, stillAllowed: allowed })).value
   }
 }
 
 describe('Git-Aktionen im Workflow', () => {
+  it('schreibt den neuen HEAD als Ausgabe head ins Laufjournal (architecture/129)', { timeout: 60000 }, async () => {
+    const { git, outcome } = await commitRace()
+    const value = await outcome()
+    // Der Auslöser auf Git erkennt daran seinen eigenen Commit (triggers/cycles.ts).
+    expect(value).toEqual({ kind: 'complete', outputs: { head: await git('rev-parse', 'HEAD') } })
+  })
   it(
     'übernimmt beim letzten Indexwechsel nur den bestätigten Baum und lässt B vorgemerkt',
     { timeout: 60000 },
@@ -329,7 +389,7 @@ describe('Git-Aktionen im Workflow', () => {
     const input = execution('commit:HEAD')
     expect(await prepareWorkspace({ ...input, stillAllowed: async () => false })).toHaveProperty('reason')
     expect(create).not.toHaveBeenCalled()
-    cli.workflowSafe = async () => gitOutput('core.hooksPath')
+    cli.workflowSafe = async () => gitOutput('local\tcore.hookspath\n')
     expect(await prepareWorkspace(input)).toHaveProperty('reason')
     expect((await executor.execute(input)).value.kind).toBe('reject')
     expect(create).not.toHaveBeenCalled()

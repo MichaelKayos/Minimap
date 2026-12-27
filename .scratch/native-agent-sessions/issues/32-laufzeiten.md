@@ -17,7 +17,7 @@ stage: verify
 
 ## Comments
 
-Die Diagnose prüft CLI-Version und Protokollumfang getrennt. Das lokale Modellprotokoll wurde mit den installierten CLIs Codex 0.175.0 und Claude Code 2.1.346, isolierten Testprofilen und simulierten Antworten geprüft. Kompatible, noch nicht für Änderungen geprüfte Versionen bleiben auf Lesen beschränkt. Codex ist weiter auf Windows x64 begrenzt. Siehe [Kompatibilität](../../agent-providers/specs/kompatibilitaet.md).
+Die Diagnose prüft CLI-Version und Protokollumfang getrennt. Das lokale Modellprotokoll wurde mit den installierten CLIs Codex 0.175.0 und Claude Code 2.1.346, isolierten Testprofilen und simulierten Antworten geprüft. Neuere kompatible 2.x-Versionen von Claude Code mit denselben Optionen erhalten seit dem 15.12.2026 dieselben Freigaben wie 2.1.346; vorher blieben sie auf Lesen beschränkt. Codex ist weiter auf Windows x64 begrenzt. Siehe [Kompatibilität](../../agent-providers/specs/kompatibilitaet.md).
 
 [Bedienung und Grenzen](../specs/laufzeiten-und-arbeitsbereich.md). Keine neue Abnahme mit echtem Abonnement oder installiertem Paket.
 

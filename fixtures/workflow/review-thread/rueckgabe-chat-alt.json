@@ -1,0 +1,46 @@
+{
+  "reference": {
+    "environment": "00000000-0000-4000-8000-000000000001",
+    "ticket": ".scratch/a/issues/01-test.md",
+    "threadId": "00000000-0000-4000-8000-000000000003"
+  },
+  "events": [],
+  "chatId": "00000000-0000-4000-8000-000000000900",
+  "messages": [
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "threadId": "00000000-0000-4000-8000-000000000900",
+      "schemaVersion": 2,
+      "createdAt": "2026-12-11T00:00:00Z",
+      "from": "human:owner",
+      "to": ["agent:tester"],
+      "kind": "question",
+      "replyTo": null,
+      "correlationId": "00000000-0000-4000-8000-000000000010",
+      "expectsResponse": true,
+      "references": [{ "kind": "ticket", "path": ".scratch/a/issues/01-test.md" }],
+      "context": { "branch": "feature/a" },
+      "body": "Warum fehlt der Test?",
+      "fingerprint": "f1",
+      "isNew": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "threadId": "00000000-0000-4000-8000-000000000900",
+      "createdAt": "2026-12-11T00:05:00Z",
+      "from": "agent:tester",
+      "to": ["human:owner"],
+      "kind": "question",
+      "replyTo": "00000000-0000-4000-8000-000000000010",
+      "correlationId": "00000000-0000-4000-8000-000000000011",
+      "expectsResponse": true,
+      "question": { "priority": "urgent", "options": ["Ja", "Nein"] },
+      "references": [],
+      "sessionId": "00000000-0000-4000-8000-000000000042",
+      "body": "Soll ich ihn ergänzen?",
+      "fingerprint": "f2",
+      "isNew": true,
+      "archivedHistory": true
+    }
+  ]
+}

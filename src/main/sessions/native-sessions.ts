@@ -1,107 +1,104 @@
+import { isClaudeInstance } from '../../shared/accounts/instance'
+import type { ProjectStop } from '../../shared/cli-calls/types'
+import { createRunLogs } from './native-run-logs'
 import type { HandoffRequest } from '../../shared/sessions/native-handoff'
 import type { NativeDraftWrite } from '../../shared/sessions/native-draft'
+import { independentReview } from './independent-review'
 import { randomUUID } from 'node:crypto'
 import { is, parse } from 'valibot'
 import type { InventoryReader } from '../ports/native-inventory'
+import type { FolderFactsReader } from '../ports/native-folder-facts'
+import { folderFactsOf } from './native-folder-facts'
 import { inventoryProvider, type Inventory } from '../../shared/sessions/native-inventory'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
-import { applyNativeEvent, type NativeSnapshot } from '../../shared/sessions/native-session'
+import type { NativeSnapshot } from '../../shared/sessions/native-session'
 import { nativeSessionId as sessionId } from '../../shared/sessions/native-values'
 import type { ProviderUse } from '../../shared/sessions/provider-policy'
-import type { NativeCapabilities } from '../../shared/sessions/native-provider'
-import { targets } from '../../shared/provider-settings'
+import { nativeAccess } from './native-access'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeFolders } from '../ports/native-folders'
 import type { NativeIndex } from '../ports/native-index'
-import type { AppData } from '../ports/app-data'
+import type { NativeHistory } from '../ports/native-history'
 import type { HistoryQuery, HistoryPage } from '../../shared/sessions/provider-history'
 import { nativeOverview } from './native-overview'
+import { nativeArchive } from './native-archive'
+import { nativeFolderWork } from './native-folder-work'
+import { nativeFolderCatalog } from './native-folder-catalog'
 import { nativeCheckpoints } from './native-persistence'
 import { createSessionOwnership } from '../providers'
 import { createNativeConversation, type NativeConversation } from './native-conversation'
-import { nativeStore, saveNative, type NativeEntry, type NativeSeed } from './native-store'
+import { nativeObservers } from './native-observer'
+import type { SessionEventSource } from './session-events'
+import type { PromptTextOf } from '../../shared/prompts/text-of'
+import { newEntry, restored, retainTimings, type NativeEntry, type NativeSeed } from './native-store'
 
 type Current = NativeEntry['conversation']
 type Registry = Map<SessionId, NativeConversation>
-
-// Ein gespeicherter Lauf beweist nach einem Neustart weder Erfolg noch eine aktuelle Freigabe.
-function restored(entry: NativeEntry) {
-  const { snapshot } = entry.conversation
-  const last = entry.conversation.history.at(-1)
-  if (snapshot.phase !== 'active' && last?.events.length !== 0) return entry
-  const event = {
-    kind: 'connection-lost' as const,
-    sessionId: snapshot.sessionId,
-    sequence: snapshot.sequence + 1
-  }
-  const next = applyNativeEvent(snapshot, event)
-  if (!('reason' in next)) {
-    last?.events.push(event)
-    entry.conversation.snapshot = next
-  }
-  return entry
+/** Was nur der Zusammenbau und einzelne Tests mitgeben: Index, Inventar, Ordnerangaben (57), die Quelle `session.*`. */
+interface NativeExtras {
+  index?: NativeIndex | undefined
+  readInventory?: InventoryReader | undefined
+  readFolderFacts?: FolderFactsReader | undefined
+  sessions?: Pick<SessionEventSource, 'watchNative'> | undefined
+  /** Die Texte des Katalogs für die unabhängige Prüfung (cli-aufrufe/16). */
+  promptText?: PromptTextOf | undefined
+  /** Anbieter, die zur Laufzeit kommen und gehen: die weiteren Konten (mehrere-konten/04). */
+  laterProvider?: ((id: string) => NativeAgentProvider | undefined) | undefined
+  /** Warum das Konto im Projekt nicht gilt; nur für den Grund einer Ablehnung (mehrere-konten/19). */
+  accountStop?: ((root: string, instanceId: string, cwd?: string) => ProjectStop | undefined) | undefined
 }
 
 export function createNativeSessions(
-  data: Pick<AppData, 'readChecked' | 'update'>,
+  store: NativeHistory,
   primary: NativeAgentProvider,
   folders: NativeFolders,
   files?: Pick<EnvironmentFiles, 'readText'> & Partial<Pick<EnvironmentFiles, 'list'>>,
   allows?: (root: string, use: ProviderUse, cwd?: string) => boolean,
   ownership = createSessionOwnership(),
   others: NativeAgentProvider[] = [],
-  index?: NativeIndex,
-  readInventory?: InventoryReader
+  { index, readInventory, readFolderFacts, sessions, promptText, laterProvider, accountStop }: NativeExtras = {}
 ) {
+  const observers = nativeObservers()
   const providers = new Map([primary, ...others].map((item) => [item.id, item]))
-  const providerFor = (id: NativeSnapshot['providerId']) => providers.get(id)
-  function accessFor(instanceId: NativeSnapshot['providerId']) {
-    return (root: string, cwd: string, options?: Pick<ProviderUse, 'profile' | 'model'>) =>
-      !disposed && (!allows || allows(root, { instanceId, kind: 'native', preview: !options, ...options }, cwd))
-  }
-  function permittedOptions(root: AbsolutePath, id: NativeSnapshot['providerId'], data: NativeCapabilities) {
-    const permitted = accessFor(id)
-    const models = data.models.filter(({ id: model }) => permitted(root, root, { model, profile: 'read-only' }))
-    const profiles = data.profiles.filter((profile) =>
-      models.some(({ id: model }) => permitted(root, root, { model, profile }))
-    )
-    return { ...data, models, profiles }
-  }
+  const providerFor = (id: NativeSnapshot['providerId']) => providers.get(id) ?? laterProvider?.(id)
+  const { accessFor, refusalFor, accessOf, permittedOptions } = nativeAccess(allows, accountStop, () => disposed)
   let loaded: NativeReply<Registry> | undefined
   let disposed = false
 
   const { save, discard, unsaved, ...history } = nativeCheckpoints(write, (root) => overview.changed(root))
+  const logs = createRunLogs(find, save, relations)
+  observers.observe(logs.observe)
   function write(): NativeReply<true> {
     if (!loaded || 'reason' in loaded || disposed) return { reason: 'storage' }
-    return saveNative(
-      data,
-      Array.from(loaded.value.values(), (item) => item.entry)
-    )
+    const keep = logs.enabled()
+    return store.replace(Array.from(loaded.value.values(), (item) => retainTimings(item.entry, keep)))
   }
 
+  const conversationOf = (...args: Parameters<typeof createNativeConversation>) =>
+    overview.tracked(createNativeConversation(...args))
   // Ein gespeicherter Thread bleibt an seinen Anbieter gebunden. Ohne Adapter
   // bleibt er lesbar, reconnectThread verweigert eine abweichende Anbieter-ID.
+  const restore = (entry: NativeEntry): NativeConversation =>
+    conversationOf(
+      restored(entry),
+      providerFor(entry.conversation.snapshot.providerId) ?? primary,
+      save,
+      folders,
+      overview.changed,
+      ownership,
+      files,
+      index,
+      accessOf(entry.conversation.snapshot.providerId),
+      observers.notify,
+      sessions
+    )
   function registry(): NativeReply<Registry> {
     if (loaded) return loaded
-    const read = nativeStore(data)
+    const read = store.load()
     if ('reason' in read) return read
     const value: Registry = new Map()
-    for (const entry of read.value)
-      value.set(
-        entry.conversation.snapshot.sessionId,
-        createNativeConversation(
-          restored(entry),
-          providerFor(entry.conversation.snapshot.providerId) ?? primary,
-          save,
-          folders,
-          overview.changed,
-          ownership,
-          files,
-          index,
-          accessFor(entry.conversation.snapshot.providerId)
-        )
-      )
+    for (const entry of read.value) value.set(entry.conversation.snapshot.sessionId, restore(entry))
     loaded = { value }
     return loaded
   }
@@ -114,6 +111,14 @@ export function createNativeSessions(
     save,
     unsaved
   )
+
+  // Was der Anbieter selbst zur Session hält, geht mit ihrem Verlauf (Ollama: der volle Kontext, G10).
+  const changed = (root: AbsolutePath) => overview.changed(root)
+  const forgotten = (id: SessionId, item: NativeConversation) => {
+    const { providerId, threadId } = item.entry.conversation.snapshot
+    void providerFor(providerId)?.forget?.(id, threadId)
+  }
+  const shelf = nativeArchive(registry, save, changed, forgotten)
 
   function list(root: AbsolutePath): NativeReply<NativeSnapshot[]> {
     const entries = relations(root)
@@ -138,7 +143,12 @@ export function createNativeSessions(
     if (disposed || !providerFor(instanceId)) return false
     return (
       !allows ||
-      allows(environment, { instanceId, kind: 'native', git: true, profile: writing ? 'approval' : 'read-only' }, cwd)
+      allows(
+        environment,
+        // Git braucht das Konto nicht: Es geht auch in einem ausgeschalteten (D20).
+        { instanceId, kind: 'native', git: true, profile: writing ? 'approval' : 'read-only', existing: true },
+        cwd
+      )
     )
   }
   async function inventory(item: NativeConversation): Promise<NativeReply<Inventory>> {
@@ -189,37 +199,22 @@ export function createNativeSessions(
     entry.draft = input.draft
     const result = save()
     if ('reason' in result) entry.draft = previous
+    else if (previous?.items.length || previous?.plan || previous?.review) overview.changed(root)
     return result
   }
 
-  function deleteHistory(root: AbsolutePath, id: SessionId): NativeReply<true> {
-    const all = registry()
-    if ('reason' in all) return all
-    const item = all.value.get(id)
-    if (!item || item.entry.environment !== root) return { reason: 'missing' }
-    if (!item.canDelete()) return { reason: 'busy' }
-    all.value.delete(id)
-    const saved = save()
-    if ('reason' in saved) {
-      all.value.set(id, item)
-      return saved
-    }
-    item.dispose()
-    overview.changed(root)
-    return saved
-  }
-
-  function claudeIds(): SessionId[] {
+  /** `localId`: der Name einer Session in der App, wenn zwei Konten dieselbe ID haben (mehrere-konten/03). */
+  function claudeIds(localId: (account: string, id: SessionId) => SessionId = (_account, id) => id): SessionId[] {
     const all = registry()
     if ('reason' in all) return []
     return Array.from(all.value.values())
-      .filter((item) => String(item.snapshot.providerId) === targets.background.instanceId)
-      .map((item) => item.snapshot.sessionId)
+      .filter((item) => isClaudeInstance(item.snapshot.providerId))
+      .map(({ snapshot }) => localId(snapshot.providerId, snapshot.sessionId))
   }
   async function open(root: AbsolutePath, key?: string, providerId = primary.id): Promise<NativeReply<Current>> {
     const provider = providerFor(providerId)
     if (!provider) return { reason: 'unsupported' }
-    if (!accessFor(provider.id)(root, root)) return { reason: 'permission-required' }
+    if (!accessFor(provider.id)(root, root)) return refusalFor(provider.id)(root, root)
     const claim = await folders.claim(root, key, false)
     if ('reason' in claim) return claim
     try {
@@ -227,6 +222,14 @@ export function createNativeSessions(
     } finally {
       claim.value.dispose()
     }
+  }
+
+  const forgetThread = (provider: NativeAgentProvider, snapshot: NativeSnapshot) =>
+    provider.forget?.(snapshot.sessionId, snapshot.threadId)
+  /** Ein geöffnetes Gespräch, das nie eine Session wurde: Was der Anbieter dazu schrieb, geht mit (G10). */
+  async function abandon(provider: NativeAgentProvider, snapshot: NativeSnapshot) {
+    await provider.close(snapshot.sessionId)
+    await forgetThread(provider, snapshot)
   }
 
   async function openBound(
@@ -239,14 +242,14 @@ export function createNativeSessions(
     const check = accessFor(provider.id)
     const allowed = (root: AbsolutePath, cwd: AbsolutePath) =>
       check(root, cwd) && (!seed?.permitted || seed.permitted())
-    if (!allowed(root, cwd)) return { reason: 'permission-required' }
+    if (!allowed(root, cwd)) return refusalFor(provider.id)(root, cwd)
     const all = registry()
     if ('reason' in all) return all
     const access = await provider.connection()
     if (access.state !== 'ready') return { reason: access.reason }
     if (seed && seed.accountId !== access.accountId) return { reason: 'wrong-account' }
     if (disposed) return { reason: 'unavailable' }
-    if ((seed?.recheck && !(await seed.recheck())) || !allowed(root, cwd)) return { reason: 'permission-required' }
+    if ((seed?.recheck && !(await seed.recheck())) || !allowed(root, cwd)) return refusalFor(provider.id)(root, cwd)
     const id = parse(sessionId, randomUUID())
     const reply = await provider.open({ sessionId: id, accountId: access.accountId, cwd }, (event) =>
       all.value.get(id)?.receive(event)
@@ -255,8 +258,8 @@ export function createNativeSessions(
     const snapshot = reply.value
     const refused = checkBinding(snapshot, id, access.accountId, provider.id, allowed(root, cwd))
     if (refused) {
-      await provider.close(id)
-      return { reason: refused }
+      await abandon(provider, snapshot)
+      return refused === 'permission-required' ? refusalFor(provider.id)(root, cwd) : { reason: refused }
     }
     return register(all.value, snapshot, root, cwd, folder, provider, seed)
   }
@@ -285,28 +288,8 @@ export function createNativeSessions(
   ): Promise<NativeReply<Current>> {
     const id = snapshot.sessionId
     const conversation: Current = { snapshot, history: [] }
-    const item = createNativeConversation(
-      {
-        kind: 'native',
-        environment: root,
-        cwd,
-        folder,
-        conversation,
-        lastActivity: Date.now(),
-        ...(seed
-          ? {
-              title: seed.name,
-              ...(seed.parentLink ? { parentLink: seed.parentLink } : {}),
-              draft: {
-                revision: randomUUID(),
-                text: seed.text,
-                quote: '',
-                items: [],
-                references: seed.references ?? []
-              }
-            }
-          : {})
-      },
+    const item = conversationOf(
+      newEntry({ environment: root, cwd, folder, conversation }, !!provider.supportsMail?.(id), seed),
       provider,
       save,
       folders,
@@ -314,10 +297,13 @@ export function createNativeSessions(
       ownership,
       files,
       index,
-      accessFor(provider.id)
+      accessOf(provider.id),
+      observers.notify,
+      // Still bis `announce`: Scheitert das Speichern unten, kam nie ein Ereignis, auch kein `session.ended`.
+      sessions && { watchNative: (origin) => sessions.watchNative(origin, 'announce') }
     )
     if (!item.attach(snapshot)) {
-      await provider.close(id)
+      await abandon(provider, snapshot)
       return { reason: 'busy' }
     }
     all.set(id, item)
@@ -325,10 +311,12 @@ export function createNativeSessions(
     if ('reason' in saved) {
       all.delete(id)
       await item.close()
+      await forgetThread(provider, snapshot)
       discard(item.entry)
       item.dispose()
       return saved
     }
+    item.announce()
     overview.changed(root)
     return { value: conversation }
   }
@@ -378,7 +366,7 @@ export function createNativeSessions(
     await Promise.allSettled(active(root).map((item) => item.stop()))
   }
   function shutdown() {
-    if (runningCount()) return stop()
+    return runningCount() ? stop().then(logs.flush) : logs.flush()
   }
   function dispose() {
     history.flushHistory()
@@ -387,21 +375,34 @@ export function createNativeSessions(
   }
   return {
     name: 'native.stop',
+    observe: observers.observe,
+    review: independentReview(
+      providerFor,
+      files,
+      (root, use, cwd) => !disposed && !!allows?.(root, use, cwd),
+      promptText
+    ),
     shutdown,
     stop,
     runningCount,
     ...history,
-    canProbe: (root: AbsolutePath, id: NativeSnapshot['providerId']) => !!providerFor(id) && accessFor(id)(root, root),
+    refusal: (root: AbsolutePath, id: NativeSnapshot['providerId'], cwd = root) => refusalFor(id)(root, cwd),
+    canProbe: (root: AbsolutePath, id: NativeSnapshot['providerId'], options?: Pick<ProviderUse, 'existing'>) =>
+      !!providerFor(id) && accessFor(id)(root, root, options),
+    ...nativeFolderCatalog(providerFor, () => [...providers.values()], accessFor, files),
     overview,
     providerFor,
+    mailProviders: Array.from(providers.values()),
     permittedOptions,
     claudeIds,
     list,
     discover,
     inventory,
+    ...folderFactsOf(readFolderFacts),
     gitAllowed,
     find,
-    deleteHistory,
+    ...shelf,
+    inFolders: nativeFolderWork(registry, save, changed, forgotten, { list: folders.list, restore }),
     fork,
     saveDraft,
     open,
@@ -409,8 +410,13 @@ export function createNativeSessions(
     claimFolder: folders.claim,
     claimWriter: folders.claimWriter,
     relations,
+    retainRunLogs: logs.retainRunLogs,
+    logBusy: logs.busy,
     permits: (root: AbsolutePath, use: ProviderUse, cwd: AbsolutePath) =>
       !disposed && (!allows || allows(root, use, cwd)),
+    /** Warum das Konto im Projekt nicht gilt, sonst nichts (mehrere-konten/23). */
+    accountStop: (root: AbsolutePath, id: NativeSnapshot['providerId'], cwd: AbsolutePath) =>
+      accountStop?.(root, id, cwd),
     saveLinks: () => save(),
     dispose,
     folders: folders.list

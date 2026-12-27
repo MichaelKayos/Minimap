@@ -1,3 +1,4 @@
+import { nativeName } from '../../shared/sessions/native-name'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import {
   terminalPrompt,
@@ -9,6 +10,7 @@ import {
 import type { NativeReply } from '../ports/native-agent-provider'
 import type { Disposable } from '../ports/disposable'
 import type { CheckoutWriter } from '../ports/native-folders'
+import { refusalOf } from './native-access'
 import type { NativeConversation } from './native-conversation'
 import type { NativeEntry } from './native-store'
 import type { NativeSessions } from './native-sessions'
@@ -37,7 +39,7 @@ function describe(entry: NativeEntry, id: string): Destination {
     kind: 'native',
     sessionId,
     providerId,
-    name: entry.title || entry.conversation.history[0]?.prompt.slice(0, 100) || String(providerId),
+    name: nativeName(entry.title, entry.conversation.history[0]?.prompt) || String(providerId),
     cwd: entry.cwd
   }
 }
@@ -113,7 +115,7 @@ export function createHandoffs(sessions: NativeSessions) {
   ): Promise<NativeReply<true>> {
     if (running.has(input.sessionId) || source.running() || source.snapshot.sequence !== input.sequence) return busy
     const valid = checks(source, input, alive)
-    if (!(await valid.recheck().catch(() => false))) return denied
+    if (!(await valid.recheck().catch(() => false))) return refusalOf(sessions, source)
     if (running.has(input.sessionId)) return busy
     const previous = source.entry.transfers
     if (previous?.pending?.unclear && previous.pending.request.id === input.id) return unclear

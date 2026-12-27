@@ -1,0 +1,12 @@
+{
+	"nodes":[
+		{"id":"ticket","type":"file","file":".scratch/demo/issues/04-quellen.md","x":0,"y":0,"width":320,"height":160,"minimap":{"ref":{"kind":"ticket"}}},
+		{"id":"session","type":"text","text":"Session","x":360,"y":0,"width":320,"height":160,"minimap":{"ref":{"kind":"session","id":"0b8c2f4e-5d1a-4c3b-9e7f-1a2b3c4d5e6f"},"note":"bleibt"}},
+		{"id":"markdown","type":"file","file":"docs/notiz.md","x":0,"y":200,"width":320,"height":240},
+		{"id":"bild","type":"file","file":"bilder/skizze.png","x":360,"y":200,"width":320,"height":240},
+		{"id":"fremd","type":"text","text":"Fremder Bezug","x":720,"y":0,"width":240,"height":120,"minimap":{"ref":{"kind":"studio","id":"x"}}}
+	],
+	"edges":[
+		{"id":"e1","fromNode":"ticket","fromSide":"right","toNode":"session","toSide":"left"}
+	]
+}

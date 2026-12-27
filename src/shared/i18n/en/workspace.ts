@@ -1,10 +1,12 @@
 export const workspace = {
   switch: 'Switch Workspace',
-  menu: 'Open Workspace menu',
+  switchFrom: (name: string) => `Workspace: ${name}, switch`,
+  add: 'New workspace …',
+  addTitle: 'New workspace …: save the front workspace tab under a new name',
   title: 'Layouts',
   search: 'Search layouts …',
-  currentGroup: 'Working layout',
-  current: 'Current layout',
+  /** Hinter einem Workspace, der als Tab offen ist (app-rahmen/93). */
+  open: 'open',
   drafts: 'Unsaved view',
   views: 'Saved views',
   presets: 'Layout presets',

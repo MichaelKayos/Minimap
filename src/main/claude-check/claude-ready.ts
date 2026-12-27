@@ -6,12 +6,17 @@
  */
 export function createClaudeReady() {
   let ready = false
+  let checking = true
   const listeners = new Set<() => void>()
 
   return {
     ready: (): boolean => ready,
 
-    set(next: boolean): void {
+    /** Ob die Prüfung noch läuft: Bis zu ihrem Ende sagt „nicht bereit“ nichts (workflows/74). */
+    checking: (): boolean => checking && !ready,
+
+    set(next: boolean, open = false): void {
+      checking = open
       if (next === ready) return
       ready = next
       for (const listener of [...listeners]) listener()

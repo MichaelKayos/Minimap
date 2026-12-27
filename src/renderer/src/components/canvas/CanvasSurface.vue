@@ -1,28 +1,57 @@
 <script setup lang="ts">
-import { Background, VueFlow, type Node } from '@xyflow/vue'
+import { Background, VueFlow, type EdgeMouseEvent, type Node, type NodeMouseEvent } from '@xyflow/vue'
 import '@xyflow/vue/dist/base.css'
 import { computed, ref, type Component } from 'vue'
 import type { useCanvasSurface } from '../../composables/use-canvas-surface'
+import type { Box } from '../../../../shared/canvas/geometry'
 import { createFirstFit, fitPadding } from '../../canvas/flow'
 
 const props = defineProps<{
   controller: ReturnType<typeof useCanvasSurface>
   nodeTypes: Record<string, Component>
   edgeTypes: Record<string, Component>
+  /** Was außer den Knoten zum ersten Einpassen zählt, samt ihnen: auf einer Canvas die Striche. */
+  extent?: () => Box | undefined
+  /** Nimmt die Fläche selbst den Fokus der Tastatur, heißt sie so; ohne bleibt sie außen vor. */
+  focusLabel?: string | undefined
 }>()
-const emit = defineEmits<{ nodeDoubleClick: [event: { node: Node }] }>()
+const emit = defineEmits<{
+  nodeDoubleClick: [event: { node: Node }]
+  nodeContextMenu: [event: NodeMouseEvent]
+  edgeContextMenu: [event: EdgeMouseEvent]
+}>()
 const { uid, flow, surface, nodes, edges, connections, dragStart, dragMove, dragStop } = props.controller
 const { onConnectStart, onConnect, onConnectEnd, onReconnectStart, onReconnect, onReconnectEnd } = connections
 const editable = computed(props.controller.editable)
 const firstFit = createFirstFit()
 const bars = ref<HTMLElement>()
-/** Das erste Einpassen hält oben frei, was die schwebenden Leisten belegen. */
-function onNodesInitialized(): void {
-  if (!firstFit.nodesInitialized()) return
+/** Das Einpassen hält oben und links frei, was die schwebenden Leisten belegen. */
+function fit(box: Box | undefined): void {
   const area = surface.value?.getBoundingClientRect()
   const strip = bars.value?.getBoundingClientRect()
-  void flow.fitView({ padding: fitPadding(area && strip ? strip.bottom - area.top : 0) })
+  const tools = surface.value?.querySelector('[role=toolbar][aria-orientation=vertical]')?.getBoundingClientRect()
+  const padding = fitPadding(area && strip ? strip.bottom - area.top : 0, area && tools ? tools.right - area.left : 0)
+  void (box ? flow.fitBounds(box, { padding }) : flow.fitView({ padding }))
 }
+
+function onNodesInitialized(): void {
+  if (firstFit.nodesInitialized()) fit(props.extent?.())
+}
+
+/** Ohne Knoten meldet Vue Flow keine Vermessung: Dann passen sich die Striche gleich ein. */
+function onInit(): void {
+  firstFit.paneReady(nodes.value.length)
+  const box = nodes.value.length === 0 ? props.extent?.() : undefined
+  if (box) fit(box)
+}
+
+/** Passt alles ein, wie beim ersten Mal; eine leere Fläche bleibt, wo sie ist. */
+function fitAll(): void {
+  const box = props.extent?.()
+  if (box || nodes.value.length > 0) fit(box)
+}
+
+defineExpose({ fitAll })
 </script>
 <template>
   <div ref="surface" class="surface">
@@ -44,7 +73,10 @@ function onNodesInitialized(): void {
       :only-render-visible-elements="true"
       :min-zoom="0.05"
       :max-zoom="4"
-      @init="firstFit.paneReady(nodes.length)"
+      :tabindex="focusLabel ? 0 : undefined"
+      :role="focusLabel ? 'group' : undefined"
+      :aria-label="focusLabel"
+      @init="onInit"
       @nodes-initialized="onNodesInitialized"
       @connect-start="onConnectStart"
       @connect="onConnect"
@@ -53,6 +85,8 @@ function onNodesInitialized(): void {
       @reconnect="onReconnect"
       @reconnect-end="onReconnectEnd"
       @node-double-click="emit('nodeDoubleClick', $event)"
+      @node-context-menu="emit('nodeContextMenu', $event)"
+      @edge-context-menu="emit('edgeContextMenu', $event)"
       @node-drag-start="dragStart"
       @node-drag="dragMove"
       @node-drag-stop="dragStop"
@@ -64,6 +98,8 @@ function onNodesInitialized(): void {
     </VueFlow>
 
     <div v-if="$slots['default']" ref="bars" class="canvas-bars"><slot /></div>
+    <!-- Frei über der Fläche gesetzt, etwa Werkzeuge und Schnellaktionen eines Whiteboards (whiteboard-canvas/07). -->
+    <slot name="overlay" />
   </div>
 </template>
 <style scoped>

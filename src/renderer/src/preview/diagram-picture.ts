@@ -1,5 +1,16 @@
 import { drawingAttribute, staticSvg, type DrawingPart } from '../../../shared/diagram-file'
+import { fileReasonText } from '../../../shared/file-problem'
+import { m } from '../composables/use-i18n'
 import type { DocumentImage } from './document-image'
+
+/**
+ * Warum das Speichern eines Diagramms scheiterte (infrastructure/27, aus `use-diagram-export.ts`): ein
+ * Bild, das sich nicht zeichnen ließ, oder der Grund der Datei.
+ */
+export function exportProblem(reason: 'invalid' | Parameters<typeof fileReasonText>[0]): string {
+  const words = m()
+  return reason === 'invalid' ? words.diagrams.failed : fileReasonText(reason, words.failures.file)
+}
 
 /** CSS-Variablen im Dokument auflösen, damit die eigenständige Zeichnung ihr Theme behält. */
 function attributesOf(element: Element) {

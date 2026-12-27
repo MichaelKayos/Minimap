@@ -13,21 +13,20 @@
  * unter „Bleibt“.
  */
 import { computed, onMounted, ref } from 'vue'
-import { worktreeName } from '../../../../shared/git/worktrees'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
-import { endingSessions, ignoredPreview, lostSessions, nextStep } from '../../sessions/worktree-cleanup'
+import { cleanUpHeading, endingSessions, ignoredPreview, lostSessions, nextStep } from '../../sessions/worktree-cleanup'
 import { titleOf } from '../../sessions/status'
 import { reportError } from '../../errors/report-error'
 import { useSessionsStore } from '../../stores/sessions'
-import { useWorktreesStore } from '../../stores/worktrees'
+import { useWorktreeManagementStore } from '../../stores/worktree-management'
 import WorktreeQuestionDialog from './WorktreeQuestionDialog.vue'
 
 const props = defineProps<{ path: string; keepsBranch?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const t = useMessages()
-const store = useWorktreesStore()
+const store = useWorktreeManagementStore()
 const sessions = useSessionsStore()
 const words = computed(() =>
   props.keepsBranch ? t.value.sidebar.worktreeList.removeWorktreeDialog : t.value.sidebar.worktreeList.cleanUpDialog
@@ -46,13 +45,6 @@ const gitMessage = ref<string>()
 const running = ref(false)
 
 const lost = computed(() => lostSessions(sessions.sessions, props.path))
-/** Ordner und Branch; beim Löschen des Branches nur der Branch (worktree-management/18). */
-const pathFacts = computed(() => {
-  const branch = preview.value?.branch
-  if (deletingBranch.value) return [{ label: deleteWords.value.branch, value: branch ?? '' }]
-  const folder = { label: words.value.folder, value: props.path }
-  return branch ? [folder, { label: words.value.branch, value: branch }] : [folder]
-})
 /** „Wird beendet“ (freie Sessions, Q38) und „Nicht mehr fortsetzbar“, je nur mit Sessions; nicht beim Löschen des Branches. */
 const sessionFacts = computed(() =>
   deletingBranch.value
@@ -65,16 +57,19 @@ const sessionFacts = computed(() =>
 /** Freie Sessions, die vor dem Aufräumen enden (Q38); ihre IDs gehen mit der Bestätigung mit. */
 const ending = computed(() => endingSessions(sessions.sessions ?? [], props.path))
 const step = computed(() => nextStep(reason.value, !!props.keepsBranch, preview.value?.branch))
-const title = computed(() =>
-  deletingBranch.value
-    ? deleteWords.value.title(preview.value?.branch ?? '')
-    : words.value.title(worktreeName(props.path))
+/** Titel, Knopf und die Angaben zu Ordner und Branch; beim Löschen des Branches nur der Branch. */
+const heading = computed(() =>
+  cleanUpHeading(
+    {
+      path: props.path,
+      branch: preview.value?.branch,
+      keepsBranch: !!props.keepsBranch,
+      deletingBranch: deletingBranch.value,
+      step: step.value
+    },
+    t.value.sidebar.worktreeList
+  )
 )
-const confirmLabel = computed(() => {
-  if (deletingBranch.value) return deleteWords.value.confirm
-  if (step.value === 'retry') return words.value.retry
-  return step.value === 'delete-branch' ? t.value.sidebar.worktreeList.cleanUpDialog.deleteBranch : words.value.confirm
-})
 /** Darf der Knopf jetzt? Nach dem Lesen; nach einem Grund nur, wenn es einen nächsten Schritt gibt. */
 const ready = computed(
   () =>
@@ -96,7 +91,7 @@ const waiting = computed(() => !failure.value && (running.value || !preview.valu
 
 onMounted(async () => {
   try {
-    const read = await api.git.cleanUpPreview({ path: props.path })
+    const read = await api.worktrees.cleanUpPreview({ path: props.path })
     if (read.ok) {
       preview.value = read
       if (read.untracked.length) failure.value = words.value.untracked
@@ -143,8 +138,8 @@ async function runStep(): Promise<void> {
 
 <template>
   <WorktreeQuestionDialog
-    :title="title"
-    :confirm-label="confirmLabel"
+    :title="heading.title"
+    :confirm-label="heading.confirm"
     :ready="ready"
     :running="running"
     :detail="detail"
@@ -155,7 +150,7 @@ async function runStep(): Promise<void> {
     @confirm="confirm"
   >
     <dl class="facts">
-      <template v-for="fact in pathFacts" :key="fact.label">
+      <template v-for="fact in heading.facts" :key="fact.label">
         <dt>{{ fact.label }}</dt>
         <dd class="mono">{{ fact.value }}</dd>
       </template>

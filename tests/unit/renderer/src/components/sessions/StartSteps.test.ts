@@ -5,6 +5,7 @@ import { de } from '@src/shared/i18n/de'
 import { ask, addOutput, fail, finish, reach, startBuild, type Build } from '@src/renderer/src/sessions/start-steps'
 import { terminalFontReady } from '@src/renderer/src/composables/use-terminal-font'
 import StartSteps from '@src/renderer/src/components/sessions/StartSteps.vue'
+import { questionMarkOpens } from '@src/renderer/src/util/typing-target'
 
 let clock = 0
 beforeEach(() => {
@@ -153,6 +154,12 @@ describe('StartSteps', () => {
       expect(document.activeElement).toBe(root.element)
       await root.trigger('keydown', { key: 'a' })
       expect(wrapper.emitted('key')).toHaveLength(1)
+      wrapper.unmount()
+    })
+
+    it('`?` bleibt ein Zeichen für den Vorab-Puffer: Die Fläche gilt als Tipp-Ziel (hotkeys-anzeigen)', () => {
+      const { wrapper } = mountSteps(startBuild(clock), { takesKeys: true })
+      expect(questionMarkOpens(wrapper.get('.start-steps').element)).toBe(false)
       wrapper.unmount()
     })
 

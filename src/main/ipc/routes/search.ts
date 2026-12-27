@@ -6,7 +6,7 @@ import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { Logger } from '../../ports/logger'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import type { ScopeOf } from '../../page/window-scope'
+import type { ScopeOf } from '../../page/connection-scope'
 
 export function routeSearch(
   router: AppRouter,

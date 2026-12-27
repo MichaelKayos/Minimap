@@ -1,0 +1,32 @@
+---
+stage: verify
+---
+
+# 04: `minimap autopilot status`
+
+**What to build:** `minimap autopilot status <Ordner>` zeigt Schalter, Sperre und die letzten Läufe des Ordners aus `autopilot-runs.json`, ohne Verbindung zur App.
+
+**Type:** task
+
+**Blocked by:** 02
+
+**Status:** ready-for-agent
+
+Plan: [always-on-agents/specs/rechneruebergreifend.md](../../always-on-agents/specs/rechneruebergreifend.md), Q92.
+
+## Abnahmekriterien
+
+- [x] Liest Einstellungen, Sperre und Verlauf mit den vorhandenen Schemas; Ausgabe als Text oder `--json`.
+  - Prüfung: standard · Unit-Tests mit Beispieldateien unter `fixtures/` · manual
+- [x] Ohne Datei oder bei ungültiger Datei: leerer Stand, Exitcode 0.
+  - Prüfung: standard · Unit-Test · manual
+
+## Comments
+
+2026-12-19: Übergabe an den Autopilot.
+
+2026-12-21: Gebaut in Welle 4 (123d3f867), gemeinsame Prüfung in [PR 296](https://github.com/MichaelKayos/Minimap/pull/296).
+
+Erste Integrationsläufe: [Schnellprüfung](https://github.com/MichaelKayos/Minimap/actions/runs/50772290630/job/156677706049) meldete „Unused type exports: SyncResult“, [Typprüfung](https://github.com/MichaelKayos/Minimap/actions/runs/50773286897/job/156681020074) „cleanup.test.ts(13,3): error TS2532: Object is possibly undefined“. Beides korrigiert. Windows-E2E abgebrochen nach Zeitüberschreitungen. Der Einzeltest mcp-endpunkt-endet-mit-der-app scheitert auch auf der unveränderten Basis d41ea2072 mit „Test timeout of 45000ms exceeded“.
+
+2026-12-21: [CI grün für 5c0e1b0f6](https://github.com/MichaelKayos/Minimap/actions/runs/50779960722). Alle drei Linux-E2E-Teile, Unit-Tests, Build, ESLint, Coverage und fallow bestanden. Lokal bestanden quality:change gegen d41ea2072 und beide E2E-Fälle „Tickets ohne Klick starten lassen“. Die letzte inkrementelle Schnellprüfung ist grün. Im breiten Windows-Lauf scheiterte ein Symlink an EPERM (auch auf der Basis). Der Zeitablauf in start-ticket-revision.test.ts („Test timed out in 5000ms“) trat im Einzellauf nicht mehr auf, alle zehn Tests bestanden.

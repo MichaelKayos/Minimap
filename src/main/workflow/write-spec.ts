@@ -9,7 +9,8 @@ import {
   editedFeatureSpec,
   isFolderName,
   linkedSessionSpec,
-  unlinkedSessionSpec
+  unlinkedSessionSpec,
+  type FeatureMarkChanges
 } from '../../shared/workflow/write-plan'
 import type { BoardWrite } from './board'
 import { writeOutcome, type WriteOutcome } from './entries'
@@ -31,11 +32,18 @@ export async function findFeature(
  * „Feature bearbeiten“: Name und Beschreibung in `spec.md`, wenn sie noch den
  * Stand `hash` hat (leer: Es gab keine). Der Ordner bleibt, wie er ist.
  * `epic` (workflow-board/50): fehlt es, bleibt die Zeile `epic:`, wie sie ist;
- * `''` entfernt sie, eine ID setzt sie.
+ * `''` entfernt sie, eine ID setzt sie. Die Markierungen (`FeatureMarkChanges`) ebenso:
+ * fehlt eine, bleibt sie, wie sie ist; sonst setzt oder entfernt es sie.
  */
 export async function editFeature(
   write: BoardWrite,
-  input: { feature: string; hash: string; title: string; description: string; epic?: string | undefined }
+  input: {
+    feature: string
+    hash: string
+    title: string
+    description: string
+    epic?: string | undefined
+  } & FeatureMarkChanges
 ): Promise<FeatureEditResult> {
   if (!isFolderName(input.feature) || !input.title.trim()) return { kind: 'refused', reason: 'outside' }
   const found = await findFeature(write, input.feature)
@@ -73,7 +81,7 @@ async function writeFeatureSpec(
 }
 
 /** Das Ergebnis im Vertrag; entstand die Datei inzwischen, ist das eine Änderung. */
-function featureOutcome(outcome: WriteOutcome): FeatureEditResult {
+export function featureOutcome(outcome: WriteOutcome): FeatureEditResult {
   if (outcome.kind === 'saved') return { kind: 'saved' }
   if (outcome.kind === 'refused') return { kind: 'refused', reason: 'outside' }
   return outcome.kind === 'failed' ? outcome : { kind: 'changed' }

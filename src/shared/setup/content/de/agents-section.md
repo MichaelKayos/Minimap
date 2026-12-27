@@ -5,7 +5,7 @@
 
 Tickets liegen als lokale Markdown-Dateien unter `{{tickets}}/`, gegliedert nach Features, ein Ordner je Feature. Siehe `docs/agents/issue-tracker.md`.
 
-Nach dem Umsetzen eines Tickets (auch über `/implement`) die erfüllten Abnahmekriterien abhaken und das Ticket in die Spalte zum Nachprüfen schieben, statt es zu schließen, wie unter „Tickets abschließen“ in dieser Datei beschrieben. Eine Review-Session oder der Nutzer schließt es nach der Prüfung.
+Nach dem Umsetzen eines Tickets (auch über `/implement`) die erfüllten Abnahmekriterien abhaken und das Ticket in die Spalte zum Nachprüfen schieben, statt es zu schließen, wie unter „Tickets abschließen“ in dieser Datei beschrieben. Eine Review-Session gibt ein Urteil ab. Nur der Nutzer schließt das Ticket.
 
 ### Triage labels
 

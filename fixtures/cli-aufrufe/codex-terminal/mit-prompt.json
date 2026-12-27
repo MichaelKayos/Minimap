@@ -1,0 +1,18 @@
+{
+  "file": "<codex>",
+  "args": [
+    "--",
+    " Bitte ändere -c x=y 🛠️ "
+  ],
+  "env": {
+    "ACCESS_TOKEN": "fremd",
+    "CODEX_HOME": "C:\\Nutzer\\.codex",
+    "HOME": "/home/nutzer",
+    "LC_ALL": "de_DE.UTF-8",
+    "OPENAI_API_KEY": "fremd",
+    "PATH": "<bin>",
+    "SystemRoot": "C:\\Windows",
+    "TEMP": "C:\\Temp",
+    "windir": "C:\\Windows"
+  }
+}

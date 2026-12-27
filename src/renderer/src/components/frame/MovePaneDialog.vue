@@ -29,6 +29,7 @@ const titleByKind: Record<NonNullable<Pane['content']>['kind'], (content: never)
   ticketCopy: (content: Extract<NonNullable<Pane['content']>, { kind: 'ticketCopy' }>) => content.path,
   worktreeFile: (content: Extract<NonNullable<Pane['content']>, { kind: 'worktreeFile' }>) => content.path,
   gitDiff: (content: Extract<NonNullable<Pane['content']>, { kind: 'gitDiff' }>) => content.target.path,
+  worktreeDiff: (content: Extract<NonNullable<Pane['content']>, { kind: 'worktreeDiff' }>) => content.target.path,
   gitRemoteBranches: () => t.value.gitBranches.remote.title,
   workflowRun: (content: Extract<NonNullable<Pane['content']>, { kind: 'workflowRun' }>) => content.title,
   shell: (content: Extract<NonNullable<Pane['content']>, { kind: 'shell' }>) => shells.titleOf(content.shell),

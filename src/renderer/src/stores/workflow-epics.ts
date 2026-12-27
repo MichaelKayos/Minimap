@@ -1,15 +1,18 @@
 /**
  * Epics schreiben (workflow-board/50): Einträge in `epics` der Workflow-Konfiguration
- * (über dasselbe Speichern mit Schutz gegen gleichzeitige Änderungen wie „Workflow
- * konfigurieren“) und die Zeile `epic:` in den `spec.md` der Features. Die
- * Aufrufer sind die Dialoge; sie bekommen Ergebnisse mit fertigem Text.
+ * (über die Schlange aller Schreibvorgänge der Konfiguration, `workflow-config-writes.ts`;
+ * die neue Liste entsteht erst dort aus dem Stand nach dem vorigen) und die Zeile
+ * `epic:` in den `spec.md` der Features. Die Aufrufer sind die Dialoge; sie
+ * bekommen Ergebnisse mit fertigem Text.
  */
 import type { EpicAssignment, Feature, WorkflowConfig, WorkflowEpic } from '../../../shared/workflow/model'
+import type { ConfigBuild } from './workflow-config-writes'
 import { isEpicId, MAX_EPICS } from '../../../shared/workflow/config'
 import { newEpicId, unlistedEpicIds } from '../../../shared/workflow/epics'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { errorText } from '../errors/readable-error'
+import { oneLine } from '../workflow/epic-field'
 
 type ConfigOutcome = { kind: 'saved' } | { kind: 'invalid' } | { kind: 'changed' | 'failed'; message: string }
 
@@ -22,16 +25,19 @@ type EpicRemoval = { ok: true; failed: string[]; members: number } | { ok: false
 /** Ergebnis des Zuordnens: `failed` nennt die Features, deren `spec.md` unverändert blieb. */
 type EpicAssigned = { ok: true; saved: number; failed: string[]; failedIds: string[] } | { ok: false; message: string }
 
+/** Warum die Liste `epics` nicht geschrieben wird: noch keine Konfiguration, das Epic ist weg, zu viele. */
+type EpicRefusal = 'not-ready' | 'gone' | 'too-many'
+
 interface Deps {
   config: () => WorkflowConfig | undefined
   features: () => readonly Feature[]
-  saveConfig: (next: WorkflowConfig) => Promise<ConfigOutcome>
+  update: (build: ConfigBuild<EpicRefusal>) => Promise<ConfigOutcome | { kind: 'refused'; reason: EpicRefusal }>
 }
 
-/** Beschreibung: „ein Satz ohne Markdown“, also ohne Zeilenumbrüche. */
-export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
+/** Die neue Liste aus der geltenden, wenn der Schreibvorgang dran ist; `reason`: nichts schreiben. */
+type EpicsChange = (epics: WorkflowEpic[]) => WorkflowEpic[] | { reason: EpicRefusal }
 
-export function epicActions({ config, features, saveConfig }: Deps) {
+export function epicActions({ config, features, update }: Deps) {
   const epicsNow = (): WorkflowEpic[] => [...(config()?.epics ?? [])]
 
   /** Vergeben sind die IDs in `epics` und die aus `epic:`-Zeilen ohne Eintrag (Entscheidung 10). */
@@ -40,16 +46,22 @@ export function epicActions({ config, features, saveConfig }: Deps) {
   /** Die ID, die ein neues Epic mit diesem Titel bekäme, für die Vorschau im Dialog. */
   const idFor = (title: string): string => newEpicId(oneLine(title), takenIds())
 
+  const refusalText: Record<EpicRefusal, () => string> = {
+    'not-ready': () => m().workflow.epic.notReady,
+    gone: () => m().workflow.epic.gone,
+    'too-many': () => m().workflow.epic.tooMany
+  }
+
   /** Schreibt die Liste `epics` in die Konfiguration, die gilt (Repository oder lokal). */
-  async function writeEpics(next: WorkflowEpic[]): Promise<{ ok: true } | { ok: false; message: string }> {
-    const current = config()
+  async function writeEpics(change: EpicsChange): Promise<{ ok: true } | { ok: false; message: string }> {
     const text = m().workflow.epic
-    if (!current) return { ok: false, message: text.notReady }
-    const outcome = await saveConfig({ ...current, epics: next }).catch((error: unknown) => ({
-      kind: 'failed' as const,
-      message: errorText(error)
-    }))
+    const outcome = await update((current) => {
+      if (!current) return { reason: 'not-ready' }
+      const next = change([...current.epics])
+      return 'reason' in next ? next : { ...current, epics: next }
+    }).catch((error: unknown) => ({ kind: 'failed' as const, message: errorText(error) }))
     if (outcome.kind === 'saved') return { ok: true }
+    if (outcome.kind === 'refused') return { ok: false, message: refusalText[outcome.reason]() }
     return { ok: false, message: outcome.kind === 'invalid' ? text.invalid : outcome.message }
   }
 
@@ -59,24 +71,30 @@ export function epicActions({ config, features, saveConfig }: Deps) {
    */
   async function addEpic(title: string, description: string, id?: string): Promise<EpicWrite> {
     const text = m().workflow.epic
-    const existing = epicsNow()
-    if (id && existing.some((one) => one.id === id)) return { ok: true, id }
+    if (id && epicsNow().some((one) => one.id === id)) return { ok: true, id }
     // Eine von Hand geschriebene `epic:`-Zeile kann eine ID tragen, die in `epics` nicht stehen darf.
     if (id && !isEpicId(id)) return { ok: false, message: text.invalidId(id) }
-    if (existing.length >= MAX_EPICS) return { ok: false, message: text.tooMany }
-    const entry = { id: id ?? idFor(title), title: oneLine(title), description: oneLine(description) }
-    const written = await writeEpics([...existing, entry])
-    return written.ok ? { ok: true, id: entry.id } : written
+    let made = id ?? ''
+    const written = await writeEpics((epics) => {
+      if (id && epics.some((one) => one.id === id)) return epics
+      if (epics.length >= MAX_EPICS) return { reason: 'too-many' }
+      const taken = [...epics.map((one) => one.id), ...unlistedEpicIds(features(), epics)]
+      made = id ?? newEpicId(oneLine(title), taken)
+      return [...epics, { id: made, title: oneLine(title), description: oneLine(description), features: [] }]
+    })
+    return written.ok ? { ok: true, id: made } : written
   }
 
   /** Titel und Beschreibung eines Epics ändern; die ID und alle `spec.md` bleiben. */
   async function changeEpic(id: string, title: string, description: string): Promise<EpicWrite> {
-    // Ein inzwischen gelöschtes Epic käme nicht wieder, und „gespeichert“ wäre gelogen.
-    if (!epicsNow().some((one) => one.id === id)) return { ok: false, message: m().workflow.epic.gone }
-    const next = epicsNow().map((one) =>
-      one.id === id ? { ...one, title: oneLine(title), description: oneLine(description) } : one
+    const written = await writeEpics((epics) =>
+      // Ein inzwischen gelöschtes Epic käme nicht wieder, und „gespeichert“ wäre gelogen.
+      epics.some((one) => one.id === id)
+        ? epics.map((one) =>
+            one.id === id ? { ...one, title: oneLine(title), description: oneLine(description) } : one
+          )
+        : { reason: 'gone' }
     )
-    const written = await writeEpics(next)
     return written.ok ? { ok: true, id } : written
   }
 
@@ -86,7 +104,11 @@ export function epicActions({ config, features, saveConfig }: Deps) {
    */
   async function discardEmptyEpic(id: string): Promise<void> {
     if (features().some((one) => one.epic === id) || !epicsNow().some((one) => one.id === id)) return
-    await writeEpics(epicsNow().filter((one) => one.id !== id))
+    await writeEpics((epics) =>
+      features().some((one) => one.epic === id) || !epics.some((one) => one.id === id)
+        ? { reason: 'gone' }
+        : epics.filter((one) => one.id !== id)
+    )
   }
 
   /** `epic:` in diesen Features setzen (`epic` leer: entfernen). Der Stand je Feature ist der gelesene (`specHash`). */
@@ -115,7 +137,7 @@ export function epicActions({ config, features, saveConfig }: Deps) {
    */
   async function removeEpic(id: string): Promise<EpicRemoval> {
     const members = features().filter((one) => one.epic === id)
-    const written = await writeEpics(epicsNow().filter((one) => one.id !== id))
+    const written = await writeEpics((epics) => epics.filter((one) => one.id !== id))
     if (!written.ok) return written
     if (!members.length) return { ok: true, failed: [], members: 0 }
     const result = await assign(

@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { agentProfileSchema, profileIdSchema } from './model'
+import { agentProfileSchema, profileIdSchema } from '../agent-profiles/model'
 const digest = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/))
 export const roleBaseline = v.strictObject({
   profile: agentProfileSchema,

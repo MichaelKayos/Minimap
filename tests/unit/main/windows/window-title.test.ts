@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { createFakeWindow } from '../../fake-window'
 import { createWindowTitles, type WindowTitles } from '@src/main/windows/window-title'
 
-/** Je Fall neue Titel: Sie gehören zu den Fenstern des Zusammenbaus, nicht zum Modul (technik/170). */
+/** Je Fall neue Titel: Sie gehören zu den Fenstern des Zusammenbaus, nicht zum Modul (architecture/94). */
 let titles: WindowTitles
 beforeEach(() => {
   titles = createWindowTitles()
@@ -23,7 +23,7 @@ it('stellt nach dem Fortschritt den neuesten Titel her, nicht den von vorher (Na
   expect(window.title).toBe('Nordlicht (1)')
 })
 
-it('gilt nach der id der Seite, nicht nach dem Objekt des Fensters (technik/118)', () => {
+it('gilt nach der id der Seite, nicht nach dem Objekt des Fensters (architecture/61)', () => {
   const window = createFakeWindow({ title: 'Nordlicht' })
   const id = window.webContents.id
   setBaseTitle(id, window, 'Nordlicht (2)')

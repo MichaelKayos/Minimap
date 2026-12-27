@@ -1,40 +1,48 @@
 <script setup lang="ts">
 /**
- * Die Seitenleiste (sessions/42, app-rahmen/31): oben eine Zeile mit dem
- * Umschalter „Work | Dateien | Worktrees“ über die volle Breite, darunter der
- * Inhalt des offenen Reiters. „Alle zuklappen“ steht in „Dateien“ oben rechts
- * über dem Baum, in „Work“ am Ende der Zeile „Inbox“ (suche/07, app-rahmen/63).
- * Suche und Ordnerwechsel stehen in der Titelzeile; `/` öffnet die Suche mit dem
- * Filter des Reiters. Welcher Reiter offen ist, merkt sie sich
- * je Ordner. Am rechten Rand lässt sich die Breite ändern, außer im schmalen
- * Fenster: Dort ist sie eine Schublade. Über dem Session-Baum stehen „Alle
- * Sessions“ und „Features“ (SidebarViews.vue). Was Baum und Explorer auslösen,
- * führt sie selbst aus (`use-sidebar-actions.ts`, app-rahmen/51). Der dritte Reiter
- * „Worktrees“ (WorktreeList.vue, worktree-management/09) und der vierte „Studio“
- * (StudioPanel.vue, design-studio/08) haben kein Kürzel und nichts zum Zuklappen.
+ * Die Seitenleiste (sessions/42, app-rahmen/31, app-rahmen/65): der Inhalt des Bereichs,
+ * den das Ribbon (AppRibbon.vue) gewählt hat. Workspace zeigt oben seine Workspaces
+ * (`SidebarWorkspaceList.vue`) und darunter den Abschnitt Sessions mit dem Session-Baum,
+ * seit die beiden Bereiche zusammengelegt sind; der Name „Sessions“ führt zum Raster „Alle
+ * Sessions“. Dateien zeigt den Explorer, Arbeitsstände
+ * ihre Liste und darunter die Gruppe Worktrees (`WorkContextsPanel.vue`, M15, Ticket 74). Feature
+ * Backlog und Workflows zeigen ihre Seite im Hauptbereich und hier ihre Einträge
+ * (`SidebarFeatureList.vue`, app-rahmen/70; `SidebarWorkflowList.vue`, app-rahmen/71). Jeder Bereich beginnt mit seiner
+ * Kopfzeile (`SidebarHeading.vue`, app-rahmen/66): Name und Aktionen; die Region heißt
+ * nach ihr. Solange die Seite Einstellungen steht, zeigt sie deren Gliederung
+ * (`SettingsNavigation.vue`, app-rahmen/84). Was Baum und Explorer auslösen, führt sie selbst aus
+ * (`use-sidebar-actions.ts`, app-rahmen/51). Am rechten Rand lässt sich die Breite
+ * ändern, außer im schmalen Fenster: Dort ist sie eine Schublade. `/` öffnet im Session-Baum
+ * die Suche mit „Sessions“, in Dateien mit „Dateien“ (suche/07, app-rahmen/63). Ein Ribbon-Bereich einer
+ * Erweiterung zeigt ihre Liste aus dem Renderer-Teil (`sidebarLists`, erweiterungen/18) unter seiner Kopfzeile, etwa
+ * das Studio seine Prototypen (`StudioPanel.vue`, erweiterungen/36).
  */
-import { computed, nextTick, useTemplateRef } from 'vue'
-import type { SidebarTab } from '../../../../shared/contract/app'
-import { appMenuKeys } from '../../../../shared/app-menu-commands'
-import { ariaKeys } from '../../../../shared/command-keys'
-import { api } from '../../app/api'
-import { appShortcut as shortcut } from '../../app/shortcut'
+import { computed, defineAsyncComponent, nextTick, useTemplateRef, watch } from 'vue'
+import { isCoreRibbonArea, type CoreRibbonArea, type RibbonArea } from '../../../../shared/ribbon-areas'
 import { useMessages } from '../../composables/use-i18n'
+import { usePluginLists } from '../../composables/use-plugin-lists'
 import { useSidebarActions } from '../../composables/use-sidebar-actions'
-import { isTypingTarget } from '../../canvas/interaction'
+import { isTypingTarget } from '../../util/typing-target'
 import { slashOpensSearch } from '../../search/app-search-keys'
 import { useDialogsStore } from '../../stores/dialogs'
 import { useDrawerStore } from '../../stores/drawer'
+import { useDocumentFocusStore } from '../../stores/document-focus'
 import { useExplorerStore } from '../../stores/explorer'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
+import { useSessionFilters } from '../../stores/session-filters'
 import { useSidebarStore } from '../../stores/sidebar'
-import AppIcon from '../ui/AppIcon.vue'
+import { useViewStore } from '../../stores/view'
 import FileExplorer from '../explorer/FileExplorer.vue'
 import SessionTree from '../sessions/SessionTree.vue'
-import WorktreeList from '../sessions/WorktreeList.vue'
-import StudioPanel from '../studio/StudioPanel.vue'
+import SettingsNavigation from '../settings/SettingsNavigation.vue'
+import WorkContextsPanel from '../work-contexts/WorkContextsPanel.vue'
+import SidebarFeatureList from './SidebarFeatureList.vue'
+import SidebarHeading from './SidebarHeading.vue'
 import SidebarResizer from './SidebarResizer.vue'
-import SidebarViews from './SidebarViews.vue'
+import SidebarWorkflowList from './SidebarWorkflowList.vue'
+import SidebarWorkspaceList from './SidebarWorkspaceList.vue'
 import type { SessionId } from '../../../../shared/brands'
+import type { AreaSection } from '../../frame/go-commands'
 
 const props = defineProps<{
   environmentName: string
@@ -48,10 +56,12 @@ const sidebar = useSidebarStore()
 const drawer = useDrawerStore()
 const actions = useSidebarActions()
 const dialogs = useDialogsStore()
+const mainView = useViewStore()
+const slots = usePluginSlotsStore()
 
 /**
- * `/` im Reiter „Work“ öffnet die Suche mit „Sessions“ (suche/07, Q27), im Reiter
- * „Files“ mit „Dateien“ (app-rahmen/63). Der Session-Baum nimmt die Taste an seinen
+ * `/` im Abschnitt Sessions öffnet die Suche mit „Sessions“ (suche/07, Q27), im Bereich
+ * Dateien mit „Dateien“ (app-rahmen/63). Der Session-Baum nimmt die Taste an seinen
  * Zeilen schon selbst; der Datei-Baum lässt sie durch.
  */
 function slashSearch(event: KeyboardEvent, filter: 'sessions' | 'files'): void {
@@ -60,172 +70,179 @@ function slashSearch(event: KeyboardEvent, filter: 'sessions' | 'files'): void {
   event.preventDefault()
   dialogs.openAppSearch(filter)
 }
+const ProjectMapPanel = defineAsyncComponent(() => import('../project-map/ProjectMapPanel.vue'))
+const mapPanel = useTemplateRef('mapPanel')
 const sessionTree = useTemplateRef('sessionTree')
-const head = useTemplateRef('head')
-const worktreeList = useTemplateRef('worktreeList')
-const studioPanel = useTemplateRef('studioPanel')
+const workContexts = useTemplateRef('workContexts')
+const fileExplorer = useTemplateRef('fileExplorer')
+const workspaceList = useTemplateRef('workspaceList')
+const featureList = useTemplateRef('featureList')
+const workflowList = useTemplateRef('workflowList')
+const settingsOutline = useTemplateRef('settingsOutline')
 
-/** Der zuletzt gewählte Reiter dieses Ordners, über einen Neustart hinweg (Speicher im Store, Hauptprozess). */
-const tab = computed<SidebarTab>(() => sidebar.tabOf(props.environmentPath))
-
-function focusTree(which: SidebarTab): void {
-  if (which === 'sessions') return sessionTree.value?.focusTree()
-  if (which === 'worktrees') return worktreeList.value?.focusList()
-  if (which === 'studio') return studioPanel.value?.focusList()
-  document.querySelector<HTMLElement>('#environment-explorer .scroller [role="tree"]')?.focus()
-}
-
-/** Zeigt einen Reiter; mit `focus` geht der Fokus in seinen Baum. */
-async function show(next: SidebarTab, focus = false): Promise<void> {
-  sidebar.setTab(props.environmentPath, next)
-  if (!focus) return
-  await nextTick()
-  focusTree(next)
-}
-
-const TABS: readonly SidebarTab[] = ['sessions', 'explorer', 'worktrees', 'studio']
-/** Reiter ohne Kürzel im Menü „Gehe zu“. */
-const withoutShortcut = (one: SidebarTab): one is 'worktrees' | 'studio' => one === 'worktrees' || one === 'studio'
-
-/** Kürzel haben nur Explorer und Sessions (Strg+Umschalt+E und S). */
-const tabTitle = (one: SidebarTab): string =>
-  withoutShortcut(one) ? t.value.sidebar.tabs[one] : shortcut.titled(t.value.sidebar.tabs[one], `go-${one}`)
-const tabKeys = (one: SidebarTab): string | undefined =>
-  withoutShortcut(one) ? undefined : ariaKeys(appMenuKeys(api.host.id, `go-${one}`))
-
-/** Pfeiltasten im Umschalter wechseln den Reiter (Pos1/Ende: erster/letzter), wie bei `tablist` üblich. */
-function onTabKey(event: KeyboardEvent): void {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-  const at = TABS.indexOf(tab.value)
-  const target = {
-    ArrowLeft: (at + TABS.length - 1) % TABS.length,
-    ArrowRight: (at + 1) % TABS.length,
-    Home: 0,
-    End: TABS.length - 1
-  }[event.key]
-  if (target === undefined) return
-  event.preventDefault()
-  const next = TABS[target]!
-  void show(next)
-  // Der Fokus folgt dem Reiter (rovender Tabindex).
-  void nextTick(() => head.value?.querySelector<HTMLElement>(`#sidebar-tab-${next}`)?.focus())
+/** Der gewählte Bereich dieses Ordners, über einen Neustart hinweg (Store `sidebar.ts`). */
+const area = computed<RibbonArea>(() => sidebar.areaOf(props.environmentPath))
+/**
+ * Was die Seitenleiste zeigt: Solange die Seite Einstellungen steht, deren Gliederung
+ * (Entscheidung 26), sonst den gewählten Bereich; der bleibt gemerkt und kehrt danach zurück.
+ */
+const shown = computed<RibbonArea | 'settings'>(() => (mainView.page === 'settings' ? 'settings' : area.value))
+/**
+ * Das Menü „Filtern“ steht im Abschnitt Sessions des Workspace; verschwindet der (anderer Bereich, Seite
+ * Einstellungen, eingeklappt, Schublade zu, Fokusmodus), schließt es, statt versteckt offen
+ * zu bleiben und den Fokus zu halten.
+ */
+const documentFocus = useDocumentFocusStore()
+const filters = useSessionFilters()
+const sessionsVisible = computed(
+  () => shown.value === 'workspace' && !documentFocus.active && (drawer.narrow ? drawer.visible : !sidebar.collapsed)
+)
+watch(sessionsVisible, (visible) => {
+  if (!visible) filters.menuOpen = false
+})
+/** Die Listen der Bereiche der Erweiterungen, je Bereich. */
+const { lists: pluginLists, keepList, addIn } = usePluginLists(() => shown.value)
+/** Je Bereich des Kerns, wie der Fokus in seinen Baum oder seine Liste kommt. */
+const focusers: Record<CoreRibbonArea, () => void> = {
+  projectMap: () => mapPanel.value?.focusList(),
+  workContexts: () => workContexts.value?.focusList(),
+  workspace: () => workspaceList.value?.focusList(),
+  features: () => featureList.value?.focusList(),
+  workflows: () => workflowList.value?.focusList(),
+  explorer: () => fileExplorer.value?.focusTree()
 }
 
 function collapseAll(): void {
-  if (tab.value === 'explorer') explorer.collapseAll()
-  else if (tab.value === 'sessions') sessionTree.value?.collapseAll()
+  if (area.value === 'explorer') explorer.collapseAll()
+  else if (area.value === 'workspace') sessionTree.value?.collapseAll()
 }
 
-/** Strg+Umschalt+A: Ist der Reiter „Sessions“ offen, deckt er die Session auf. */
+/** Strg+Umschalt+A: Ist der Workspace gewählt, deckt sein Session-Baum die Session auf. */
 function reveal(sessionId: SessionId): void {
-  if (tab.value === 'sessions') void sessionTree.value?.reveal(sessionId)
+  if (area.value === 'workspace') void sessionTree.value?.reveal(sessionId)
 }
 
-/** Der Fokus in den Baum des offenen Reiters, etwa beim Öffnen der Schublade. */
-async function focusCurrent(): Promise<void> {
+/**
+ * Der Fokus in den Baum des gewählten Bereichs, etwa beim Öffnen der Schublade; mit
+ * `sessions` (Strg+Umschalt+S) in den Session-Baum des Workspace, mit `worktrees` („Gehe zu ›
+ * Worktrees“) in die aufgeklappte Gruppe unter Arbeitsstände.
+ */
+async function focusCurrent(section?: AreaSection): Promise<void> {
   await nextTick()
-  focusTree(tab.value)
+  if (shown.value === 'settings') settingsOutline.value?.focusList()
+  else if (section === 'sessions' && area.value === 'workspace') sessionTree.value?.focusTree()
+  else if (section === 'worktrees' && area.value === 'workContexts') await workContexts.value?.focusWorktrees()
+  else if (isCoreRibbonArea(area.value)) focusers[area.value]()
+  else pluginLists.get(area.value)?.focusList?.()
 }
 
-defineExpose({ show, reveal, focusCurrent })
+defineExpose({ reveal, focusCurrent })
 </script>
 
 <template>
   <div class="side-panel">
-    <div ref="head" class="panel-head">
-      <div class="switch" role="tablist" :aria-label="t.sidebar.label" @keydown="onTabKey">
-        <button
-          v-for="one in TABS"
-          :id="`sidebar-tab-${one}`"
-          :key="one"
-          type="button"
-          role="tab"
-          :aria-selected="tab === one"
-          :aria-controls="`sidebar-panel-${one}`"
-          :tabindex="tab === one ? 0 : -1"
-          :title="tabTitle(one)"
-          :aria-keyshortcuts="tabKeys(one)"
-          @click="show(one)"
-        >
-          {{ t.sidebar.tabs[one] }}
-        </button>
+    <div
+      v-show="shown === 'explorer'"
+      id="sidebar-panel-explorer"
+      class="area-panel"
+      role="region"
+      aria-labelledby="sidebar-heading-name-explorer"
+      @keydown="slashSearch($event, 'files')"
+    >
+      <SidebarHeading area="explorer" @collapse="collapseAll" />
+      <FileExplorer ref="fileExplorer" :environment-name="environmentName" @open-file="actions.openedFile" />
+    </div>
+    <div v-show="shown === 'workspace'" class="area-panel workspace-panel">
+      <div
+        id="sidebar-panel-workspace"
+        class="workspace-section"
+        role="region"
+        aria-labelledby="sidebar-heading-name-workspace"
+      >
+        <SidebarHeading area="workspace" @add-workspace="workspaceList?.saveNew()" />
+        <SidebarWorkspaceList ref="workspaceList" :folder-name="environmentName" />
+      </div>
+      <div
+        id="sidebar-panel-sessions"
+        class="sessions-section"
+        role="region"
+        aria-labelledby="sidebar-heading-name-sessions"
+        @keydown="slashSearch($event, 'sessions')"
+      >
+        <SidebarHeading area="sessions" @collapse="collapseAll" />
+        <SessionTree
+          ref="sessionTree"
+          :current-id="currentId"
+          :environment-path="environmentPath"
+          @open="actions.open"
+          @open-beside="actions.openBeside"
+          @open-ticket="actions.openTicket"
+          @new-ticket-session="actions.newTicketSession"
+          @new-feature-session="actions.newFeatureSession"
+          @new-session="actions.newSession"
+        />
       </div>
     </div>
     <div
-      v-show="tab === 'explorer'"
-      id="sidebar-panel-explorer"
-      class="tab-panel"
-      role="tabpanel"
-      aria-labelledby="sidebar-tab-explorer"
-      @keydown="slashSearch($event, 'files')"
+      v-show="shown === 'features'"
+      id="sidebar-panel-features"
+      class="area-panel"
+      role="region"
+      aria-labelledby="sidebar-heading-name-features"
     >
-      <FileExplorer :environment-name="environmentName" @open-file="actions.openedFile">
-        <template #tools>
-          <button
-            class="icon-button square collapse"
-            type="button"
-            :aria-label="t.sidebar.collapseAll"
-            :title="t.sidebar.collapseAll"
-            @click="collapseAll"
-          >
-            <AppIcon name="collapseAll" />
-          </button>
-        </template>
-      </FileExplorer>
+      <SidebarHeading area="features" />
+      <SidebarFeatureList ref="featureList" />
     </div>
     <div
-      v-show="tab === 'sessions'"
-      id="sidebar-panel-sessions"
-      class="tab-panel"
-      role="tabpanel"
-      aria-labelledby="sidebar-tab-sessions"
-      @keydown="slashSearch($event, 'sessions')"
+      v-if="shown === 'projectMap'"
+      id="sidebar-panel-projectMap"
+      class="area-panel"
+      role="region"
+      aria-labelledby="sidebar-heading-name-projectMap"
     >
-      <SessionTree
-        ref="sessionTree"
-        :current-id="currentId"
-        :environment-path="environmentPath"
-        @open="actions.open"
-        @open-beside="actions.openBeside"
-        @open-ticket="actions.openTicket"
-        @new-ticket-session="actions.newTicketSession"
-        @new-feature-session="actions.newFeatureSession"
-        @new-session="actions.newSession"
-      >
-        <template #above-tree>
-          <SidebarViews>
-            <template #inbox-end>
-              <button
-                class="icon-button square collapse views-end"
-                type="button"
-                :aria-label="t.sidebar.collapseAll"
-                :title="t.sidebar.collapseAll"
-                @click="collapseAll"
-              >
-                <AppIcon name="collapseAll" />
-              </button>
-            </template>
-          </SidebarViews>
-        </template>
-      </SessionTree>
+      <SidebarHeading area="projectMap" />
+      <ProjectMapPanel ref="mapPanel" :key="environmentPath" :folder="environmentPath" />
+    </div>
+    <div v-show="shown === 'workContexts'" id="sidebar-panel-workContexts" class="area-panel">
+      <WorkContextsPanel ref="workContexts" :shown="shown === 'workContexts'" />
     </div>
     <div
-      v-show="tab === 'worktrees'"
-      id="sidebar-panel-worktrees"
-      class="tab-panel"
-      role="tabpanel"
-      aria-labelledby="sidebar-tab-worktrees"
+      v-show="shown === 'workflows'"
+      id="sidebar-panel-workflows"
+      class="area-panel"
+      role="region"
+      aria-labelledby="sidebar-heading-name-workflows"
     >
-      <WorktreeList ref="worktreeList" @open-worktree="actions.openWorktree" @open-session="actions.open" />
+      <SidebarHeading area="workflows" />
+      <SidebarWorkflowList ref="workflowList" :shown="shown === 'workflows'" />
     </div>
     <div
-      v-show="tab === 'studio'"
-      id="sidebar-panel-studio"
-      class="tab-panel"
-      role="tabpanel"
-      aria-labelledby="sidebar-tab-studio"
+      v-for="[id, list] in slots.sidebarLists"
+      v-show="shown === id"
+      :id="`sidebar-panel-${id}`"
+      :key="id"
+      class="area-panel"
+      role="region"
+      :aria-labelledby="`sidebar-heading-name-${id}`"
     >
-      <StudioPanel ref="studioPanel" />
+      <SidebarHeading
+        :area="id"
+        :menu="pluginLists.get(id)?.addMenu"
+        :search="pluginLists.get(id)?.search"
+        :overview-link="pluginLists.get(id)?.overviewLink"
+        @add-in-area="addIn(id, $event)"
+      />
+      <component :is="list" :ref="keepList(id)" />
+    </div>
+    <div
+      v-show="shown === 'settings'"
+      id="sidebar-panel-settings"
+      class="area-panel"
+      role="region"
+      aria-labelledby="sidebar-heading-name-settings"
+    >
+      <SidebarHeading area="settings" />
+      <SettingsNavigation ref="settingsOutline" />
     </div>
     <SidebarResizer
       v-if="!drawer.narrow"
@@ -241,83 +258,32 @@ defineExpose({ show, reveal, focusCurrent })
   display: contents;
 }
 
-.panel-head {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  /* Oben kein Abstand: Der Schalter beginnt auf der Höhe der Linie über dem Hauptbereich. */
-  padding: 0 12px 10px;
-}
-
-/* Der Schalter über die volle Breite, als eingelassene Fläche (Klick-Dummy). */
-.switch {
-  display: flex;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-  padding: 2px;
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-m);
-}
-
-.switch [role='tab'] {
-  flex: 1;
-  min-width: 0;
-  min-height: 26px;
-  /* Vier Reiter in der schmalsten Leiste: wenig Rand, das Wort darf kürzen. */
-  padding: 0 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-radius: 5px;
-  font: inherit;
-  font-size: var(--text-m);
-  cursor: pointer;
-}
-
-.switch [role='tab']:hover {
-  color: var(--text);
-}
-
-.switch [role='tab'][aria-selected='true'] {
-  color: var(--text);
-  background: var(--hover);
-  font-weight: 600;
-}
-
-.switch [role='tab']:focus-visible {
-  outline-offset: -2px;
-}
-
-.collapse {
-  border-radius: var(--radius-m);
-}
-
-.collapse:focus-visible {
-  outline-offset: -2px;
-}
-
-/* Am Ende der Zeile „Inbox“ (SidebarViews.vue): rechts bündig mit dem Knopf im Reiter „Dateien“. */
-.views-end {
-  margin-inline-end: -4px;
-}
-
-.tab-panel {
+.area-panel {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
 }
 
-@media (forced-colors: active) {
-  .switch [role='tab'][aria-selected='true'] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
+/*
+ * Workspace: oben die Workspaces mit den Feldern des aktiven, so hoch wie nötig und höchstens
+ * zwei Fünftel; darunter der Abschnitt Sessions mit dem Baum im Rest. Beide rollen für sich.
+ */
+.workspace-section {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 40%;
+}
+
+.sessions-section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
 }
 </style>

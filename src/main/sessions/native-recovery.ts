@@ -1,8 +1,10 @@
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { NativeEvent, NativeSnapshot } from '../../shared/sessions/native-session'
-import { permittedNativeProfiles, type NativeAnswer } from '../../shared/sessions/native-provider'
+import { permittedNativeProfiles, type NativeAnswer, type NativeResume } from '../../shared/sessions/native-provider'
 import type { NativeDraft } from '../../shared/contract/native'
 import type { NativeReason } from '../../shared/sessions/native-values'
+import { grantFor } from '../../shared/sessions/native-grants'
+import { lastKnown } from '../../shared/sessions/native-context-usage'
 
 // Eine belegte Ordnerbindung lässt einen neuen Versuch zu, eine bereits versandte Antwort nicht.
 export function claimReason(reason: NativeReason): NativeReason {
@@ -11,12 +13,31 @@ export function claimReason(reason: NativeReason): NativeReason {
 
 type Active = Extract<NativeSnapshot, { phase: 'active' }>
 
-export function sameThread(before: NativeSnapshot, after: NativeSnapshot) {
+/**
+ * Setzt den Thread über den Anbieter fort, wenn Anbieter und Konto noch passen. `empty`: Minimap kennt keinen Auftrag
+ * (cli-aufrufe/58). Ob die Antwort zum Gespräch gehört, prüft `sameThread`.
+ */
+export async function resumeThread(
+  provider: NativeAgentProvider,
+  before: NativeSnapshot,
+  { cwd, empty }: { cwd: NativeResume['cwd']; empty: boolean },
+  emit: (event: NativeEvent) => void
+): Promise<NativeReply<NativeSnapshot>> {
+  const { providerId, accountId, threadId, sessionId, sequence, lastRun } = before
+  if (providerId !== provider.id) return { reason: 'unsupported' }
+  const access = await provider.connection()
+  if (access.state !== 'ready') return { reason: access.reason }
+  if (accountId !== access.accountId) return { reason: 'wrong-account' }
+  return provider.resume({ accountId, threadId, sessionId, sequence, lastRun, cwd, ...(empty && { empty }) }, emit)
+}
+
+/** `empty`: Ein Gespräch ohne Auftrag darf der Anbieter auf einem neuen Thread fortsetzen (cli-aufrufe/58). */
+export function sameThread(before: NativeSnapshot, after: NativeSnapshot, empty = false) {
   return (
     before.sessionId === after.sessionId &&
     before.providerId === after.providerId &&
     before.accountId === after.accountId &&
-    before.threadId === after.threadId &&
+    (empty || before.threadId === after.threadId) &&
     before.sequence === after.sequence
   )
 }
@@ -50,7 +71,12 @@ export async function recoverActive(provider: NativeAgentProvider, before: Activ
   const after = result.value
   if (after.phase !== 'active' || !sameThread(before, after) || after.runId !== before.runId) return
   if (after.config.cwd !== before.config.cwd || after.config.profile !== before.config.profile) return
-  return after
+  return { ...after, contextUsage: lastKnown(after.contextUsage) }
+}
+
+/** Nach Wiederanbindung gilt der frühere Wert bis zur nächsten Messung nur als zuletzt bekannt. */
+export function reattached(after: NativeSnapshot, before: NativeSnapshot): NativeSnapshot {
+  return { ...after, contextUsage: lastKnown(before.contextUsage) }
 }
 
 export async function startAllowed(
@@ -80,9 +106,14 @@ export function checkedAnswer(state: NativeSnapshot, input: NativeAnswer): Nativ
   if (input.decision === 'reply' && pending.choices && !pending.choices.includes(input.text))
     return { reason: 'invalid-input' }
   if (input.decision === 'approve' && !canGrant(state.config, pending.kind)) return { reason: 'unsupported' }
+  // Für die Session nur, was auch einmal erlaubt werden darf und eine Erlaubnis kennt: Befehle bleiben einmalig.
+  if (input.decision === 'approve-session' && (!canGrant(state.config, pending.kind) || !grantFor(pending)))
+    return { reason: 'unsupported' }
   if (input.decision === 'reply' && pending.kind !== 'question') return { reason: 'unsupported' }
   return { value: pending }
 }
+// Ein Werkzeug der eigenen Schleife (`tool`, ollama-integration/10, /11) fragt wie eine Dateiänderung.
 function canGrant(config: Active['config'], kind: Active['pending'][number]['kind']) {
-  return config.profile === 'approval' && (kind === 'file' || (kind === 'command' && config.shell === true))
+  if (config.profile !== 'approval') return false
+  return kind === 'file' || kind === 'tool' || (kind === 'command' && config.shell === true)
 }

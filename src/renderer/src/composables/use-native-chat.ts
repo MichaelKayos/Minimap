@@ -1,133 +1,32 @@
-import type { InferOutput } from 'valibot'
 import { computed, onScopeDispose, provide, ref, shallowRef, watch } from 'vue'
 import type { PaneId } from '../../../shared/pane'
 import type { SessionId } from '../../../shared/brands'
-import type { conversation, NativeDraft } from '../../../shared/contract/native'
-import {
-  applyNativeEvent,
-  nativeStatus,
-  type NativeEvent,
-  type NativeSnapshot
-} from '../../../shared/sessions/native-session'
-import type { NativeReason } from '../../../shared/sessions/native-values'
+import type { NativeDraft } from '../../../shared/contract/native'
+import { nativeStatus, type NativeEvent } from '../../../shared/sessions/native-session'
+import { isUnattended, type NativeReason } from '../../../shared/sessions/native-values'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { contextFailure, readAttachments } from '../sessions/native-references'
 import { nextOptions } from '../sessions/native-options'
 import * as messages from '../sessions/native-queue'
-import { planMonitor, beginPlan, rejectPlan } from '../sessions/native-plan'
+import { beginPlan, rejectPlan } from '../sessions/native-plan'
 import { api } from '../app/api'
+import { accountAllowed } from '../../../shared/accounts/instance'
+import { isProjectStop } from '../../../shared/cli-calls/types'
+import { useProviderSettingsStore } from '../stores/provider-settings'
 import { useNativeChatStore, type Draft } from '../stores/native-chat'
 import { useMarkdownHandoffStore } from '../stores/markdown-handoff'
-import { useNativeDraft, queueActions } from './use-native-draft'
-import { useNativeStream } from './use-native-stream'
-
-type Conversation = InferOutput<typeof conversation>
-
-function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) => void, pane?: PaneId) {
-  const persisted = useNativeDraft(sessionId, pane)
-  const stream = useNativeStream(sessionId)
-  const store = useNativeChatStore()
-  const plans = planMonitor(store.draftFor(sessionId))
-  const snapshot = shallowRef<NativeSnapshot>()
-  const disconnected = ref(false)
-  const observing = ref(false)
-  let disposed = false
-  const backlog: NativeEvent[] = []
-  let loading = false
-
-  function reset(value: Conversation) {
-    if (disposed || value.snapshot.sessionId !== sessionId || value.snapshot.sequence < (snapshot.value?.sequence ?? 0))
-      return
-    if (!observing.value) plans.reset(value.history)
-    stream.reset(value.history)
-    snapshot.value = value.snapshot
-    disconnected.value = false
-  }
-  function apply(event: NativeEvent) {
-    const state = snapshot.value
-    if (!state || event.sessionId !== sessionId) return false
-    if (event.sequence <= state.sequence) return true
-    // Beim Start in einem anderen Fenster liefert nur der Snapshot auch die Eingabe.
-    if (event.kind === 'started') return false
-    const next = applyNativeEvent(state, event)
-    if ('reason' in next) return false
-    if (!observing.value) plans.append(event)
-    stream.append(event)
-    snapshot.value = next
-    return true
-  }
-  async function replay(after: number) {
-    const result = await api.native.replay({ sessionId, after })
-    if (disposed || 'reason' in result) return false
-    if ('snapshot' in result.value) reset(result.value)
-    else if (!result.value.events.every(apply)) return false
-    return revision() > after
-  }
-  async function reload() {
-    const result = await api.native.snapshot(sessionId)
-    if ('reason' in result || disposed) return false
-    observing.value = !!result.value.observing
-    if (!observing.value) persisted.restore(result.value.draft, result.value.history)
-    reset(result.value)
-    return true
-  }
-  const revision = () => snapshot.value?.sequence ?? 0
-  async function drain() {
-    // Ein Start zwischen Anmeldung und Snapshot braucht die Eingabe aus dem neueren Stand.
-    while (!disposed && backlog.length) {
-      const index = backlog.findIndex((event) => !apply(event))
-      if (index < 0) {
-        backlog.length = 0
-        return true
-      }
-      backlog.splice(0, index)
-      const before = revision()
-      if (!(await reload()) || revision() <= before) return false
-    }
-    return true
-  }
-  async function sync(after?: number) {
-    if (loading || disposed) return
-    loading = true
-    try {
-      const loaded = (after !== undefined && (await replay(after))) || (await reload())
-      disconnected.value = !loaded || !(await drain())
-    } catch {
-      disconnected.value = true
-    } finally {
-      loading = false
-    }
-  }
-  const off = api.native.onUpdated(sessionId, (event) => {
-    const before = revision()
-    if (!loading && apply(event)) {
-      if (event.sequence > before) observed(event)
-      return
-    }
-    observed()
-    backlog.push(event)
-    void sync(snapshot.value?.sequence)
-  })
-  const stopStatus = api.native.onResynced(sessionId, (state) => {
-    if (!disposed && state.sequence >= revision()) {
-      observed()
-      snapshot.value = state
-    }
-  })
-  onScopeDispose(() => {
-    stopStatus()
-    disposed = true
-    off()
-    store.unsubscribe(sessionId)
-  })
-  void sync()
-  return { ...stream, snapshot, reset, disconnected, sync, persisted, observing }
-}
+import { useWorkContextSessionsStore } from '../stores/work-context-sessions'
+import { useNativeContinuationStore } from '../stores/native-continuation'
+import { queueActions } from './use-native-draft'
+import { useConversation } from './use-native-conversation'
+import { useNativeText } from './use-native-text'
 
 export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const store = useNativeChatStore()
   const draft = store.draftFor(sessionId)
   const handoff = useMarkdownHandoffStore()
+  const contexts = useWorkContextSessionsStore()
+  const continuations = useNativeContinuationStore()
   const { queue } = draft
   let disposed = false
   const feed = useConversation(sessionId, observed, pane)
@@ -139,7 +38,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const refused = ref(false)
   const reason = ref<NativeReason>()
   const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
-  const disconnected = computed(() => feed.disconnected.value || !!feed.error.value)
+  const disconnected = computed(() => feed.disconnected.value)
   const available = () =>
     !disposed &&
     !feed.observing.value &&
@@ -152,7 +51,8 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       status.value === 'free' &&
       available() &&
       (!draft.review || draft.review.state === 'ready') &&
-      messages.canPrepare(draft, capabilities.value)
+      messages.canPrepare(draft, capabilities.value) &&
+      !contexts.blocks(sessionId)
   )
   function pause() {
     queue.waiting = null
@@ -189,6 +89,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     try {
       const result = await api.native.capabilities(state.providerId)
       if ('reason' in result) {
+        if (isProjectStop(result.reason)) reason.value = result.reason
         refused.value = true
         return
       }
@@ -222,6 +123,12 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       delete requested.shell
     }
   }
+  /** Gründe am Konto stehen auch bei Zwischenruf und Warteschlange da, samt Knopf (mehrere-konten/19, 20). */
+  function accountStopped(cause: NativeReason) {
+    if (!isProjectStop(cause) && cause !== 'wrong-account') return
+    reason.value = cause
+    refused.value = true
+  }
   async function sendMessage(
     message: ReturnType<typeof messages.capture>,
     commandId: string,
@@ -239,7 +146,10 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     if (queue.sending && !messages.queueReady(message, draft.options, !!after))
       return { reason: 'permission-required' } as const
     if (attachments.length) input.attachments = contents.value
-    if (!pending) return store.start(input)
+    // Offene Wahl, geänderter oder widerrufener Anhang: auch kein Folgeauftrag ohne Prüfung (Ticket 58).
+    if (contexts.blocks(sessionId)) return { reason: 'permission-required' } as const
+    // Eine gebundene Übergabe (Ticket 70) zeigt danach Ausgang oder Sperre.
+    if (!pending) return continuations.after(sessionId, () => store.start(input))
     return handoff.send(
       input,
       pending.review,
@@ -262,7 +172,10 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     busy.value = true
     try {
       const result = await store.steer({ sessionId, runId: state.runId, text })
-      if ('reason' in result) return false
+      if ('reason' in result) {
+        accountStopped(result.reason)
+        return false
+      }
       if (draft.text === text) draft.text = ''
       return true
     } catch {
@@ -291,6 +204,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       const result = await sendMessage(item, commandId, after)
       if ('reason' in result) {
         queue.failed = true
+        accountStopped(result.reason)
         return
       }
       queue.items.shift()
@@ -332,7 +246,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       reason.value = undefined
       refused.value = false
       if (!implement) messages.consume(draft, message)
-      if (draft.options === options && options.profile === 'workspace') options.profile = 'read-only'
+      if (draft.options === options && isUnattended(options.profile)) options.profile = 'read-only'
       feed.reset(result.value)
     } catch {
       feed.disconnected.value = true
@@ -341,11 +255,22 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
       busy.value = false
     }
   }
-  async function resume() {
-    if (feed.observing.value || busy.value || status.value !== 'ended') return
+  // Rückfrage und Bitte um Darstellung (native-agent-sessions/47): nur Text, nur lesend, nur bei freier Session.
+  const free = () => available() && status.value === 'free'
+  const sendText = useNativeText({ draft, free, busy, sendMessage, feed })
+  const resume = async () => {
+    if (status.value === 'ended') await reopen(store.resume)
+  }
+  /** Der Klick des Nutzers nach einer geänderten Anmeldung (mehrere-konten/20); der Entwurf bleibt und geht nicht mit. */
+  const acceptLogin = () => {
+    pause()
+    return reopen(store.acceptLogin)
+  }
+  async function reopen(request: typeof store.resume) {
+    if (feed.observing.value || busy.value) return
     busy.value = true
     try {
-      const result = await store.resume(sessionId)
+      const result = await request(sessionId)
       reason.value = 'reason' in result ? result.reason : undefined
       refused.value = 'reason' in result
       if ('value' in result) {
@@ -378,8 +303,15 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     await feed.sync()
     await loadOptions()
   }
+  // Ist das Konto wieder an, geht es ohne weiteren Klick weiter (mehrere-konten/19).
+  const settings = useProviderSettingsStore()
+  watch(
+    () => !!snapshot.value && accountAllowed(settings.current, snapshot.value.providerId),
+    (on) => void (on && isProjectStop(reason.value) && retry())
+  )
   return {
     snapshot,
+    draftConflict: feed.persisted.conflict,
     observing: feed.observing,
     draft,
     capabilities,
@@ -388,14 +320,17 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     contextProblem,
     status,
     rows: feed.rows,
-    texts: feed.texts,
+    usage: feed.usage,
     disconnected,
     refused,
     canSend,
     busy,
+    grants: feed.grants,
     submit: () => submit(),
     implement: () => submit(true),
+    sendText,
     resume,
+    acceptLogin,
     interrupt,
     retry
   }

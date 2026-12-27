@@ -1,6 +1,6 @@
 # Welle C · R-02 · Bestätigter Git-Baum
 
-14. Dezember 2026 · [Ausgangsrisiko](zuverlaessigkeit-und-sicherheit.md) · [Workflow 19](../../workflows/issues/19-git-isolation-und-integration.md) · [Entscheidung und Grenzen](../../../docs/adr/0022-bestaetigter-commit.md)
+14. Dezember 2026 · [Ausgangsrisiko](zuverlaessigkeit-und-sicherheit.md) · [Workflow 19](../../workflows/issues/19-git-isolation-und-integration.md) · [Entscheidung und Grenzen](../../../docs/adr/0023-bestaetigter-commit.md)
 
 ## Reproduktion
 

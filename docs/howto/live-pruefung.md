@@ -13,10 +13,12 @@ Nicht für dauerhafte Absicherung: Was sich als Fehler zeigt, bekommt danach ein
 ## Ablauf
 
 ```sh
-npm run live -- start --folder=<Projektordner>   # eigenes, frisches Profil; öffnet den Ordner
+npm run live -- start --folder=<Projektordner>   # eigenes, frisches Profil; der Ordner steht zuletzt verwendet auf der Startseite
+npm run live -- click "text=<Ordnername>"        # öffnet ihn; die Startseite lädt die Liste erst nach ein paar Sekunden
 npm run live -- shot start                        # ganzes Fenster
 npm run live -- eval "[...document.querySelectorAll('button')].map(b => b.innerText)"
 npm run live -- click "button:has-text('Ended (')"
+npm run live -- fill "input[aria-label=Suchen]" README   # ersetzt den Inhalt eines Felds, sendet nichts
 npm run live -- width "header.bar" 520 390 300 240 # Breiten durchprobieren, Kontaktbogen breiten.png
 npm run live -- film "header button.resume" --frames=60 --clip=".fullscreen"
 npm run live -- logs --grep=MEINE-MARKE           # Konsole von Oberfläche und Hauptprozess
@@ -26,7 +28,11 @@ npm run live -- stop
 
 Jeder Befehl gibt die Pfade seiner Bilder aus. Bilder, Protokoll und Profil liegen unter `<Temp>/minimap-live/`, nie im Repo.
 
-`click` und `text` nehmen das erste sichtbare Element zum Selektor und melden sofort, wenn keines sichtbar ist. Jeder Befehl bricht nach 90 s mit Meldung ab (`--timeout=<s>`). Breite Bilder, etwa ganze Kopfzeilen, legt der Kontaktbogen untereinander.
+`click`, `fill` und `text` nehmen das erste sichtbare Element zum Selektor und melden sofort, wenn keines sichtbar ist. Jeder Befehl bricht nach 90 s mit Meldung ab (`--timeout=<s>`). Breite Bilder, etwa ganze Kopfzeilen, legt der Kontaktbogen untereinander. Eine Tastatur gibt es nicht; Tastenkürzel lassen sich mit `eval` und `dispatchEvent` auslösen. `fill` nie in den Composer einer Session, an der die Live-App hängt.
+
+`eval` nimmt einen Ausdruck oder mehrere Anweisungen und gibt den Wert der letzten als JSON aus; eine Funktion, die nur dasteht, ruft es nicht auf (`undefined`). Ist dieser Wert ein Promise, wartet `eval` ihn ab. `await` geht nur in einer `async`-Funktion, die sich selbst aufruft und ihr Ergebnis mit `return` liefert, etwa `eval "(async () => { await document.fonts.ready; return document.fonts.size })()"`.
+
+Die Breite der rechten Seitenleiste kommt aus der CSS-Variable `--right-sidebar-width` auf `.environment`; `eval "document.querySelector('.environment').style.setProperty('--right-sidebar-width', '380px')"` stellt sie für eine Aufnahme ein, ohne zu ziehen.
 
 - **Profil:** Standard ist ein frisches Profil, so greift die Sperre gegen eine zweite Instanz nicht, und die Minimap des Nutzers darf offen bleiben. Die Sessions des geöffneten Ordners sieht die App trotzdem, denn sie liest das echte `~/.claude`. Ein Feld mit einer Session im Hintergrund hängt sein Terminal an diese Session an. Deshalb lieber einen Beispielordner nehmen und nie einen Ordner, dessen Sessions gerade in der Minimap des Nutzers laufen: Sonst schreiben zwei Prozesse in eine Session. `--profile=real` nimmt das Profil des Nutzers; das geht nur, solange seine Minimap zu ist, sonst endet die Dev-App sofort mit einer Meldung.
 - **Sichere Zustände:** Eine beendete Session öffnet in der Leseansicht und hängt nichts an. Für Layout und Kopfzeilen ist sie der beste Prüfstand.

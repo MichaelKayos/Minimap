@@ -61,12 +61,12 @@ function start(choice: TemplateChoice): void {
 </script>
 
 <template>
-  <span class="template-split">
+  <span class="template-split split-button">
     <slot />
     <button
       ref="arrow"
       type="button"
-      class="arrow"
+      class="arrow split-arrow"
       :class="[arrowClass ?? 'button', { labeled: !!label }]"
       :disabled="disabled"
       :aria-label="label ? undefined : t.workflow.templates.picker.choose"
@@ -94,43 +94,18 @@ function start(choice: TemplateChoice): void {
 </template>
 
 <style scoped>
-/* Zwei Knöpfe als einer, wie „Neues Ticket ▾“: gemeinsame Kante in der Mitte, außen die runden Ecken. */
+/* Teilung und Ecken: `.split-button` in styles/buttons.css. Mit Wort (`label`) steht der Pfeil für sich. */
 .template-split {
-  display: inline-flex;
   flex-shrink: 0;
   min-width: 0;
 }
 
-.template-split > :slotted(.main) {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 .template-split > .arrow.labeled {
   width: auto;
+  min-width: auto;
   padding: 3px 8px;
   margin-left: 0;
   border-radius: var(--radius-m);
-}
-
-.template-split > .arrow:not(.labeled) {
-  width: 30px;
-  min-width: 0;
-  padding: 0;
-  margin-left: -1px;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-/* Die Trennlinie im hellen Knopf: dunkle Tinte, schwach. */
-.template-split > .arrow.primary {
-  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
-}
-
-.template-split > :slotted(.main:focus-visible),
-.template-split > .arrow:focus-visible {
-  position: relative;
-  z-index: 1;
 }
 
 .chevron {

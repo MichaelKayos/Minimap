@@ -2,7 +2,7 @@
 // nicht doppelt einpacken). Es gibt eine Liste: `toolingDependencies` in .fallowrc.jsonc, wo fallow sie
 // braucht, um sie nicht als „devDependency in Produktion“ zu melden. `scripts/package/licenses.mjs` liest
 // sie dort für die Lizenzdatei, und `scripts/quality/entry-budget.mjs` prüft sie nach dem Build gegen das,
-// was der Build wirklich bündelt (codebase-quality/74).
+// was der Build wirklich bündelt (quality/33).
 
 /** `toolingDependencies` aus dem Text von .fallowrc.jsonc. */
 export function toolingDependencies(fallowrcText) {

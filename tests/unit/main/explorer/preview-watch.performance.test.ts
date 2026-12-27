@@ -1,5 +1,5 @@
 /**
- * Leistungsvertrag der Vorschau (technik/167, Konvention terminal/53): zählt
+ * Leistungsvertrag der Vorschau (architecture/91, Konvention terminal/53): zählt
  * Vorgänge mit falscher Uhr, misst nie Zeit.
  */
 import { absolutePath, entryPath } from '@src/shared/brands'
@@ -13,7 +13,7 @@ const log = { error: vi.fn(), info: vi.fn() }
 let close: (() => void) | undefined
 
 /**
- * Leistungsvertrag (technik/167): So oft fragt eine offene Vorschau den Stand
+ * Leistungsvertrag (architecture/91): So oft fragt eine offene Vorschau den Stand
  * einer unveränderten Datei ab. Gezählt mit falscher Uhr, ohne Zeit zu messen.
  * Vorher: 120 je Minute (alle 500 ms). Jetzt: 500 ms in den ersten 5 s nach
  * einer Änderung, 1 s bis 30 s, danach 2 s.

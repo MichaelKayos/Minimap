@@ -23,10 +23,16 @@ export const gitCommit: typeof German = {
     push: 'Push after commit'
   },
   failure: (step, reason) => `${step}: ${reason}`,
-  amendPushed: {
-    title: 'Change a pushed commit?',
-    body: (commit) =>
-      `${commit ? `“${commit}” is` : 'The last commit is'} already on the remote. Afterwards, push only works as “Force Push”.`,
-    action: 'Change commit'
+  refused: 'The selection or target changed. Review it again.',
+  unavailable: 'No verified selection. Review the current state.',
+  pushFailed: (reason) => 'Commit kept · ' + reason,
+  amendWarning: {
+    title: 'Amend last commit?',
+    body: (branch, head) =>
+      branch +
+      ' · ' +
+      head +
+      '\nThis commit is published or its publication status is unknown. A later push may require Force Push.',
+    action: 'Amend commit'
   }
 }

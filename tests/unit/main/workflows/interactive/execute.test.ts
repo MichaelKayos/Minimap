@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createInteractiveExecutor } from '@src/main/workflows/interactive'
 import type { WorkflowExecution } from '@src/main/workflows/executor'
+import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { absolutePath } from '@src/shared/brands'
+import { targets } from '@src/shared/provider-settings'
 import { startWorkflow, advanceWorkflow } from '@src/shared/workflows/engine'
 import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/model'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { sid } from '@tests/fakes/session-id'
 
 const box = { x: 0, y: 0, width: 40, height: 40 }
@@ -46,7 +48,11 @@ function setup(kind: 'prompt' | 'human', settings: Record<string, unknown> = {})
     page: fakePage(1)
   }
   const send = vi.fn(async () => ({ sessionId: sid('abc') }))
-  const executor = createInteractiveExecutor({ send })
+  const executor = createInteractiveExecutor({
+    send,
+    text: catalogueTexts('de'),
+    agentFor: () => targets.background
+  })
   const execute = () => executor.execute(input)
   async function answer(questionId: string, answer: string) {
     const event = { runId: 'run', revision: 0, invocationId: command.invocationId, questionId }
@@ -80,8 +86,24 @@ function setup(kind: 'prompt' | 'human', settings: Record<string, unknown> = {})
     }
     return (await executor.execute({ ...input, run, command: resume.commands[0]!, questionId })).value
   }
-  return { execute, send, answer }
+  return { execute, send, answer, input }
 }
+it('nennt einen Schritt, den der Nutzer nach einem Halt am Limit wiederholt (mehrere-konten/08)', async () => {
+  const { execute, send, input } = setup('prompt')
+  await execute()
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ pastLimit: false }))
+  const first = input.run.checkpoints[0]!
+  input.run.checkpoints.push(
+    { ...first, sequence: 2, kind: 'blocked', blockedBy: 'rate-limited' },
+    { ...first, sequence: 3, kind: 'retry' }
+  )
+  await execute()
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ pastLimit: true }))
+  input.run.checkpoints.push({ ...first, sequence: 4, kind: 'blocked', blockedBy: 'signed-out' })
+  await execute()
+  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ pastLimit: false }))
+})
+
 describe('Interaktive Workflow-Aufträge', () => {
   it('stellt die aufgelöste Anweisung einmal zu und verlangt eine korrelierte ausdrückliche Bestätigung', async () => {
     const { send, execute, answer } = setup('prompt')
@@ -120,8 +142,17 @@ describe('Interaktive Workflow-Aufträge', () => {
     expect(await submit({ count: 0 })).toEqual({ kind: 'complete', outputs: { count: 0 } })
   })
   it('verweigert die vorherige Session ohne passenden Verlauf', async () => {
-    const { execute, send } = setup('prompt', { session: 'previous' })
+    const { execute, send } = setup('prompt', { session: 'previous', rights: 'full' })
     expect((await execute()).value.kind).toBe('fail')
     expect(send).not.toHaveBeenCalled()
+  })
+  it('bittet nur einen Auftrag mit Ausgaben um einen Block mit seinen Werten', async () => {
+    const { send, execute } = setup('prompt', { outputs: [{ name: 'count', type: 'number', required: true }] })
+    await execute()
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prompt: expect.stringMatching(/^Prüfe Feature\n\n[^]*```minimap-values[^]*- count \(number\)$/u)
+      })
+    )
   })
 })

@@ -1,6 +1,6 @@
 /**
  * Die Startzeiten dieses Fensters für die Zeile `start` im Protokoll des
- * Hauptprozesses (technik/151). Zwei Zeitpunkte, je einmal: das erste Bild
+ * Hauptprozesses (performance/03). Zwei Zeitpunkte, je einmal: das erste Bild
  * (`measureStartup`, `App.vue`) und „bedienbar“. Sind beide da, geht eine
  * Meldung `app.reportStart` hinaus; nichts verlässt den Rechner.
  *

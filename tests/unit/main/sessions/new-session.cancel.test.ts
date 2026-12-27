@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { startNewSession, type NewSessionDependencies } from '@src/main/sessions/new-session'
 import type { PrepareResult } from '@src/shared/git/worktree-preparation'
 import { dependencies, folder, noWorktrees, pageId, releaseNewSessionsOf } from './new-session-fakes'
+import { fakePage } from '@tests/fakes/connection'
+import { byArgs } from '@tests/fakes/cli-calls'
 
 /**
  * Anlegen, Kopieren und Vorbereiten abbrechen (worktree-management/19, Q40):
@@ -15,7 +17,7 @@ describe('Start abbrechen (worktree-management/19)', () => {
   const request = { kind: 'new', base: 'main', short: '7f3a' } as const
 
   async function startWith(worktrees: Partial<NewSessionDependencies['worktrees']>, stop = new AbortController()) {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const viaTerminal = vi.fn(async () => ({ stdout: 'backgrounded · e122b841', stderr: '', exitCode: 0 }))
     const all = { ...noWorktrees(), create: async () => facts, ...worktrees }
     try {
@@ -25,7 +27,7 @@ describe('Start abbrechen (worktree-management/19)', () => {
         { folder: '' },
         owner,
         () => {},
-        viaTerminal,
+        byArgs(viaTerminal),
         request,
         () => {},
         stop.signal
@@ -106,7 +108,7 @@ describe('Ob die Vorbereitung bis zum Ende lief, für „nicht vorbereitet“ (T
     [{ ok: false, step: 'setup', command: 'npm ci', exitCode: 1 }, false],
     [{ ok: false, step: 'setup', approval: ['npm ci'] }, false]
   ] satisfies [PrepareResult, boolean][])('nach %o: %s', async (prepared, expected) => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const worktrees = { ...noWorktrees(), create: async () => facts, prepare: async () => prepared }
     try {
       await startNewSession(
@@ -125,7 +127,7 @@ describe('Ob die Vorbereitung bis zum Ende lief, für „nicht vorbereitet“ (T
   })
 
   it('die Frage nach den Befehlen nennt, woher sie kommen (worktree-management/19)', async () => {
-    const owner = { id: pageId(), isDestroyed: () => false } as Page
+    const owner = { ...fakePage(pageId()), isClosed: () => false } as Page
     const origins = [{ file: 'package-lock.json', command: 'npm ci' }]
     try {
       const result = await startNewSession(

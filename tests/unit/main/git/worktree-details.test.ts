@@ -1,3 +1,4 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import table from '@fixtures/git/worktree-details.json'
 import { worktreeDetails, worktreeFileInside, worktreeFileToOpen } from '@src/main/git/worktree-details'
@@ -27,11 +28,11 @@ function listing({ branch = BRANCH, locked = false }: { branch?: string | null; 
 function memoryOf({ own = true, base }: { own?: boolean; base?: string } = {}) {
   const entry = { owner: { kind: 'none' }, ...(base ? { base } : {}) }
   const appData = {
-    read: () => ({ '/repo': own ? { [WORKTREE]: entry } : {} }),
-    setKey: vi.fn(),
-    update: vi.fn()
+    read: () => ({ ok: true, value: { '/repo': own ? { [WORKTREE]: entry } : {} } }),
+    setKey: vi.fn(() => ({ ok: true })),
+    update: vi.fn(() => ({ ok: true }))
   } as unknown as AppData
-  return createWorktreeMemory(appData, { error: vi.fn() }, 'posix')
+  return createWorktreeMemory(jsonWorktrees(appData), { error: vi.fn() }, 'posix')
 }
 
 /** Git für einen Worktree mit zwei Commits voraus, einem zurück und den aufgezeichneten Ausgaben. */
@@ -54,15 +55,13 @@ const sourcesOf = (cli: ReturnType<typeof fakeGitCli>, files = fakeWorktreeFiles
 })
 
 describe('worktreeDetails: was im Worktree passiert ist', () => {
-  it('nennt Commit, Commits voraus und zurück, Commits, committete und nicht committete Dateien', async () => {
+  it('nennt Commits voraus, Commits, committete und nicht committete Dateien', async () => {
     const cli = gitWith()
     const result = await worktreeDetails('/repo', WORKTREE, sourcesOf(cli), memoryOf())
     expect(result).toEqual({
       ok: true,
       head: HEAD,
-      locked: false,
       ahead: 2,
-      behind: 1,
       commits: log!.expected,
       files: diff!.expected,
       fileCount: diff!.expected!.length,
@@ -70,15 +69,15 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
     })
   })
 
-  it('liest im Hauptordner, nur `status` im Ordner des Worktrees, voraus und zurück mit vertauschten Namen', async () => {
+  it('liest im Hauptordner, nur `status` im Ordner des Worktrees, und zählt nur voraus', async () => {
     const cli = gitWith()
     await worktreeDetails('/repo', WORKTREE, sourcesOf(cli), memoryOf())
     expect(cli.statusCalls).toEqual([WORKTREE])
     const calls = cli.calls.map(({ command, args }) => [command, ...args])
     expect(calls).toContainEqual(['commitLog', '/repo', 'main', BRANCH])
     expect(calls).toContainEqual(['changedFiles', '/repo', 'main', BRANCH])
-    expect(calls).toContainEqual(['countCommits', '/repo', 'main', BRANCH])
-    expect(calls).toContainEqual(['countCommits', '/repo', BRANCH, 'main'])
+    // Den Abstand zurück nennt der Beobachter (`WorktreeView.behind`), nicht die Ansicht.
+    expect(calls.filter(([command]) => command === 'countCommits')).toEqual([['countCommits', '/repo', 'main', BRANCH]])
   })
 
   it('misst an der gemerkten Basis, nicht am Branch des Hauptordners', async () => {
@@ -91,23 +90,6 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
     const cli = gitWith({ listWorktrees: listing({ branch: null }) })
     await worktreeDetails('/repo', WORKTREE, sourcesOf(cli), memoryOf())
     expect(cli.calls.find(({ command }) => command === 'changedFiles')?.args).toEqual(['/repo', 'main', HEAD])
-  })
-
-  it('gesperrt heißt nur: von jemand anderem als Minimap', async () => {
-    const own = await worktreeDetails(
-      '/repo',
-      WORKTREE,
-      sourcesOf(gitWith({ listWorktrees: listing({ locked: true }) })),
-      memoryOf()
-    )
-    const other = await worktreeDetails(
-      '/repo',
-      WORKTREE,
-      sourcesOf(gitWith({ listWorktrees: listing({ locked: true }) })),
-      memoryOf({ own: false })
-    )
-    expect(own).toMatchObject({ ok: true, locked: false })
-    expect(other).toMatchObject({ ok: true, locked: true })
   })
 
   it('fehlt der Ordner, startet kein `status`; Commits und Dateien kommen trotzdem', async () => {
@@ -124,9 +106,7 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
     expect(result).toEqual({
       ok: true,
       head: HEAD,
-      locked: false,
       ahead: null,
-      behind: null,
       commits: null,
       files: null,
       fileCount: 0,
@@ -134,8 +114,8 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
     })
   })
 
-  it('kappt die Dateien und zählt alle', async () => {
-    const many = Array.from({ length: 501 }, (_, index) => `f${index}.txt`)
+  it('gibt bis zu 5000 Dateien an die Seite, damit der Filter sie findet, und zählt alle (Q54)', async () => {
+    const many = Array.from({ length: 5001 }, (_, index) => `f${index}.txt`)
     const stdout =
       many.map((path) => `:000000 100644 0000000 1111111 A\0${path}\0`).join('') +
       many.map((path) => `1\t0\t${path}\0`).join('')
@@ -145,8 +125,8 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
       sourcesOf(gitWith({ changedFiles: gitOutput(stdout) })),
       memoryOf()
     )
-    expect(result).toMatchObject({ ok: true, fileCount: 501 })
-    expect(result.ok && result.files?.length).toBe(500)
+    expect(result).toMatchObject({ ok: true, fileCount: 5001 })
+    expect(result.ok && result.files?.length).toBe(5000)
   })
 
   it('unbekannter Worktree: `unknown`; Git sagt nichts Lesbares: `git`', async () => {
@@ -161,15 +141,12 @@ describe('worktreeDetails: was im Worktree passiert ist', () => {
 })
 
 describe('worktreeDetails: der Hauptordner', () => {
-  it('nennt nur den Commit und die nicht committeten Dateien, aus `status` im Hauptordner', async () => {
+  it('nennt nur die nicht committeten Dateien, aus `status` im Hauptordner', async () => {
     const cli = gitWith()
     const result = await worktreeDetails('/repo', null, sourcesOf(cli), memoryOf())
     expect(result).toEqual({
       ok: true,
-      head: HEAD,
-      locked: false,
       ahead: null,
-      behind: null,
       commits: null,
       files: null,
       fileCount: 0,

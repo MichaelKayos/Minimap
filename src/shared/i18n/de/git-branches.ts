@@ -10,10 +10,6 @@ export const gitBranches = {
   deleteBranchLabel: (name: string) => `${name} löschen`,
   deleteDisabledCurrent: 'Ausgecheckt',
   deleteDisabledWorktree: (name: string) => `In Worktree ${name}`,
-  switchQuestion: {
-    title: (branch: string) => `Zu ${branch} wechseln?`,
-    action: 'Wechseln'
-  },
   stashSwitch: {
     title: (branch: string) => `Zu ${branch} wechseln?`,
     body: (from: string | null) =>
@@ -26,7 +22,7 @@ export const gitBranches = {
   restoreStash: {
     title: 'Stash wieder anwenden?',
     body: (index: number, label: string, branch: string) =>
-      `„${label}“ (stash@{${index}}) auf „${branch}“ wieder anwenden und entfernen?`,
+      `„${label}“ (stash@{${index}}) auf „${branch}“ wieder anwenden? Nach erfolgreicher Anwendung wird der Stash entfernt.`,
     action: 'Anwenden und entfernen'
   },
   create: {
@@ -62,12 +58,11 @@ export const gitBranches = {
     checkout: 'Auschecken',
     delete: 'Löschen',
     defaultLocked: 'Standard-Branch von origin',
-    deleteTitle: (name: string) => `origin/${name} löschen?`,
-    deleteBody: (commitInfo: string, localBranch: string | null) =>
-      localBranch
-        ? `Letzter Commit: ${commitInfo}. Der lokale Branch „${localBranch}“ bleibt ohne Upstream bestehen.`
-        : `Letzter Commit: ${commitInfo}. Der Branch wird auf origin gelöscht.`,
-    deleteAction: 'Auf origin löschen'
+    deleteTitle: (branch: string) => 'origin/' + branch + ' löschen?',
+    deleteBody: (tip: string) =>
+      'Der Remote-Branch mit Stand ' + tip + ' wird gelöscht. Lokale Branches bleiben, ihr Upstream-Ziel entfällt.',
+    manage: 'Branches verwalten auf ',
+    deleteUnavailable: 'Standardbranch beim Löschen nicht sicher geschützt. Beim Git-Anbieter löschen.'
   },
   outcome: (word: string) => `Branch: ${word}`
 }

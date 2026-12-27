@@ -1,5 +1,5 @@
 /**
- * Der Port `ClaudeData` als Fakes, voll typisiert (codebase-quality/92):
+ * Der Port `ClaudeData` als Fakes, voll typisiert (quality/40):
  * Jede Methode des Ports ist da und tut nichts; ein Test überschreibt, was er braucht.
  * `watchTranscripts` hält den Rückruf fest, damit der Test eine Änderung auslösen kann.
  */
@@ -23,7 +23,7 @@ export function fakeTranscriptIndex(): TranscriptIndex {
     launchedFrom: async () => undefined,
     clearedFrom: async () => undefined,
     neighboursOf: () => [],
-    historyOf: async () => [],
+    historyOf: async () => ({ value: [] }),
     jobOf: async () => undefined,
     close: vi.fn()
   }

@@ -291,3 +291,16 @@ it('liest Zwischenablageeinträge ohne FileList und meldet fehlende lokale Pfade
   expect(wrapper.get('[role=alert]').text()).toContain('Dateipfad')
   expect(field.element.value).toBe('')
 })
+
+it('zeigt einen Skill mit unlesbarem Kopf mit Grund, aber nicht zur Auswahl', async () => {
+  const { wrapper, api, type } = await setup()
+  vi.mocked(api.native.skills).mockResolvedValue({ value: ['test'], unreadable: ['test-kaputt'] })
+  await type('/test')
+  const options = wrapper.findAll('[role=option]')
+  expect(options.map((item) => item.text())).toEqual(['/test↵', '/test-kaputtKopf unlesbar'])
+  expect(options[1]?.attributes('aria-disabled')).toBe('true')
+  await options[1]?.trigger('click')
+  expect(wrapper.get('textarea').element.value).toBe('/test')
+  await type('/kaputt')
+  expect(wrapper.findAll('[role=option]').map((item) => item.text())).toEqual(['/test-kaputtKopf unlesbar'])
+})

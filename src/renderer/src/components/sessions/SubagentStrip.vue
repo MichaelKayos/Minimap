@@ -137,7 +137,6 @@ const othersLabel = computed(() => {
   );
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
 }
 
 ul {

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRunsStore } from '@src/main/autopilot/runs-store'
+import { createRunsStore } from '@src/main/adapters/app-data/runs-store'
 import { SETTLE_MS } from '@src/shared/autopilot/watch'
 import { ENV, path, settled, started, ticket, world, worktreeOf } from './watcher-world'
 
@@ -117,25 +117,16 @@ describe('Verlauf der Läufe (always-on-agents/07)', () => {
     await settled()
     w.succeed('01')
     await settled()
-    expect(runsOf(w)).toEqual([
-      { ticket: path('01'), title: 'T01', sessionId: 's-01', worktree: '/wt/f-01', start: 1_000, result: 'running' }
-    ])
+    const run = { ticket: path('01'), title: 'T01', sessionId: 's-01', worktree: '/wt/f-01', start: 1_000 }
+    const clock = { worked: 0, at: 1_000, working: true }
+    expect(runsOf(w)).toEqual([{ ...run, result: 'running', clock }])
     w.tick(500)
     w.board.tickets = w.board.tickets.map((entry) => ({ ...entry, stage: 'verify' }))
     w.refresh()
     await settled()
-    expect(runsOf(w)).toEqual([
-      {
-        ticket: path('01'),
-        title: 'T01',
-        sessionId: 's-01',
-        worktree: '/wt/f-01',
-        start: 1_000,
-        end: 1_500,
-        result: 'in-review'
-      }
-    ])
-    expect(w.published.at(-1)!.runs).toEqual(runsOf(w))
+    expect(runsOf(w)).toEqual([{ ...run, end: 1_500, result: 'in-review', clock }])
+    // Die Oberfläche bekommt den Lauf ohne seine Uhr.
+    expect(w.published.at(-1)!.runs).toEqual([{ ...run, end: 1_500, result: 'in-review' }])
   })
 
   it('folgt der Session: braucht dich, dann hängengeblieben, wenn sie frei ist und das Ticket nicht in der Prüfspalte', async () => {

@@ -8,6 +8,7 @@ import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useTerminalsStore } from '@src/renderer/src/stores/terminals'
 import { sid } from '@tests/fakes/session-id'
 import { mountWithApp } from '@tests/unit/mount'
+import { openTerminal } from '@tests/fakes/terminal-id'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -33,7 +34,9 @@ async function mounted(fullscreen = true) {
   await flushPromises()
   expect(api.terminal.attach).toHaveBeenCalledOnce()
   const connection = api.terminal.attach.mock.calls[0]![0].connection!
-  const received = (data: string) => api.emitFor('terminal.data', sessionId, { sessionId, connection, data })
+  const terminalId = openTerminal(api, connection)
+  const received = (data: string) =>
+    api.emitFor('terminal.data', terminalId, { terminalId, connection, phase: 'live', data })
   return { wrapper, api, store, terminal: xterm.instances[0]!, received }
 }
 

@@ -67,8 +67,8 @@ export const useStudioNotesStore = defineStore('studio-notes', () => {
   const ownWrites = shallowRef<ReadonlyMap<string, OwnWrite>>(new Map())
   /** Die eben gespeicherte Rückmeldung, kurz hervorgehoben. */
   const saved = ref<string>()
-  /** Der Reiter der rechten Leiste, wenn die Spalte dort steht (N6). */
-  const sidebarTab = ref<'chat' | 'notes'>('chat')
+  /** Der Reiter der rechten Leiste, wenn die Spalte dort steht (N6); „Prototypen“ nur am Designsystem (design-systems/07). */
+  const sidebarTab = ref<'chat' | 'notes' | 'prototypes'>('chat')
   /** Die Spalte ist zugeklappt (Knopf „Rückmeldungen (n)“ öffnet sie wieder). */
   const columnClosed = ref(false)
   /** Die Rückmeldung, deren Marker zuletzt geklickt wurde. */
@@ -396,7 +396,7 @@ export const useStudioNotesStore = defineStore('studio-notes', () => {
     columnClosed.value = false
     if (!inSidebar.value) return
     sidebarTab.value = 'notes'
-    if (useDrawerStore().narrow) useDrawerStore().revealRight()
+    useDrawerStore().revealRight()
   }
 
   const follow = followOnce(() => {

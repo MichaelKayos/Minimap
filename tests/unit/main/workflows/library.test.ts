@@ -54,6 +54,48 @@ describe('Projektbibliothek', () => {
     expect(JSON.stringify(items)).not.toContain('geheim')
   })
 
+  it('nennt den Auslöser am Start, ohne Angabe „von Hand“ (workflows/76)', async () => {
+    const { library } = setup()
+    const base = value(await library.open({ file }))
+    expect(value(await library.list()).items[0]?.trigger).toEqual({ kind: 'manual' })
+    const trigger = { kind: 'event', event: 'ticket.moved', where: { to: 'done' } }
+    const nodes = definition.nodes.map((n) => (n.kind === 'start' ? { ...n, settings: { trigger } } : n))
+    value(await library.save({ ...base, definition: { ...definition, nodes } }))
+    expect(value(await library.list()).items[0]?.trigger).toEqual(trigger)
+  })
+
+  it('legt zu veröffentlichten Fassungen ohne Entwurf wieder einen Entwurf an, nie einen zweiten (workflows/76)', async () => {
+    const { library } = setup()
+    const base = value(await library.open({ file }))
+    expect(await library.create({ file: 'Zwei.bpmn', definition })).toMatchObject({ reason: 'exists' })
+    value(await library.publish({ ...base, version: 'v1' }))
+    value(await library.remove(base))
+    value(await library.create({ file: 'Zwei.bpmn', definition }))
+    expect(await library.create({ file: 'Drei.bpmn', definition })).toMatchObject({ reason: 'exists' })
+  })
+
+  // Nacheinander stünde jede Datei einzeln hinter dem übrigen Lesen der App an; das Einschalten dauerte Minuten.
+  it('liest seine Dateien gleichzeitig und nennt sie in fester Reihenfolge', async () => {
+    const names = ['A.bpmn', 'B.bpmn', 'C.bpmn']
+    const texts = names.map((name) => value(writeBpmn({ ...definition, id: name, name }, metadata)).text)
+    const files = memoryFiles(Object.fromEntries(names.map((name, i) => ['.minimap/workflows/' + name, texts[i]!])))
+    let release = () => {}
+    const all = new Promise<void>((resolve) => (release = resolve))
+    let reading = 0
+    const library = createWorkflowLibrary(
+      {
+        ...files,
+        readText: async (...input) => {
+          if (++reading === names.length) release()
+          await all
+          return files.readText(...input)
+        }
+      },
+      absolutePath('/projekt')
+    )
+    expect(value(await library.list()).items.map((item) => item.file)).toEqual(names)
+  })
+
   it('speichert einen Entwurf mit seinen XML-Metadaten und schützt einen externen Stand', async () => {
     const { library } = setup()
     const base = value(await library.open({ file }))

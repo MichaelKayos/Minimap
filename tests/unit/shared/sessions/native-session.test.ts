@@ -37,19 +37,57 @@ const waiting = step(running, { ...run, kind: 'requested', request })
 
 describe('Native Agenten-Session', () => {
   it('hält nur den letzten Kontextstand und verwirft ihn nach Verdichtung oder Modellwechsel', () => {
-    const usage = { used: 48000, limit: 128000 }
+    const usage = { used: 48000, limit: 128000, origin: 'reported' }
+    const held = { ...usage, model: 'm', current: true }
     const update = { ...run, kind: 'context-usage', usage }
     const measured = step(running, update)
-    expect(measured.contextUsage).toEqual(usage)
+    expect(measured.contextUsage).toEqual(held)
     expect(step(measured, { ...update, usage: null }).contextUsage).toBeUndefined()
     expect(apply(measured, { ...update, runId: 'other' })).toEqual({ reason: 'wrong-run' })
     const done = step(measured, { ...run, kind: 'completed' })
-    expect(done.contextUsage).toEqual(usage)
+    expect(done.contextUsage).toEqual(held)
     const start = { runId: 'again', kind: 'started', config }
-    expect(step(done, start).contextUsage).toEqual(usage)
+    expect(step(done, start).contextUsage).toEqual(held)
     expect(step(done, { ...start, config: { ...config, model: 'other' } }).contextUsage).toBeUndefined()
-    expect(() => apply(measured, { ...update, usage: { used: 1, limit: 0 } })).toThrow()
+    expect(() => apply(measured, { ...update, usage: { ...usage, limit: 0 } })).toThrow()
+    expect(() => apply(measured, { ...update, usage: { used: 1, limit: 2 } })).toThrow()
   })
+
+  it('wertet eine leere Messung nach Verdichtung als unbekannt, nicht als null', () => {
+    const measured = step(running, { ...run, kind: 'context-usage', usage: { used: 9, limit: 10, origin: 'reported' } })
+    const empty = step(measured, { ...run, kind: 'context-usage', usage: { used: 0, limit: 10, origin: 'reported' } })
+    expect(empty.contextUsage).toBeUndefined()
+  })
+
+  it('setzt die Messung nach gemeldeter Verdichtung auf unbekannt und lässt Phase und Verlauf unberührt', () => {
+    const usage = { used: 9, limit: 10, origin: 'reported' }
+    const measured = step(running, { ...run, kind: 'context-usage', usage })
+    const compacted = step(measured, { ...run, kind: 'compacted', outcome: 'completed' })
+    expect(compacted).toMatchObject({ phase: 'active', runId: 'run', sequence: measured.sequence + 1 })
+    expect(compacted.contextUsage).toBeUndefined()
+    // Ein abgebrochener Versuch hat nichts verdichtet; die Messung bleibt.
+    expect(step(measured, { ...run, kind: 'compacted', outcome: 'interrupted' }).contextUsage).toBeDefined()
+    expect(apply(measured, { runId: 'other', kind: 'compacted', outcome: 'completed' })).toEqual({
+      reason: 'wrong-run'
+    })
+    expect(apply(initial, { ...run, kind: 'compacted', outcome: 'completed' })).toEqual({ reason: 'wrong-run' })
+    expect(step(initial, { kind: 'compacted', requestId: 'c1', outcome: 'completed' }).phase).toBe('free')
+    const ended = step(initial, { kind: 'closed' })
+    expect(apply(ended, { kind: 'compacted', outcome: 'completed' })).toEqual({ reason: 'invalid-transition' })
+  })
+
+  it.each([
+    [{ kind: 'connection-lost' }],
+    [{ kind: 'closed' }],
+    [{ ...run, kind: 'failed', reason: 'signed-out', reusable: false }]
+  ])('hält die Messung samt Zeitpunkt nach dem Ende von %o nur als zuletzt bekannt', (event) => {
+    const usage = { used: 9, limit: 10, origin: 'estimated', measuredAt: 7 }
+    const measured = step(running, { ...run, kind: 'context-usage', usage })
+    expect(step(measured, event).contextUsage).toEqual({ ...usage, model: 'm', current: false })
+    const free = step(measured, { ...run, kind: 'failed', reason: 'offline', reusable: true })
+    expect(free.contextUsage?.current).toBe(true)
+  })
+
   it('wartet bis zur letzten aufgelösten Anfrage und bleibt nach dem Turn verfügbar', () => {
     const both = step(waiting, {
       ...run,
@@ -133,4 +171,21 @@ it('begrenzt die Ausgabe und übernimmt keine fremden Protokolldaten', () => {
   const unknown = { ...run, kind: 'unknown-message', interactive: true }
   expect(step(waiting, unknown)).toEqual({ ...waiting, sequence: 3 })
   expect(v.is(nativeEvent, { sessionId, ...unknown, sequence: 3, payload: {} })).toBe(false)
+})
+
+describe('Überlegung (native-agent-sessions/56)', () => {
+  const reasoning = { ...run, kind: 'reasoning', text: 'Erst die Tests lesen.', observedAt: 1000 }
+  it('ändert nur die Folgenummer und beendet den Lauf nicht', () => {
+    expect(step(waiting, reasoning)).toEqual({ ...waiting, sequence: 3 })
+    expect(step(running, { ...reasoning, text: '', redacted: true }).phase).toBe('active')
+  })
+  it('hält dieselbe Größengrenze wie Antworttext und keine Signatur', () => {
+    const at = { sessionId, sequence: 3 }
+    expect(v.is(nativeEvent, { ...at, ...reasoning, text: 'x'.repeat(100000) })).toBe(true)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, text: 'x'.repeat(100001) })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, kind: 'text-delta', ...run, text: 'x'.repeat(100001) })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, signature: 'abc' })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, observedAt: -1 })).toBe(false)
+    expect(v.is(nativeEvent, { ...at, ...reasoning, redacted: false })).toBe(false)
+  })
 })

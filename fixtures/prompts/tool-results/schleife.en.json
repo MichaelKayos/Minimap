@@ -1,0 +1,30 @@
+{
+  "unbekanntes-werkzeug": [
+    "Error: There is no tool with this name."
+  ],
+  "abgelehnt": [
+    "The user declined this change. Do not retry it unless asked."
+  ],
+  "freigabe-unterbrochen": [
+    "Not applied: the user interrupted the run before deciding. Ask before retrying it."
+  ],
+  "nicht-freigebbar": [
+    "Error: this call cannot be approved in this session."
+  ],
+  "schrittgrenze": [
+    "Not run: the step limit of this run was reached."
+  ],
+  "unterbrochen": [
+    "1: # a.txt",
+    "Not run: the user interrupted the run."
+  ],
+  "antwort-abgebrochen": [
+    "Not run: the reply broke off before the run could call this tool."
+  ],
+  "antwort-abgebrochen-beim-unterbrechen": [
+    "Not run: the user interrupted the run."
+  ],
+  "kontext-voll": [
+    "Not run: the context is full."
+  ]
+}

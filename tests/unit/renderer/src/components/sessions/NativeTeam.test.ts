@@ -126,6 +126,21 @@ it('trennt Anbieter, Arbeitsordner, Shell-Wahl und die endgültige Freigabe je A
   )
   expect(wrapper.findAll('select')[3]?.element.value).toBe('read-only')
 })
+it('zeigt den vollständigen Orchestrator-Auftrag und setzt die Rolle nach dem Start zurück', async () => {
+  const { wrapper, launch, click } = await setup()
+  await wrapper.get('select[name=default-agent]').setValue('orchestrator')
+  await wrapper.get('textarea').setValue('x'.repeat(4096))
+  expect(wrapper.get('.preview').attributes()).toHaveProperty('disabled')
+  await wrapper.get('textarea').setValue('Release prüfen')
+  await click('.preview')
+  const goal = wrapper.get('pre').text()
+  expect(goal).toContain('Orchestrator · Release prüfen')
+  expect(goal).toContain('Teilaufgaben')
+  await click('.launch')
+  expect(launch).toHaveBeenCalledWith(expect.objectContaining({ goal }))
+  expect(wrapper.get<HTMLSelectElement>('select[name=default-agent]').element.value).toBe('')
+})
+
 it('verlangt eine ausdrückliche Auswahl und sendet nur einen Leseauftrag mit der geprüften Kennung', async () => {
   const { wrapper, launch, click } = await setup(true)
   expect(wrapper.get('.preview').attributes()).toHaveProperty('disabled')

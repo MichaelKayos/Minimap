@@ -1,13 +1,19 @@
 /** Texte: siehe ../index.ts. Abschnitt `browser`: die Browser-Ansicht des Studios (design-studio/09). */
 export const browser = {
   heading: 'Studio',
-  tabs: 'Tabs',
+  model: 'Produktmodell',
+  tabs: 'Browser-Tabs',
   draftUnavailable: 'Die Quelle dieser Rückmeldung ist nicht verfügbar.',
   resumeDraft: 'Kommentar fortsetzen',
   draftFailure: {
     title: 'Kommentar nicht gesichert',
     body: 'Der Entwurf konnte lokal nicht gespeichert werden. Bei Abbruch bleiben Tab und Eingabe geöffnet.',
     action: 'Erneut versuchen'
+  },
+  draftLeave: {
+    body: 'Der Studio-Kommentar konnte nicht gesichert werden. Beim Verwerfen gehen nur ungesicherte Änderungen beim Schließen verloren. Die letzte gespeicherte Fassung bleibt erhalten.',
+    keep: 'Weiterbearbeiten',
+    discard: 'Ungesicherte Änderungen verwerfen'
   },
   newTab: 'Neuer Tab',
   closeTab: 'Tab schließen',
@@ -32,7 +38,6 @@ export const browser = {
     elements: 'Elemente markieren',
     area: 'Bereich markieren'
   },
-  leaveMode: 'Markieren beenden',
   loading: 'Lädt',
   empty: {
     title: 'Kein Tab offen',

@@ -1,6 +1,6 @@
 /**
  * Schreibt, was der Editor der Vorschau meldet, in eine Datei der Umgebung:
- * über `update` des Datei-Ports (technik/166), also über eine Temp-Datei, die
+ * über `update` des Datei-Ports (architecture/90), also über eine Temp-Datei, die
  * die Datei ersetzt. Die Datei ist zu jedem Zeitpunkt der alte oder der neue
  * Stand. Ein harter Verweis auf sie zeigt danach auf den alten Stand (dateien/25).
  */

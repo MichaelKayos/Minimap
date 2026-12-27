@@ -2,14 +2,14 @@
 import { computed } from 'vue'
 import type { PaneId } from '../../../../shared/pane'
 import { useMessages } from '../../composables/use-i18n'
-import { useViewStore } from '../../stores/view'
+import { useViewPanesStore } from '../../stores/view-panes'
 import AppIcon from '../ui/AppIcon.vue'
 
 const props = defineProps<{ pane?: PaneId | undefined; showClose: boolean }>()
 const emit = defineEmits<{ close: [] }>()
-const view = useViewStore()
+const viewPanes = useViewPanesStore()
 const t = useMessages()
-const locked = computed(() => view.isPaneLocked(props.pane))
+const locked = computed(() => viewPanes.isPaneLocked(props.pane))
 const label = computed(() => {
   const words = t.value.environment.pane
   if (locked.value) return words.unlock
@@ -17,7 +17,7 @@ const label = computed(() => {
 })
 
 function click(): void {
-  if (locked.value && props.pane !== undefined) view.setPaneLocked(props.pane, false)
+  if (locked.value && props.pane !== undefined) viewPanes.setPaneLocked(props.pane, false)
   else emit('close')
 }
 </script>

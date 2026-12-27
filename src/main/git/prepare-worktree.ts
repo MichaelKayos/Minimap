@@ -15,6 +15,7 @@ import {
   sameCommands,
   setupOrigins,
   setupPlan,
+  SETUP_TIMEOUT_MS,
   WORKTREE_CONFIG,
   type SetupOrigin,
   type SetupPlan,
@@ -30,9 +31,6 @@ import type { SetupApprovals } from './setup-approval'
 
 /** Die Datei mit den Mustern, im Hauptordner. */
 const INCLUDE_FILE = '.worktreeinclude'
-
-/** So lange darf ein Befehl der Vorbereitung laufen; eine Installation großer Repos braucht Minuten. */
-const SETUP_TIMEOUT_MS = 20 * 60_000
 
 /** Was die Vorbereitung braucht. */
 export interface PrepareSources {
@@ -127,6 +125,21 @@ async function setupPlanIn(
   const present = names.filter((_name, index) => kinds[index] === 'file')
   const plan = setupPlan(config, present, systemOf(platform))
   return plan && { ...plan, origins: setupOrigins(plan, present) }
+}
+
+/**
+ * Fehlt für die Befehle eines neuen Worktrees sicher die Zustimmung, schon bevor es ihn gibt? Gilt für einen
+ * Hauptordner ohne offene Änderungen. Eine ignorierte Datei der Vorbereitung fehlt im neuen Worktree: Dann ist es offen.
+ */
+async function lacksApproval(environmentPath: string, sources: PrepareSources): Promise<boolean> {
+  const plan = await setupPlanIn(environmentPath, sources)
+  if (!plan || sources.approvals.approved(environmentPath, plan.commands)) return false
+  const ignored = await sources.cli.listIgnored(environmentPath)
+  if ('reason' in ignored || ignored.exitCode !== 0) return false
+  const names = [WORKTREE_CONFIG, ...lockfileNames()]
+  return !parseIgnoredEntries(ignored.stdout).some(({ path, folder }) =>
+    names.some((name) => name === path || (folder && name.startsWith(`${path}/`)))
+  )
 }
 
 /** Führt die Befehle nacheinander aus; der erste, der scheitert, beendet die Vorbereitung. */
@@ -231,6 +244,7 @@ export function createWorktreePreparation(sources: PrepareSources) {
     /** Gäbe es im Hauptordner Befehle der Vorbereitung? Für die Schritte, die der Aufbau zeigt. */
     expectsSetup: async (environmentPath: string): Promise<boolean> =>
       (await setupPlanIn(environmentPath, sources)) !== undefined,
+    needsApproval: (environmentPath: string): Promise<boolean> => lacksApproval(environmentPath, sources),
     dispose(): void {
       for (const controller of running) controller.abort()
       running.clear()

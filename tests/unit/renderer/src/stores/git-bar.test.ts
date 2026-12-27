@@ -1,3 +1,8 @@
+import { useDocumentFocusStore } from '@src/renderer/src/stores/document-focus'
+import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewOpenStore } from '@src/renderer/src/stores/view-open'
+import { useDrawerStore } from '@src/renderer/src/stores/drawer'
+import { useSidebarStore } from '@src/renderer/src/stores/sidebar'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeApi } from '../../../api-module'
@@ -20,22 +25,36 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Rahmen der Git-Leiste (git/06)', () => {
-  it('merkt Breite je Ordner in den Grenzen; Tastenschritte erst nach einer Pause', () => {
-    vi.useFakeTimers()
+  it('teilt die rechte Breite und stellt beim Schließen die zuvor offene Ansicht wieder her', () => {
+    const drawer = useDrawerStore()
+    const sidebar = useSidebarStore()
     const bar = useGitBarStore()
-    expect(bar.width).toBe(320)
-    bar.save(1000)
-    expect(api.settings.set).toHaveBeenLastCalledWith({
-      key: 'gitBar',
-      value: { [FOLDER]: { open: false, width: 560, firstParent: false, collapsed: [] } }
-    })
-    bar.saveSoon(100)
-    expect(bar.width).toBe(240)
-    expect(api.settings.set).toHaveBeenCalledTimes(1)
-    vi.advanceTimersByTime(400)
-    expect(api.settings.set).toHaveBeenCalledTimes(2)
+    drawer.revealRight()
+    sidebar.right.save(360)
+    bar.toggle()
+    expect(drawer.rightContent).toBe('git')
+    expect(drawer.rightExpanded).toBe(true)
+    expect(sidebar.right.width).toBe(360)
+    bar.close()
+    expect(drawer.rightContent).toBe('standard')
+    expect(drawer.rightExpanded).toBe(true)
+    expect(sidebar.right.width).toBe(360)
   })
-
+  it('Entriegeln durch Andocken und Schließen der rechten Schublade beendet die Git-Ansicht', () => {
+    const drawer = useDrawerStore()
+    const bar = useGitBarStore()
+    bar.toggle()
+    drawer.revealRight()
+    expect(bar.open).toBe(false)
+    drawer.toggleRight()
+    drawer.narrow = true
+    bar.toggle()
+    expect(drawer.rightDrawerVisible).toBe(true)
+    drawer.closeRightDrawer()
+    expect(bar.open).toBe(false)
+    drawer.toggleRight()
+    expect(drawer.rightContent).toBe('standard')
+  })
   it('klappt Abschnitte je Ordner zu und auf', () => {
     const bar = useGitBarStore()
     bar.toggleSection('changes')
@@ -89,4 +108,38 @@ describe('Verlauf und Änderungen der Git-Leiste (git/06)', () => {
     working.clear()
     expect(working.read).toEqual({ kind: 'reading' })
   })
+})
+
+it('Übernimmt Git beim Größenwechsel und gibt nach erfolgreicher Navigation den Arbeitsbereich frei', async () => {
+  const drawer = useDrawerStore()
+  const bar = useGitBarStore()
+  drawer.narrow = true
+  bar.toggle()
+  expect(drawer.rightDrawerVisible).toBe(true)
+  drawer.narrow = false
+  drawer.closeRightDrawer()
+  expect(bar.open).toBe(true)
+  expect(drawer.rightExpanded).toBe(true)
+  drawer.narrow = true
+  await bar.showInWorkspace({ kind: 'gitRemoteBranches' })
+  expect(drawer.rightDrawerVisible).toBe(false)
+  expect(drawer.focusWorkspace).toBe(true)
+  expect(bar.open).toBe(false)
+})
+
+it('im Dokumentfokus sperrt die ausgeblendete Git-Ansicht nach dem Verkleinern nicht den Arbeitsbereich', async () => {
+  const drawer = useDrawerStore()
+  const focus = useDocumentFocusStore()
+  useGitBarStore().toggle()
+  const view = useViewStore()
+  const viewOpen = useViewOpenStore()
+  await viewOpen.showOverlay({ kind: 'gitRemoteBranches' })
+  expect(view.activePane).toBeDefined()
+  focus.enter(view.activePane!)
+  expect(focus.active).toBe(true)
+  drawer.narrow = true
+  expect(drawer.rightExpanded).toBe(false)
+  expect(drawer.rightDrawerVisible).toBe(false)
+  focus.exit(false)
+  expect(drawer.rightDrawerVisible).toBe(true)
 })

@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** task
 
-**Blocked by:** 04, 07, 08
+**Blocked by:** 04, autopilot-dialog/03, autopilot-dialog/04
 
 **Status:** ready-for-agent
 

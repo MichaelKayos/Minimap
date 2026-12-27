@@ -6,22 +6,30 @@ import { useEditingStore } from './editing'
 
 /**
  * Wer den Hauptbereich verlassen darf: Dateien mit Änderungen fragen, eine
- * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (technik/136);
- * gefragt werden sie nur von `navigate` (`stores/view.ts`, technik/178).
+ * Canvas fragt über ihren Wächter. Aus dem Terminals-Store gezogen (user-interface/02);
+ * gefragt werden sie nur von `navigate` (`stores/view.ts`, user-interface/10).
  * Beides hängt je Feld an seiner ID (app-rahmen/46).
  */
 export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   const editing = useEditingStore()
   // Seiten ohne Feld, etwa der Workflow-Editor, haben keinen PaneId.
   type PageGuard = (next: View) => Promise<boolean> | undefined
-  let pageGuard: PageGuard | undefined
-  function guardPage(guard: PageGuard) {
-    pageGuard = guard
-    return () => {
-      if (pageGuard === guard) pageGuard = undefined
-    }
+  /** Je Wächter, ob er gerade etwas zu schützen hat. */
+  const pageGuards = new Map<PageGuard, () => boolean>()
+  /** `protects`: ob es gerade etwas zu schützen gibt; ein Wächter darf auch ohne angemeldet bleiben. */
+  function guardPage(guard: PageGuard, protects: () => boolean) {
+    pageGuards.set(guard, protects)
+    return () => pageGuards.delete(guard)
   }
-  const confirmPage = (next: View) => pageGuard?.(next)
+  /** Könnte ein Wechsel der Seite gerade fragen oder sichern, ohne ihn auszulösen? */
+  const pageGuarded = (): boolean => [...pageGuards.values()].some((protects) => protects())
+  function confirmPage(next: View) {
+    let result: Promise<boolean> | undefined
+    for (const guard of pageGuards.keys()) {
+      result = result ? result.then((allowed) => allowed && (guard(next) ?? true)) : guard(next)
+    }
+    return result
+  }
 
   /**
    * Ein Feld mit einer Canvas mit ungeschriebenen Änderungen fragt, bevor ihre Ansicht verschwindet. `true`:
@@ -96,6 +104,7 @@ export const useLeaveGuardsStore = defineStore('leaveGuards', () => {
   return {
     guardPage,
     confirmPage,
+    pageGuarded,
     hasUnsaved,
     confirm,
     prepare,
@@ -112,6 +121,7 @@ export function useNavigationGuards() {
     hasUnsaved: guards.hasUnsaved,
     confirm: guards.confirm,
     prepare: guards.prepare,
-    confirmPage: guards.confirmPage
+    confirmPage: guards.confirmPage,
+    pageGuarded: guards.pageGuarded
   }
 }

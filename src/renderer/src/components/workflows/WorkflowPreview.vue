@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Entry } from '../../workflows/library'
+import type { Entry } from '../../../../shared/workflows/autopilots/library'
 import { useMessages } from '../../composables/use-i18n'
 const props = defineProps<{ preview: Entry['preview'] }>()
 const t = useMessages()

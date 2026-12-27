@@ -8,8 +8,8 @@ import AutopilotDialog from '@src/renderer/src/components/dialogs/AutopilotDialo
 import { useAutopilotStore } from '@src/renderer/src/stores/autopilot'
 import { useSessionsStore } from '@src/renderer/src/stores/sessions'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
-import { useWorkflowTemplatesStore } from '@src/renderer/src/stores/workflow-templates'
-import type { SessionTemplate } from '@src/shared/workflow/templates'
+import { useSettingsPageStore } from '@src/renderer/src/stores/settings-page'
+import { useViewStore } from '@src/renderer/src/stores/view'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import { session, ticket } from '@tests/unit/builders'
@@ -66,6 +66,15 @@ async function mountDialog(state: AutopilotView, saved: AutopilotConfig = DEFAUL
 const squash = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
 describe('Dialog „Autopilot“, Kopf und Fuß', () => {
+  it('sperrt das Einschalten nur während der Laufzeit ohne Fenster', async () => {
+    const { wrapper } = await mountDialog(view({ on: false, runningHeadless: true }))
+    expect(wrapper.get('.subtitle').text()).toBe('läuft ohne Fenster')
+    expect(wrapper.get('.switchOn').attributes('disabled')).toBeDefined()
+    useAutopilotStore().view = view({ on: false })
+    await flushPromises()
+    expect(wrapper.get('.switchOn').attributes('disabled')).toBeUndefined()
+  })
+
   it('Untertitel mit derselben Formel wie der Knopf', async () => {
     const { wrapper } = await mountDialog(view({ on: true, running: 1, pickable: [{ ticket: path('04') }] }))
     expect(squash(wrapper.get('.subtitle').text())).toBe('an · 1 von 1 läuft · 1 in Ready')
@@ -97,6 +106,23 @@ describe('Dialog „Autopilot“, Kopf und Fuß', () => {
     expect(wrapper.find('.actions .switchOff').exists()).toBe(true)
   })
 
+  it('Limit ohne Zeitpunkt: „wartet · Limit erreicht“ und „Fortsetzen“, mit Zeitpunkt nur „Ausschalten“ (mehrere-konten/10)', async () => {
+    const { wrapper, api } = await mountDialog(view({ on: true, limit: {} }))
+    expect(squash(wrapper.get('.subtitle').text())).toBe('an · wartet · Limit erreicht')
+    await wrapper.get('.actions .resume').trigger('click')
+    expect(api.autopilot.resume).toHaveBeenCalledOnce()
+    const known = await mountDialog(view({ on: true, limit: { until: new Date().setHours(23, 59) } }))
+    expect(squash(known.wrapper.get('.subtitle').text())).toBe('an · wartet · Limit bis 23:59')
+    expect(known.wrapper.find('.actions .resume').exists()).toBe(false)
+  })
+
+  it('„Einschalten“ nach einem Limit ohne Zeitpunkt setzt auch fort (mehrere-konten/10)', async () => {
+    const { wrapper, api } = await mountDialog(view({ on: false, limit: {} }))
+    await wrapper.get('.actions .switchOn').trigger('click')
+    await flushPromises()
+    expect(api.autopilot.resume).toHaveBeenCalledOnce()
+  })
+
   it('„Einschalten“ wirkt sofort und ändert nur den Schalter (Q39)', async () => {
     const { wrapper, main } = await mountDialog(view(), { ...DEFAULT_AUTOPILOT, concurrency: 2 })
     expect(wrapper.findAll('.actions .primary').map((one) => one.text())).toEqual(['Einschalten'])
@@ -122,7 +148,7 @@ describe('Dialog „Autopilot“ offen (Q47)', () => {
   })
 })
 
-describe('Reiter „Tickets“', () => {
+describe('Tickets', () => {
   it('Hängengeblieben zuerst, mit Ursache, Ausgabe zum Aufklappen und „Erneut starten“', async () => {
     const { wrapper, api } = await mountDialog(
       view({
@@ -182,103 +208,30 @@ describe('Reiter „Tickets“', () => {
   })
 })
 
-describe('Reiter „Einstellungen“: erst mit „Übernehmen“ (Q31)', () => {
-  async function settings(saved: AutopilotConfig = DEFAULT_AUTOPILOT) {
-    const mounted = await mountDialog(view({ on: saved.on }), saved)
-    await mounted.wrapper.get('#autopilot-tab-settings').trigger('click')
-    return mounted
-  }
-
-  it('eine Änderung zeigt „Verwerfen“ und „Übernehmen“, das ist der eine Hauptknopf', async () => {
-    const { wrapper, api } = await settings()
-    expect(wrapper.find('.actions .apply').exists()).toBe(false)
-    await wrapper.get('select.concurrency').setValue('3')
-    expect(wrapper.findAll('.actions .primary').map((one) => one.text())).toEqual(['Übernehmen'])
-    expect(api.autopilot.saveConfig).not.toHaveBeenCalled()
+describe('Ohne Reiter Einstellungen (app-rahmen/89)', () => {
+  it('der Dialog hat keine Reiter mehr und zeigt gleich die Tickets', async () => {
+    const { wrapper } = await mountDialog(view({ pickable: [{ ticket: path('04') }] }))
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
+    expect(wrapper.find('[role="tab"]').exists()).toBe(false)
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Als Nächstes aus Ready (1)')
   })
 
-  it('„Verwerfen“ nimmt den Entwurf zurück', async () => {
-    const { wrapper } = await settings()
-    await wrapper.get('select.concurrency').setValue('3')
-    await wrapper.get('.actions .discard').trigger('click')
-    expect((wrapper.get('select.concurrency').element as HTMLSelectElement).value).toBe('1')
-    expect(wrapper.find('.actions .apply').exists()).toBe(false)
-  })
-
-  it('„Übernehmen“ speichert die Einstellungen mit dem gespeicherten Schalter', async () => {
-    const { wrapper, main } = await settings({ ...DEFAULT_AUTOPILOT, on: true })
-    await wrapper.get('select.concurrency').setValue('2')
-    await wrapper.get('select.permission-mode').setValue('plan')
-    await wrapper.get('.actions .apply').trigger('click')
-    await flushPromises()
-    expect(main.config).toEqual({ ...DEFAULT_AUTOPILOT, on: true, concurrency: 2, permissionMode: 'plan' })
-  })
-
-  it('Berechtigungsmodus ohne „Alles erlauben“, vorgewählt „Automatisch“', async () => {
-    const { wrapper } = await settings()
-    const mode = wrapper.get('select.permission-mode')
-    expect(mode.findAll('option').map((one) => one.attributes('value'))).not.toContain('bypassPermissions')
-    expect((mode.element as HTMLSelectElement).value).toBe('auto')
-  })
-
-  it('Auslöserspalte bietet nur Ready an (Q35)', async () => {
-    const { wrapper } = await settings()
-    expect(
-      wrapper
-        .get('select.trigger')
-        .findAll('option')
-        .map((one) => one.text())
-    ).toEqual(['Ready'])
-  })
-
-  /** Eine Repo-Vorlage, Standard für „Aufgabe“ des Autopiloten, mit diesem Ziel. */
-  const taskTemplate = (target: string): SessionTemplate => ({
-    id: 'eigene',
-    origin: 'repo',
-    name: 'Eigene',
-    description: '',
-    entries: ['auto-ticket'],
-    defaults: ['auto-ticket'],
-    target,
-    prompt: 'P'
-  })
-
-  it('lehnt „Übernehmen“ ab, solange eine Vorlage das Ticket in der Auslöserspalte lässt (Q76)', async () => {
-    const { wrapper, api } = await settings()
-    useWorkflowTemplatesStore().templateLists = { repo: [taskTemplate('')], local: [], invalid: [] }
-    await wrapper.get('select.concurrency').setValue('2')
-    const select = wrapper.get('select.template-auto-ticket')
-    expect(select.attributes('aria-invalid')).toBe('true')
-    expect(wrapper.get(`#${select.attributes('aria-describedby')}`).text()).toBe('bleibt in Ready')
-    expect(wrapper.find('select.template-auto-bug-ticket').attributes('aria-invalid')).toBeUndefined()
-    const apply = wrapper.get('.actions .apply')
-    expect(apply.attributes('disabled')).toBeDefined()
-    await apply.trigger('click')
-    await flushPromises()
-    expect(api.autopilot.saveConfig).not.toHaveBeenCalled()
-  })
-
-  it('ein Ziel links der Auslöserspalte heißt „Ziel links von Ready“ (Q76)', async () => {
-    const { wrapper } = await settings()
-    useWorkflowTemplatesStore().templateLists = { repo: [taskTemplate('inbox')], local: [], invalid: [] }
-    await flushPromises()
-    expect(wrapper.get('.template-refused').text()).toBe('Ziel links von Ready')
-  })
-
-  it('Schließen mit geändertem Entwurf fragt erst', async () => {
-    const { wrapper } = await settings()
-    await wrapper.get('select.concurrency').setValue('2')
-    await wrapper.get('.dialog-heading .close').trigger('click')
-    expect(wrapper.find('.discard-question').exists()).toBe(true)
-    expect(wrapper.emitted('close')).toBeUndefined()
-  })
-})
-
-describe('Tastatur', () => {
-  it('Pfeiltasten wechseln den Reiter', async () => {
+  it('das Zahnrad schließt den Dialog und öffnet die Seite Einstellungen beim Abschnitt Autopilot', async () => {
     const { wrapper } = await mountDialog(view())
-    await wrapper.get('#autopilot-tab-tickets').trigger('keydown', { key: 'ArrowRight' })
-    expect(wrapper.get('#autopilot-tab-settings').attributes('aria-selected')).toBe('true')
-    expect(wrapper.get('#autopilot-tab-settings').attributes('tabindex')).toBe('0')
+    const gear = wrapper.get('.dialog-heading .settings')
+    expect(gear.attributes('aria-label')).toBe('Einstellungen')
+    await gear.trigger('click')
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    expect(useViewStore().page).toBe('settings')
+    expect(useSettingsPageStore().section).toBe('autopilot')
+  })
+
+  it('„Schließen“ schließt ohne Rückfrage, im Fuß weder „Verwerfen“ noch „Übernehmen“', async () => {
+    const { wrapper } = await mountDialog(view())
+    expect(wrapper.findAll('.actions button').map((one) => one.text())).toEqual(['Einschalten', 'Schließen'])
+    await wrapper.get('.dialog-heading .close').trigger('click')
+    expect(wrapper.emitted('close')).toHaveLength(1)
   })
 })

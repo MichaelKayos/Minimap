@@ -4,17 +4,17 @@ import { routeNative } from '@src/main/ipc/routes/native'
 import { routeBrowser } from '@src/main/ipc/routes/browser'
 import { setup as nativeSetup } from './native-harness'
 import { routeHarness } from '@tests/support/route-harness'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { it, expect, vi } from 'vitest'
 import { join } from 'node:path'
 import { parse } from 'valibot'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { nativeSessionId } from '@src/shared/sessions/native-values'
 import { type PreviewRequest, previewState } from '@src/shared/sessions/native-preview'
-import { createChatPreview } from '@src/main/browser'
-import { createWindowScopes } from '@src/main/page/window-scope'
+import { createChatPreview } from '@src/main/chat-preview'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { fakeBrowserHost } from '@tests/fakes/browser-host'
-import { fakePage } from '@tests/fakes/page'
+import { fakePage } from '@tests/fakes/connection'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { fakeFileWatcher } from '@tests/fakes/file-watcher'
 import { memoryFiles } from '@tests/fakes/memory-files'
@@ -33,7 +33,7 @@ const project = JSON.stringify({ scripts: { dev: 'vite', predev: 'prepare', post
 function setup(pending = false) {
   const page = fakePage(1)
   const second = fakePage(2)
-  const scopes = createWindowScopes(vi.fn())
+  const scopes = createConnectionScopes(vi.fn())
   const host = fakeBrowserHost()
   const files = memoryFiles({ 'package.json': project })
   const path = absolutePath(join(root, 'package.json'))
@@ -47,14 +47,7 @@ function setup(pending = false) {
     files,
     platform: { id: 'win32', shellTerminal: () => ({ file: 'pwsh.exe', name: 'pwsh', args: [], env: {} }) },
     pty: port,
-    appData: {
-      inspect: vi.fn(),
-      removeHistoryVersion: vi.fn(),
-      read: vi.fn(),
-      readChecked: vi.fn(),
-      setKey: vi.fn(),
-      update: vi.fn()
-    },
+    tabStore: { read: vi.fn(), save: vi.fn() },
     log: { error: vi.fn() },
     watcher: fakeFileWatcher(),
     scopeOf: scopes.scopeOf,

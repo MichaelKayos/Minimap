@@ -34,7 +34,7 @@ const press = (
   return event
 }
 
-describe('useWindowKey (technik/137)', () => {
+describe('useWindowKey (user-interface/03)', () => {
   it('gibt der Ansicht die Taste nur, solange kein Overlay darüber liegt', () => {
     const view = listen()
     press()
@@ -102,7 +102,7 @@ describe('useWindowKey (technik/137)', () => {
   })
 })
 
-describe('useOverlay (technik/137)', () => {
+describe('useOverlay (user-interface/03)', () => {
   it('meldet sich sofort an, mit `open` nur solange es offen ist', async () => {
     const overlays = useOverlaysStore()
     const open = ref(false)

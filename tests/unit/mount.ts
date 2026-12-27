@@ -7,9 +7,13 @@ import { mount, type ComponentMountingOptions, type VueWrapper } from '@vue/test
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { Component } from 'vue'
 import { setLanguage } from '../../src/renderer/src/composables/use-i18n'
+import { providePluginSlots } from '../../src/renderer/src/plugins'
 import type { Language } from '../../src/shared/i18n'
 import { useFakeApi } from './api-module'
 import { createFakeApi, type FakeApi, type FakeApiOverrides } from './fake-api'
+import { mounted } from './mounted'
+
+export { forgetApp, unmountLeftovers } from './mounted'
 
 export interface MountOptions<C extends Component> {
   props?: ComponentMountingOptions<C>['props']
@@ -39,6 +43,8 @@ export function mountWithApp<C extends Component>(component: C, options: MountOp
   const pinia = options.pinia ?? createPinia()
   setActivePinia(pinia)
   setLanguage(options.language ?? 'de')
+  // Die Beiträge der Erweiterungen wie im Setup der Umgebung (`EnvironmentView`, erweiterungen/05, 08).
+  providePluginSlots()
   const wrapper = mount(
     component as Component,
     {
@@ -51,5 +57,6 @@ export function mountWithApp<C extends Component>(component: C, options: MountOp
       }
     } as ComponentMountingOptions<Component>
   )
+  mounted.push(wrapper)
   return { wrapper: wrapper as Mounted<C>['wrapper'], api, pinia }
 }

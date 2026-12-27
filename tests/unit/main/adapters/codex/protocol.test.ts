@@ -1,8 +1,36 @@
-import { expect, it } from 'vitest'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
 import { nativeStart } from '@src/shared/sessions/native-provider'
-import { inspectProtocol } from '@src/main/adapters/codex/protocol'
+import { probeProtocol } from '@src/main/adapters/codex/protocol'
+import type { CliCalls } from '@src/main/ports/agent-cli'
 import { open, config, setup } from './test-server'
+
+vi.mock('node:child_process', async (original) => ({
+  ...(await original<typeof import('node:child_process')>()),
+  execFile: (_file: string, _args: string[], _options: object, done: (error: null, stdout: string) => void) =>
+    done(null, '')
+}))
+
+const FILE = '/opt/codex/codex'
+let root: string
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), 'minimap-codex-protokoll-'))
+})
+afterAll(() => rm(root, { recursive: true, force: true }))
+
+/** Was die Probe zu diesem Schema sagt: Es liegt im Zielordner, wie `codex` es dort ablegt. */
+function inspected(documents: Record<string, unknown>) {
+  const prepare: CliCalls['prepare'] = async (path, { env }) => {
+    const folder = env!['CODEX_HOME']!
+    for (const [name, value] of Object.entries(documents))
+      await writeFile(join(folder, name + '.json'), JSON.stringify(value))
+    return { path, provider: 'codex', mode: 'run', args: [], env: {}, stdin: '', program: FILE, environment: {} }
+  }
+  return probeProtocol({ prepare }, FILE, root)
+}
 
 function document(methods: Record<string, string>) {
   const definitions: Record<string, unknown> = {}
@@ -41,27 +69,28 @@ function fixture() {
     'item/commandExecution/requestApproval': 'CommandExecutionRequestApprovalParams threadId turnId itemId',
     'item/fileChange/requestApproval': 'FileChangeRequestApprovalParams threadId turnId itemId'
   })
-  return { client, notifications, server, networkAccess, inspect: () => inspectProtocol(client, notifications, server) }
+  const inspect = () => inspected({ ClientRequest: client, ServerNotification: notifications, ServerRequest: server })
+  return { client, notifications, server, networkAccess, inspect }
 }
 
-it('verlangt eine vollständige Leseschnittstelle und beide Freigabewege', () => {
+it('verlangt eine vollständige Leseschnittstelle und beide Freigabewege', async () => {
   const { inspect, networkAccess, server, notifications } = fixture()
-  expect(inspect()).toBe('approval')
+  expect(await inspect()).toBe('approval')
   server.oneOf.pop()
-  expect(inspect()).toBe('read-only')
+  expect(await inspect()).toBe('read-only')
   networkAccess.default = true
-  expect(inspect()).toBe('blocked')
+  expect(await inspect()).toBe('blocked')
   networkAccess.default = false
   notifications.oneOf.pop()
-  expect(inspect()).toBe('blocked')
+  expect(await inspect()).toBe('blocked')
 })
-it('sperrt veränderte Pflichtparameter und fehlende Sandboxregeln', () => {
+it('sperrt veränderte Pflichtparameter und fehlende Sandboxregeln', async () => {
   const { client, inspect } = fixture()
   client.definitions['ModelListParams'] = { properties: { limit: {}, project: {} }, required: ['project'] }
-  expect(inspect()).toBe('blocked')
+  expect(await inspect()).toBe('blocked')
   const other = fixture()
   delete other.client.definitions['AskForApproval']
-  expect(other.inspect()).toBe('blocked')
+  expect(await other.inspect()).toBe('blocked')
 })
 it('prüft ohne Kontozugriff und verweigert ungeprüfte Server auch bei bekannter Version', async () => {
   const { provider, models, binary } = setup(true)

@@ -4,6 +4,8 @@ import type { InboxMessage, InboxSnapshot } from '@src/shared/agent-inbox/model'
 import { initialMemory, type InboxMemory } from '@src/shared/agent-inbox/view-memory'
 import InboxView from '@src/renderer/src/components/agent-inbox/InboxView.vue'
 import { useInboxStore } from '@src/renderer/src/stores/inbox'
+import { useInboxViewStore } from '@src/renderer/src/stores/inbox-view'
+import { useSettingsPageStore } from '@src/renderer/src/stores/settings-page'
 import { useViewStore } from '@src/renderer/src/stores/view'
 import { mountWithApp } from '@tests/unit/mount'
 
@@ -80,6 +82,8 @@ async function show(snapshot: InboxSnapshot, language: 'de' | 'en' = 'de', attac
     api: {
       inbox: { list: vi.fn().mockResolvedValue(snapshot) },
       inboxExchange: { run: vi.fn().mockResolvedValue({ state: 'templates', items: [] }) },
+      inboxJobs: { list: vi.fn().mockResolvedValue({ value: [] }) },
+      inboxAccess: { list: vi.fn().mockResolvedValue({ value: { trust: 'approval', grants: [] } }) },
       host: { id: 'win32' }
     },
     language,
@@ -158,45 +162,15 @@ describe('Inbox lesen', () => {
       views: [{ name: 'Heute', filter: 'all', search: '', label: 'Freigabe' }]
     })
     await wrapper.get('.view-done').trigger('click')
-    await wrapper.get('[data-inbox-tab=settings]').trigger('click')
-    await wrapper.get('[name=overview]').setValue(true)
-    await wrapper.get('[data-inbox-tab=messages]').trigger('click')
+    // Die Rückkehrübersicht schaltet Inbox › Nachrichten auf der Seite Einstellungen ein (app-rahmen/87).
+    useInboxViewStore().configure({ overview: true })
+    await flushPromises()
     expect(wrapper.get('.overview').text()).toContain('Braucht dich 1')
     await wrapper.get('.overview .button').trigger('click')
     expect(wrapper.get('.filter-options [aria-pressed=true]').text()).toContain('Braucht dich')
     await wrapper.get('.overview .icon-button').trigger('click')
     expect(wrapper.find('.overview').exists()).toBe(false)
     expect(api.inbox.sendMessage).not.toHaveBeenCalled()
-  })
-
-  it('übernimmt eine Migration nur nach einer ausdrücklichen Bestätigung', async () => {
-    const { wrapper, api } = await show(example)
-    const token = 'c'.repeat(64)
-    const preview = {
-      state: 'preview',
-      token,
-      threads: 1,
-      messages: 2,
-      profiles: 1,
-      legacyDocuments: 4,
-      openQuestions: [messageId],
-      orphaned: [],
-      running: [],
-      missingJournal: true
-    } as const
-    vi.mocked(api.inbox.migrate)
-      .mockResolvedValueOnce({ ...preview, openQuestions: [messageId], orphaned: [], running: [] })
-      .mockResolvedValueOnce({ state: 'migrated', token })
-    await wrapper.get('[data-inbox-tab=settings]').trigger('click')
-    await wrapper.get('[data-section=files]').trigger('click')
-    await wrapper.get('[data-preview-migration]').trigger('click')
-    await flushPromises()
-    expect(api.inbox.migrate).toHaveBeenCalledExactlyOnceWith({ action: 'preview' })
-    expect(wrapper.get('.migration').text()).toContain('Journal fehlt')
-    await wrapper.get('.migration .primary').trigger('click')
-    await flushPromises()
-    expect(api.inbox.migrate).toHaveBeenLastCalledWith({ action: 'confirm', token })
-    expect(wrapper.get('.settings-inner').text()).toContain('V2 aktiv')
   })
 
   it('liest nur die gewählte Nachricht und lässt ihre Frage offen', async () => {
@@ -231,16 +205,40 @@ describe('Inbox lesen', () => {
     expect(wrapper.findAll('.chat-item')[1]!.attributes('aria-current')).toBe('true')
   })
 
-  it('behält Dichte und Breite beim Wechsel zwischen Liste und Einstellungen', async () => {
+  it('behält Dichte und Breite beim Wechsel zwischen den Reitern', async () => {
     const { wrapper } = await show(example)
     await wrapper.get('.view-options').trigger('click')
     await wrapper.get('[data-density=compact]').trigger('click')
     await wrapper.get('input[type=range]').setValue('380')
     await wrapper.get('.view-done').trigger('click')
     expect(wrapper.find('.snippet').exists()).toBe(false)
-    await wrapper.get('[data-inbox-tab=settings]').trigger('click')
+    await wrapper.get('[data-inbox-tab=jobs]').trigger('click')
+    await wrapper.get('[data-inbox-tab=messages]').trigger('click')
+    expect(wrapper.find('.snippet').exists()).toBe(false)
+    await wrapper.get('.view-options').trigger('click')
     expect(wrapper.get('[data-density=compact]').attributes('aria-pressed')).toBe('true')
     expect(wrapper.get<HTMLInputElement>('input[type=range]').element.value).toBe('380')
+  })
+
+  it('der Reiter „Einstellungen“ öffnet die Seite Einstellungen bei Inbox › Nachrichten, ohne Reiter zu merken', async () => {
+    const { wrapper, api } = await show(example)
+    vi.mocked(api.inbox.updateView).mockClear()
+    await wrapper.get('[data-inbox-tab=settings]').trigger('click')
+    await flushPromises()
+    expect(useViewStore().page).toBe('settings')
+    expect(useSettingsPageStore().section).toBe('inbox-messages')
+    expect(api.inbox.updateView).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-inbox-tab=settings]').attributes('aria-current')).toBeUndefined()
+  })
+
+  it('„Kommunikation“ im Verzeichnis der Agenten öffnet Inbox › Kommunikation auf der Seite Einstellungen', async () => {
+    const { wrapper } = await show(example)
+    await wrapper.get('[data-inbox-tab=agents]').trigger('click')
+    const rights = wrapper.findAll('.agent-directory button').find((button) => button.text() === 'Kommunikation')
+    await rights!.trigger('click')
+    await flushPromises()
+    expect(useViewStore().page).toBe('settings')
+    expect(useSettingsPageStore().section).toBe('inbox-communication')
   })
 
   it('wertet reine Agentenwechsel nicht als ungelesene Nachricht', async () => {
@@ -304,7 +302,7 @@ describe('Inbox lesen', () => {
     expect(ctrlF().defaultPrevented).toBe(false)
     expect(document.activeElement).not.toBe(search.element)
 
-    await useViewStore(pinia).navigate([{ type: 'park' }, { type: 'page', kind: 'inbox' }])
+    await useViewStore(pinia).navigate({ type: 'page', kind: 'inbox' })
     const field = document.createElement('input')
     document.body.append(field)
     expect(ctrlF(field).defaultPrevented).toBe(true)

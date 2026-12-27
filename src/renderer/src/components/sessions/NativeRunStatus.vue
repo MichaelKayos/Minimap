@@ -13,14 +13,15 @@ const props = defineProps<{
   refused: boolean
   fallback: string
 }>()
-const emit = defineEmits<{ resume: []; retry: [] }>()
+const emit = defineEmits<{ resume: []; retry: []; 'accept-login': [] }>()
 const messages = useMessages()
 const t = computed(() => messages.value.nativeChat)
 const problem = computed(() => {
   const text = t.value
   if (props.disconnected) return text.error
   if (!props.refused) return undefined
-  if (props.reason === 'wrong-account' || props.reason === 'signed-out') return text.accountChanged
+  if (props.reason === 'wrong-account') return text.loginChanged
+  if (props.reason === 'signed-out') return text.accountChanged
   if (props.reason === 'missing-folder') return text.folderMissing
   if (props.reason === 'session-not-found' || props.reason === 'wrong-session') return text.threadMissing
   if (props.reason === 'busy') return text.occupied
@@ -30,6 +31,15 @@ const problem = computed(() => {
 <template>
   <div v-if="problem" class="notice" role="alert">
     {{ problem }}
+    <button
+      v-if="!disconnected && reason === 'wrong-account'"
+      type="button"
+      class="button"
+      :disabled="busy"
+      @click="emit('accept-login')"
+    >
+      {{ t.acceptLogin }}
+    </button>
     <button type="button" class="button" @click="emit('retry')">{{ t.retry }}</button>
   </div>
   <p v-if="snapshot?.phase === 'active' && snapshot.control" role="status">{{ t[snapshot.control] }}</p>

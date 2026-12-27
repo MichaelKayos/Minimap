@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { clipboard } from '@src/shared/contract/clipboard'
-import type { Page } from '@src/main/ports/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { fakeSystemHost } from '../../../fake-system-host'
 import { routeClipboard } from '@src/main/ipc/routes/clipboard'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const focused = { contents: undefined as unknown }
 const host = fakeSystemHost()
@@ -26,8 +27,8 @@ beforeEach(() => {
 })
 
 it('schreibt nur aus dem Fenster mit Fokus in die Zwischenablage und meldet das Ergebnis (Nachlauf 01)', async () => {
-  const active = { id: 1 } as Page
-  const other = { id: 2 } as Page
+  const active = fakePage(1)
+  const other = fakePage(2)
   focused.contents = active
   const write = writeRoute()
   expect(await write('aus dem Hintergrund', other)).toEqual({ ok: false })
@@ -37,15 +38,15 @@ it('schreibt nur aus dem Fenster mit Fokus in die Zwischenablage und meldet das 
 })
 
 it('meldet ok: false, wenn das System das Schreiben ablehnt', async () => {
-  focused.contents = { id: 1 }
+  focused.contents = fakePage(1)
   writeText.mockRejectedValueOnce(new Error('gesperrt'))
-  expect(await writeRoute()('x', { id: 1 } as Page)).toEqual({ ok: false })
+  expect(await writeRoute()('x', fakePage(1))).toEqual({ ok: false })
   expect(log.error).toHaveBeenCalledWith('In die Zwischenablage schreiben', expect.any(Error))
 })
 
 it('kopiert nur PNG-Daten aus dem aktiven Fenster und meldet Schreibfehler', async () => {
-  const active = { id: 1 } as Page
-  const other = { id: 2 } as Page
+  const active = fakePage(1)
+  const other = fakePage(2)
   focused.contents = active
   const route = routeHarness<Page>((router) =>
     routeClipboard(router, host.clipboard, { focusedPage: () => active }, log)

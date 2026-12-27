@@ -14,10 +14,7 @@ async function world() {
     occupied: async () => () => false,
     reserve: () => ({ dispose: vi.fn() })
   })
-  const message = vi.fn().mockResolvedValue(0)
-  const { a, call, open, provider } = setup('wait', undefined, undefined, undefined, undefined, folders, undefined, {
-    message
-  })
+  const { a, call, open, provider } = setup('wait', undefined, undefined, undefined, undefined, folders)
   const emit = vi.spyOn(provider, 'open')
   const start = vi.spyOn(provider, 'start')
   provider.capabilities = async () => ({
@@ -32,7 +29,6 @@ async function world() {
   const write = { ...input, options: { ...input.options, profile: 'workspace' as const } }
   return {
     folders,
-    message,
     provider,
     start,
     send: () => call(native.start, write, a),
@@ -41,18 +37,19 @@ async function world() {
   }
 }
 
-it('startet den Chat bei laufender direkter CLI nur nach einmaliger ausdrücklicher Wahl', async () => {
-  const { folders, message, start, send } = await world()
-  const holder = await folders.claimWriter(root, root, { kind: 'direct', canShare: () => true })
-  if ('reason' in holder) throw Error(holder.reason)
+it('startet den Chat neben einer laufenden direkten CLI ohne Rückfrage, neben einem Workflow nicht', async () => {
+  const { folders, start, send } = await world()
+  const workflow = await folders.claimWriter(root, root, { kind: 'workflow', canShare: () => true })
+  if ('reason' in workflow) throw Error(workflow.reason)
   expect(await send()).toEqual({ reason: 'busy' })
   expect(start).not.toHaveBeenCalled()
-  message.mockResolvedValueOnce(1)
+  workflow.value.dispose()
+  const holder = await folders.claimWriter(root, root, { kind: 'direct', attended: true, canShare: () => true })
+  if ('reason' in holder) throw Error(holder.reason)
   expect(await send()).toHaveProperty('value')
   holder.value.dispose()
   expect(await folders.claimWriter(root, root, { kind: 'workflow' })).toEqual({ reason: 'busy' })
   expect(start).toHaveBeenCalledOnce()
-  expect(message).toHaveBeenCalledTimes(2)
 })
 
 it('lässt nach Verbindungsverlust erst nach bestätigtem Ende wieder in die Arbeitskopie schreiben', async () => {

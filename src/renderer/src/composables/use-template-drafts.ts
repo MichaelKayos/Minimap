@@ -2,10 +2,8 @@ import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   templateEntries,
   type SessionTemplate,
-  type TemplateDeleteResult,
   type TemplateEntry,
-  type TemplateFileOrigin,
-  type TemplateWriteResult
+  type TemplateFileOrigin
 } from '../../../shared/workflow/templates'
 import { useMessages } from './use-i18n'
 import { useTemplateSeed } from './use-template-seed'
@@ -33,17 +31,18 @@ import {
   NEW_ORIGIN,
   newDraft,
   originOf,
-  reasonOf as reasonKindOf,
   renamed,
-  seedCounts,
-  shadowKind,
+  withModel,
+  withProvider,
   withTarget
 } from '../workflow/template-tab'
+import { conflictTextOf, removeVerdict, saveVerdict, seedAskTextOf } from '../workflow/template-drafts'
 
 /**
- * Der Zustand des Reiters „Vorlagen“ (ConfigTemplatesTab.vue): die Liste, der
- * Entwurf der gewählten Vorlage und was Speichern, Löschen und ein neuer Stand
- * der Dateien mit ihm tun. `focusName`: Eine neue Vorlage beginnt im Namensfeld.
+ * Der Zustand des Abschnitts „Workflow › Vorlagen“ der Einstellungen (ConfigTemplatesTab.vue, app-rahmen/90): die
+ * Liste, der Entwurf der gewählten Vorlage und was Speichern, Löschen und ein neuer Stand der Dateien mit ihm tun.
+ * Gespeichert wird still: Nur das Anlegen der Vorgaben und das Löschen melden sich. Wann gespeichert wird, entscheidet
+ * `use-template-autosave.ts`. `focusName`: Eine neue Vorlage beginnt im Namensfeld.
  */
 export function useTemplateDrafts(focusName: () => void) {
   const workflowTemplates = useWorkflowTemplatesStore()
@@ -87,21 +86,10 @@ export function useTemplateDrafts(focusName: () => void) {
       isBuiltin: isBuiltin.value
     })
   )
-  const blocker = computed(() =>
-    problem.value === 'name'
-      ? words.value.blockedName
-      : problem.value === 'prompt'
-        ? words.value.blockedPrompt
-        : undefined
-  )
   /** Es gibt die Datei schon (nicht neu, keine Vorgabe): Sie lässt sich löschen. */
   const removable = computed(() => !isNew.value && !isBuiltin.value)
   /** Der Name in der Rückfrage vor dem Löschen: wie die Datei heißt, nicht der geänderte Entwurf. */
   const removeName = computed(() => (source.value ?? draft.value)?.name ?? '')
-  /** Unter der Liste: Es gibt Dateien, und daneben gelten noch Vorgaben. */
-  const builtinRest = computed(
-    () => hasFiles.value && items.value.some(({ template }) => template.origin === 'builtin')
-  )
 
   function clearMessages(): void {
     failure.value = undefined
@@ -150,10 +138,10 @@ export function useTemplateDrafts(focusName: () => void) {
     request(() => open(template), templateKey(template))
   }
 
+  /** Eine Eingabe; eine offene Frage nach den Vorgaben bleibt stehen, ihre Antwort speichert den neuesten Entwurf. */
   function edit(next: TemplateDraft): void {
     draft.value = next
     notice.value = undefined
-    seedAsk.value = undefined
   }
 
   function setName(name: string): void {
@@ -166,10 +154,16 @@ export function useTemplateDrafts(focusName: () => void) {
     if (draft.value) edit(withTarget(draft.value, value))
   }
 
-  const entryName = (entry: TemplateEntry): string => words.value.entryNames[entry]
-
   function setOrigin(value: string): void {
     if (draft.value) edit({ ...draft.value, origin: originOf(value) })
+  }
+
+  function setProvider(value: string): void {
+    if (draft.value) edit(withProvider(draft.value, value))
+  }
+
+  function setModel(value: string): void {
+    if (draft.value) edit(withModel(draft.value, value))
   }
 
   /** Je Einstieg eine Zeile: angeboten?, was dort Standard ist, und ob „Zum Standard machen“ geht. */
@@ -188,48 +182,17 @@ export function useTemplateDrafts(focusName: () => void) {
   const filePath = (origin: TemplateFileOrigin, id: string): string =>
     filePathOf(origin, id, t.value.workflow.templates.picker.localPath)
 
-  /** Die Repo-Vorlage, die die gewählte lokale verdeckt, oder umgekehrt. */
-  const shadowNote = computed(() => {
-    const kind = shadowKind(draft.value, lists.value, isNew.value, isBuiltin.value)
-    return kind === 'shadowing' ? words.value.shadowingNote : kind === 'shadowed' ? words.value.shadowedNote : undefined
-  })
-  /** Die leisen Hinweise über dem Editor: eine Vorgabe, eine verdeckte oder verdeckende Vorlage. */
-  const quietNotes = computed(() =>
-    [isBuiltin.value ? words.value.builtinNote : undefined, shadowNote.value].filter((note): note is string => !!note)
-  )
-
   /* Die Hinweise mit Rückfrage über dem Editor. */
   const discardQuestion = computed(() => words.value.discardQuestion(base.value?.name ?? ''))
-  const conflictText = computed(() => (conflict.value === 'save' ? words.value.changed : words.value.outside))
+  const conflictText = computed(() => conflictTextOf(conflict.value, words.value))
   const cannotOverwrite = computed(() => busy.value || !!problem.value)
-  const seedAskText = computed(() =>
-    words.value.seedAsk(
-      (seedAsk.value ?? []).map(entryName).join(', '),
-      draft.value?.origin === 'repo' ? words.value.seedAskRepo : words.value.seedAskLocal
-    )
-  )
+  const seedAskText = computed(() => seedAskTextOf(seedAsk.value, draft.value?.origin, words.value))
   /** Die neue Vorlage in der Liste, solange sie offen ist. */
   const newItem = computed(() =>
     selected.value === 'new' && draft.value
       ? { name: draft.value.name || words.value.newName, origin: draft.value.origin }
       : undefined
   )
-
-  function reasonOf(result: TemplateWriteResult | TemplateDeleteResult): string {
-    const reason = reasonKindOf(result)
-    switch (reason.kind) {
-      case 'changed':
-        return words.value.changed
-      case 'exists':
-        return words.value.exists
-      case 'refused':
-        return words.value.refused
-      case 'failed':
-        return words.value.failed(reason.message)
-      case 'none':
-        return ''
-    }
-  }
 
   /**
    * Speichern nach `savePlan` mit `runSave`; sagt, was nicht gelang. Gibt es noch
@@ -262,35 +225,27 @@ export function useTemplateDrafts(focusName: () => void) {
         choice,
         () => workflowTemplates.seedTemplates(current.origin)
       )
+      const verdict = saveVerdict(outcome, seeded, words.value)
       // Die Vorlage selbst ist nicht geschrieben; der Entwurf bleibt.
-      if (outcome.kind === 'conflict') return void (conflict.value = 'save')
-      if (outcome.kind === 'refused') return void (failure.value = reasonOf(outcome.failure.result))
-      const saved = outcome.template
-      const next = draftOf(saved, NEW_ORIGIN)
-      source.value = saved
-      base.value = next
-      draft.value = next
-      selected.value = templateKey(saved)
-      conflict.value = undefined
-      if (outcome.failures.length) {
-        failure.value = outcome.failures
-          .map(({ step, result }) => words.value.partial(step.id, reasonOf(result)))
-          .join(' ')
-        return
-      }
-      let text = words.value.saved(saved.name)
-      if (seeded.ran && seeded.result.ok) {
-        const { created, skipped } = seedCounts(seeded.result.entries)
-        text = `${text} ${words.value.seedDone(created, skipped)}`
-      } else if (seeded.ran && !seeded.result.ok) {
-        failure.value = `${text} ${words.value.seedFailed(seeded.result.message)}`
-        return
-      }
-      notice.value = text
-      notices.showNotice(text)
+      if (verdict.kind === 'conflict') return void (conflict.value = 'save')
+      if (verdict.kind === 'refused') return void (failure.value = verdict.failure)
+      saved(current, verdict.template)
+      if ('failure' in verdict.message) return void (failure.value = verdict.message.failure)
+      // Still gespeichert (Entscheidung 4); nur das Anlegen der Vorgaben sagt, was angelegt ist.
+      if (seeded.ran) notice.value = verdict.message.notice
     } finally {
       busy.value = false
     }
+  }
+
+  /** Die Datei ist geschrieben: Sie ist der neue Stand. Was während des Schreibens getippt wurde, bleibt als Änderung. */
+  function saved(written: TemplateDraft, file: SessionTemplate): void {
+    const next = draftOf(file, NEW_ORIGIN)
+    source.value = file
+    base.value = next
+    draft.value = draft.value === written || !draft.value ? next : { ...draft.value, id: next.id }
+    selected.value = templateKey(file)
+    conflict.value = undefined
   }
 
   /** Die Datei in ihrem jetzigen Stand, oder `undefined`, wenn es sie nicht mehr gibt. */
@@ -327,19 +282,20 @@ export function useTemplateDrafts(focusName: () => void) {
     busy.value = true
     failure.value = undefined
     try {
-      const result = await workflowTemplates.deleteTemplate(from.origin, from.id, from.hash)
-      if (result.kind === 'changed') {
+      const verdict = removeVerdict(
+        await workflowTemplates.deleteTemplate(from.origin, from.id, from.hash),
+        from.name,
+        words.value
+      )
+      if (verdict.kind === 'conflict') {
         confirmingRemove.value = false
         conflict.value = 'save'
         return
       }
-      if (result.kind !== 'deleted' && result.kind !== 'missing') {
-        failure.value = reasonOf(result)
-        return
-      }
+      if (verdict.kind === 'failed') return void (failure.value = verdict.failure)
       clearMessages()
-      notice.value = words.value.removed(from.name)
-      notices.showNotice(words.value.removed(from.name))
+      notice.value = verdict.notice
+      notices.showNotice(verdict.notice)
       source.value = undefined
       base.value = undefined
       draft.value = undefined
@@ -395,14 +351,12 @@ export function useTemplateDrafts(focusName: () => void) {
     confirmingRemove,
     seedAsk,
     pending,
-    isBuiltin,
+    isNew,
     dirty,
     problem,
     canSave,
-    blocker,
     removable,
     removeName,
-    builtinRest,
     request,
     openNew,
     discardAndGo,
@@ -411,9 +365,10 @@ export function useTemplateDrafts(focusName: () => void) {
     setName,
     setTarget,
     setOrigin,
+    setProvider,
+    setModel,
     entryRows,
     filePath,
-    quietNotes,
     discardQuestion,
     conflictText,
     cannotOverwrite,

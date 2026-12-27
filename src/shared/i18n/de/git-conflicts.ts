@@ -65,11 +65,6 @@ export const gitConflicts = {
     },
     action: (operation: OpenOperation): string => `${operationName(operation)} abbrechen`
   },
-  /** Rückfrage vor `merge --continue` / `rebase --continue`, wenn Sessions im Ordner arbeiten (I4). */
-  continueSessions: {
-    title: (operation: OpenOperation): string => `${operationName(operation)} fortsetzen?`,
-    action: 'Fortsetzen'
-  },
   /** Session-Auftrag für „Mit Claude lösen“ im Hauptordner (I9). */
   claude: {
     sessionName: 'Konflikte lösen',

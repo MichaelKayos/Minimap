@@ -8,7 +8,17 @@ export const gitDiscard = {
   /** Angaben in der Rückfrage (I5, I4). */
   files: 'Dateien',
   untrackedLabel: 'Davon neu',
-  untrackedCount: (count: number) => (count === 1 ? '1 Datei wird gelöscht' : `${count} Dateien werden gelöscht`),
+  untrackedBlocked: 'Auswahl konnte nicht geprüft werden. Dateien erneut auswählen.',
+  recovery: (count: number) =>
+    (count === 1 ? '1 neue Datei wird' : count + ' neue Dateien werden') +
+    ' in einem Sicherungsordner im Git-Verzeichnis aufbewahrt.',
+  saved: 'Gesichert',
+  restored: 'Aus dem Index wiederhergestellt',
+  remaining: 'Vor erneutem Versuch prüfen',
+  close: 'Sicherungshinweis schließen',
+  copy: 'Ordnerpfad kopieren',
+  recover:
+    'Zur Wiederherstellung Dateien an ihren ursprünglichen Ort zurückkopieren. Bestehende Dateien nicht überschreiben.',
   sessionsLabel: 'Sessions im Ordner',
   sessionsNamed: (sentence: string, names: string) => `${sentence}: ${names}`,
   unnamedSession: 'Unbenannte Session',

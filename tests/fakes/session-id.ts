@@ -1,5 +1,5 @@
 /**
- * Session-IDs für Tests (technik/186): erzeugt über das Schema, so wie an den
+ * Session-IDs für Tests (architecture/102): erzeugt über das Schema, so wie an den
  * Rändern der App, nie mit `as`. Ein Text, der keine ID ist (leer, zu lang),
  * wirft: Dann sind die Testdaten falsch.
  */

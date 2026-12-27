@@ -1,3 +1,4 @@
+import { isClaudeInstance } from '../../../shared/accounts/instance'
 import type { Messages } from '../../../shared/i18n'
 import type { InventoryRecord, InventoryProvider } from '../../../shared/sessions/native-inventory'
 import type { NativeCapabilities } from '../../../shared/sessions/native-provider'
@@ -36,7 +37,7 @@ export function tools(
     images: !model ? 'unknown' : model.images ? feature(features?.attachments) : 'model'
   }
   const source = words.adapter
-  const provider = snapshot.providerId === 'claude' ? words.claude : words.codex
+  const provider = isClaudeInstance(snapshot.providerId) ? words.claude : words.codex
   const { labels } = words
   return [
     { name: labels.read, source: provider.read, state: states.read },
@@ -60,7 +61,7 @@ export function sourceLabel(provider: InventoryProvider, item: InventoryRecord, 
 }
 
 export function sectionHint(provider: InventoryProvider, section: InventoryRecord['category'], words: Words) {
-  if (section === 'memory' && provider === 'claude') return words.notes.claudeMemory
-  if (section === 'skills' && provider === 'claude') return words.notes.claudeSkills
+  if (section === 'memory' && isClaudeInstance(provider)) return words.notes.claudeMemory
+  if (section === 'skills' && isClaudeInstance(provider)) return words.notes.claudeSkills
   return words.notes[section]
 }

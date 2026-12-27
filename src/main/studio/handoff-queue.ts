@@ -17,6 +17,7 @@
  * zeigt sich als „Zurückgehalten“; nur ein schon gesendeter Verweis bleibt für
  * diesen Lauf „Gesendet“ (nach einem Neustart „Zurückgehalten“).
  */
+import { relative, sep } from 'node:path'
 import { gitFolder } from '../../shared/git/worktrees'
 import { entryInside, type PathPlatform } from '../../shared/path-containment'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
@@ -39,7 +40,7 @@ import type { TerminalScreen } from '../../shared/terminal'
 import { poll } from '../../shared/util/follow'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Logger } from '../ports/logger'
-import type { HandoffJournal } from './handoff-journal'
+import type { HandoffJournal } from '../ports/studio-profile'
 import { freezeHandoff, type HandoffRequest } from './handoff-write'
 
 /** Das `claude attach` einer Session in der App, genau das, was beim Fragen lief. */
@@ -89,12 +90,15 @@ const POLL_MS = 1_000
 
 type Typed = 'sent' | 'wait' | 'stuck'
 
+/** Der Ordner des Fensters relativ zum Arbeitsordner einer Session im Worktree, mit `/` (D33). */
+const windowFrom = (cwd: string, environment: AbsolutePath): string => relative(cwd, environment).split(sep).join('/')
+
 export function createHandoffQueue(parts: HandoffQueueParts) {
   const { journal, log } = parts
   /** Was in diesem Lauf der App wartet, nach Auftrags-ID; nur das geht von selbst hinaus (N5). */
   const live = new Map<string, AbsolutePath>()
-  /** Aufträge, die gerade angelegt werden oder deren Verweis gerade getippt wird. */
-  const creating = new Set<string>()
+  /** Aufträge, die gerade angelegt werden, mit Umgebung, Prototyp und Session. */
+  const creating = new Map<string, { environment: AbsolutePath; prototype: string; session: SessionId }>()
   /** Der laufende Versuch je Auftrag: Nie zwei zugleich, sonst tippte die App den Verweis zweimal. */
   const inflight = new Map<string, Promise<boolean>>()
   /** Was in diesem Lauf gilt, aber nicht ins Journal kam: nach Enter „Gesendet“, nie ein zweites Tippen. */
@@ -291,18 +295,34 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
     return via?.kind === 'tool' ? { ...words, resultHint: words.toolHint } : words
   }
 
-  async function freezeForSession(environment: AbsolutePath, request: HandoffRequest, session: SessionFacts) {
-    // Der Arbeitsordner der Session: ihr Worktree, sonst der Ordner des Fensters (Spike 07 §5).
+  /**
+   * Der Arbeitsordner der Session: ihr Worktree, sonst der Ordner des Fensters
+   * (Spike 07 §5); dazu wo sie darin arbeitet (D33: aus dem Worktree der Weg
+   * zurück in den Ordner des Fensters).
+   */
+  function sessionPlace(environment: AbsolutePath, session: SessionFacts) {
     const { root, where } = fileSourceRoot(environment, session)
-    const workFolder = where === 'session' ? gitFolder(root) : environment
-    const path = handoffPath(request.id, entryInside(root, session.cwd, parts.platform) ?? '')
+    const cwdEntry = entryInside(root, session.cwd, parts.platform) ?? ''
+    if (where !== 'session') return { where, workFolder: environment, place: { cwdEntry } }
+    const place = { cwdEntry, windowFromCwd: windowFrom(session.cwd, environment) }
+    return { where, workFolder: gitFolder(root), place }
+  }
+
+  /** Ein „Übernehmen“ hat keine Rückmeldung, die `report_result` melden könnte: Sein Ergebnis kommt über die Datei. */
+  const resultWayOf = (request: HandoffRequest, session: SessionId): ResultWay | undefined =>
+    request.apply ? undefined : parts.resultWay?.(session)
+
+  async function freezeForSession(environment: AbsolutePath, request: HandoffRequest, session: SessionFacts) {
+    const { where, workFolder, place } = sessionPlace(environment, session)
+    const path = handoffPath(request.id, place.cwdEntry)
     const earlier = unjournaled.get(request.id)
     const createdAt = earlier?.createdAt ?? parts.now().toISOString()
-    const via = parts.resultWay?.(session.id)
+    const via = resultWayOf(request, session.id)
     const written = await freezeHandoff(parts.files, environment, workFolder, request, {
       createdAt,
       words: deliveryWords(via),
-      adopt: earlier?.workFolder === workFolder
+      adopt: earlier?.workFolder === workFolder,
+      place
     })
     if ('reason' in written) return written
     return { path, where, via, createdAt, workFolder }
@@ -328,7 +348,8 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
       path,
       where,
       updatedAt: createdAt,
-      ...(via && { via })
+      ...(via && { via }),
+      ...(request.apply && { apply: { ...request.apply } })
     }
     const saved = save(environment, record, 'waiting')
     if ('reason' in saved) {
@@ -352,7 +373,7 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
     async send(environment: AbsolutePath, request: HandoffRequest, session: SessionId): Promise<HandoffResult> {
       const known = already(environment, request.id)
       if (known) return known
-      creating.add(request.id)
+      creating.set(request.id, { environment, prototype: request.prototype, session })
       try {
         return await create(environment, request, session)
       } finally {
@@ -391,6 +412,28 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
       const state = record && shown(record).state
       if (!record || state === 'sent' || state === 'discarded') return { reason: 'gone' }
       return answer(save(environment, record, 'discarded'))
+    },
+
+    /**
+     * Wie viele Aufträge dieses Laufs angelegt werden, warten oder gerade getippt werden (N5, wie `pending`):
+     * Arbeit, nach der Beenden und Abschalten des Studios fragen (erweiterungen/36).
+     */
+    running: (): number => creating.size + live.size,
+
+    /**
+     * Ob für den Prototyp oder die Session in dieser Umgebung ein Auftrag
+     * angelegt wird, wartet oder gerade getippt wird (N5): Gleich ist sie nicht
+     * mehr frei. Die Token-Blöcke warten dann (design-systems/08, D23).
+     */
+    pending(environment: AbsolutePath, prototype: string, session: SessionId | undefined): boolean {
+      const about = (one: { prototype: string; session: SessionId }) =>
+        one.prototype === prototype || (session !== undefined && one.session === session)
+      for (const one of creating.values()) if (one.environment === environment && about(one)) return true
+      for (const [id, of] of live) {
+        const record = of === environment ? recordOf(of, id) : undefined
+        if (record && about(record)) return true
+      }
+      return false
     },
 
     dispose(): void {

@@ -43,7 +43,8 @@ export interface History {
   more: boolean
 }
 
-const HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
+/** Ein voller Hash, wie `git log` ihn nennt (SHA-1 oder SHA-256). */
+export const FULL_HASH = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/
 const SECONDS = /^\d+$/
 
 /** Das Format für `git log -z`: Hash, Eltern, Autor, Zeit, Betreff, Refs (`git-cli.ts`). */
@@ -61,7 +62,11 @@ export function refsOf(decoration: string): string[] {
 /** Ein Commit aus seinen Feldern; `undefined`, wenn Hash, Eltern oder Zeit nicht passen. */
 function commitOf([hash, parents, author, seconds, subject, refs]: string[]): HistoryCommit | undefined {
   const parentList = parents === '' ? [] : (parents ?? '').split(' ')
-  if (!HASH.test(hash ?? '') || !SECONDS.test(seconds ?? '') || !parentList.every((parent) => HASH.test(parent)))
+  if (
+    !FULL_HASH.test(hash ?? '') ||
+    !SECONDS.test(seconds ?? '') ||
+    !parentList.every((parent) => FULL_HASH.test(parent))
+  )
     return undefined
   return {
     hash: hash!,
@@ -96,4 +101,4 @@ export function historyLogOf(run: GitAnswer): HistoryCommit[] | undefined {
 export const isMerge = (commit: Pick<HistoryCommit, 'parents'>): boolean => commit.parents.length > 1
 
 /** Ein Hash, wie `git log` ihn nennt; nur solche gehen an `git show`. */
-export const isFullHash = (value: string): boolean => HASH.test(value)
+export const isFullHash = (value: string): boolean => FULL_HASH.test(value)

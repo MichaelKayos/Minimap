@@ -1,13 +1,19 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { browser } from '@src/shared/contract/browser'
 import { emptyGuest, type StoredBrowserTabs } from '@src/shared/browser'
 import StudioView from '@src/renderer/src/components/browser/StudioView.vue'
 import { useBrowserMarkingStore } from '@src/renderer/src/stores/browser-marking'
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
+import { useResearchPoolStore } from '@src/renderer/src/stores/studio-assistants/research-pool'
+import { useStudioIdeasStore } from '@src/renderer/src/stores/studio-assistants/studio-ideas'
 import { useStudioStore } from '@src/renderer/src/stores/studio'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
+import { preloadStudioTabs } from '@tests/support/studio-tabs'
+
+// Die Reiter der Assistenten laden erst beim Zeigen (erweiterungen/31).
+beforeAll(preloadStudioTabs)
 
 const dev = { kind: 'url', origin: 'http://localhost:5173', route: '/kunden' } as const
 const file = { kind: 'file', path: 'docs/clickdummy.html' } as const
@@ -207,6 +213,25 @@ describe('Studio-Ansicht (design-studio/09)', () => {
     expect(document.querySelector('.area-dialog')).toBeNull()
     expect(marking.previewArea).toBeUndefined()
     expect(wrapper.find('[data-marking-context]').text()).toBe('Bereich 320 × 120')
+  })
+
+  it('wechselt aus Research zur gewählten Seitenleiste und behält die angefangene Notiz', async () => {
+    const { wrapper, api } = await mountStudio({ tabs: [], active: 0, draft: null })
+    api.ideation.history.mockResolvedValue({ versions: [] })
+    const pool = useResearchPoolStore()
+    const ideas = useStudioIdeasStore()
+    pool.draft = { kind: 'interview', source: 'Q', text: 'Anfang' }
+    pool.visible = true
+    await wrapper.get('[data-idea-open]').trigger('click')
+    expect(pool.visible).toBe(false)
+    expect(ideas.visible).toBe(true)
+    await pool.show()
+    expect(pool.draft?.text).toBe('Anfang')
+    await wrapper.get('.open-prototype').trigger('click')
+    expect(pool.visible).toBe(false)
+    expect(ideas.visible).toBe(false)
+    await pool.show()
+    expect(pool.draft?.text).toBe('Anfang')
   })
 
   it('öffnet mit „Neuer Tab“ einen leeren Tab und fokussiert das Adressfeld', async () => {

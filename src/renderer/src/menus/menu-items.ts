@@ -1,14 +1,14 @@
 /**
  * Die Einträge von `ContextMenu.vue` aus dem Register (`shared/commands.ts`,
- * technik/140); was ein Eintrag tut, gibt die Ansicht als Tabelle je Kennung
+ * user-interface/05); was ein Eintrag tut, gibt die Ansicht als Tabelle je Kennung
  * hinein, ausgeführt über `execute` (app-rahmen/49).
  */
 import { execute, type CommandId, type MenuEntry } from '../../../shared/commands'
 import { keyLabel } from '../../../shared/command-keys'
 
 export interface MenuItem {
-  /** Die Kennung im Register. */
-  id: CommandId
+  /** Die Kennung im Register des Kerns oder einer Kern-Erweiterung (die Worktrees, erweiterungen/08). */
+  id: CommandId | (string & {})
   label: string
   run: () => void
   disabled?: boolean | undefined
@@ -21,7 +21,7 @@ export interface MenuItem {
   key?: string | undefined
 }
 
-export function toMenuItems<Id extends CommandId>(
+export function toMenuItems<Id extends string>(
   entries: readonly MenuEntry<Id>[],
   runs: { readonly [id in Id]: () => void }
 ): MenuItem[] {

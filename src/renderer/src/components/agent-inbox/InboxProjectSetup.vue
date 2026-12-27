@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * „Projekt einrichten“ der Inbox: Vorschau, Auswahl und Ergebnis. Den Einstieg gibt das Menü der Kopfzeile
+ * (app-rahmen/88, Plan Entscheidung 13); die Komponente zeigt Dialog und Ergebniswort.
+ */
 import { computed, ref } from 'vue'
 import { setupGroups, type InboxSetupGroup, type InboxSetupResult } from '../../../../shared/agent-inbox/project-setup'
 import { useMessages } from '../../composables/use-i18n'
@@ -64,13 +68,11 @@ async function apply() {
   else if (result.state === 'done')
     notice.value = removal.value ? words.value.removed(result.count) : words.value.saved(result.count)
 }
+defineExpose({ open: preview })
 </script>
 
 <template>
-  <div class="project-action control-row">
-    <button type="button" class="button" :disabled="busy" @click="preview">{{ words.open }}</button>
-    <span v-if="notice" role="status">{{ notice }}</span>
-  </div>
+  <span v-if="notice" class="setup-notice" role="status">{{ notice }}</span>
   <ModalDialog
     v-if="plan"
     class="modal-dialog inbox-setup"
@@ -109,10 +111,7 @@ async function apply() {
 </template>
 
 <style scoped>
-.project-action {
-  margin-top: 16px;
-}
-.project-action span {
+.setup-notice {
   color: var(--muted);
   font-size: var(--text-m);
 }
@@ -151,9 +150,6 @@ label {
   align-items: center;
   font-weight: 600;
   min-height: 32px;
-}
-input {
-  accent-color: var(--accent);
 }
 footer {
   justify-content: flex-end;

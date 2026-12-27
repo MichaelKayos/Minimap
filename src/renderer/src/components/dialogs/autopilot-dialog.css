@@ -1,10 +1,10 @@
 /*
  * Der Dialog „Autopilot“ und seine Teile (always-on-agents/08), aus dem
- * Clickdummy `.scratch/always-on-agents/prototype/autopilot/clickdummy.html`.
- * Rahmen, Kopf und Fuß: `modal-dialog` (styles/dialogs.css), Felder:
- * `form-dialog` (styles/forms.css), Reiter und Abschnitte: `.config-tabs` und
- * `.config-sections` (styles/dialogs.css).
- * Feste Höhe: Kopf und Reiter springen beim Wechsel des Reiters nicht.
+ * Clickdummy `.scratch/autopilot-dialog/prototype/autopilot/clickdummy.html`.
+ * Rahmen, Kopf und Fuß: `modal-dialog` (styles/dialogs.css), Abschnitte der
+ * Tickets: `.config-sections` (styles/dialogs.css). Die Einstellungen stehen
+ * seit app-rahmen/89 auf der Seite Einstellungen, mit deren CSS.
+ * Feste Höhe: Kopf und Fuß springen nicht, wenn sich die Tickets ändern.
  */
 .autopilot-dialog {
   width: min(720px, calc(100vw - 24px));
@@ -31,6 +31,11 @@
 
 .autopilot-dialog .subtitle .on-word {
   color: var(--text);
+}
+
+/* Das Zahnrad zur Seite Einstellungen (`.square`, 30 px) rechts, neben dem Schließen. */
+.autopilot-dialog .settings {
+  margin-inline-start: auto;
 }
 
 .autopilot-dialog .dialog-body {
@@ -66,7 +71,7 @@
   overflow-y: auto;
 }
 
-/* Fuß: links der Schalter, rechts Schließen bzw. Verwerfen und Übernehmen. */
+/* Fuß: links der Schalter, rechts Schließen. */
 .autopilot-dialog .actions .left {
   display: flex;
   gap: 7px;

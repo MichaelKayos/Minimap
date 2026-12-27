@@ -4,7 +4,7 @@
  * (design-studio/15, S2, S8). Verglichen wird der Inhalt (`version`, SHA-256
  * des gelesenen Textes), nie die Revision: Ein fremder Stand wird nie
  * überschrieben, auch wenn die Revision gleich blieb. Bei `changed` liest es
- * den Stand nach, damit die Oberfläche „Inzwischen geändert · r{n}“ mit dem
+ * den Stand nach, damit die Oberfläche „Inzwischen geändert · r5“ mit dem
  * aktuellen Text zeigen kann; fehlt die Datei, `gone` („Inzwischen gelöscht“).
  */
 import type { AbsolutePath, EntryPath } from '../../shared/brands'

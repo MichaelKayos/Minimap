@@ -3,14 +3,15 @@ import InboxListTitle from './InboxListTitle.vue'
 import { queryTerms } from '../../../../shared/agent-inbox/inbox-search'
 import { useInboxSearch } from '../../stores/inbox-deferrals'
 import { computed, onMounted, onBeforeUnmount, useTemplateRef, watch } from 'vue'
-import type { AgentProfile, InboxDiagnostic } from '../../../../shared/agent-inbox/model'
+import type { InboxDiagnostic } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import { chatDeliveryStatus } from '../../agent-inbox/delivery-state'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
 import InboxThreadFacts from './InboxThreadFacts.vue'
 import { useInboxViewStore } from '../../stores/inbox-view'
 import { messagePreview, highlight, type ListRow } from '../../agent-inbox/lists'
 import InboxFilters from './InboxFilters.vue'
-import { nameOf, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
+import { nameOf, shortTime, type InboxFilter, type InboxRow } from '../../agent-inbox/threads'
 import { currentLocale, useMessages } from '../../composables/use-i18n'
 import { useInboxReferences } from '../../composables/use-inbox-references'
 
@@ -52,12 +53,7 @@ watch(() => props.selectedId, reveal, { flush: 'post' })
 const delivery = useInboxDelivery()
 const references = useInboxReferences()
 
-function time(timestamp: string): string {
-  const date = new Date(timestamp)
-  const options: Intl.DateTimeFormatOptions =
-    date.toDateString() === new Date().toDateString() ? { timeStyle: 'short' } : { dateStyle: 'short' }
-  return new Intl.DateTimeFormat(currentLocale(), options).format(date)
-}
+const time = (timestamp: string): string => shortTime(timestamp, currentLocale())
 
 function state({ invalid, questions, thread, attention }: InboxRow): 'invalid' | 'archived' | 'needs' | undefined {
   if (invalid) return 'invalid'
@@ -79,7 +75,7 @@ function factsFor(row: ListRow) {
   const status = records.find((d) => 'delivery:' + d.id === row.action?.id)?.status ?? chatDeliveryStatus(records)
   const link = row.thread.references[0]
   if (![local, status, row.unread, link].some(Boolean)) return
-  return { local, status, unread: row.unread, reference: link && references.label(link) }
+  return { local, status, stuck: row.action?.stuck, unread: row.unread, reference: link && references.label(link) }
 }
 const items = computed(() =>
   props.rows.map((row) => {

@@ -67,3 +67,15 @@ export function revealMatch(history: HTMLElement, range: Range, block: HTMLEleme
   const area = history.getBoundingClientRect()
   history.scrollTop += range.getBoundingClientRect().top - area.top - area.height / 2
 }
+
+/** Die Anzeige neben dem Suchfeld: „n / m“ für den aktuellen Treffer, ohne Treffer der Satz dazu. */
+export const findLabel = (index: number, total: number, noMatches: string): string =>
+  total ? `${index + 1} / ${total}` : noMatches
+
+/** Der nächste (`1`) oder vorige (`-1`) Treffer, am Ende wieder vorn, am Anfang wieder hinten; ohne Treffer bleibt es. */
+export const findStep = (index: number, direction: number, total: number): number =>
+  total ? (index + direction + total) % total : index
+
+/** Ein neuer Suchtext oder ein Treffer jenseits der neuen Zahl beginnt beim ersten; sonst bleibt der aktuelle. */
+export const findIndexAfter = (index: number, total: number, queryChanged: boolean): number =>
+  queryChanged || index >= total ? 0 : index

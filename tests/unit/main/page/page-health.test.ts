@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { watchPageHealth } from '@src/main/page/page-health'
 
 function page() {
-  return Object.assign(new EventEmitter(), { reload: vi.fn(), isDestroyed: () => false })
+  return Object.assign(new EventEmitter(), { reload: vi.fn(), isClosed: () => false })
 }
 
 describe('Absturz der Oberfläche (A15)', () => {
@@ -53,7 +53,7 @@ describe('Absturz der Oberfläche (A15)', () => {
   })
 })
 
-describe('Hängende Oberfläche (technik/182)', () => {
+describe('Hängende Oberfläche (security/07)', () => {
   it('bietet Neuladen an und lädt nach „Neu laden“ neu', async () => {
     const contents = page()
     const ask = vi.fn(async () => 'reload' as const)
@@ -101,7 +101,7 @@ describe('Hängende Oberfläche (technik/182)', () => {
   })
 
   it('tut nichts mehr, wenn die Seite inzwischen weg ist', async () => {
-    const contents = Object.assign(page(), { isDestroyed: () => true })
+    const contents = Object.assign(page(), { isClosed: () => true })
     const close = vi.fn()
     const ask = vi.fn(async () => 'close' as const)
     watchPageHealth(contents, ask, close, { error: vi.fn(), info: vi.fn() })
@@ -112,7 +112,7 @@ describe('Hängende Oberfläche (technik/182)', () => {
   })
 })
 
-describe('Gescheitertes Laden (technik/182)', () => {
+describe('Gescheitertes Laden (security/07)', () => {
   it('protokolliert den Fehler und fragt statt eines leeren Fensters', async () => {
     const contents = page()
     const ask = vi.fn(async () => 'reload' as const)

@@ -253,7 +253,7 @@ export function renderProperties(properties: Property[], { escape, isWebAddress,
     }
     return (
       `<div class="property" data-kind="${kind}">` +
-      `<div class="property-key"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${ICONS[kind]}"/></svg>` +
+      `<div class="property-key"><svg class="line-icon small" viewBox="0 0 20 20" aria-hidden="true"><path d="${ICONS[kind]}"/></svg>` +
       `<span>${escape(property.key)}</span></div>` +
       `<div class="property-value">${shown}</div></div>`
     )

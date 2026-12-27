@@ -27,9 +27,6 @@ export const dialogs: DialogsMessages = {
       count === 1 ? '1 agent task will be interrupted.' : count + ' agent tasks will be interrupted.',
     keepTerminals: 'Keep terminal sessions running',
     nativeDetail: 'Only terminal sessions can continue in the background. Agent session history will be saved.',
-    inboxClosing: (count) => (count === 1 ? '1 inbox turn will stop.' : `${count} inbox turns will stop.`),
-    inboxQuit: (count) =>
-      count === 1 ? '1 inbox turn will stop. Quit Minimap?' : `${count} inbox turns will stop. Quit Minimap?`,
     stillRunning: (count) =>
       count === 1 ? 'Quit Minimap? 1 session is still working.' : `Quit Minimap? ${count} sessions are still working.`,
     stillRunningDetail: "Sessions you don't end keep running in the background. Minimap shows them again next time.",
@@ -41,6 +38,8 @@ export const dialogs: DialogsMessages = {
     stopFailedItem: (title, reason) => `"${title}": ${reason}`,
     staysOpen: 'Minimap stays open.'
   },
+  /** Vor dem Abschalten einer Erweiterung mit laufender Arbeit (erweiterungen/08): Knopf und Frage mit „?“. */
+  switchOff: (name: string) => `Turn off ${name}`,
   shells: {
     closing: (count) => (count === 1 ? '1 terminal will be closed.' : `${count} terminals will be closed.`),
     quit: (count) =>
@@ -63,6 +62,7 @@ export const dialogs: DialogsMessages = {
     notSaved: 'Could not save the list of folders.'
   },
   entryMenu: {
+    openInStudio: 'Open in Studio',
     insert: 'Insert into Session',
     insertInto: (title) => `Insert into “${title}”`,
     newSession: 'New Session with File…',

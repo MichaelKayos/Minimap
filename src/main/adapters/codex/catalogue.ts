@@ -38,7 +38,7 @@ export async function planModels(token: string): Promise<NativeReply<string[]>> 
   }
 }
 
-export async function capabilities(
+export async function codexCapabilities(
   rpc: Rpc,
   version: string,
   allowed: string[]
@@ -71,7 +71,16 @@ export async function capabilities(
         'file-approval': 'unconfirmed',
         skills: version === qualified ? 'confirmed' : 'unconfirmed',
         references: 'confirmed',
-        attachments: 'confirmed'
+        attachments: 'confirmed',
+        // Bis ein qualifizierter Server sie anbietet (agent-driven-interactions/41, 25).
+        interactions: 'unsupported',
+        // Kein nachgewiesener Werkzeugweg für Arbeitsstände im App Server (Forschung 46): Textweg.
+        'work-context-tools': 'unsupported',
+        // thread/compacted und contextCompaction werden erkannt (isoliert getestet), aber ohne autorisierten
+        // echten Nachweis; kein nachgewiesener Auftrag mit korreliertem Abschluss (Forschung 46, Ticket 71).
+        'compaction-observe': 'unconfirmed',
+        'compaction-request': 'unsupported',
+        'compaction-completion': 'unsupported'
       }
     }
   }

@@ -1,0 +1,281 @@
+/*
+ * „Anforderungen importieren“ (workflow-board/61): Abschnitte, Tabellen der Zuordnung, Vorschau und Ergebnis.
+ * Der Dialog und seine Teile sind eigene Komponenten, darum nicht `scoped`, sondern unter `.import-dialog`.
+ * Jedes gestaltete Element trägt eine eigene Klasse (`.import-dialog .import-…`), statt über Ketten von
+ * Nachfahren gefunden zu werden; das reicht gegen die Regeln von `form-dialog` (etwa `.form-dialog h2`).
+ */
+.import-dialog .import-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.import-dialog .import-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.import-dialog .import-title {
+  margin: 0;
+}
+
+.import-dialog .import-source {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.import-dialog .import-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 7px 8px;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.import-dialog .import-path.empty {
+  color: var(--hidden);
+  font-family: inherit;
+}
+
+.import-dialog .import-choose {
+  flex: none;
+}
+
+.import-dialog .import-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Aufklappzeilen: die Felder (`fold`), Problemzeilen der Vorschau und Gescheitertes im Ergebnis (`failed`). */
+.import-dialog .import-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.import-dialog .import-summary::-webkit-details-marker {
+  display: none;
+}
+
+.import-dialog .import-summary:hover {
+  background: var(--hover);
+}
+
+.import-dialog .import-summary.fold {
+  color: var(--text);
+  font-variant-numeric: normal;
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+
+.import-dialog .import-summary.failed {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.import-dialog .import-chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform 120ms ease;
+}
+
+/* Nur `details`: Auch der offene Dialog selbst trägt `open`. Die Klasse gibt es nur im Dialog. */
+details[open] .import-chev {
+  transform: rotate(90deg);
+}
+
+/* Felder: einklappbar, drei Spalten, wo Platz ist. */
+.import-dialog .import-summary-values {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.import-dialog .import-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.import-dialog .import-field-input {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
+/* Tabellen der Zuordnung: Wert, Anzahl rechtsbündig, Auswahl. Viele Typen: feste Höhe, die Liste scrollt. */
+.import-dialog .import-table-wrap {
+  max-height: min(48vh, 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+}
+
+.import-dialog .import-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-m);
+}
+
+.import-dialog .import-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 10px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+  text-align: left;
+  background: var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+
+.import-dialog .import-cell {
+  padding: 3px 10px;
+  color: var(--text);
+  font-size: var(--text-m);
+  font-weight: 400;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+
+tr:last-child > .import-cell {
+  border-bottom: 0;
+}
+
+/* Nach `.import-head` und `.import-cell`: Die Anzahl steht rechts. */
+.import-dialog .num {
+  width: 1%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.import-dialog .pick {
+  width: 30%;
+}
+
+.import-dialog .pick.wide {
+  width: 45%;
+}
+
+.import-dialog .import-select {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding-block: 2px;
+  font-size: var(--text-m);
+  background-color: var(--surface);
+}
+
+/* Der Wert steht in einem `th` der Zeile: links wie die übrigen Zellen. */
+.import-dialog .value {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.import-dialog .import-code {
+  font-weight: 400;
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
+.import-dialog .muted {
+  color: var(--muted);
+}
+
+/* Vorschau: Zahl als Wort, Zeile für Zeile; Problemzeilen klappen ihre Dateien auf. */
+.import-dialog .import-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-dialog .import-count {
+  display: flex;
+  flex-direction: column;
+}
+
+.import-dialog .split {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.import-dialog .import-files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 0;
+  padding: 0 0 0 20px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  list-style: none;
+}
+
+.import-dialog .import-file {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+/* Ergebnis: angelegt mit Haken, gescheitert in Rot mit Grund (`.import-summary.failed`). */
+.import-dialog .import-created {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+
+/* Fortschritt im Fuß: Balken und „312 von 667 Dateien“. */
+.import-dialog .import-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-dialog .import-progress-bar {
+  width: 120px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-dialog .import-chev {
+    transition: none;
+  }
+}

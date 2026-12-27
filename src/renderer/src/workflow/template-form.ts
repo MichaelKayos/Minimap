@@ -98,6 +98,8 @@ export function contentOf(content: TemplateContent): TemplateContent {
     entries,
     defaults: entriesOf(content.defaults).filter((entry) => entries.includes(entry)),
     ...(content.target === undefined ? {} : { target: content.target }),
+    ...(content.provider === undefined ? {} : { provider: content.provider }),
+    ...(content.model === undefined ? {} : { model: content.model }),
     ...(content.agent && { agent: plainAgent(content.agent) }),
     prompt: cleanPrompt(content.prompt)
   }

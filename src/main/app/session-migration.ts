@@ -1,13 +1,10 @@
-import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { mkdir } from 'node:fs/promises'
-import { backupProfile, profileFiles, restoreCopy, withProfileLock } from '../adapters/sqlite/profile'
+import type { MigrationProfile, SessionMigration } from '../ports/session-migration'
 import { migrationPlan } from '../sessions'
 import type { StorageReply, SessionStorage, StorageChange } from '../ports/session-storage'
 
 type Point = 'locked' | 'checked' | 'backed-up' | 'restored' | 'verified' | 'published'
 interface MigrationOptions {
-  open(path: string): SessionStorage
   claude: unknown
   checkpoint?(stage: Point): void | Promise<void>
 }
@@ -46,64 +43,54 @@ async function verify(store: SessionStorage, changes: StorageChange[]): Promise<
   }
 }
 
-async function rehearse(
-  root: string,
-  files: Map<string, Buffer>,
-  options: MigrationOptions
-): Promise<StorageReply<string>> {
-  const saved = await backupProfile(root, files)
-  if ('reason' in saved) return saved
-  await options.checkpoint?.('backed-up')
-  const probe = await restoreCopy(saved.value)
-  if ('reason' in probe) return probe
-  if (!isDeepStrictEqual(await profileFiles(probe.value), files)) return { reason: 'corrupt' }
-  await options.checkpoint?.('restored')
-  return saved
-}
-
 async function prepare(
-  root: string,
+  profile: MigrationProfile,
   options: MigrationOptions
 ): Promise<StorageReply<{ backup: string; changes: StorageChange[] }>> {
-  const files = await profileFiles(root)
-  const plan = migrationPlan(files, options.claude)
+  const files = await profile.read()
+  if ('reason' in files) return files
+  const source = profile.decode(files.value)
+  if ('reason' in source) return source
+  const plan = migrationPlan(source.value, options.claude)
   if ('reason' in plan) return plan
   await options.checkpoint?.('checked')
-  const saved = await rehearse(root, files, options)
+  const saved = await profile.backup(files.value)
   if ('reason' in saved) return saved
-  const stage = join(saved.value, 'staging')
-  await mkdir(stage, { mode: 0o700 })
-  const verified = await verify(options.open(join(stage, 'sessions.sqlite')), plan.value)
+  await options.checkpoint?.('backed-up')
+  const probe = await saved.value.restoreCopy()
+  if ('reason' in probe) return probe
+  if (!isDeepStrictEqual(probe.value, files.value)) return { reason: 'corrupt' }
+  await options.checkpoint?.('restored')
+  const stage = await saved.value.openStage()
+  if ('reason' in stage) return stage
+  const verified = await verify(stage.value, plan.value)
   if ('reason' in verified) return verified
   await options.checkpoint?.('verified')
-  if (!isDeepStrictEqual(await profileFiles(root), files)) return { reason: 'conflict' }
-  return { value: { backup: saved.value, changes: plan.value } }
+  const current = await profile.read()
+  if ('reason' in current) return current
+  if (!isDeepStrictEqual(current.value, files.value)) return { reason: 'conflict' }
+  return { value: { backup: saved.value.location, changes: plan.value } }
 }
 
 /** Ein produktiver Start darf erst nach Plattformfreigabe hierher gelangen.
  * Die Umschaltung ist ausschließlich die atomare Marke im Zielbestand. */
-export async function migrateProfile(root: string, options: MigrationOptions): Promise<StorageReply<string>> {
-  try {
-    return await withProfileLock(root, async (path, exists) => {
-      await options.checkpoint?.('locked')
-      const store = options.open(path)
-      try {
-        if (exists) {
-          const done = await store.migrated()
-          if ('reason' in done) return done
-          if (done.value) return { value: 'current' }
-        }
-        const prepared = await prepare(root, options)
-        if ('reason' in prepared) return prepared
-        const result = await store.migrate(prepared.value.changes)
-        if ('reason' in result) return result
-        await options.checkpoint?.('published')
-        return { value: prepared.value.backup }
-      } finally {
-        await store.close()
-      }
-    })
-  } catch {
-    return { reason: 'storage' }
-  }
+export async function migrateProfile(
+  exclusive: SessionMigration,
+  options: MigrationOptions
+): Promise<StorageReply<string>> {
+  return exclusive(async (profile) => {
+    await options.checkpoint?.('locked')
+    const store = profile.target
+    if (profile.exists) {
+      const done = await store.migrated()
+      if ('reason' in done) return done
+      if (done.value) return { value: 'current' }
+    }
+    const prepared = await prepare(profile, options)
+    if ('reason' in prepared) return prepared
+    const result = await store.migrate(prepared.value.changes)
+    if ('reason' in result) return result
+    await options.checkpoint?.('published')
+    return { value: prepared.value.backup }
+  })
 }

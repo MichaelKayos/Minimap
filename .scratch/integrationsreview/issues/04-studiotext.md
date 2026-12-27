@@ -34,7 +34,24 @@ src/renderer/src/stores/browser-tabs.ts:70–89,233–250,327–333 und componen
 - [x] Die ursprüngliche Viewportgröße bleibt bei abweichender Ansicht im selben Tab auf Wunsch wiederherstellbar.
 - [x] Eine Aufnahme wird erst nach bestätigter Entfernung des Entwurfs verworfen. Ein Fehler erhält Text und Aufnahme für einen neuen Versuch.
 
+### Ergänzung nach dem gemeinsamen Merge
+
+- [x] Ein fehlgeschlagener Speicherversuch bleibt bei Fensterende, Wechsel der Umgebung und Beenden der App geschützt. Nach erneutem Sichern ist die jüngste Fassung wiederherstellbar.
+- [x] Die Freigabe gilt nur für die konkrete Fassung und den einzelnen Übergang. Eine weitere Eingabe, eine abgebrochene Terminalfrage oder ein überlappender Schließversuch erlaubt keinen stillen Verlust.
+
 ## Comments
+
+15.12.2026 · Gemeinsame Prüfung, erster Lauf von `npm run check` während paralleler Änderungen, Exit 1 bei `format:check`.
+
+```text
+src/main/adapters/git-cli/git-cli.ts
+src/main/git/git-actions.ts
+src/main/ports/git-cli.ts
+tests/unit/main/git/git-actions.test.ts
+Format issues found in above 4 files. Run without `--check` to fix.
+```
+
+Danach neu formatiert. [Gemeinsames Prüfprotokoll mit Erstläufen und Grenzen](../specs/freigabe-wellen-1-4.md).
 
 Nur Vorschlag aus dem [Integrationsreview](../specs/verbesserungsplan.md). Keine zwingende Vorarbeit innerhalb dieses Bereichs. [Prüfstand und Belege](../specs/pruefprotokoll.md).
 
@@ -85,3 +102,12 @@ Type 'string' is not assignable to type 'string & Brand<"EntryPath">'.
 14.12.2026 · Wieder zur Prüfung. `91c81de7e` · A-F4/A-F5. Bei abweichendem Viewport bietet Studio die Rückkehr zur gespeicherten Größe im selben Tab an. Die Aufnahme bleibt bis zur bestätigten Entfernung des Entwurfs erhalten. Geprüft sind auch eigene Maße, Ablehnung, erneuter Versuch und konkurrierende Bedienung.
 
 `npm run check` und `npm run quality:change -- --base 12e8b69dc` bestanden. [Korrekturlauf und Nachweise](../specs/welle-a-nachpruefung.md).
+
+15.12.2026 · Zweiter gemeinsamer Lauf von `npm run check` bei ESLint abgebrochen (Exit 1).
+
+```text
+src/main/ipc/routes/git-writer.ts:18:18  error  entryPath() und absolutePath() nur an den Rändern  no-restricted-syntax
+src/renderer/src/components/frame/EnvironmentView.vue:472:1  error  File has too many lines (402). Maximum allowed is 400  max-lines
+```
+
+Zwei während der Nachprüfung überholte Läufe im Lint-Schritt beendet (Exit −1). Auf `96d476a59` bestanden anschließend `npm run check`, alle drei Änderungsvergleiche, beide Browser und die Windows-Electron-Stufen. Zur gemeinsamen Prüfung, keine automatische Schließung. [Befunde, Gegenproben und Grenzen](../specs/freigabe-wellen-1-4.md).

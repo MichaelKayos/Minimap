@@ -122,7 +122,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="root" class="start-steps" :style="rootStyle" tabindex="-1" @keydown="keydown" @mousedown="mousedown">
+  <!-- `data-takes-typing`: Getippte Zeichen gehen in den Vorab-Puffer, auch `?` (util/typing-target.ts). -->
+  <div
+    ref="root"
+    class="start-steps"
+    :style="rootStyle"
+    tabindex="-1"
+    data-takes-typing
+    @keydown="keydown"
+    @mousedown="mousedown"
+  >
     <!-- Angesagt wird im Live-Bereich des Fensters (use-announcer.ts), nicht hier. -->
     <ol class="steps" :aria-label="t.start.steps.label">
       <li v-for="step in shown" :key="step.key" :class="step.state">

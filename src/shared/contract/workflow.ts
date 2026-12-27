@@ -1,5 +1,7 @@
 /** Vertrag für den Bereich Workflow-Board (.scratch/workflow-board/specs/ai-workflow.md). */
 import * as v from 'valibot'
+import { reviewRequests } from './workflow-review'
+import { checkPlan } from '../workflow/check-plan'
 import type { FileProblem } from '../file-problem'
 import {
   isEpicId,
@@ -11,6 +13,7 @@ import {
   MAX_WORKTREE_LOCATION,
   MAX_PROMPT_TEMPLATE
 } from '../workflow/config'
+import { MAX_FEATURE_ID, MAX_PRIORITY_FEATURES } from '../workflow/priority'
 import {
   columnColors,
   manualStatuses,
@@ -19,9 +22,10 @@ import {
   ticketImageTypes,
   triageStatuses,
   type EpicAssignment,
+  type FeatureMarkWrite,
   type WorkflowConfigState,
   type RootProblem,
-  type TicketChange,
+  type BoardTicketChange,
   type WorkflowConfig,
   type PublishedWorkflowSnapshot
 } from '../workflow/model'
@@ -52,6 +56,18 @@ import {
 const MAX_REFERENCE_PATHS = 200
 /** So viele Features ordnet die Oberfläche höchstens auf einmal einem Epic zu. */
 const MAX_ASSIGNED_FEATURES = 1_000
+/** Die Features, an denen ein Schalter eine Markierung setzt oder entfernt. */
+const markedFeatures = v.pipe(
+  v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
+  v.maxLength(MAX_ASSIGNED_FEATURES)
+)
+const markWrites = schemaOf<FeatureMarkWrite[]>()(v.array(v.object({ feature: v.string(), result: featureEditResult })))
+
+/** Eine Prioritätsliste (workflow-board/60): dieselben Grenzen wie `featureIdList`. */
+const priorityList = v.pipe(
+  v.array(v.pipe(v.string(), v.nonEmpty(), v.maxLength(MAX_FEATURE_ID))),
+  v.maxLength(MAX_PRIORITY_FEATURES)
+)
 
 const epicId = v.pipe(
   v.string(),
@@ -86,11 +102,13 @@ const config = schemaOf<WorkflowConfig>()(
         v.object({
           id: epicId,
           title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_EPIC_TITLE)),
-          description: text(MAX_EPIC_DESCRIPTION)
+          description: text(MAX_EPIC_DESCRIPTION),
+          features: priorityList
         })
       ),
       v.maxLength(MAX_EPICS)
     ),
+    looseFeatures: priorityList,
     worktreeDefault: v.boolean(),
     worktreeLocation: text(MAX_WORKTREE_LOCATION)
   })
@@ -100,26 +118,45 @@ const index = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10_000))
 /** Wie die Datei es nennt; kann leer sein. */
 const criterionLabel = v.pipe(v.string(), v.maxLength(5_000))
 
-const change = schemaOf<TicketChange>()(
+/** Ein neues Kriterium, wie es in der Datei steht. */
+const criterionToAdd = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500))
+
+/**
+ * Die Arten einer Änderung, die auch Erweiterungen schreiben (`writeTicket` der API v1, erweiterungen/34): ohne
+ * Prüfpläne und ohne Verknüpfung mit Sessions; `addCriterion` dort nur mit `label`.
+ */
+const sharedChanges = [
+  v.object({ kind: v.literal('stage'), stage: columnId }),
+  v.object({ kind: v.literal('criterion'), index, label: criterionLabel, checked: v.boolean() }),
+  v.object({ kind: v.literal('removeCriterion'), index, label: criterionLabel }),
+  v.object({ kind: v.literal('resolve') }),
+  v.object({ kind: v.literal('reopen') }),
+  v.object({ kind: v.literal('archive') }),
+  v.object({ kind: v.literal('restore') }),
+  v.object({ kind: v.literal('addReference'), path: filledPath }),
+  v.object({ kind: v.literal('removeReference'), path: filledPath }),
+  v.object({ kind: v.literal('status'), status: v.picklist(manualStatuses) })
+] as const
+
+/** Eine Änderung an einem Ticket, wie das Board sie schreibt. */
+const ticketChange = schemaOf<BoardTicketChange>()(
   v.variant('kind', [
-    v.object({ kind: v.literal('stage'), stage: columnId }),
-    v.object({ kind: v.literal('criterion'), index, label: criterionLabel, checked: v.boolean() }),
-    v.object({ kind: v.literal('addCriterion'), label: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(500)) }),
-    v.object({ kind: v.literal('removeCriterion'), index, label: criterionLabel }),
-    v.object({ kind: v.literal('resolve') }),
-    v.object({ kind: v.literal('reopen') }),
-    v.object({ kind: v.literal('archive') }),
-    v.object({ kind: v.literal('restore') }),
-    v.object({ kind: v.literal('addReference'), path: filledPath }),
-    v.object({ kind: v.literal('removeReference'), path: filledPath }),
+    ...sharedChanges,
+    v.object({ kind: v.literal('criterionPlan'), index, label: criterionLabel, plan: v.nullable(checkPlan) }),
+    v.object({ kind: v.literal('addCriterion'), plan: v.optional(checkPlan), label: criterionToAdd }),
     v.object({ kind: v.literal('linkSession'), sessionId, stage: v.optional(columnId) }),
     v.object({
       kind: v.literal('unlinkSession'),
       sessionIds: v.pipe(v.array(sessionId), v.minLength(1), v.maxLength(50))
-    }),
-    v.object({ kind: v.literal('status'), status: v.picklist(manualStatuses) })
+    })
   ])
 )
+
+/** Eine Änderung an einem Ticket aus einer Erweiterung (`writeTicket` der API v1, erweiterungen/09 und 34). */
+export const extensionTicketChange = v.variant('kind', [
+  ...sharedChanges,
+  v.object({ kind: v.literal('addCriterion'), label: criterionToAdd })
+])
 
 /** Ein Bild für ein neues Bug-Ticket: Typ und Bytes, je höchstens `MAX_TICKET_IMAGE_BYTES`. */
 const image = v.object({
@@ -154,12 +191,18 @@ const snapshot = schemaOf<PublishedWorkflowSnapshot>()(
         sunset: v.boolean(),
         sunsetReason: v.string(),
         epic: v.string(),
+        ideas: v.exactOptional(v.array(v.string())),
+        studio: v.exactOptional(v.string()),
+        withoutFeature: v.exactOptional(v.literal(true)),
         sessions: v.array(sessionId),
-        specHash: v.string()
+        specHash: v.string(),
+        autopilot: v.boolean(),
+        fastlane: v.boolean()
       })
     ),
     tickets: v.array(ticket),
     unreadable: v.array(v.string()),
+    reviewSince: v.optional(v.record(v.string(), v.number())),
     doneInMain: v.optional(v.array(v.string()))
   })
 )
@@ -236,13 +279,14 @@ const storeInRepoResult = schemaOf<StoreInRepoResult>()(
 )
 
 export const workflow = {
+  ...reviewRequests,
   /**
    * Das Fenster zeigt den Workflow seiner Umgebung. Der Stand kommt über
    * `snapshot`, danach bei jeder Änderung im Basisordner. Dort vorher anmelden.
    * Scheitert das Lesen der Konfiguration, lehnt die Anfrage ab; kein Stand kommt.
    */
   show: request('workflow.show', { in: none, out: nothing, reads: true }),
-  snapshot: event('workflow.snapshot', snapshot),
+  snapshot: event('workflow.snapshot', snapshot, { role: 'state' }),
   /**
    * Die Einstellungen der Umgebung dieses Fensters und woher sie kommen:
    * `.minimap/workflow.json` im Ordner (`repo`) oder die lokale (workflow-board/41).
@@ -260,17 +304,18 @@ export const workflow = {
   /** Legt `.minimap/workflow.json` aus der lokalen Konfiguration an. Eine vorhandene bleibt. */
   storeConfigInRepo: request('workflow.store-config-in-repo', { in: none, out: storeInRepoResult }),
   /** Die Einstellungen haben sich geändert: aus einem anderen Fenster derselben Umgebung oder in `.minimap/workflow.json`. */
-  configChanged: event('workflow.config-changed', configState),
+  configChanged: event('workflow.config-changed', configState, { role: 'state' }),
   /** Prüft einen Basisordner, ohne zu speichern. `null`: taugt. */
   checkRoot: request('workflow.check-root', { in: path, out: v.nullable(rootProblem), reads: true }),
   /** Ändert ein Ticket, wenn die Datei noch den Stand `hash` hat. */
   update: request('workflow.update', {
-    in: v.object({ path: filledEntry, hash: text(128), change }),
+    in: v.object({ path: filledEntry, hash: text(128), change: ticketChange }),
     out: ticketWriteResult
   }),
   createTicket: request('workflow.create-ticket', {
     in: v.object({
-      feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)),
+      /** Der Ordnername des Features; `null`: ohne Feature, dann im Feature „Ohne Feature“ (releases/09). */
+      feature: v.nullable(v.pipe(v.string(), v.nonEmpty(), v.maxLength(200))),
       title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200)),
       type: v.pipe(v.string(), v.regex(/^[a-z][a-z-]{0,30}$/)),
       description: text(5_000),
@@ -357,7 +402,11 @@ export const workflow = {
       title: v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(MAX_NAME)),
       description: text(2_000),
       /** Fehlt: `epic:` bleibt, wie es ist; leer entfernt die Zeile (workflow-board/50). */
-      epic: v.optional(epicOrNone)
+      epic: v.optional(epicOrNone),
+      /** Fehlt: `autopilot:` bleibt, wie es ist; sonst setzt oder entfernt es die Markierung (always-on-agents/20). */
+      autopilot: v.optional(v.boolean()),
+      /** Ebenso `fastlane:` (workflows/87). */
+      fastlane: v.optional(v.boolean())
     }),
     out: featureEditResult
   }),
@@ -369,6 +418,15 @@ export const workflow = {
   linkFeatureSession: request('workflow.link-feature-session', {
     in: v.object({ feature: v.pipe(v.string(), v.nonEmpty(), v.maxLength(200)), sessionId }),
     out: featureEditResult
+  }),
+  /**
+   * Verknüpft eine Session mit einem Epic (kosten/13): nur lokal, in
+   * `epic-sessions.json` des Benutzerdatenordners, nie im Repo. Schon
+   * verknüpft gilt als gespeichert.
+   */
+  linkEpicSession: request('workflow.link-epic-session', {
+    in: v.object({ epic: epicId, sessionId }),
+    out: v.object({ kind: v.picklist(['saved', 'failed']) })
   }),
   /**
    * Löst eine Session vom Feature selbst (sessions/55): entfernt ihre IDs
@@ -395,6 +453,28 @@ export const workflow = {
       )
     }),
     out: schemaOf<EpicAssignment[]>()(v.array(v.object({ feature: v.string(), result: featureEditResult })))
+  }),
+  /**
+   * Schalter „Autopilot“ an Feature und Epic (always-on-agents/20, Q86, Q116):
+   * setzt (`autopilot: true`) oder entfernt die Markierung in der `spec.md` der
+   * genannten Features oder aller Features des Epics (ohne eingestellte) und
+   * sonst nichts. Ohne gelesenen Stand: Die Zeile gilt für die Datei beim
+   * Schreiben. Das Ergebnis sagt je Feature, was geschah.
+   */
+  setFeatureAutopilot: request('workflow.set-feature-autopilot', {
+    in: v.union([
+      v.object({
+        autopilot: v.boolean(),
+        features: markedFeatures
+      }),
+      v.object({ autopilot: v.boolean(), epic: epicId })
+    ]),
+    out: markWrites
+  }),
+  /** Schalter „Fastlane“ am Feature (workflows/87): wie „Autopilot“ für `fastlane: true`, ohne Epic. */
+  setFeatureFastlane: request('workflow.set-feature-fastlane', {
+    in: v.object({ fastlane: v.boolean(), features: markedFeatures }),
+    out: markWrites
   }),
   /**
    * Stellt ein Feature ein (`reason`, auch leer) oder belebt es wieder (ohne):
@@ -427,7 +507,7 @@ export const workflow = {
   }),
   forgetLink: message('workflow.forget-link', { in: v.object({ sessionId }) }),
   /** Die gescheiterten Verknüpfungen haben sich geändert, auch aus einem anderen Fenster. */
-  pendingLinksChanged: event('workflow.pending-links-changed', pendingLinks),
+  pendingLinksChanged: event('workflow.pending-links-changed', pendingLinks, { role: 'state' }),
   /**
    * Die Session-Vorlagen der Umgebung dieses Fensters: aus `.minimap/templates/`
    * und aus `templates/` im Benutzerdatenordner, noch nicht zusammengeführt
@@ -436,7 +516,7 @@ export const workflow = {
    */
   templates: request('workflow.templates', { in: none, out: templateLists, reads: true }),
   /** Die Vorlagen haben sich geändert: von außen, aus einem anderen Fenster oder durch eigenes Schreiben. */
-  templatesChanged: event('workflow.templates-changed', templateLists),
+  templatesChanged: event('workflow.templates-changed', templateLists, { role: 'state' }),
   /**
    * Schreibt eine Vorlage nach `<id>.md` im Repository (`repo`) oder lokal.
    * `hash`: `null` legt nur an und überschreibt nie; ein Kennzeichen schreibt nur

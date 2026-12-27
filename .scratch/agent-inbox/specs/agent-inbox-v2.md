@@ -110,7 +110,7 @@ V1 bleibt für bestehende Daten maßgeblich. Bei Überschneidungen gelten die fo
 ## Menschliche Arbeit
 
 - **Q113** „Braucht dich“ listet Aktionen einzeln. Auswahl öffnet die konkrete Nachricht im Kontext.
-- **Q114** Dringend, normal oder niedrig. Agenten schlagen vor, blockierte Abhängigkeiten können Dringlichkeit begründen.
+- **Q114** Dringend, normal oder niedrig. Agenten schlagen vor, blockierte Abhängigkeiten können Dringlichkeit begründen. Beim Schreiben wählbar; Nachrichtenkopf `priority`, ohne Angabe normal (agent-inbox/55, 24. Dezember 2026).
 - **Q115** Frage mit Grund, Empfehlung, Alternativen, Auswirkung, Wartenden, Referenzen und Kommentar. Einfache Fragen zulässig.
 - **Q116** Eigene Antwort bei normalen Fragen. Rechte nur über dafür vorgesehene Freigabewege.
 - **Q117** Entscheiden oder Entscheiden und weiter. Präferenz der laufenden Prüfung merken. Keine ungefragte Navigation.

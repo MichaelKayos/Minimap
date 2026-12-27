@@ -1,31 +1,25 @@
 /**
- * Reiter und Fuß des Dialogs „Autopilot“ (always-on-agents/08, Spec Q31, Q39):
- * welche Knöpfe der Fuß zeigt und welcher davon der eine Hauptknopf ist, und
- * die Reiter (Tasten: `util/tabs.ts`). Reine Funktionen.
+ * Der Fuß des Dialogs „Autopilot“ (always-on-agents/08, Spec Q39; app-rahmen/89): welche Knöpfe des Schalters er zeigt
+ * und welcher davon der eine Hauptknopf ist. Die Einstellungen stehen seit app-rahmen/89 als Abschnitt auf der Seite
+ * Einstellungen; der Dialog hat keine Reiter mehr. Reine Funktion.
  */
 import type { AutopilotSummary } from './autopilot-view'
-
-export type AutopilotTab = 'tickets' | 'settings'
-export const autopilotTabs: readonly AutopilotTab[] = ['tickets', 'settings']
 
 type ToggleAction = 'switchOn' | 'resume' | 'switchOff'
 
 /**
- * Der Fuß: links der Schalter („Einschalten“; bei „angehalten“ „Fortsetzen“
- * und „Ausschalten“; sonst „Ausschalten“), rechts „Schließen“ oder, bei
- * geänderten Einstellungen im Reiter „Einstellungen“, „Verwerfen“ und
- * „Übernehmen“. Höchstens ein Hauptknopf (Q31): „Übernehmen“, sonst
- * „Einschalten“ oder „Fortsetzen“. Ohne Stand kein Schalter.
+ * Der Fuß: links der Schalter („Einschalten“; bei „angehalten“ und beim Warten auf ein Limit ohne Zeitpunkt „Fortsetzen“ und „Ausschalten“; sonst „Ausschalten“),
+ * rechts „Schließen“. Höchstens ein Hauptknopf: „Einschalten“ oder „Fortsetzen“. Ohne Stand kein Schalter.
  */
 interface AutopilotFooter {
   toggle: ToggleAction[]
-  apply: boolean
-  primary: ToggleAction | 'apply' | undefined
+  primary: ToggleAction | undefined
 }
 
-export function footerOf(tone: AutopilotSummary['tone'] | undefined, changed: boolean): AutopilotFooter {
+export function footerOf(summary: Pick<AutopilotSummary, 'tone' | 'held'> | undefined): AutopilotFooter {
+  const tone = summary?.tone
+  const stopped = tone === 'paused' || (tone === 'on' && summary?.held)
   const toggle: ToggleAction[] =
-    tone === 'off' ? ['switchOn'] : tone === 'paused' ? ['resume', 'switchOff'] : tone === 'on' ? ['switchOff'] : []
-  const lead = toggle[0] === 'switchOff' ? undefined : toggle[0]
-  return { toggle, apply: changed, primary: changed ? 'apply' : lead }
+    tone === 'off' ? ['switchOn'] : stopped ? ['resume', 'switchOff'] : tone === 'on' ? ['switchOff'] : []
+  return { toggle, primary: toggle[0] === 'switchOff' ? undefined : toggle[0] }
 }

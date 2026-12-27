@@ -4,17 +4,13 @@ import type { Failure } from '../../shared/failure'
 import type { SessionResult } from '../ports/agent-provider'
 import { uncertainLaunch } from '../../shared/sessions/background-writer'
 import { launchAttempt, type backgroundWriter } from './background-writer'
+import { refusalFailure } from '../../shared/cli-calls/refusal'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
 import type { StartPhase } from '../../shared/session-progress'
 import type { AttachId, Backgrounded, StartInput } from '../ports/claude-cli'
 import type { RunInTerminal, NewSessionDependencies } from './new-session'
-import {
-  backgroundedAttachId,
-  bypassDisclaimerArguments,
-  commandNames,
-  newSessionArguments
-} from '../../shared/claude/claude-cli'
+import { backgroundedAttachId, commandNames, needsBypassDisclaimer, terminalCall } from '../../shared/claude/claude-cli'
 
 /** Zusätzliche Umgebungsvariablen für `claude`, etwa die des Worktrees. */
 type ExtraEnvironment = Readonly<Record<string, string>> | undefined
@@ -45,33 +41,39 @@ async function confirmBypassDisclaimer(
   if (result.failure.kind !== 'bypass-disclaimer') return undefined
   const accepted = new AbortController()
   const timer = setInterval(() => {
-    if (data.bypassDisclaimerAccepted()) accepted.abort()
+    if (data.bypassDisclaimerAccepted(input.account)) accepted.abort()
   }, BYPASS_POLL_MS)
   try {
-    await run(bypassDisclaimerArguments, cwd, accepted.signal, env)
+    await run(terminalCall('bypass-disclaimer'), cwd, accepted.signal, env, input.account)
   } finally {
     clearInterval(timer)
   }
-  if (!data.bypassDisclaimerAccepted()) {
+  if (!data.bypassDisclaimerAccepted(input.account)) {
     return { ok: false, failure: { kind: 'cli-failed', message: messages().failures.newSession.bypassDeclined } }
   }
   return undefined
 }
 
-/** Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. */
+/**
+ * Wie `startInBackground`, aber im Terminal: Rückfragen beantwortet der Nutzer dort. Den Hinweis verlangt der Modus,
+ * den das Profil mit den gespeicherten Abweichungen von `claude.terminal` setzt, nicht die Kennung des Profils
+ * (cli-aufrufe/31). Die Probe über Pipes nimmt dasselbe Profil mit denselben Abweichungen (Q44), also denselben Modus.
+ */
 async function runInTerminal(
   run: RunInTerminal,
-  dependencies: Pick<NewSessionDependencies, 'cli' | 'data'>,
+  dependencies: Pick<NewSessionDependencies, 'cli' | 'data' | 'callOverrides'>,
   input: StartInput,
   cwd: string,
   env: ExtraEnvironment
 ): Promise<SessionResult<Backgrounded>> {
-  if (input.permissionMode === 'bypassPermissions') {
+  if (needsBypassDisclaimer(input.profile, dependencies.callOverrides)) {
     const started = await confirmBypassDisclaimer(run, dependencies, input, cwd, env)
     if (started) return started
   }
-  const args = newSessionArguments(input)
-  const { stdout, exitCode, failure: interrupted } = await run(args, cwd, undefined, env)
+  const call = terminalCall(input)
+  // Den Startprompt weist nur Überlänge ab (Schutzsatz, cli-aufrufe/20); dann startet nichts.
+  if ('reason' in call) return { ok: false, failure: refusalFailure('too-large') }
+  const { stdout, exitCode, failure: interrupted } = await run(call, cwd, undefined, env, input.account)
   if (interrupted) return { ok: false, failure: interrupted }
   const attachId = exitCode === 0 ? backgroundedAttachId(stdout, true) : undefined
   if (!attachId) {
@@ -82,6 +84,8 @@ async function runInTerminal(
         : { kind: 'ended-in-terminal', message: text.endedInTerminal(commandNames.start, exitCode) }
     return { ok: false, failure }
   }
+  // Der Start lief am Adapter vorbei; das Konto der Session merkt sich nur so.
+  dependencies.cli.noteStarted?.(attachId, input.account)
   return { ok: true, value: { attachId, output: stripVTControlCharacters(stdout) } }
 }
 

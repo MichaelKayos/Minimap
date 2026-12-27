@@ -1,0 +1,136 @@
+{
+  "id": "wf-entscheidung",
+  "name": "Fehler einordnen",
+  "version": "3",
+  "settings": {
+    "startFields": [
+      {
+        "name": "schwere",
+        "type": "number",
+        "required": true
+      },
+      {
+        "name": "art",
+        "type": "string"
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "s",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "x",
+      "kind": "exclusive",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "klein",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Direkt beheben",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Behebe den Fehler direkt."
+      }
+    },
+    {
+      "id": "gross",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Ticket schreiben",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Schreib ein Ticket."
+      }
+    },
+    {
+      "id": "anders",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Nachfragen",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Frag nach Details."
+      }
+    },
+    {
+      "id": "m",
+      "kind": "exclusive",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "e",
+      "kind": "end",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    }
+  ],
+  "lanes": [],
+  "flows": [
+    {
+      "id": "f0",
+      "sourceId": "s",
+      "targetId": "x"
+    },
+    {
+      "id": "f1",
+      "sourceId": "x",
+      "targetId": "klein",
+      "condition": "start.schwere < 3"
+    },
+    {
+      "id": "f2",
+      "sourceId": "x",
+      "targetId": "gross",
+      "condition": "start.art == \"regression\""
+    },
+    {
+      "id": "f3",
+      "sourceId": "x",
+      "targetId": "anders"
+    },
+    {
+      "id": "f4",
+      "sourceId": "klein",
+      "targetId": "m"
+    },
+    {
+      "id": "f5",
+      "sourceId": "gross",
+      "targetId": "m"
+    },
+    {
+      "id": "f6",
+      "sourceId": "anders",
+      "targetId": "m"
+    },
+    {
+      "id": "f7",
+      "sourceId": "m",
+      "targetId": "e"
+    }
+  ]
+}

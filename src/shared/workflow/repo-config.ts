@@ -32,7 +32,8 @@ export function parseRepoConfig(text: string, defaults: WorkflowConfig): RepoCon
  * Folge, damit Änderungen im Diff klein bleiben, und mit Zeilenende am Schluss.
  * `withPrompts: false` lässt `prompt`, `featurePrompt` und `boardPrompt` weg:
  * Sobald eine Datei-Vorlage einen Einstieg der übernehmenden Vorgaben anbietet, sind sie keine Quelle mehr (`adoptsConfigPrompts`).
- * `epics` steht nur drin, wenn es Epics gibt. `previous`: der bisherige Text
+ * `epics` steht nur drin, wenn es Epics gibt, ebenso die Prioritätslisten
+ * `features` und `looseFeatures` (workflow-board/60). `previous`: der bisherige Text
  * der Datei; Schlüssel daraus, die die App nicht kennt, bleiben (`withUnknownKeys`).
  */
 export function repoConfigText(config: WorkflowConfig, withPrompts = true, previous?: string): string {
@@ -55,13 +56,15 @@ export function configText(config: WorkflowConfig, withPrompts: boolean, previou
     ...(config.worktreeLocation ? { worktreeLocation: config.worktreeLocation } : {}),
     ...(config.epics.length
       ? {
-          epics: config.epics.map(({ id, title, description }) => ({
+          epics: config.epics.map(({ id, title, description, features }) => ({
             id,
             title,
-            ...(description ? { description } : {})
+            ...(description ? { description } : {}),
+            ...(features.length ? { features } : {})
           }))
         }
       : {}),
+    ...(config.looseFeatures.length ? { looseFeatures: config.looseFeatures } : {}),
     ...(withPrompts
       ? { prompt: config.prompt, featurePrompt: config.featurePrompt, boardPrompt: config.boardPrompt }
       : {})

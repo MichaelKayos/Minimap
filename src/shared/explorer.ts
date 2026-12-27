@@ -38,7 +38,7 @@ export interface ExplorerEntry {
 /** Der Inhalt eines Ordners, in der Reihenfolge des Dateisystems; sortiert die Oberfläche (`sortEntries`). */
 export interface ExplorerListing {
   folder: string
-  /** Zählt je Fenster hoch, wenn ein Stand eines Ordners hinausgeht; ein größerer Wert ist neuer (technik/149). */
+  /** Zählt je Fenster hoch, wenn ein Stand eines Ordners hinausgeht; ein größerer Wert ist neuer (architecture/82). */
   revision: number
   /** `undefined`: Der Ordner ließ sich nicht lesen. */
   entries?: ExplorerEntry[]
@@ -67,6 +67,12 @@ export const PREVIEW_TEXT_BYTES = 1024 * 1024
 export const MARKDOWN_RENDER_BYTES = 5 * PREVIEW_TEXT_BYTES
 export const MARKDOWN_READ_BYTES = 20 * PREVIEW_TEXT_BYTES
 export const isMarkdownName = (fileName: string): boolean => /\.(md|markdown)$/i.test(fileName)
+
+/**
+ * Die Endungen, die die Vorschau selbst darstellt (`isMarkdownName`, `isHtmlFile`): Eine Nutzer-Erweiterung darf
+ * sie nicht als Inhaltsart belegen (erweiterungen/24), sonst wäre Markdown nicht mehr im Texteditor schreibbar.
+ */
+export const BUILT_IN_VIEW_FILES = ['.md', '.markdown', '.html', '.htm'] as const
 
 /** Ein Bild lässt sich nicht anreißen. Bis zu dieser Größe zeigt die App es ganz. */
 export const PREVIEW_IMAGE_BYTES = 20 * 1024 * 1024

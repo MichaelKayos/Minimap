@@ -25,7 +25,7 @@ const { query, highlighted, listOpen, hits, close, pick, settle, fieldBinding } 
   useTemplateRef('options')
 )
 
-const label = computed(() => linkLabel(link.value, board.features, board.tickets))
+const label = computed(() => linkLabel(link.value, board.features, board.tickets, board.config?.epics))
 const placeholder = computed(() =>
   query.value === undefined ? t.value.sessionDialogs.newSession.noLink : t.value.workflow.links.filter
 )

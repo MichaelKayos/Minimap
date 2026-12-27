@@ -10,7 +10,7 @@ stage: verify
 
 **Blocked by:** 01
 
-**Status:** claimed
+**Status:** resolved
 
 [IR-06](../specs/befunde.md) · P1 · Worktrees · Integrationslücke · 3–5 PT · Sicherheit mittel bis hoch · Vor Merge ja
 
@@ -59,3 +59,5 @@ Danach bestanden `npm run check`, `npm run quality:change -- --base abb81a62a` u
 14.12.2026 · Nachweis eines vorherigen nativen Schreibers über die physische Arbeitskopie ergänzt. Bekannte Startverweigerungen geben frei, ungeklärte Annahmen bleiben geschützt. [Nachweise und Grenzen](../specs/abschluss-b-c.md). Erneut zur Abnahme vorgelegt.
 
 Erster Gesamtlauf von `npm run check` (Exit 1) nach 12.722 bestandenen Tests bei `fallow health`. Ausgabe `src/main/adapters/platform/claude-print-process.ts:261 port.on("message")` · `1 Funktionen über einer Schwelle, Deckel 0: Es kam etwas hinzu.` Die erste Änderungsprüfung mit dieser Abdeckung meldete `30.0 ! CRAP (0% tested)`. Der neue Test `windows-print-worker.test.ts` übt den Rückkanal des Workers mit einem echten Kindprozess aus. Danach bestanden `npm run check` und beide Änderungsprüfungen.
+
+14.12.2026 · Nach unabhängiger Prüfung auf `a59cd3420` und ausdrücklicher Abnahme geschlossen. Die Belegung für direkte Agenten-PTYs und schreibende Workflow-Schritte gilt bis zum bestätigten Ende. Eine manuelle Ausnahme wurde nicht auf den Autopiloten übertragen. Die fehlende Belegungswarnung der Git-Leiste aus PR #56 bleibt ein eigener Befund (I4). [Nachweise](../specs/abschluss-b-c.md).

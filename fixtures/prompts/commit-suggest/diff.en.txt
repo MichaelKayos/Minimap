@@ -1,0 +1,14 @@
+Write a concise Git commit message for the staged diff below.
+Output ONLY the commit message itself — no explanations, no markdown code fences, no surrounding quotes.
+Use a short imperative subject line (max ~72 characters). Add a blank line and a brief body only if the changes need extra context.
+Match the language used in the diff comments or existing style when clear.
+
+```diff
+diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1,2 +1,2 @@
+-const a = 1
++const a = 2 // Grenze erhöht
+ const b = 2
+```

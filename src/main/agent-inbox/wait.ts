@@ -59,6 +59,26 @@ export async function waitForEvent<T>(
   })
 }
 
+/** Lief die Nachricht in einem Bündel mit, steht die Antwort an dessen führender Nachricht. */
+async function bundledResponse({ peer, parts }: Session, scan: InboxScan, actor: string, id: string) {
+  const claims = await parts.claims.list(peer.context)
+  if ('reason' in claims) return
+  const leads = new Map(claims.value.map((row) => [row.deliveryId, row]))
+  for (const row of claims.value) {
+    const lead = row.messageId === id && row.bundle ? leads.get(row.bundle) : undefined
+    if (!lead || lead.claimId !== row.claimId) continue
+    const thread = scan.threads.find((t) => t.id === row.threadId)
+    const reply = thread?.messages.find(
+      (m) =>
+        (m.kind === 'response' || m.kind === 'decision') &&
+        m.replyTo === lead.messageId &&
+        m.from === row.recipient &&
+        m.to.includes(actor)
+    )
+    if (thread && reply) return { value: { message_id: reply.id, thread_id: thread.id } }
+  }
+}
+
 function response(scan: InboxScan, actor: string, id: string) {
   const thread = scan.threads.find(
     (t) => t.participants.includes(actor) && t.messages.some((m) => m.id === id && m.from === actor)
@@ -90,7 +110,9 @@ export async function waitForReply(session: Session, args: ArgumentsOf<'wait_for
   const deadline = Math.min(started + args.timeout_ms, grant.requested.until ?? Number.MAX_SAFE_INTEGER)
   if (deadline <= Date.now()) return expired
   if (peer.signal?.aborted) return unavailable
-  const immediate = response(session.scan, actor, args.parent_id)
+  const immediate =
+    response(session.scan, actor, args.parent_id) ??
+    (await bundledResponse(session, session.scan, actor, args.parent_id))
   if (immediate) return immediate
   const watcher = parts.watcher
   if (!watcher) return unavailable
@@ -108,7 +130,7 @@ export async function waitForReply(session: Session, args: ArgumentsOf<'wait_for
       if ('reason' in current) return current
       if (current.value.grant.generation !== grant.generation) return unauthorized
       if (Date.now() >= deadline) return expired
-      return response(scan, actor, args.parent_id)
+      return response(scan, actor, args.parent_id) ?? bundledResponse(session, scan, actor, args.parent_id)
     }
   )
 }

@@ -5,7 +5,7 @@ import { useInterval } from './use-dom-event'
 const NOW_INTERVAL = 30_000
 
 const now = ref(Date.now())
-/** Die Uhr läuft, solange jemand sie zeigt; der erste stellt sie, der letzte hält sie an (technik/179). */
+/** Die Uhr läuft, solange jemand sie zeigt; der erste stellt sie, der letzte hält sie an (architecture/100). */
 let users = 0
 let clock: EffectScope | undefined
 

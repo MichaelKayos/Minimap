@@ -30,6 +30,7 @@ interface Message {
 }
 
 export interface Draft extends Omit<Message, 'options'> {
+  mail?: import('../../../shared/sessions/native-draft').SavedDraft['mail']
   review?: PendingReview
   options?: NativeDraft['options']
   planning?: boolean
@@ -41,6 +42,15 @@ export interface Draft extends Omit<Message, 'options'> {
     sending: boolean
     failed: boolean
   }
+}
+
+/**
+ * Ein Gesprächsbeitrag nur aus Text (native-agent-sessions/47: Rückfrage, Bitte um Darstellung): ohne Zitat,
+ * Anhänge und Bezüge, immer nur lesend und ohne Shell. So vergibt er nie Rechte, auch nicht mit Enter.
+ */
+export function textMessage(text: string, options: NativeDraft['options']): Message {
+  const { shell: _shell, ...rest } = options
+  return { text, quote: '', attachments: [], references: [], options: { ...rest, profile: 'read-only' } }
 }
 
 export function newDraft(): Draft {
@@ -80,6 +90,7 @@ export function queueReady(item: Message, current: Draft['options'], automatic =
 }
 export function canSteer(draft: Draft) {
   return (
+    !draft.mail &&
     !draft.review &&
     !!draft.text.trim() &&
     !draft.references.length &&
@@ -89,6 +100,7 @@ export function canSteer(draft: Draft) {
   )
 }
 export function canPrepare(draft: Draft, capabilities?: NativeCapabilities) {
+  if (draft.mail) return false
   if (!draft.text.trim() || draft.collisions.length || !draft.options || !capabilities) return false
   if (missingAttachments(draft)) return false
   return (
@@ -198,7 +210,15 @@ export function removeQueued({ queue }: Draft, index: number) {
 function progress(event: NativeEvent) {
   if (event.kind === 'unknown-message') return !event.interactive
   if (event.kind === 'tool') return ['running', 'completed'].includes(event.tool.status) && !event.tool.exitCode
-  return event.kind === 'text-delta' || event.kind === 'context-usage'
+  // Eine Verdichtung im Lauf ist Fortschritt wie eine Messung, kein Ende (Ticket 71); ebenso Überlegung und Verbrauch.
+  return (
+    event.kind === 'text-delta' ||
+    event.kind === 'reasoning' ||
+    event.kind === 'usage' ||
+    event.kind === 'block' ||
+    event.kind === 'context-usage' ||
+    event.kind === 'compacted'
+  )
 }
 
 /** Nur lückenlos und live beobachtete Abschlüsse können den nächsten Auftrag auslösen. */

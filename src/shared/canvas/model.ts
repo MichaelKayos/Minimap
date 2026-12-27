@@ -132,5 +132,5 @@ export type CanvasSaveResult =
   | { kind: 'saved'; hash: string }
   /** Die Datei weicht von `baseHash` ab; nichts wurde geschrieben. */
   | { kind: 'changed'; state: CanvasState }
-  /** Warum nicht, als Daten (technik/164); `missing`: Die Datei ist fort. */
+  /** Warum nicht, als Daten (reliability/09); `missing`: Die Datei ist fort. */
   | ({ kind: 'failed' } & FileProblem)

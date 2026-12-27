@@ -13,7 +13,14 @@ import {
 import { createConnection, createServer, type Socket } from 'node:net'
 import { once } from 'node:events'
 import * as v from 'valibot'
-import type { InboxConnection, InboxHandler, InboxIdentity, InboxLease, InboxResult } from '../../ports/inbox-host'
+import type {
+  InboxConnection,
+  InboxHandler,
+  InboxIdentity,
+  InboxLease,
+  InboxOrigin,
+  InboxResult
+} from '../../ports/inbox-host'
 import { isRecord } from '../../../shared/util/as-object'
 import { parsedJson } from '../../../shared/workflow/repo-config'
 
@@ -24,6 +31,7 @@ const hex = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/))
 const proof = v.strictObject({
   ephemeral: v.boolean(),
   managed: v.boolean(),
+  origin: v.optional(v.literal('http')),
   key: v.pipe(v.string(), v.maxLength(128)),
   signature: v.pipe(v.string(), v.maxLength(120)),
   mac: hex
@@ -39,6 +47,12 @@ export function newInboxIdentity(): InboxIdentity {
     publicKey: pair.publicKey.export(inboxPublicKeyEncoding).toString('base64'),
     sign: (challenge) => sign(null, Buffer.from(challenge), pair.privateKey).toString('base64')
   }
+}
+
+// Die Herkunft (mcp-server/05) steht nur in Signatur und MAC, wenn es eine gibt: Ein stdio-Client ohne sie
+// unterschreibt dieselben Zeichen wie bisher.
+function flags(ephemeral: boolean, managed: boolean, origin: InboxOrigin | undefined) {
+  return String(ephemeral) + ':' + String(managed) + (origin === undefined ? '' : ':' + origin)
 }
 
 // Jede Richtung trägt eine eigene laufende Nummer, damit eine Antwort weder als
@@ -119,6 +133,15 @@ export async function requestTransfer(path: string, secret: string, candidate: s
   }
 }
 
+// Der Schlüssel des Clients, wenn MAC und Signatur über Challenge, Kennzeichen und Herkunft stimmen.
+function provenKey(answer: v.InferOutput<typeof proof>, secret: string, challenge: string) {
+  const marks = flags(answer.ephemeral, answer.managed, answer.origin)
+  if (!same(answer.mac, mac(secret, 'client', challenge, answer.key, marks))) return
+  const key = Buffer.from(answer.key, 'base64')
+  const signature = Buffer.from(answer.signature, 'base64')
+  if (verify(null, Buffer.from(challenge + ':' + marks), { key, ...inboxPublicKeyEncoding }, signature)) return key
+}
+
 async function authenticate(socket: Socket, secret: string, transfer?: Transfer) {
   const input = lines(socket)
   const challenge = nonce()
@@ -130,24 +153,9 @@ async function authenticate(socket: Socket, secret: string, transfer?: Transfer)
       send(socket, mac(secret, 'transferred', challenge, candidate))
     return
   }
-  if (
-    !answer ||
-    !same(
-      answer.mac,
-      mac(secret, 'client', challenge, answer.key, String(answer.ephemeral) + ':' + String(answer.managed))
-    )
-  )
-    return
-  const key = Buffer.from(answer.key, 'base64')
-  if (
-    !verify(
-      null,
-      Buffer.from(challenge + ':' + String(answer.ephemeral) + ':' + String(answer.managed)),
-      { key, ...inboxPublicKeyEncoding },
-      Buffer.from(answer.signature, 'base64')
-    )
-  )
-    return
+  if (!answer) return
+  const key = provenKey(answer, secret, challenge)
+  if (!key) return
   const connection = new AbortController()
   socket.once('close', () => connection.abort())
   socket.once('end', () => connection.abort())
@@ -155,6 +163,7 @@ async function authenticate(socket: Socket, secret: string, transfer?: Transfer)
     signal: connection.signal,
     ephemeral: answer.ephemeral,
     managed: answer.managed,
+    ...(answer.origin && { origin: answer.origin }),
     principalId: createHash('sha256').update(key).digest('hex'),
     connectionId: randomUUID()
   }
@@ -244,12 +253,15 @@ async function dial(path: string, secret: string, identity: InboxIdentity): Prom
     const key = identity.publicKey
     const ephemeral = identity.ephemeral ?? false
     const managed = identity.managed ?? false
+    const { origin } = identity
+    const marks = flags(ephemeral, managed, origin)
     send(socket, {
       key,
       ephemeral,
       managed,
-      signature: identity.sign(challenge + ':' + String(ephemeral) + ':' + String(managed)),
-      mac: mac(secret, 'client', challenge, key, String(ephemeral) + ':' + String(managed))
+      ...(origin && { origin }),
+      signature: identity.sign(challenge + ':' + marks),
+      mac: mac(secret, 'client', challenge, key, marks)
     })
     const ready = await next(input, hex)
     if (ready && same(ready, mac(secret, 'ready', challenge))) {

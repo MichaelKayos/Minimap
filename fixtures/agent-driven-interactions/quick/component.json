@@ -1,0 +1,684 @@
+{
+  "_": "Ticket 60: Verwendung einer eigenen Komponente. `shape` ist der Aufruf des Agenten; `example` der gespeicherte Inhalt mit der Definition, die der Host aus define_component dazulegt (component-uses.ts).",
+  "shape": {
+    "type": "component",
+    "componentId": "release.check",
+    "version": 1,
+    "inputs": {
+      "subject": "Pilotstart am Montag"
+    }
+  },
+  "example": {
+    "requestKey": "komponente-1",
+    "content": {
+      "type": "component",
+      "componentId": "release.check",
+      "version": 1,
+      "inputs": {
+        "subject": "Pilotstart am Montag"
+      },
+      "definition": {
+        "id": "release.check",
+        "version": 1,
+        "title": "Release-Check",
+        "fields": [
+          {
+            "id": "decision",
+            "kind": "choice",
+            "label": "Wie sollen wir fortfahren?",
+            "options": [
+              {
+                "id": "pilot",
+                "label": "Pilotgruppe erweitern"
+              },
+              {
+                "id": "hold",
+                "label": "Noch warten"
+              }
+            ]
+          },
+          {
+            "id": "reason",
+            "kind": "text",
+            "label": "Wichtigster Grund"
+          },
+          {
+            "id": "todo",
+            "kind": "notes",
+            "label": "Nächste Schritte",
+            "optional": true
+          },
+          {
+            "id": "cost",
+            "kind": "number",
+            "label": "Mehrkosten in Euro",
+            "optional": true
+          },
+          {
+            "id": "areas",
+            "kind": "many",
+            "label": "Betroffene Bereiche",
+            "options": [
+              {
+                "id": "import",
+                "label": "Import"
+              },
+              {
+                "id": "export",
+                "label": "Export"
+              }
+            ],
+            "optional": true
+          }
+        ]
+      }
+    }
+  },
+  "second": {
+    "requestKey": "komponente-2",
+    "content": {
+      "type": "component",
+      "componentId": "release.check",
+      "version": 1,
+      "inputs": {
+        "subject": "Rollout für alle am Freitag"
+      },
+      "definition": {
+        "id": "release.check",
+        "version": 1,
+        "title": "Release-Check",
+        "fields": [
+          {
+            "id": "decision",
+            "kind": "choice",
+            "label": "Wie sollen wir fortfahren?",
+            "options": [
+              {
+                "id": "pilot",
+                "label": "Pilotgruppe erweitern"
+              },
+              {
+                "id": "hold",
+                "label": "Noch warten"
+              }
+            ]
+          },
+          {
+            "id": "reason",
+            "kind": "text",
+            "label": "Wichtigster Grund"
+          },
+          {
+            "id": "todo",
+            "kind": "notes",
+            "label": "Nächste Schritte",
+            "optional": true
+          },
+          {
+            "id": "cost",
+            "kind": "number",
+            "label": "Mehrkosten in Euro",
+            "optional": true
+          },
+          {
+            "id": "areas",
+            "kind": "many",
+            "label": "Betroffene Bereiche",
+            "options": [
+              {
+                "id": "import",
+                "label": "Import"
+              },
+              {
+                "id": "export",
+                "label": "Export"
+              }
+            ],
+            "optional": true
+          }
+        ]
+      }
+    }
+  },
+  "answer": {
+    "componentId": "release.check",
+    "version": 1,
+    "values": {
+      "decision": "hold",
+      "reason": "Der Migrationstest fehlt.",
+      "cost": 0
+    }
+  },
+  "invalid": [
+    {
+      "name": "componentId mit Großbuchstaben",
+      "content": {
+        "type": "component",
+        "componentId": "Release",
+        "version": 1,
+        "inputs": {
+          "subject": "Pilotstart am Montag"
+        },
+        "definition": {
+          "id": "Release",
+          "version": 1,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ]
+        }
+      },
+      "path": "/content/componentId",
+      "rule": "pattern"
+    },
+    {
+      "name": "ohne Gegenstand",
+      "content": {
+        "type": "component",
+        "componentId": "release.check",
+        "version": 1,
+        "inputs": {},
+        "definition": {
+          "id": "release.check",
+          "version": 1,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ]
+        }
+      },
+      "path": "/content/inputs/subject",
+      "rule": "required"
+    },
+    {
+      "name": "Felder im Aufruf",
+      "content": {
+        "type": "component",
+        "componentId": "release.check",
+        "version": 1,
+        "inputs": {
+          "subject": "Pilotstart am Montag"
+        },
+        "fields": [
+          {
+            "id": "decision",
+            "kind": "choice",
+            "label": "Wie sollen wir fortfahren?",
+            "options": [
+              {
+                "id": "pilot",
+                "label": "Pilotgruppe erweitern"
+              },
+              {
+                "id": "hold",
+                "label": "Noch warten"
+              }
+            ]
+          },
+          {
+            "id": "reason",
+            "kind": "text",
+            "label": "Wichtigster Grund"
+          },
+          {
+            "id": "todo",
+            "kind": "notes",
+            "label": "Nächste Schritte",
+            "optional": true
+          },
+          {
+            "id": "cost",
+            "kind": "number",
+            "label": "Mehrkosten in Euro",
+            "optional": true
+          },
+          {
+            "id": "areas",
+            "kind": "many",
+            "label": "Betroffene Bereiche",
+            "options": [
+              {
+                "id": "import",
+                "label": "Import"
+              },
+              {
+                "id": "export",
+                "label": "Export"
+              }
+            ],
+            "optional": true
+          }
+        ],
+        "definition": {
+          "id": "release.check",
+          "version": 1,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ]
+        }
+      },
+      "path": "/content/fields",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "Antwort vorausgefüllt",
+      "content": {
+        "type": "component",
+        "componentId": "release.check",
+        "version": 1,
+        "inputs": {
+          "subject": "Pilot",
+          "values": {
+            "decision": "pilot"
+          }
+        },
+        "definition": {
+          "id": "release.check",
+          "version": 1,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ]
+        }
+      },
+      "path": "/content/inputs/values",
+      "rule": "unknown_field"
+    },
+    {
+      "name": "Definition einer anderen Komponente",
+      "content": {
+        "type": "component",
+        "componentId": "release.check",
+        "version": 1,
+        "inputs": {
+          "subject": "Pilotstart am Montag"
+        },
+        "definition": {
+          "id": "release.other",
+          "version": 1,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ]
+        }
+      },
+      "path": "/content/definition/id",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Definition einer anderen Version",
+      "content": {
+        "type": "component",
+        "componentId": "release.check",
+        "version": 1,
+        "inputs": {
+          "subject": "Pilotstart am Montag"
+        },
+        "definition": {
+          "id": "release.check",
+          "version": 2,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ]
+        }
+      },
+      "path": "/content/definition/version",
+      "rule": "invalid_value"
+    },
+    {
+      "name": "Rechte in der Definition",
+      "content": {
+        "type": "component",
+        "componentId": "release.check",
+        "version": 1,
+        "inputs": {
+          "subject": "Pilotstart am Montag"
+        },
+        "definition": {
+          "id": "release.check",
+          "version": 1,
+          "title": "Release-Check",
+          "fields": [
+            {
+              "id": "decision",
+              "kind": "choice",
+              "label": "Wie sollen wir fortfahren?",
+              "options": [
+                {
+                  "id": "pilot",
+                  "label": "Pilotgruppe erweitern"
+                },
+                {
+                  "id": "hold",
+                  "label": "Noch warten"
+                }
+              ]
+            },
+            {
+              "id": "reason",
+              "kind": "text",
+              "label": "Wichtigster Grund"
+            },
+            {
+              "id": "todo",
+              "kind": "notes",
+              "label": "Nächste Schritte",
+              "optional": true
+            },
+            {
+              "id": "cost",
+              "kind": "number",
+              "label": "Mehrkosten in Euro",
+              "optional": true
+            },
+            {
+              "id": "areas",
+              "kind": "many",
+              "label": "Betroffene Bereiche",
+              "options": [
+                {
+                  "id": "import",
+                  "label": "Import"
+                },
+                {
+                  "id": "export",
+                  "label": "Export"
+                }
+              ],
+              "optional": true
+            }
+          ],
+          "permissions": [
+            "read"
+          ]
+        }
+      },
+      "path": "/content/definition/permissions",
+      "rule": "unknown_field"
+    }
+  ]
+}

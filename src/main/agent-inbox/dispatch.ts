@@ -9,7 +9,7 @@ import type { InboxCoordinator } from './coordinator'
 import type { DeliveryJournal, DeliveryRecord } from './delivery-journal'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import { scanProfiles } from './scan'
-import { candidates, project, type Candidate, type DispatchSource } from './dispatch-plan'
+import { blockerOf, candidates, project, type Candidate, type DispatchSource } from './dispatch-plan'
 import { answerTargets, type InboxAnswer, type DeliveryRuntime } from './delivery-turn'
 import type { DeliveryStatus } from '../../shared/agent-inbox/delivery'
 
@@ -89,11 +89,13 @@ export function createInboxDispatch(
     const result = await collect(context)
     if ('reason' in result) return false
     const { rows, id, trust, verifiedCheckout } = result.value
+    const occupied = await claims.occupied(context)
+    if ('reason' in occupied) return false
     const changes: DeliveryRecord[] = []
     for (const item of rows) {
       const old = journal.deliveries.get(item.claim.deliveryId)
       const next = project(
-        item,
+        { ...item, blocker: blockerOf(item.claim, occupied.value, journal.deliveries) },
         {
           inboxId: id,
           trust,
@@ -110,13 +112,11 @@ export function createInboxDispatch(
     return changes.length > 0 && journal.append({ deliveries: changes })
   }
 
-  async function current(context: AbsolutePath, row: DeliveryRecord) {
+  type Outstanding = Extract<Awaited<ReturnType<typeof outstanding>>, { value: unknown }>['value']
+
+  function startable({ id, verifiedCheckout, trust, found }: Outstanding, row: DeliveryRecord) {
     const managed = row.managed
-    if (!managed) return false
-    const result = await outstanding(context)
-    if ('reason' in result || result.value.id !== managed.inboxId || result.value.verifiedCheckout !== managed.checkout)
-      return false
-    const { trust, found } = result.value
+    if (!managed || id !== managed.inboxId || verifiedCheckout !== managed.checkout) return false
     const source = found.find((item) => item.message.id === row.messageId && item.profile.id === row.recipient)
     if (
       !source ||
@@ -127,6 +127,12 @@ export function createInboxDispatch(
       return false
     if (row.approved) return true
     return !source.manual && (source.publication.origin === 'verified' || trust === 'trusted')
+  }
+
+  /** Welche der Zustellungen nach frisch gelesenen Rechten und Quellen noch laufen dürfen. */
+  async function current(context: AbsolutePath, rows: readonly DeliveryRecord[]) {
+    const result = await outstanding(context)
+    return 'reason' in result ? [] : rows.filter((row) => startable(result.value, row))
   }
 
   async function unchanged(context: AbsolutePath, row: DeliveryRecord) {
@@ -140,22 +146,40 @@ export function createInboxDispatch(
     )
   }
 
-  async function begin(context: AbsolutePath, row: DeliveryRecord, deadline: number, live: () => boolean) {
-    if (!row.managed || !(await current(context, row))) return
+  /**
+   * Belegt einen Anspruch für alle Zustellungen, die noch laufen dürfen; die letzte führt. Was inzwischen nicht mehr
+   * darf, bleibt zurück, damit es das übrige Bündel nicht aufhält.
+   */
+  async function begin(
+    context: AbsolutePath,
+    candidates: readonly DeliveryRecord[],
+    deadline: number,
+    live: () => boolean
+  ) {
+    const rows = await current(context, candidates)
+    const row = rows.at(-1)
+    if (!row?.managed) return
     const actor = 'agent:' + row.recipient
     const managed = row.managed
+    const origins = rows.map((entry) => ({ origin: entry.managed?.origin, approved: entry.approved }))
+    const members = rows
+      .slice(0, -1)
+      .flatMap(({ id, managed }) => (managed ? [{ deliveryId: id, expectedRevision: managed.revision }] : []))
     const check = async () => {
       const policy = access.classifyFile(managed.inboxId)
       if (!live() || 'reason' in policy || !(await unchanged(context, row))) return false
-      if (managed.origin === 'verified') return true
-      return policy.value === 'trusted' || (policy.value === 'approval' && row.approved)
+      return origins.every(
+        ({ origin, approved }) =>
+          origin === 'verified' || policy.value === 'trusted' || (policy.value === 'approval' && approved)
+      )
     }
     const reserved = await claims.reserve(
       context,
       {
         deliveryId: row.id,
         actor,
-        expectedRevision: row.managed.revision,
+        expectedRevision: managed.revision,
+        ...(members.length ? { members } : {}),
         via: 'automatic',
         leaseMs: 86400000,
         deadline,
@@ -165,20 +189,22 @@ export function createInboxDispatch(
     )
     if ('reason' in reserved || !reserved.value.claimId || !live()) return
     const claimId = reserved.value.claimId
-    if (!(await current(context, row))) return
+    if ((await current(context, rows)).length !== rows.length) return
     const started = await claims.acknowledge(
       context,
       { deliveryId: row.id, actor, claimId, phase: 'started', idempotencyKey: randomUUID() },
       check
     )
-    return 'value' in started && started.value.state === 'running' ? claimId : undefined
+    if ('reason' in started || started.value.state !== 'running') return
+    return { runId: claimId, ids: new Set(rows.map(({ id }) => id)) }
   }
 
-  function outcome(context: AbsolutePath, row: DeliveryRecord) {
+  function outcome(context: AbsolutePath, rows: readonly [...DeliveryRecord[], DeliveryRecord]) {
+    const row = rows[rows.length - 1]!
     let resultId: string | undefined
     const writeAnswer: NonNullable<DeliveryRuntime['writeAnswer']> = async (_, answer, live) => {
       const input = publication(row, answer)
-      if (!input || !(await current(context, row))) return { reason: 'unauthorized' }
+      if (!input || (await current(context, rows)).length !== rows.length) return { reason: 'unauthorized' }
       const route = await returnRoute(context, row, answer, { coordinator, claims, access, files })
       if (route) input.to = [route.recipient]
       const allowed = async () =>
@@ -213,7 +239,7 @@ export function createInboxDispatch(
 function publication(row: DeliveryRecord, answer: InboxAnswer) {
   if (!row.managed || !row.runId) return
   const { message, decision } = answer
-  const to = answerTargets(decision, message)
+  const to = answerTargets(answer)
   const kind: 'question' | 'assignment' | 'response' =
     decision.kind === 'request_human' ? 'question' : decision.kind === 'delegate' ? 'assignment' : 'response'
   return {
@@ -228,7 +254,7 @@ function publication(row: DeliveryRecord, answer: InboxAnswer) {
     kind,
     continuation: decision.kind === 'delegate' ? message.continuation : undefined,
     to,
-    round: to.length > 1 || undefined,
+    round: (decision.kind === 'delegate' && to.length > 1) || undefined,
     expectsResponse: kind !== 'response',
     correlationId: row.correlationId,
     references: message.references

@@ -42,7 +42,12 @@ const commands: ProgramHandlers<[], string[]> = {
     )
   },
   missing: () => [],
-  unopenable: () => []
+  unopenable: () => [],
+  // Das Kind startet erst nach einer Sekunde: Ein Kind aus den ersten Millisekunden gehört nicht zum Job (ADR 0018).
+  child: () =>
+    script(
+      "setTimeout(()=>{const c=require('node:child_process').spawn(process.execPath,['-e','setTimeout(()=>{},16000)'],{stdio:'ignore'});process.stdout.write('child '+c.pid+'\\r\\n')},1000);setTimeout(()=>{},16000)"
+    )
 }
 
 // Nur den von ConPTY selbst gelieferten Rahmen abziehen. Keine weiteren
@@ -75,13 +80,13 @@ function alive(pid: number): boolean {
 function startTree(pty: PtyHandle, dir: string, detached: boolean) {
   const listener = pty.onData((data) => {
     if (data.includes('root')) {
-      void pty.processes().then((list) => {
+      void pty.tree().then((list) => {
         if (list) writeFileSync(join(dir, 'start'), '')
       })
     }
     if (!data.includes('child')) return
     listener.dispose()
-    void pty.processes().then((list) => {
+    void pty.tree().then((list) => {
       // detached hat zusätzlich einen lebenden Zwischenprozess.
       const nodes = list?.filter(({ command }) => command.toLowerCase() === 'node.exe')
       if (nodes?.length === (detached ? 2 : 1)) writeFileSync(join(dir, 'listed'), '')
@@ -118,6 +123,8 @@ export function windowsDriver(
           }
         },
         processes: { alive, reap() {} },
+        // CPU und Speicher bringt erst terminal/75.
+        tree: { values: false },
         cleanup() {
           // Windows sperrt das Arbeitsverzeichnis bis zum tatsächlichen Ende.
           // Vitest entfernt es nach Electron gemeinsam mit dem Testprofil.

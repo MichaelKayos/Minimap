@@ -1,6 +1,6 @@
 /**
- * Die Spuren des Graphen im Verlauf der Git-Leiste (git/06, G4, G5), wie `git
- * log --graph`: Jede Spur erwartet einen Commit, eine Kante merkt sich ihre
+ * Die Spuren des Graphen im Verlauf der Git-Leiste (git/06, G4, G5), wie
+ * `git log --graph`: Jede Spur erwartet einen Commit, eine Kante merkt sich ihre
  * Spur. Spur 0 ist die Linie des aktuellen Branches (grau); jede Seitenlinie
  * eines aufgeklappten Merges bekommt reihum einen Stufenton. Eine Seitenlinie
  * zeigt nur erste Eltern; führt sie nicht auf die nächste Zeile der Linie,

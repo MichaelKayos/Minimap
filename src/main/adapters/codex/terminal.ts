@@ -1,48 +1,72 @@
-import { stat } from 'node:fs/promises'
-import { win32 } from 'node:path'
+import { homedir } from 'node:os'
+import { join, posix, win32 } from 'node:path'
+import type { CliCalls } from '../../ports/agent-cli'
+import type { PlatformId } from '../../ports/host-platform'
 import type { ProviderInstance } from '../../ports/provider-instance'
-import { findBinary } from './process'
+import { stopReasonOf } from '../../../shared/cli-calls/types'
+import { terminalArgument } from '../../../shared/prompts/encode/terminal'
+import { codexTerminalValues } from '../../../shared/cli-calls/codex'
+import type { TerminalServerFor } from '../../../shared/agent-api/session-server'
+import { namesMinimapUrl } from './config-files'
 
-type Settings = () => { enabled: boolean; file?: string }
-type Resolve = (file?: string) => Promise<{ value: string } | { reason: 'incompatible' | 'not-installed' }>
+type Settings = () => { enabled: boolean }
 type Direct = Extract<NonNullable<ProviderInstance['terminal']>, { strategy: 'direct' }>
 
-/** Die PTY-Probe gilt bisher nur für Windows x64. Keine Batchdatei und keine Auflösung relativ zum Projekt. */
-export async function resolveCodex(platform: string, file?: string): ReturnType<Resolve> {
-  if (platform !== 'win32' || process.arch !== 'x64') return { reason: 'incompatible' }
-  const path = file ?? (await findBinary())
-  if (!path) return { reason: 'not-installed' }
-  if (!win32.isAbsolute(path) || win32.basename(path).toLowerCase() !== 'codex.exe') return { reason: 'incompatible' }
-  const regular = await stat(path).then(
-    (info) => info.isFile(),
-    () => false
-  )
-  return regular ? { value: path } : { reason: 'not-installed' }
+/**
+ * Nie eine Auflösung relativ zum Projekt. Unter Windows nur eine `codex.exe`, keine Batchdatei; unter macOS und Linux
+ * startet jede ausführbare Datei direkt, auch der Umschalter einer Versionsverwaltung oder ein Programm mit anderem Namen.
+ */
+function isCodex(file: string | undefined, system: PlatformId): file is string {
+  if (file === undefined) return false
+  if (system !== 'win32') return posix.isAbsolute(file)
+  return win32.isAbsolute(file) && win32.basename(file).toLowerCase() === 'codex.exe'
 }
 
-/** Interaktive CLI mit der Umgebung des Systemterminals. Keine Einstellungen des nativen Servers übernehmen. */
-export function codexTerminal(settings: Settings, resolve: Resolve, environment: () => NodeJS.ProcessEnv): Direct {
+/**
+ * Interaktive CLI: Den Aufruf des Wegs `codex.terminal` bereitet der Startdienst vor (cli-aufrufe/52), mit Programm und
+ * der Umgebung des Terminals (unter macOS und Linux die der Login-Shell). Keine Einstellungen des nativen Servers
+ * übernehmen: Die CLI nutzt wie von selbst `~/.codex`. `settings`: ob Codex als Anbieter an ist. `serverFor`: der
+ * Server `minimap` für den Ordner (agenten-zugriff/27), nur dazu; ein eigener Eintrag mit `url` geht vor. Mit ihm bekommt
+ * das Terminal ein Token mit Lauf (`agentRun`, agenten-zugriff/29).
+ */
+export function codexTerminal(
+  settings: Settings,
+  { prepare, programs }: Pick<CliCalls, 'prepare' | 'programs'>,
+  system: PlatformId,
+  serverFor?: TerminalServerFor
+): Direct {
   const disabled = { reason: 'unavailable' } as const
-  async function executable() {
-    const before = settings()
-    if (!before.enabled) return disabled
-    const result = await resolve(before.file)
-    const after = settings()
-    return after.enabled && before.file === after.file ? result : disabled
+  const incompatible = { reason: 'program-incompatible' } as const
+  async function serverValues(cwd: string) {
+    const found = serverFor?.(cwd)
+    const home = process.env['CODEX_HOME'] || join(homedir(), '.codex')
+    return found && !(await namesMinimapUrl(cwd, home)) ? codexTerminalValues(found.server, found.door, cwd) : undefined
   }
   return {
     strategy: 'direct',
     async availability() {
-      const result = await executable()
-      return 'reason' in result ? result : { value: { models: [] } }
+      if (!settings().enabled) return disabled
+      const found = await programs.locate('codex')
+      if (!settings().enabled) return disabled
+      if ('reason' in found) return { reason: stopReasonOf(found.reason) }
+      return isCodex(found.file, system) ? { value: { models: [] } } : incompatible
     },
-    async launch(_cwd, options, prompt = '') {
-      if (options.model || options.effort || prompt.includes('\0')) return { reason: 'invalid' }
-      const result = await executable()
-      if ('reason' in result) return result
-      return {
-        value: { file: result.value, args: prompt ? ['--', prompt] : [], env: environment(), startMarker: null }
-      }
+    async launch(cwd, options, prompt = '', worktree) {
+      // Der Schutzsatz aller Argument-Wege (Kodierer `terminal`, cli-aufrufe/20): Steuerzeichen entfernt,
+      // Einzelwortschutz; Überlänge heißt `too-large` (P6).
+      const argument = terminalArgument(prompt)
+      if (options.model || options.effort) return { reason: 'invalid' }
+      if ('reason' in argument) return { reason: argument.reason === 'too-large' ? 'too-large' : 'invalid' }
+      if (!settings().enabled) return disabled
+      // Der Prompt steht nach `--` (Katalog `codex.terminal`).
+      const input = { kind: 'argument', value: argument.value } as const
+      const values = await serverValues(cwd)
+      const plan = await prepare('codex.terminal', { values: values ?? {}, input, ...(worktree && { worktree }) }, cwd)
+      if (!settings().enabled) return disabled
+      if ('reason' in plan) return { reason: stopReasonOf(plan.reason) }
+      if (!isCodex(plan.program, system)) return incompatible
+      const command = { file: plan.program, args: [...plan.args], env: { ...plan.environment }, startMarker: null }
+      return { value: { ...command, ...(values && { agentRun: 'codex' as const }) } }
     }
   }
 }

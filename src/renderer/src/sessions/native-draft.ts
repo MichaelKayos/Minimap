@@ -3,13 +3,19 @@ import type { Draft } from './native-queue'
 
 export function emptyComposer(draft: Draft) {
   return (
-    !draft.text && !draft.references.length && !draft.quote && !draft.collisions.length && !draft.attachments.length
+    !draft.mail &&
+    !draft.text &&
+    !draft.references.length &&
+    !draft.quote &&
+    !draft.collisions.length &&
+    !draft.attachments.length
   )
 }
 export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
   const { text, quote, references, options, queue, review } = draft
   return {
     text,
+    ...(draft.mail ? { mail: { ...draft.mail, targets: draft.mail.targets.map((x) => ({ ...x })) } } : {}),
     quote,
     ...(review
       ? {
@@ -38,7 +44,16 @@ export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
 }
 
 // Die nachgeladene Modellauswahl allein macht den Entwurf nicht zu einer neuen Fassung.
-export function draftContent({ text, quote, references, items, plan, planning, review }: Omit<SavedDraft, 'revision'>) {
+export function draftContent({
+  text,
+  quote,
+  references,
+  items,
+  plan,
+  planning,
+  review,
+  mail
+}: Omit<SavedDraft, 'revision'>) {
   return JSON.stringify([
     text,
     quote,
@@ -46,7 +61,8 @@ export function draftContent({ text, quote, references, items, plan, planning, r
     items.map((row) => [row.id, row.text, row.quote, row.references, row.options]),
     plan,
     planning,
-    review
+    review,
+    mail
   ])
 }
 export function restoreComposer(draft: Draft, data: SavedDraft, accepted?: Set<string>) {
@@ -54,8 +70,10 @@ export function restoreComposer(draft: Draft, data: SavedDraft, accepted?: Set<s
     const id = data.review.commandId
     draft.review = { ...data.review, source: '', state: !id ? 'restored' : accepted?.has(id) ? 'sent' : 'unclear' }
   }
+  draft.mail = undefined
   draft.text = data.text
   draft.quote = data.quote
+  draft.mail = data.mail
   draft.references = data.references
   draft.attachments = []
   draft.collisions = []
@@ -77,10 +95,11 @@ export function restoreDraft(draft: Draft, data: SavedDraft, sent: Set<string>, 
     restoreComposer(draft, data, accepted)
     return false
   }
-  if (!data.review && !data.text && !data.quote && !data.references.length) return false
+  if (!data.mail && !data.review && !data.text && !data.quote && !data.references.length) return false
   if (data.review || draft.review) return draftContent(snapshotDraft(draft)) !== draftContent(data)
   return (
     draft.text !== data.text ||
+    JSON.stringify(draft.mail) !== JSON.stringify(data.mail) ||
     draft.quote !== data.quote ||
     JSON.stringify(draft.references) !== JSON.stringify(data.references)
   )

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentProfile, InboxMessage, InboxSnapshot } from '@src/shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '@src/shared/agent-inbox/model'
+import type { AgentProfile } from '@src/shared/agent-profiles/model'
 import type { Delivery } from '@src/shared/agent-inbox/delivery'
 import { inboxAttention, openQuestions } from '@src/shared/agent-inbox/questions'
 import { answerInboxQuestion } from '@src/main/agent-inbox/question-actions'
@@ -59,7 +60,9 @@ function snapshot(...messages: InboxMessage[]): InboxSnapshot {
   }
 }
 function delivery(status: Delivery['status'], attempt: number): Delivery {
-  return { id: 'delivery', threadId, messageId: requestId, recipient: 'reviewer', status, attempt, updatedAt: 12 }
+  // Nach der Frage entstanden: In „Braucht dich“ steht der länger wartende Eintrag oben (agent-inbox/57).
+  const updatedAt = Date.parse(source.createdAt) + 1
+  return { id: 'delivery', threadId, messageId: requestId, recipient: 'reviewer', status, attempt, updatedAt }
 }
 const root = absolutePath('C:/projekt')
 
@@ -70,6 +73,10 @@ describe('Offene Inbox-Fragen', () => {
       'decision_request',
       status
     ])
+  })
+  it('zählt ein bestätigtes Ende nicht noch einmal', () => {
+    const claims = [{ ...delivery('failed', 0), coordinated: true, reason: 'resolved' as const }]
+    expect(inboxAttention(snapshot(source), { deliveries: claims })).toHaveLength(1)
   })
   it('zählt gelesene Fragen weiterhin und nur Zustellungen mit nötiger Entscheidung', () => {
     const current = snapshot(source)

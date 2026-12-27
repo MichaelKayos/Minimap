@@ -55,12 +55,18 @@ describe('readWorkingState (git/06)', () => {
       workingFiles: (_repo, staged) => (staged ? state.staged : state.unstaged)
     })
     const statusSpy = vi.spyOn(cli, 'status')
-    expect(await readWorkingState('/repo/app', git)).toEqual({ ok: true, ...state.expected })
+    expect(await readWorkingState('/repo/app', git)).toEqual({
+      ok: true,
+      ...state.expected,
+      review: {
+        branch: 'main',
+        head: '86573a36e0cea75568a18d72597c229b797877d7',
+        stamp: expect.any(String),
+        location: expect.any(String)
+      }
+    })
     expect(statusSpy).toHaveBeenCalledWith('/repo', 'removal')
-    expect(cli.calls.map(({ args }) => args)).toEqual([
-      ['/repo', true],
-      ['/repo', false]
-    ])
+    expect(cli.calls.map(({ args }) => args)).toEqual([['/repo', true], ['/repo', false], ['/repo']])
   })
 
   it('löst Dateien in nicht verfolgten Ordnern einzeln auf', async () => {
@@ -71,6 +77,12 @@ describe('readWorkingState (git/06)', () => {
     const statusSpy = vi.spyOn(cli, 'status')
     expect(await readWorkingState('/repo', git)).toEqual({
       ok: true,
+      review: expect.objectContaining({
+        branch: 'main',
+        head: HASH,
+        stamp: expect.any(String),
+        location: expect.any(String)
+      }),
       head: HASH,
       branch: 'main',
       upstream: null,
@@ -274,6 +286,14 @@ describe('readPatch (git/06)', () => {
 })
 
 describe('readSyncInfo (git-integration/08)', () => {
+  it('erkennt einen flachen Klon ohne Netzabfrage', async () => {
+    const deps = sources({}).sources
+    const files: GitFiles = {
+      ...repoFiles,
+      kind: async (path) => (path === '/repo/.git/shallow' ? 'file' : repoFiles.kind(path))
+    }
+    expect(await readSyncInfo('/repo', { ...deps, files })).toMatchObject({ ok: true, shallow: true })
+  })
   it('liest FETCH_HEAD mtime und Remotes aus .git/config ohne git zu starten', async () => {
     const cli = fakeGitCli({})
     const files: GitFiles = {

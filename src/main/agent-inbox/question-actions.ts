@@ -11,7 +11,7 @@ import {
   type QuestionAction
 } from '../../shared/agent-inbox/questions'
 import type { AbsolutePath } from '../../shared/brands'
-import type { AutopilotQuestions } from './autopilot-questions'
+import type { AutopilotQuestions, Published } from './autopilot-questions'
 import type { InboxThreadWriter } from './thread-writer'
 
 type Chat = InboxSnapshot['threads'][number]
@@ -96,15 +96,23 @@ type Publication = {
   deliveries: Delivery[]
 }
 
-async function publishAction(
-  root: AbsolutePath,
-  message: PublishedMessage,
-  options: Publication
-): Promise<ChatWriteResult> {
+/** Diese Gründe nennt das Veröffentlichen nur, bevor es eine Datei anlegt; jeder andere kann auch danach kommen. */
+const BEFORE_WRITING: readonly string[] = [
+  'conflict',
+  'busy',
+  'invalid-fields',
+  'invalid-recipients',
+  'unsafe-reference',
+  'too-large',
+  'archived'
+]
+const untouchedBy = (reason: string) => (BEFORE_WRITING.includes(reason) ? { untouched: true as const } : {})
+
+async function publishAction(root: AbsolutePath, message: PublishedMessage, options: Publication): Promise<Published> {
   const { coordinator, context, live } = options
-  if (!coordinator || !context || !live?.()) return { reason: 'unavailable' }
+  if (!coordinator || !context || !live?.()) return { reason: 'unavailable', untouched: true }
   const resolved = await coordinator.resolve(context)
-  if ('reason' in resolved || resolved.value.root !== root || !live()) return { reason: 'unavailable' }
+  if ('reason' in resolved || resolved.value.root !== root || !live()) return { reason: 'unavailable', untouched: true }
   const receipt = await coordinator.publish(
     context,
     {
@@ -124,7 +132,8 @@ async function publishAction(
     },
     async () => live()
   )
-  if ('reason' in receipt) return { reason: receipt.reason === 'conflict' ? 'changed' : 'unavailable' }
+  if ('reason' in receipt)
+    return { reason: receipt.reason === 'conflict' ? 'changed' : 'unavailable', ...untouchedBy(receipt.reason) }
   return { ok: true, id: receipt.messageId }
 }
 
@@ -133,7 +142,7 @@ export async function answerInboxQuestion(
   root: AbsolutePath,
   snapshot: InboxSnapshot,
   { threadId, messageId, action }: QuestionAction,
-  autopilot?: Pick<AutopilotQuestions, 'owns' | 'prepareAnswer'>,
+  autopilot?: Pick<AutopilotQuestions, 'answer'>,
   options: Publication = { deliveries: [] }
 ): Promise<ChatWriteResult> {
   const thread = snapshot.threads.find(({ id }) => id === threadId)
@@ -145,10 +154,17 @@ export async function answerInboxQuestion(
     return { reason: 'invalid-fields' }
   const message = authorAction(thread, question, action, snapshot.profiles)
   if (!message) return { reason: 'invalid-fields' }
-  if (thread.schemaVersion === 2 || question.schemaVersion === 2) return publishAction(root, message, options)
-  if (action.kind === 'answer' && autopilot && (await autopilot.owns(root, snapshot, question))) {
-    if (!(await autopilot.prepareAnswer(root, snapshot, question, message))) return { reason: 'failed' }
-    return writer.publishMessage(root, { ...message, expectsResponse: false })
+  const publish = async (sent: PublishedMessage): Promise<Published> => {
+    if (thread.schemaVersion === 2 || question.schemaVersion === 2) return publishAction(root, sent, options)
+    const written = await writer.publishMessage(root, sent)
+    return 'reason' in written ? { ...written, ...untouchedBy(written.reason) } : written
   }
-  return writer.publishMessage(root, message)
+  // Die Antwort auf die Frage eines Autopilot-Laufs setzt dessen Session fort; kein Agent bekommt sie zugestellt.
+  const resumed =
+    action.kind === 'answer' &&
+    (await autopilot?.answer(root, snapshot, question, { id: message.id, body: message.body }, () =>
+      publish({ ...message, expectsResponse: false })
+    ))
+  const { untouched: _untouched, ...result } = resumed || (await publish(message))
+  return result
 }

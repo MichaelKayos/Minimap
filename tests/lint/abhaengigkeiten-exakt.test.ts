@@ -1,4 +1,4 @@
-// Kein Eintrag in `package.json` ist ein Bereich (technik/104): Die Lockdatei ist
+// Kein Eintrag in `package.json` ist ein Bereich (security/04): Die Lockdatei ist
 // die Quelle, ein Upgrade geschieht nur absichtlich (docs/abhaengigkeiten-aktualisieren.md).
 // `overrides` sind ausgenommen: Sie dürfen Bereiche sein, wo sie Lücken schließen.
 import { readFileSync } from 'node:fs'

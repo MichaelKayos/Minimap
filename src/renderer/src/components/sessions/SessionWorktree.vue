@@ -3,10 +3,12 @@ import { useSidebarActions } from '../../composables/use-sidebar-actions'
 import WorktreeName from './WorktreeName.vue'
 
 /**
- * Der Worktree in der Kopfzeile einer Session: Name, Zustand als Wort und Branch (worktree-management/08, Q11).
+ * Der Worktree in der Fußzeile einer Session: Name, Zustand als Wort und Branch (worktree-management/08, Q11).
+ * Ist er entfernt, steht ohne Namen nur der Zustand „Worktree entfernt“ (sessions/65).
  * Vorgelesen nennt WorktreeName.vue das Wort „Worktree“; Zustand und Branch sprechen für sich.
  * Mit `path`, einem bekannten Worktree, ist der Name ein Weg zu seiner Ansicht,
- * gestaltet wie der Ticket-Chip daneben (worktree-management/22).
+ * gestaltet wie der Ticket-Chip daneben (worktree-management/22). Er öffnet links Arbeitsstände mit
+ * aufgeklappter Gruppe Worktrees und der Zeile im Fokus (M15, Ticket 74).
  */
 defineProps<{ worktree: { name: string; state: string; branch: string }; path?: string | undefined }>()
 
@@ -15,12 +17,11 @@ const actions = useSidebarActions()
 
 <template>
   <span class="session-worktree" :class="{ stateless: !worktree.state }">
-    <!-- `.stop`: Die Kopfzeile ist der Griff des Feldes. -->
     <span class="worktree-main">
-      <button v-if="path" type="button" class="chip-button worktree-link" @click.stop="actions.openWorktree(path)">
+      <button v-if="path" type="button" class="chip-button worktree-link" @click="actions.showWorktree(path)">
         <WorktreeName :name="worktree.name" />
       </button>
-      <WorktreeName v-else :name="worktree.name" />
+      <WorktreeName v-else-if="worktree.name" :name="worktree.name" />
       <span v-if="worktree.state" class="worktree-state">{{ worktree.state }}</span>
     </span>
     <span v-if="worktree.branch" class="worktree-branch">{{ worktree.branch }}</span>
@@ -30,7 +31,7 @@ const actions = useSidebarActions()
 <style scoped>
 /*
  * Name, Zustand und Branch kürzen je für sich, Branch und Name zuerst; von jedem bleibt ein
- * lesbarer Anfang. Wo auch der nicht mehr passt, blendet die Kopfzeile den Branch aus.
+ * lesbarer Anfang. Wo auch der nicht mehr passt, blendet die Fußzeile den Branch aus.
  */
 .session-worktree {
   display: inline-flex;
@@ -80,6 +81,11 @@ const actions = useSidebarActions()
   color: var(--muted);
   font-weight: 400;
   content: '·';
+}
+
+/* Ohne Namen davor (ein entfernter Worktree) beginnt der Zustand ohne „·“. */
+.worktree-state:first-child::before {
+  content: none;
 }
 
 /* Der Zustand ist das Wort, auf das es ankommt. */

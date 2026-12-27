@@ -44,7 +44,26 @@ const article = useTemplateRef<HTMLElement>('article')
 const initial = props.html
 let shown = initial
 let path = props.context.path
-const markup = computed(() => (props.context.profile === 'file' ? initial : props.html))
+// Eine Antwort im Chat wächst beim Streamen nur hinten (native-agent-sessions/55): Vue behält die gesetzte Fassung,
+// der Zuwachs wird angehängt. So bleiben Knoten und Auswahl der fertigen Blöcke stehen.
+const set = shallowRef(props.html)
+let appended = props.html
+watch(
+  () => props.html,
+  (html) => {
+    const root = article.value
+    if (props.context.profile === 'file' || html === appended) return
+    if (root && props.context.profile === 'chat' && appended.endsWith('>') && html.startsWith(appended))
+      root.insertAdjacentHTML('beforeend', html.slice(appended.length))
+    else {
+      if (root && appended !== set.value) root.innerHTML = html
+      set.value = html
+    }
+    appended = html
+  },
+  { flush: 'pre' }
+)
+const markup = computed(() => (props.context.profile === 'file' ? initial : set.value))
 onBeforeUpdate(() => {
   const root = article.value
   if (!root || props.context.profile !== 'file' || shown === props.html) return
@@ -205,8 +224,11 @@ function followLink(event: MouseEvent): void {
   border-radius: var(--radius-m);
 }
 
-/* Die Nummern stehen im CSS, nicht im Text: Sie kommen nicht in die Zwischenablage. */
-.line-numbers :deep(pre) {
+/*
+ * Die Nummern stehen im CSS, nicht im Text: Sie kommen nicht in die Zwischenablage.
+ * Nur hervorgehobener Code ist in Zeilen geteilt (Lesesicht); Antworten im Chat nicht.
+ */
+.line-numbers :deep(pre:has(.line)) {
   padding-left: 0;
 }
 
@@ -347,14 +369,6 @@ function followLink(event: MouseEvent): void {
 }
 
 .markdown-view :deep(.property-key svg) {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   opacity: 0.8;
 }
 
@@ -394,7 +408,6 @@ function followLink(event: MouseEvent): void {
 
 .markdown-view :deep(.property-value input[type='checkbox']) {
   margin: 0;
-  accent-color: var(--accent);
 }
 
 /* Aufgaben und Wahrheitswerte sind hier nur Anzeige: nicht blass wie gesperrte Felder (styles/fields.css). */

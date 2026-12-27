@@ -1,0 +1,73 @@
+{
+  "guided": {
+    "blockId": "ib-guided",
+    "messageId": "m-7",
+    "order": 0,
+    "author": "agent",
+    "origin": "app",
+    "version": 1,
+    "status": "complete",
+    "alt": "Geführte Schritte: Pilot planen",
+    "type": "interaction",
+    "kind": "guided",
+    "interactionId": "pilot-steps",
+    "interactionVersion": 1
+  },
+  "decision": {
+    "blockId": "ib-decision",
+    "messageId": "m-7",
+    "order": 1,
+    "author": "agent",
+    "origin": "app",
+    "version": 1,
+    "status": "complete",
+    "alt": "Entscheidung: Navigation",
+    "type": "interaction",
+    "kind": "decision",
+    "interactionId": "layout-choice",
+    "interactionVersion": 2
+  },
+  "quiz": {
+    "blockId": "ib-quiz",
+    "messageId": "m-8",
+    "order": 0,
+    "author": "agent",
+    "origin": "app",
+    "version": 1,
+    "status": "complete",
+    "alt": "Quiz: Zustellung",
+    "type": "interaction",
+    "kind": "quiz",
+    "interactionId": "delivery-quiz",
+    "interactionVersion": 1
+  },
+  "report": {
+    "blockId": "ib-report",
+    "messageId": "m-8",
+    "order": 1,
+    "author": "agent",
+    "origin": "app",
+    "version": 1,
+    "status": "complete",
+    "alt": "Bericht: Importfehler",
+    "type": "interaction",
+    "kind": "report",
+    "interactionId": "import-report",
+    "interactionVersion": 1
+  },
+  "withAnswer": {
+    "blockId": "ib-bad",
+    "messageId": "m-9",
+    "order": 0,
+    "author": "agent",
+    "origin": "app",
+    "version": 1,
+    "status": "complete",
+    "alt": "Entscheidung mit eingeschmuggelter Antwort",
+    "type": "interaction",
+    "kind": "decision",
+    "interactionId": "layout-choice",
+    "interactionVersion": 2,
+    "answer": "side"
+  }
+}

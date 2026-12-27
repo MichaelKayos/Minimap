@@ -207,17 +207,17 @@ describe('Prozesse unter dem Terminal (terminal/49) aus seinem Job-Objekt (termi
 
   it('fragt den Helfer mit der Nummer des Terminals und gibt die Nachkommen zurück', async () => {
     const pty = spawn()
-    const asked = pty.processes()
+    const asked = pty.tree()
     const question = lastQuestion()
     expect(question?.id).toBe(lastId())
-    const processes = [{ command: 'node.exe' }]
+    const processes = [{ pid: 20, command: 'node.exe' }]
     helper().emit('message', { kind: 'processes', request: question!.request, processes })
     await expect(asked).resolves.toEqual(processes)
   })
 
   it('ohne Job-Objekt antwortet der Helfer ohne Liste: nicht feststellbar', async () => {
     const pty = spawn()
-    const asked = pty.processes()
+    const asked = pty.tree()
     helper().emit('message', { kind: 'processes', request: lastQuestion()!.request })
     await expect(asked).resolves.toBeUndefined()
   })
@@ -226,7 +226,7 @@ describe('Prozesse unter dem Terminal (terminal/49) aus seinem Job-Objekt (termi
     const pty = spawn()
     helper().emit('message', { ...exited(0), id: lastId() })
     const before = helper().postMessage.mock.calls.length
-    expect(await pty.processes()).toEqual([])
+    expect(await pty.tree()).toEqual([])
     expect(helper().postMessage.mock.calls).toHaveLength(before)
   })
 
@@ -234,10 +234,10 @@ describe('Prozesse unter dem Terminal (terminal/49) aus seinem Job-Objekt (termi
     vi.useFakeTimers()
     try {
       const pty = spawn()
-      const late = pty.processes()
+      const late = pty.tree()
       await vi.advanceTimersByTimeAsync(PROCESSES_LIMIT_MS)
       await expect(late).resolves.toBeUndefined()
-      const lost = pty.processes()
+      const lost = pty.tree()
       helper().emit('exit', 1)
       await expect(lost).resolves.toBeUndefined()
     } finally {

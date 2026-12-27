@@ -9,7 +9,14 @@ import { computed } from 'vue'
 import type { OpenOperation } from '../../../../shared/git/git-actions'
 import type { WorkingState } from '../../../../shared/git/working-changes'
 import { useMessages } from '../../composables/use-i18n'
-import { canContinueOperation, canSolveWithClaude, conflictPaths } from '../../git-bar/conflict-rules'
+import {
+  mergeCaption,
+  unresolved,
+  canContinueOperation,
+  canSolveWithClaude,
+  conflictPaths
+} from '../../git-bar/conflict-rules'
+import { useGitCheckoutStore } from '../../stores/git-checkout'
 import { useGitCommitStore } from '../../stores/git-commit'
 import { useGitConflictsStore } from '../../stores/git-conflicts'
 
@@ -18,10 +25,12 @@ const t = useMessages()
 const commit = useGitCommitStore()
 const conflicts = useGitConflictsStore()
 
-const openCount = computed(() => conflictPaths(props.state.changes).length)
-const canClaude = computed(() => canSolveWithClaude(openCount.value, conflicts.busy))
+const checkout = useGitCheckoutStore()
+const listed = computed(() => conflictPaths(props.state.changes).length)
+const openCount = computed(() => unresolved(listed.value, checkout.checkout?.conflicts))
+const canClaude = computed(() => canSolveWithClaude(listed.value, conflicts.busy))
 const canContinue = computed(() => canContinueOperation(openCount.value, conflicts.busy))
-const mergeMessage = computed(() => t.value.gitConflicts.dock.mergeMessage(props.state.branch, props.state.upstream))
+const mergeMessage = computed(() => mergeCaption(props.state))
 const failureText = computed(() => {
   const now = conflicts.failure
   if (!now) return undefined
@@ -73,10 +82,10 @@ const stageFailureText = computed(() => {
         {{ t.gitConflicts.dock.continue }}
       </button>
     </div>
-    <p v-if="failureText" class="conflict-failure" role="status" :title="conflicts.failure?.gitMessage">
+    <p v-if="failureText" class="conflict-failure git-failure" role="status" :title="conflicts.failure?.gitMessage">
       {{ failureText }}
     </p>
-    <p v-if="stageFailureText" class="conflict-failure" role="alert" :title="commit.failure?.gitMessage">
+    <p v-if="stageFailureText" class="conflict-failure git-failure" role="alert" :title="commit.failure?.gitMessage">
       {{ stageFailureText }}
     </p>
   </div>
@@ -113,11 +122,5 @@ const stageFailureText = computed(() => {
 
 .conflict-actions .button.primary {
   flex: 1;
-}
-
-.conflict-failure {
-  margin: 0;
-  color: var(--red);
-  font-size: var(--text-s);
 }
 </style>

@@ -66,16 +66,18 @@ useKeys(
         @keydown.down.prevent="step(1)"
         @keydown.up.prevent="step(-1)"
       />
-      <button class="button" type="button" :aria-label="labels.previous" :disabled="!current" @click="step(-1)">
+      <button class="button small" type="button" :aria-label="labels.previous" :disabled="!current" @click="step(-1)">
         ↑
       </button>
-      <button class="button" type="button" :aria-label="labels.next" :disabled="!current" @click="step(1)">↓</button>
-      <button class="button" type="button" :aria-label="labels.close" @click="close(false)">×</button>
+      <button class="button small" type="button" :aria-label="labels.next" :disabled="!current" @click="step(1)">
+        ↓
+      </button>
+      <button class="button small" type="button" :aria-label="labels.close" @click="close(false)">×</button>
     </div>
     <div class="find-line options">
       <button
         type="button"
-        class="button"
+        class="button small"
         :aria-pressed="headings"
         @click="
           headings = !headings;
@@ -87,7 +89,7 @@ useKeys(
       <button
         v-for="name in switches"
         :key="name"
-        class="button"
+        class="button small"
         type="button"
         :disabled="headings"
         :title="labels[name]"
@@ -143,11 +145,6 @@ useKeys(
   border: 1px solid var(--line);
   padding: 6px;
   border-radius: var(--radius-s);
-}
-.find-line button {
-  font: inherit;
-  padding: 4px 7px;
-  min-height: 26px;
 }
 .find-line.options {
   flex-wrap: wrap;

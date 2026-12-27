@@ -1,3 +1,4 @@
+import type { AgentProviderId } from '../../shared/agent-provider'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { HistoryEntry, HostApp, Origin } from '../../shared/session'
 import type { AttachId } from '../../shared/sessions/provider-io'
@@ -5,7 +6,8 @@ import type { AttachId } from '../../shared/sessions/provider-io'
 /** Eine Session, deren Arbeitsordner bekannt ist. */
 export interface LocatedSession {
   sessionId: SessionId
-  /** Der Arbeitsordner als voller Pfad, markiert im Adapter (technik/187). */
+  providerId?: AgentProviderId | undefined
+  /** Der Arbeitsordner als voller Pfad, markiert im Adapter (architecture/103). */
   cwd: AbsolutePath
   /** Titel oder Anfang der ersten Nachricht; leer, wenn nichts bekannt ist. */
   summary: string
@@ -20,6 +22,8 @@ export interface TranscriptSummary {
   /** Aus dem `entrypoint` der jüngsten Zeile, die ihn nennt. */
   origin?: Origin | undefined
   lastMessage?: string | undefined
+  /** Wann zuletzt jemand sprach, Mensch oder Agent, in Millisekunden seit 1970; eigene Vermerke des Anbieters zählen nicht. */
+  lastMessageAt?: number | undefined
   /** Die letzten Nachrichten, die älteste zuerst. */
   recentMessages?: string[] | undefined
   /** Die ID, unter der die Unterhaltung weiterläuft. Danach sprach hier niemand mehr. */
@@ -67,6 +71,13 @@ export interface TranscriptChange {
   kind: 'append' | 'metadata' | 'removed' | 'archive' | 'subagents' | 'ambiguous'
 }
 
+/**
+ * Ein gelesener Verlauf, oder warum es keinen gibt. `denied`: Der Aufrufer darf ihn nicht lesen. `missing`: Die Session
+ * hat kein eindeutiges Transkript. `unreadable`: Die Datei lässt sich nicht lesen. `changed`: Sie wuchs oder wurde
+ * ersetzt, während gelesen wurde; ein neuer Versuch kann gelingen.
+ */
+export type HistoryRead = { value: HistoryEntry[] } | { reason: 'denied' | 'missing' | 'unreadable' | 'changed' }
+
 export interface TranscriptIndex {
   /** Frische Gegenprobe: Für den Zugang genügt die Einzelabfrage des SDK. */
   canReadSingle(sessionId: SessionId): Promise<boolean>
@@ -101,8 +112,8 @@ export interface TranscriptIndex {
   clearedFrom(sessionId: SessionId): Promise<SessionId | undefined>
   /** Alle Sessions mit einem Transkript im selben Projektordner wie eine dieser. */
   neighboursOf(sessionIds: SessionId[]): SessionId[]
-  /** Der ganze Verlauf für die Leseansicht. Ohne Transkript ist er leer. */
-  historyOf(sessionId: SessionId, authorize?: () => Promise<void>): Promise<HistoryEntry[]>
+  /** Der ganze Verlauf für die Leseansicht. `authorize` entscheidet unmittelbar vor dem Lesen, ob es geschehen darf. */
+  historyOf(sessionId: SessionId, authorize?: () => Promise<boolean>): Promise<HistoryRead>
   /**
    * Die kurze ID des Jobs von `claude --bg`, den das Transkript am Anfang nennt.
    * Fehlt bei Sessions außerhalb eines Jobs und in der ersten Runde eines Jobs,

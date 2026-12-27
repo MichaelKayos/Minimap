@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import PaneMenu from '@src/renderer/src/components/frame/PaneMenu.vue'
 import { setPaneLocked, single, split } from '@src/renderer/src/frame/layout'
 import { useViewStore } from '@src/renderer/src/stores/view'
+import { useViewPanesStore } from '@src/renderer/src/stores/view-panes'
 import { mountWithApp } from '@tests/unit/mount'
 
 const file = (path: string) => ({ kind: 'file' as const, path })
@@ -39,7 +40,7 @@ describe('Feld verschieben (app-rahmen/45)', () => {
 
   it('verteilt feste Felder gleichmäßig, ohne ihre IDs oder den Fokus zu ändern', async () => {
     const { wrapper, view } = await mountPane(true)
-    view.moveDivider([], 0, 68, () => 0)
+    useViewPanesStore().moveDivider([], 0, 68, () => 0)
     const active = view.activePane
     const fields = view.panes
     await wrapper.get('button.pane-more').trigger('click')

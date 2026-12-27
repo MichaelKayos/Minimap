@@ -1,15 +1,17 @@
+import { jsonWorktrees } from '@src/main/adapters/app-data/worktree-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { createWorktrees } from '@src/main/git/worktree-watch'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { GitRun } from '@src/main/ports/git-cli'
 import { fakeAppData } from '../../../fakes/app-data'
 import { fakeGitCli, gitOutput } from '../../../fakes/git-cli'
 import { CLEAN, folders, HEAD, listing, settle, VERSION } from './worktree-watch-fakes'
+import { fakePage } from '@tests/fakes/connection'
 
 describe('createWorktrees', () => {
   /** Eine Seite, die mitschreibt, was sie bekommt. */
-  const page = (id: number) => ({ id, isDestroyed: () => false, send: vi.fn() }) as unknown as Page
+  const page = (id: number) => ({ ...fakePage(id), isClosed: () => false, send: vi.fn() }) as unknown as Page
 
   /** Je Umgebung ihre Worktrees; `/repo` und `/other` sind Hauptordner. */
   function world() {
@@ -23,17 +25,54 @@ describe('createWorktrees', () => {
       listWorktrees: (folder) => listings[folder as string] ?? gitOutput('', 128)
     })
     const rootsChanged = vi.fn()
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const worktrees = createWorktrees({
       cli,
       files: folders('/repo', '/other', '/repo.worktrees/a', '/repo.worktrees/b', '/other.worktrees/b'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged
     })
     return { listings, worktrees, rootsChanged, scopes }
   }
+
+  it('gibt nur die aufgelistete Datei bis zum letzten Fenster der Umgebung frei', async () => {
+    const path = '/repo.worktrees/a'
+    const cli = fakeGitCli({
+      version: VERSION,
+      head: HEAD,
+      listWorktrees: listing([{ path, branch: 'topic' }]),
+      status: gitOutput('# branch.oid abc\0? neu.txt\0')
+    })
+    const readReviewFile = vi.fn(async () => ({ text: 'neu' }))
+    const scopes = createConnectionScopes(vi.fn())
+    const worktrees = createWorktrees({
+      cli,
+      files: { ...folders('/repo', path), readReviewFile },
+      platform: 'posix',
+      log: { error: vi.fn() },
+      worktreeProfile: jsonWorktrees(fakeAppData()),
+      rootsChanged: vi.fn()
+    })
+    const sender = page(20)
+    const input = { path, file: 'neu.txt', source: 'open' as const }
+    const unknown = { reason: 'unknown-worktree' }
+    worktrees.show('/repo', sender, scopes.scopeOf)
+    await vi.waitFor(() => expect(worktrees.rootsOf('/repo')).toEqual([path]))
+    expect(await worktrees.reviewDiff('/repo', input)).toEqual(unknown)
+    await worktrees.details('/repo', path)
+    expect(await worktrees.reviewDiff('/other', input)).toEqual(unknown)
+    expect(readReviewFile).not.toHaveBeenCalled()
+    expect(await worktrees.reviewDiff('/repo', input)).toHaveProperty('hunks.0.lines.0.text', 'neu')
+    expect(await worktrees.reviewText('/repo', { ...input, file: 'other' })).toEqual({ reason: 'unreadable' })
+    readReviewFile.mockClear()
+    expect(await worktrees.reviewText('/repo', input)).toEqual({ text: 'neu' })
+    scopes.endScopeOf(sender)
+    expect(await worktrees.reviewDiff('/repo', input)).toEqual(unknown)
+    expect(await worktrees.reviewText('/repo', input)).toEqual(unknown)
+    expect(readReviewFile).toHaveBeenCalledTimes(1)
+  })
 
   it('die Ordner einer Umgebung sind die aller ihrer Fenster; jede Änderung meldet rootsChanged', async () => {
     const { listings, worktrees, rootsChanged, scopes } = world()
@@ -83,7 +122,7 @@ describe('createWorktrees', () => {
       files: folders('/repo'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged
     })
     expect(await worktrees.create('/repo', { kind: 'new', base: 'main', short: '7f3a' })).toEqual({
@@ -110,7 +149,11 @@ describe('createWorktrees', () => {
       files: folders('/repo', '/repo.worktrees/a'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData({ read: () => ({ '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/a' } } }) }),
+      worktreeProfile: jsonWorktrees(
+        fakeAppData({
+          read: () => ({ ok: true, value: { '/repo': { '/repo.worktrees/a': { commitsOn: 'minimap/a' } } } })
+        })
+      ),
       rootsChanged
     })
     const idle = {
@@ -142,7 +185,7 @@ describe('createWorktrees', () => {
 
   it('ändern sich die Sessions, sieht er gleich nach, nicht erst im nächsten Abstand', async () => {
     let worktreeList = listing([{ path: '/repo.worktrees/a', branch: 'minimap/a' }])
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const window = page(6)
     const worktrees = createWorktrees({
       cli: fakeGitCli({
@@ -155,7 +198,7 @@ describe('createWorktrees', () => {
       files: folders('/repo', '/repo.worktrees/a', '/repo.worktrees/b'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn()
     })
     const send = (window as unknown as { send: ReturnType<typeof vi.fn> }).send
@@ -198,7 +241,7 @@ describe('createWorktrees', () => {
       files: folders('/repo'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn(),
       locationOf: async () => '/ssd/wt'
     })
@@ -219,13 +262,13 @@ describe('createWorktrees', () => {
       listWorktrees: listing([{ path: '/repo.worktrees/a', branch: 'minimap/a/feature' }]),
       status: (folder) => (folder === '/repo.worktrees/a' ? status : CLEAN)
     })
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const worktrees = createWorktrees({
       cli,
       files: folders('/repo', '/repo.worktrees/a'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn()
     })
     const heard: string[] = []
@@ -268,13 +311,13 @@ describe('createWorktrees', () => {
       countCommits: gitOutput('1\n'),
       committedPaths: () => diff
     })
-    const scopes = createWindowScopes(vi.fn())
+    const scopes = createConnectionScopes(vi.fn())
     const worktrees = createWorktrees({
       cli,
       files: folders('/repo', '/repo.worktrees/a', '/repo.worktrees/a-01'),
       platform: 'posix',
       log: { error: vi.fn() },
-      appData: fakeAppData(),
+      worktreeProfile: jsonWorktrees(fakeAppData()),
       rootsChanged: vi.fn(),
       rootOf: async () => 'tickets'
     })

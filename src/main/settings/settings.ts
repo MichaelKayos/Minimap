@@ -1,49 +1,49 @@
 /**
  * Die Einstellungen der App im Hauptprozess (app-rahmen/50): der einzige Schreiber
- * von `userData/settings.json`. Welche es gibt, mit Schema und Vorgabe, sagt die
+ * der gespeicherten Einstellungen. Welche es gibt, mit Schema und Vorgabe, sagt die
  * Liste `SETTINGS` (`src/shared/settings.ts`). Gilt für alle Fenster und bleibt
  * über einen Neustart; jede Änderung geht als `settings.changed` an alle Fenster.
  */
 import { settings as settingsContract } from '../../shared/contract/settings'
 import {
-  readSettings,
   settingDefaults,
   type SettingChange,
   type SettingKey,
   type SettingValue,
   type SettingValues
 } from '../../shared/settings'
-import { asObject } from '../../shared/util/as-object'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { SettingsStore } from '../ports/settings-store'
+import { settingsWrites } from './writes'
 import type { Broadcast } from '../page/publish'
 import type { Logger } from '../ports/logger'
 
 /** Zwei Werte einer Einstellung sind gleich, wenn sie als JSON gleich sind (Listen, Objekte je Ordner). */
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
 
-/** Die Einstellungen, einmal im Zusammenbau angelegt. Sie lesen die Datei erst, wenn jemand fragt. */
+/** Die Einstellungen, einmal im Zusammenbau angelegt. Sie lesen den Stand erst, wenn jemand fragt. */
 export function createSettings({
-  appData,
+  store,
   broadcast,
   log
 }: {
-  appData: AppData
+  store: SettingsStore
   broadcast: Broadcast
   log: Pick<Logger, 'error' | 'info'>
 }) {
+  const writes = settingsWrites(store, log)
   let current: SettingValues | undefined
   const listeners = new Set<(key: SettingKey) => void>()
 
-  /** Liest die Datei einmal; ein Wert außerhalb des Schemas gilt als Vorgabe und steht im Protokoll. */
+  /** Liest den Stand einmal; ein Wert außerhalb des Schemas gilt als Vorgabe und steht im Protokoll. */
   function values(): SettingValues {
     if (current) return current
-    try {
-      const read = readSettings(asObject(appData.read(APP_FILES.settings)))
+    const read = store.load()
+    if ('reason' in read) {
+      log.error('settings.read', read.reason)
+      current = settingDefaults()
+    } else {
       if (read.invalid.length > 0) log.info('settings.invalid', { keys: read.invalid })
       current = read.values
-    } catch (error) {
-      log.error('settings.read', error)
-      current = settingDefaults()
     }
     return current
   }
@@ -65,14 +65,7 @@ export function createSettings({
   function change(next: SettingChange): void {
     const changed = !same(values()[next.key], next.value)
     current = { ...values(), [next.key]: next.value }
-    if (changed) {
-      try {
-        appData.setKey(APP_FILES.settings, next.key, next.value)
-      } catch (error) {
-        // Bis zum Beenden gilt die Wahl trotzdem.
-        log.error('settings.write', error)
-      }
-    }
+    if (changed) writes.write(next)
     for (const listener of [...listeners]) listener(next.key)
     if (changed) broadcast(settingsContract.changed, next)
   }
@@ -87,8 +80,8 @@ export function createSettings({
     return () => listeners.delete(listener)
   }
 
-  return { all, get, set, change, onSet }
+  return { all, get, set, change, onSet, shutdown: writes.shutdown }
 }
 
 /** Die Einstellungen, wie `createSettings` sie anlegt. */
-export type Settings = ReturnType<typeof createSettings>
+export type Settings = Omit<ReturnType<typeof createSettings>, 'shutdown'>

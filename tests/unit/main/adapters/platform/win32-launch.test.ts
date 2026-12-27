@@ -4,13 +4,15 @@ import { delimiter, dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   chooseLaunch,
+  claudeAbsent,
+  chosenProgramLaunch,
   findClaudeLaunch,
   searchFoldersOf,
   shimTargetOf,
   type ClaudeLaunch
 } from '@src/main/adapters/platform/win32-launch'
 
-/** Die Regeln als Daten, auch für eine zweite Implementierung (technik/93). Pfade sind Windows-Text. */
+/** Die Regeln als Daten, auch für eine zweite Implementierung (testarchitektur/17). Pfade sind Windows-Text. */
 interface Rules {
   shimTargetOf: { name: string; text: string; expected: string | null }[]
   searchFoldersOf: { name: string; pathValue: string; home: string; expected: string[] }[]
@@ -149,5 +151,46 @@ describe('claude unter Windows finden', () => {
     writeFileSync(join(strange, 'claude.cmd'), '@echo nichts\r\n')
 
     expect(findClaudeLaunch([strange, 'relativ'].join(delimiter), folder())).toBeUndefined()
+  })
+})
+
+describe('claude fehlt unter Windows sicher', () => {
+  const failing = (code: string) => () => {
+    throw Object.assign(new Error(code), { code })
+  }
+  it.each<[string, string, () => unknown, boolean]>([
+    ['es liegt nirgends etwas mit dem Namen', 'C:\\a;C:\\b', failing('ENOENT'), true],
+    ['ein Ordner im PATH ist eine Datei', 'C:\\a', failing('ENOTDIR'), true],
+    ['etwas liegt da, auch wenn es sich nicht starten lässt', 'C:\\a', () => ({}), false],
+    ['ein Ordner lässt sich nicht einsehen', 'C:\\a', failing('EACCES'), false],
+    ['ein Laufwerk antwortet nicht', 'C:\\a', failing('UNKNOWN'), false],
+    ['es gibt keinen Ordner zum Suchen', '', failing('ENOENT'), false]
+  ])('%s', (_name, path, look, expected) => {
+    expect(claudeAbsent(path, '', look)).toBe(expected)
+  })
+})
+
+describe('gewählter Pfad für claude unter Windows (cli-aufrufe/07)', () => {
+  it('startet eine gewählte .exe direkt, auch unter anderem Namen', () => {
+    const bin = folder()
+    const file = join(bin, 'claude-2.exe')
+    writeFileSync(file, '')
+    expect(chosenProgramLaunch(file, '')).toEqual({ found: file, file, prefixArgs: [] })
+  })
+
+  it('startet eine gewählte Batch-Datei über ihr Ziel, mit dem node.exe daneben', () => {
+    const npm = folder()
+    const file = join(npm, 'claude.cmd')
+    writeFileSync(file, npmShim)
+    touch(cli(npm))
+    writeFileSync(join(npm, 'node.exe'), '')
+    expect(chosenProgramLaunch(file, '')).toEqual({ found: file, file: join(npm, 'node.exe'), prefixArgs: [cli(npm)] })
+  })
+
+  it('startet weder eine fehlende Datei noch eine andere Art', () => {
+    const bin = folder()
+    writeFileSync(join(bin, 'claude.ps1'), '')
+    expect(chosenProgramLaunch(join(bin, 'claude.exe'), '')).toBeUndefined()
+    expect(chosenProgramLaunch(join(bin, 'claude.ps1'), '')).toBeUndefined()
   })
 })

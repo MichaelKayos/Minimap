@@ -6,9 +6,12 @@ import {
   decisionFields,
   readDecision,
   readDecisionId,
-  revisionChoices
+  revisionChoices,
+  MAX_EVIDENCE
 } from '../../../../../shared/workflows/decision'
+import type { WorkflowField } from '../../../../../shared/workflows/settings'
 import { useMessages } from '../../../composables/use-i18n'
+import { useProposedValues } from '../../../composables/use-proposed-values'
 import { setting, exampleValue } from '../../../workflows/forms'
 
 const props = defineProps<{ run: WorkflowRun; invocationId: number; questionId: string; busy?: boolean }>()
@@ -36,6 +39,10 @@ const values = reactive(new Map<string, string>())
 const evidence = ref('')
 const choice = ref('')
 const targetId = ref('')
+const { isProposed, forget } = useProposedValues(
+  () => ({ node: node.value, sessionId: id.value?.sessionId, wanted: choice.value === 'accept' }),
+  values
+)
 const receipt = ref<DecisionReceipt | 'pending'>('refused')
 const buttonLabel = computed(() => (receipt.value === 'refused' ? labels.value.submit : labels.value[receipt.value]))
 const artifact = computed(() => setting(node.value?.settings, 'artifact') || labels.value.none)
@@ -45,6 +52,10 @@ const reason = computed(
 const impact = computed(() => setting(node.value?.settings, 'impact') || labels.value.defaultImpact)
 const rows = computed(() => (choice.value === 'accept' ? fields.value : []))
 const disabled = computed(() => !answer.value || props.busy || receipt.value !== 'refused')
+function caption({ name, type }: WorkflowField) {
+  const parts = [name, t.value.workflows.canvas.fields.types[type]]
+  return (isProposed(name) ? [...parts, labels.value.proposed] : parts).join(' · ')
+}
 const title = computed(() => node.value?.name || (node.value ? t.value.workflows.canvas.kinds[node.value.kind] : ''))
 const targetsNamed = computed(() => targets.value.map((target) => ({ id: target.id, name: target.name || target.id })))
 const answer = computed(() => {
@@ -69,6 +80,7 @@ const answer = computed(() => {
 watch([() => props.questionId, () => props.invocationId], () => {
   receipt.value = 'refused'
   values.clear()
+  forget()
   evidence.value = ''
   choice.value = ''
   targetId.value = ''
@@ -115,7 +127,7 @@ function submit() {
     </label>
 
     <label v-for="field in rows" :key="field.name" class="field"
-      ><span class="caption">{{ field.name }} · {{ t.workflows.canvas.fields.types[field.type] }}</span>
+      ><span class="caption">{{ caption(field) }}</span>
       <input
         :required="field.required"
         :value="values.get(field.name)"
@@ -124,7 +136,7 @@ function submit() {
     </label>
     <label class="field"
       ><span class="caption">{{ labels.evidence }}</span
-      ><textarea data-decision="evidence" rows="3" v-model="evidence" required />
+      ><textarea data-decision="evidence" rows="3" v-model="evidence" :maxlength="MAX_EVIDENCE" required />
     </label>
     <button data-decision="submit" type="submit" class="button primary" :disabled="disabled">
       {{ buttonLabel }}

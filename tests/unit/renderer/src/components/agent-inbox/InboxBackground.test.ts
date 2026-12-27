@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountWithApp } from '@tests/unit/mount'
 import InboxBackground from '@src/renderer/src/components/agent-inbox/InboxBackground.vue'
+import { useInboxStore } from '@src/renderer/src/stores/inbox'
 
 it('zeigt den bestätigten Hintergrundstatus und schaltet nur mit ausdrücklicher Auswahl um', async () => {
   const background = vi.fn().mockResolvedValueOnce('off').mockResolvedValueOnce('on').mockResolvedValueOnce('off')
@@ -21,16 +22,27 @@ it('zeigt den bestätigten Hintergrundstatus und schaltet nur mit ausdrückliche
   wrapper.unmount()
 })
 
-it('kennzeichnet den fehlenden Systemstatus, statt eine aktive Freigabe anzunehmen', async () => {
-  const background = vi.fn().mockResolvedValue('unavailable')
+it('eine Zeile „Weiter ausführen, wenn der Ordner geschlossen ist“, ohne Satz darunter (app-rahmen/87)', async () => {
+  const background = vi.fn().mockResolvedValue('off')
   const { wrapper } = mountWithApp(InboxBackground, { api: { inbox: { background } } })
   await flushPromises()
-  expect(wrapper.get('[role="alert"]').text()).toContain('Systemstatus')
-  expect(wrapper.get('input').element.checked).toBe(false)
+  const row = wrapper.get('[data-setting=background]')
+  expect(row.text()).toBe('Weiter ausführen, wenn der Ordner geschlossen ist')
+  expect(wrapper.find('p').exists()).toBe(false)
   wrapper.unmount()
 })
 
-it('zeigt auch beim Abbruch der Statusänderung den Fehler', async () => {
+it('fehlt der Systemstatus, steht „Nicht verfügbar“ als Wort und der Haken ist gesperrt', async () => {
+  const background = vi.fn().mockResolvedValue('unavailable')
+  const { wrapper } = mountWithApp(InboxBackground, { api: { inbox: { background } } })
+  await flushPromises()
+  expect(wrapper.get('.state').text()).toBe('Nicht verfügbar')
+  expect(wrapper.get('input').element.checked).toBe(false)
+  expect(wrapper.get('input').element.disabled).toBe(true)
+  wrapper.unmount()
+})
+
+it('bricht die Statusänderung ab, steht „Nicht verfügbar“ da und der Haken ist gesperrt', async () => {
   const background = vi.fn().mockResolvedValueOnce('off').mockResolvedValueOnce('on').mockRejectedValueOnce(new Error())
   const { wrapper } = mountWithApp(InboxBackground, { api: { inbox: { background } } })
   await flushPromises()
@@ -44,6 +56,35 @@ it('zeigt auch beim Abbruch der Statusänderung den Fehler', async () => {
   await input.setValue(false)
   await flushPromises()
   expect(background).toHaveBeenLastCalledWith({ enabled: false })
-  expect(wrapper.find('[role=alert]').exists()).toBe(true)
+  expect(wrapper.get('.state').text()).toBe('Nicht verfügbar')
+  expect(input.element.disabled).toBe(true)
+  wrapper.unmount()
+})
+
+it('nach „Nicht verfügbar“ folgt der Haken dem Status, wenn das Fenster wieder den Fokus bekommt', async () => {
+  const background = vi.fn().mockResolvedValueOnce('unavailable').mockResolvedValueOnce('on')
+  const { wrapper } = mountWithApp(InboxBackground, { api: { inbox: { background } } })
+  await flushPromises()
+  expect(wrapper.get('input').element.disabled).toBe(true)
+  window.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(background.mock.calls).toEqual([[{}], [{}]])
+  expect(wrapper.find('.state').exists()).toBe(false)
+  expect(wrapper.get('input').element.disabled).toBe(false)
+  expect(wrapper.get('input').element.checked).toBe(true)
+  wrapper.unmount()
+})
+
+it('wirft die Abfrage, bleibt der Haken nicht hängen: „Nicht verfügbar“, und die nächste Abfrage läuft', async () => {
+  const background = vi.fn().mockResolvedValue('off')
+  const { wrapper, pinia } = mountWithApp(InboxBackground, { api: { inbox: { background } } })
+  await flushPromises()
+  vi.spyOn(useInboxStore(pinia), 'background').mockRejectedValueOnce(new Error('kaputt'))
+  await wrapper.get('input').setValue(true)
+  await flushPromises()
+  expect(wrapper.get('.state').text()).toBe('Nicht verfügbar')
+  window.dispatchEvent(new Event('focus'))
+  await flushPromises()
+  expect(wrapper.get('input').element.disabled).toBe(false)
   wrapper.unmount()
 })

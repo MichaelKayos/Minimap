@@ -1,4 +1,4 @@
-// Die Argumente von `npm run check:fast` (technik/190): reine Auswertung, ohne vitest zu starten.
+// Die Argumente von `npm run check:fast` (infrastructure/15): reine Auswertung, ohne vitest zu starten.
 import { describe, expect, it } from 'vitest'
 import { changedArgs } from '../../../scripts/lib/check-fast-args.mjs'
 

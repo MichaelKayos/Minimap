@@ -6,7 +6,7 @@ import type { HostPlatform } from '../../ports/host-platform'
 import { inspect, type PublishView, type GitCall } from './publish-status'
 import { git, ready } from './publish-access'
 import { confirmedCommit } from './confirmed-commit'
-import { githubAction, systemGh, type GitHubCall } from './publish-github'
+import type { GitHubClient } from '../../ports/github-client'
 
 const failed = { reason: 'failed' } as const
 const stale = { reason: 'invalid-input' } as const
@@ -18,9 +18,18 @@ async function commit(
   run: GitCall,
   view: PublishView,
   message: string,
-  allowed: () => boolean
+  allowed: () => boolean,
+  policy: GitCall
 ): Promise<NativeReply<GitPublishOutcome>> {
-  const result = await confirmedCommit(run, view.status.cwd, view.status, message, (raw) => raw === view.raw, allowed)
+  const result = await confirmedCommit(
+    run,
+    view.status.cwd,
+    view.status,
+    message,
+    (raw) => raw === view.raw,
+    allowed,
+    policy
+  )
   if ('reason' in result) return commitRefusals[result.reason]
   return { value: { action: 'commit', hash: result.hash } }
 }
@@ -50,7 +59,7 @@ async function push(run: GitCall, view: PublishView): Promise<NativeReply<GitPub
   return reply === undefined ? failed : { value: { action: 'push' } }
 }
 
-export function nativePublish(platform: Pick<HostPlatform, 'runGit'>, gh: GitHubCall = systemGh): NativePublish {
+export function nativePublish(platform: Pick<HostPlatform, 'runGit'>, gh: GitHubClient): NativePublish {
   const run = git(platform)
   async function act(
     cwd: AbsolutePath,
@@ -61,10 +70,10 @@ export function nativePublish(platform: Pick<HostPlatform, 'runGit'>, gh: GitHub
     if (!fresh || fresh.status.version !== input.version) return stale
     if (!allowed()) return denied
     if (input.action === 'create' || input.action === 'feedback')
-      return githubAction(gh, fresh.status, input, fresh.baseHash, allowed)
+      return gh.nativeAction(fresh.status, input, fresh.baseHash, allowed)
     if (!(await ready(git(platform, true), cwd, input.action === 'push'))) return unsupported
     if (!allowed()) return denied
-    if (input.action === 'commit') return commit(run, fresh, input.message, allowed)
+    if (input.action === 'commit') return commit(run, fresh, input.message, allowed, git(platform, true))
     return push(run, fresh)
   }
   return {

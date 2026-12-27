@@ -74,19 +74,21 @@ describe('Branch-Store der Git-Leiste (git-integration/11)', () => {
     })
   })
 
-  it('fragt vor dem Wechsel nach laufenden Sessions im Ordner und nennt sie (I4)', async () => {
+  it('überlässt die einzige Freigabe beim Wechsel dem Hauptprozess (I4)', async () => {
     api.gitActions.sessionsInFolder.mockResolvedValueOnce([{ id: sid('s1'), title: 'Leiste bauen', status: 'running' }])
     const store = useGitBranchesStore()
     const dialogs = useDialogsStore()
 
+    api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'cancelled' })
     const pending = store.switchBranch('feature/a')
     await flushPromises()
-    expect(dialogs.question?.title).toContain('feature/a')
-    expect(dialogs.question?.body).toContain('Leiste bauen')
-    dialogs.answer(false)
-
+    expect(dialogs.question).toBeUndefined()
     expect(await pending).toEqual({ ok: false, reason: 'cancelled' })
-    expect(api.gitActions.run).not.toHaveBeenCalled()
+    expect(api.gitActions.sessionsInFolder).toHaveBeenCalledOnce()
+    expect(api.gitActions.run).toHaveBeenCalledExactlyOnceWith({
+      requestId: 1,
+      action: { kind: 'switch', branch: 'feature/a' }
+    })
   })
 
   it('fragt bei local-changes nach „Stashen & wechseln“, stasht mit Branch-Name und wechselt (I11, I24)', async () => {
@@ -123,6 +125,7 @@ describe('Branch-Store der Git-Leiste (git-integration/11)', () => {
           hash: HASH,
           untracked: null,
           branch: 'main',
+          proof: 'a'.repeat(64),
           message: 'Minimap: Wechsel von main',
           time: 1_700_000_000_000
         }
@@ -141,7 +144,7 @@ describe('Branch-Store der Git-Leiste (git-integration/11)', () => {
     expect(await pending).toEqual({ ok: true })
     expect(api.gitActions.run.mock.calls.map(([{ action }]) => action)).toEqual([
       { kind: 'switch', branch: 'main' },
-      { kind: 'stash-pop', index: 0 }
+      { kind: 'stash-pop', proof: 'a'.repeat(64), index: 0, hash: HASH }
     ])
   })
 
@@ -196,9 +199,8 @@ describe('Branch-Store der Git-Leiste (git-integration/11)', () => {
     expect(api.gitActions.run).not.toHaveBeenCalled()
   })
 
-  it('checkt einen Remote-Branch mit track aus und löscht Remote-Branches sichtbar (nicht den Standard-Branch)', async () => {
+  it('checkt einen Remote-Branch mit track aus, ohne den Remote zu ändern', async () => {
     const store = useGitBranchesStore()
-    const dialogs = useDialogsStore()
     await store.load()
 
     expect(await store.checkoutRemote('feature/remote')).toEqual({ ok: true })
@@ -207,23 +209,7 @@ describe('Branch-Store der Git-Leiste (git-integration/11)', () => {
       action: { kind: 'track', remote: 'origin', branch: 'feature/remote' }
     })
 
-    // Standard-Branch von origin ist gesperrt.
-    expect(await store.deleteRemote(remoteBranch({ name: 'main' }), 'vor 1 Std. · Ada')).toEqual({
-      ok: false,
-      reason: 'refused'
-    })
-
-    const deleting = store.deleteRemote(remoteBranch({ name: 'feature/remote' }), 'vor 1 Std. · Ada')
-    await flushPromises()
-    expect(dialogs.question?.title).toBe('origin/feature/remote löschen?')
-    expect(dialogs.question?.destructive).toBe(true)
-    dialogs.answer(true)
-
-    expect(await deleting).toEqual({ ok: true })
-    expect(api.gitActions.run).toHaveBeenLastCalledWith({
-      requestId: 2,
-      action: { kind: 'delete-remote-branch', remote: 'origin', branch: 'feature/remote' }
-    })
+    expect(api.gitActions.run).toHaveBeenCalledTimes(1)
   })
 
   it('öffnet die Remote-Branches im Feld und lädt nach Fetch neu', async () => {

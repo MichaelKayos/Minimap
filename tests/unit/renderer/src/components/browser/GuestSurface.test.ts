@@ -7,6 +7,7 @@ import { useBrowserMarkingStore } from '@src/renderer/src/stores/browser-marking
 import { useBrowserTabsStore } from '@src/renderer/src/stores/browser-tabs'
 import { useDrawerStore } from '@src/renderer/src/stores/drawer'
 import { useOverlaysStore } from '@src/renderer/src/stores/overlays'
+import { useWhiteboardStore } from '@src/renderer/src/stores/whiteboard'
 import { mountWithApp } from '@tests/unit/mount'
 
 let observed: (() => void) | undefined
@@ -49,8 +50,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function mountSurface(hidden = false, viewport: Viewport = { preset: 'fit' }) {
-  const mounted = mountWithApp(GuestSurface, { props: { tabId: 't1', hidden, viewport }, attach: true })
+function mountSurface(hidden = false, viewport: Viewport = { preset: 'fit' }, inDialog = false) {
+  const mounted = mountWithApp(GuestSurface, { props: { tabId: 't1', hidden, viewport, inDialog }, attach: true })
   mounted.api.answer(browser.freeze, () => ({
     frozenId: 'f1',
     documentEpoch: 1,
@@ -142,6 +143,143 @@ describe('Gastfläche: Einfrieren unter Flächen der App (design-studio/09)', ()
     useOverlaysStore().close(overlay)
     await flushPromises()
     expect(reports(api).at(-1)).toMatchObject({ rect: { width: 600 } })
+  })
+})
+
+describe('Gastfläche: unter dem Whiteboard (app-whiteboards/04)', () => {
+  it('steht vom Einschalten bis zum Ausschalten als Bild, auch beim Wechsel des Werkzeugs und unter einem Dialog', async () => {
+    const { api } = mountSurface()
+    const whiteboard = useWhiteboardStore()
+    await flushPromises()
+    whiteboard.toggle()
+    await flushPromises()
+    expect(whiteboard.tool).toBe('laser')
+    expect(api.browser.freeze).toHaveBeenCalledTimes(1)
+    await frame()
+    expect(api.browser.hide).toHaveBeenCalledTimes(1)
+    whiteboard.tool = 'pen'
+    await flushPromises()
+    const dialog = useOverlaysStore().open('dialog')
+    await flushPromises()
+    useOverlaysStore().close(dialog)
+    whiteboard.tool = 'laser'
+    await flushPromises()
+    expect(api.browser.freeze).toHaveBeenCalledTimes(1)
+    expect(api.browser.thaw).not.toHaveBeenCalled()
+    whiteboard.close()
+    await flushPromises()
+    expect(api.browser.thaw).toHaveBeenCalledTimes(1)
+  })
+
+  it('die Gastseite in einem Dialog liegt darüber und bleibt bedienbar', async () => {
+    const { api } = mountSurface(false, { preset: 'fit' }, true)
+    await flushPromises()
+    useOverlaysStore().open('dialog')
+    useWhiteboardStore().toggle()
+    await flushPromises()
+    expect(api.browser.freeze).not.toHaveBeenCalled()
+  })
+
+  it('ändert sich ihr Rahmen, kommt ein neues Bild; ohne Whiteboard friert deshalb nichts ein', async () => {
+    const { api } = mountSurface()
+    await flushPromises()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const resize = async (width: number) => {
+      box = { ...box, width }
+      observed?.()
+      await flushPromises()
+      vi.advanceTimersByTime(200)
+      await flushPromises()
+      await frame()
+      await frame()
+    }
+    await resize(620)
+    expect(api.browser.freeze).not.toHaveBeenCalled()
+    useWhiteboardStore().toggle()
+    await flushPromises()
+    await frame()
+    await resize(640)
+    expect(api.browser.thaw).toHaveBeenCalledTimes(1)
+    expect(api.browser.freeze).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+})
+
+describe('Gastfläche: gescheiterte Aufnahme (app-whiteboards/04)', () => {
+  /** Lässt die Wartezeit und die Frames mehrerer Versuche laufen. */
+  async function settle(): Promise<void> {
+    for (let step = 0; step < 10; step++) {
+      vi.advanceTimersByTime(200)
+      await flushPromises()
+      await frame()
+      await frame()
+    }
+  }
+
+  /** Eine Fläche in Ruhe, deren nächste `failing` Aufnahmen scheitern. */
+  async function failingSurface(failing: number) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const mounted = mountSurface()
+    await settle()
+    let left = failing
+    mounted.api.answer(browser.freeze, () =>
+      left-- > 0
+        ? { reason: 'failed' }
+        : {
+            frozenId: 'f1',
+            documentEpoch: 1,
+            viewport: { width: 1200, height: 960 },
+            jpeg: new Uint8Array([0xff, 0xd8])
+          }
+    )
+    return mounted
+  }
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('unter dem Whiteboard folgt ein weiterer Versuch, bis das Bild steht', async () => {
+    const { api, wrapper } = await failingSurface(2)
+    useWhiteboardStore().toggle()
+    await settle()
+    expect(api.browser.freeze).toHaveBeenCalledTimes(3)
+    expect(wrapper.find('img').exists()).toBe(true)
+  })
+
+  it('nach drei weiteren Versuchen ist Schluss; ein neuer Rahmen beginnt von vorn', async () => {
+    const { api, wrapper } = await failingSurface(4)
+    useWhiteboardStore().toggle()
+    await settle()
+    expect(api.browser.freeze).toHaveBeenCalledTimes(4)
+    expect(wrapper.find('img').exists()).toBe(false)
+    box = { ...box, width: 640 }
+    observed?.()
+    await settle()
+    expect(wrapper.find('img').exists()).toBe(true)
+  })
+
+  it('unter einem Dialog ohne Whiteboard bleibt es bei einem Versuch', async () => {
+    const { api } = await failingSurface(1)
+    useOverlaysStore().open('dialog')
+    await settle()
+    expect(api.browser.freeze).toHaveBeenCalledTimes(1)
+  })
+
+  it('eine leere Aufnahme zeigt kein kaputtes Bild', async () => {
+    const { api, wrapper } = mountSurface()
+    api.answer(browser.freeze, () => ({
+      frozenId: 'f1',
+      documentEpoch: 1,
+      viewport: { width: 1200, height: 960 },
+      jpeg: new Uint8Array()
+    }))
+    await flushPromises()
+    useOverlaysStore().open('dialog')
+    await flushPromises()
+    await frame()
+    expect(api.browser.hide).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('img').exists()).toBe(false)
   })
 })
 

@@ -1,14 +1,15 @@
+import { documentWords } from '@tests/support/studio-document'
+import { createHandoffJournal } from '@src/main/adapters/app-data/handoff-journal'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { createHandoffJournal } from '@src/main/studio'
 import { createHandoffResults, type HandoffResults } from '@src/main/studio/handoff-results'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
 import type { AppData, AppFile } from '@src/main/ports/app-data'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
-import { LANGUAGES, messagesFor } from '@src/shared/i18n'
+import { LANGUAGES } from '@src/shared/i18n'
 import type { SessionStatus } from '@src/shared/session'
 import type { HandoffRecord } from '@src/shared/studio/handoff'
 import { fakeFileWatcher, type FakeFileWatcher } from '@tests/fakes/file-watcher'
@@ -23,14 +24,14 @@ const kunde = sid('3f2a9c1e-1b2c-4d5e-8f90-1234567890ab')
 function memoryAppData(): AppData {
   const stored = new Map<AppFile, unknown>()
   return {
-    read: (file) => stored.get(file),
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
-    setKey: () => {},
+    read: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
+    setKey: () => ({ ok: true }),
     update: (file, change) => {
       const next = change(stored.get(file))
-      if (next !== undefined) stored.set(file, JSON.parse(JSON.stringify(next)))
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      stored.set(file, JSON.parse(JSON.stringify(next)))
+      return { ok: true }
     }
   }
 }
@@ -74,14 +75,14 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
     ...extra
   })
 
-  function start(files: EnvironmentFiles = environmentFiles): HandoffResults {
+  function start(files: EnvironmentFiles = environmentFiles, sessionsOf = async () => [session]): HandoffResults {
     results = createHandoffResults({
       files,
       watcher,
       journal,
-      sessionsOf: async () => [session],
+      sessionsOf,
       interruptedNow: async () => interruptedNow,
-      words: () => LANGUAGES.map((language) => messagesFor(language).studio.handoff.document),
+      words: () => LANGUAGES.map((language) => documentWords(language)),
       changed,
       log: { error: vi.fn() },
       wait: async () => {},
@@ -106,7 +107,7 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
     watcher = fakeFileWatcher()
     session = { id: kunde, status: 'running' }
     journal = createHandoffJournal(memoryAppData())
-    changed.mockClear()
+    changed.mockReset()
     interruptedNow = false
   })
 
@@ -227,12 +228,31 @@ describe('Ergebnisse der Aufträge (Q15, N11, S8)', () => {
   })
 
   it('der Wächter sammelt und liest nach einer Änderung neu', async () => {
+    watcher = fakeFileWatcher({ ready: false })
     journal.put(env, record())
     const shown = start()
     await shown.refresh(env)
     expect(shown.views(env)[0]?.problem).toBe('missing')
     await write(env, await handoffWith(`### ${first}\n- Änderung: Text\n`))
-    watcher.at(join(env, '.minimap/studio/handoffs'))?.touch(`${handoff}.md`)
-    await vi.waitFor(() => expect(shown.views(env)[0]?.result?.notes).toHaveLength(1))
+    const watch = watcher.at(join(env, '.minimap/studio/handoffs'))
+    expect(watch).toBeDefined()
+    // Nach dem Einlesen und Schreiben der Notiz meldet die App die neue Ansicht.
+    const published = new Promise<AbsolutePath>((resolve) => changed.mockImplementationOnce(resolve))
+    watch!.touch(`${handoff}.md`)
+    expect(await published).toBe(env)
+    expect(shown.views(env)[0]?.result?.notes).toHaveLength(1)
+  })
+
+  it('beobachtet nichts mehr, wenn die Umgebung während des Lesens schloss: Ein Griff hielte ihren Ordner fest', async () => {
+    let answer = () => {}
+    const asked = new Promise<void>((resolve) => (answer = resolve))
+    const shown = start(environmentFiles, async () => {
+      await asked
+      return [session]
+    })
+    shown.keep(new Set())
+    answer()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(watcher.at(join(env, '.minimap/studio/handoffs'))).toBeUndefined()
   })
 })

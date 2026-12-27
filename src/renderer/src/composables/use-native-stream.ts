@@ -1,105 +1,56 @@
-import { EventType, type StreamChunk } from '@tanstack/ai'
-import { useChat, type SubscribeConnectionAdapter } from '@tanstack/ai-vue'
-import { computed, shallowReactive } from 'vue'
+import { shallowReactive } from 'vue'
 import type { InferOutput } from 'valibot'
 import type { conversation } from '../../../shared/contract/native'
 import type { NativeEvent } from '../../../shared/sessions/native-session'
 
 import { createTimeline, type NativeRow } from '../sessions/native-timeline'
+import { createAnswerPlacement } from '../sessions/native-answer-timeline'
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string }
-
-// Nur die Anzeige hört mit. Das Schließen der Verbindung darf keinen Auftrag unterbrechen.
-function displayConnection() {
-  const queue: StreamChunk[] = []
-  let wake: (() => void) | undefined
-  const connection: SubscribeConnectionAdapter = {
-    async *subscribe(signal) {
-      const release = () => wake?.()
-      signal?.addEventListener('abort', release)
-      try {
-        while (!signal?.aborted) {
-          const chunk = queue.shift()
-          if (chunk) yield chunk
-          else
-            await new Promise<void>((resolve) => {
-              wake = resolve
-            })
-        }
-      } finally {
-        signal?.removeEventListener('abort', release)
-      }
-    },
-    async send() {
-      /* Aufträge gehen mit ihren Optionen und Bezügen an den Hauptprozess. */
-    }
-  }
-  return {
-    connection,
-    push(chunk: StreamChunk) {
-      queue.push(chunk)
-      wake?.()
-    }
-  }
-}
-
-export function useNativeStream(threadId: string) {
-  const { connection, push } = displayConnection()
-  const chat = useChat({ threadId, connection, live: true, tools: [] })
-  const texts = computed(
-    () =>
-      new Map(
-        chat.messages.value.map((message) => [
-          message.id,
-          message.parts.map((part) => (part.type === 'text' ? part.content : '')).join('')
-        ])
-      )
-  )
+/**
+ * Die Zeitleiste einer nativen Session aus ihren Ereignissen, live (`append`) und aus dem Journal (`reset`). Sie ist
+ * die einzige Quelle des Verlaufs: Eine Antwort trägt ihren Text und ihren Zustand in der Zeile (ADR 0044).
+ */
+export function useNativeStream() {
   const rows = shallowReactive<NativeRow[]>([])
-  let messageId: string | undefined
   const timeline = createTimeline(rows)
+  const answers = createAnswerPlacement(rows)
   function append(event: NativeEvent) {
-    if (event.kind === 'context-usage') return
+    // Kontext und Tokens stehen unter dem Eingabefeld (ollama-integration/08); die Tokens hält `use-native-conversation`.
+    if (event.kind === 'context-usage' || event.kind === 'usage') return
     if (event.kind === 'text-delta') {
-      if (!messageId) {
-        messageId = 'a' + event.sequence
-        rows.push({ id: messageId, kind: 'assistant' })
-        push({ type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' })
-      }
-      push({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: event.text })
+      // Schließt eine laufende Überlegung; den Text schreibt die Antwort.
+      timeline.activity(event)
+      answers.write('a' + event.sequence, event.text)
       return
     }
-    if (messageId) push({ type: EventType.TEXT_MESSAGE_END, messageId })
-    messageId = undefined
-    if (event.kind === 'started') push({ type: EventType.RUN_STARTED, threadId, runId: event.runId })
-    if (event.kind === 'completed') push({ type: EventType.RUN_FINISHED, threadId, runId: event.runId })
+    // Wie beim Wiederöffnen: Nur ein neuer Block beendet die laufende Antwort, eine neue Fassung nicht.
+    if (event.kind === 'block') {
+      const before = rows.length
+      timeline.activity(event)
+      if (rows.length > before) answers.end()
+      return
+    }
+    answers.end()
     timeline.activity(event)
   }
 
   function reset(history: InferOutput<typeof conversation>['history']) {
     rows.length = 0
     timeline.reset()
-    messageId = undefined
-    const messages: Message[] = []
+    answers.reset()
     for (const turn of history) {
-      const id = 'u' + turn.commandId
+      answers.end()
       timeline.reset()
       const start = turn.events.find((event) => event.kind === 'started')
-      rows.push({ id, kind: 'user', references: turn.references ?? [], cwd: start?.config.cwd })
-      messages.push({ id, role: 'user', content: turn.prompt })
+      const id = 'u' + turn.commandId
+      rows.push({ id, kind: 'user', text: turn.prompt, references: turn.references ?? [], cwd: start?.config.cwd })
       for (const event of turn.events) {
-        if (event.kind === 'text-delta') {
-          const previous = messages.at(-1)
-          if (previous && rows.at(-1)?.kind === 'assistant') previous.content += event.text
-          else {
-            const id = 'a' + event.sequence
-            messages.push({ id, role: 'assistant', content: event.text })
-            rows.push({ id, kind: 'assistant' })
-          }
-        } else timeline.activity(event)
+        timeline.activity(event)
+        if (event.kind === 'text-delta') answers.write('a' + event.sequence, event.text)
+        // Eine Antwort endet, sobald hinter ihr eine Zeile steht; die letzte bleibt offen, bis der Lauf sie beendet.
+        else if (!answers.last()) answers.end()
       }
     }
-    push({ type: EventType.MESSAGES_SNAPSHOT, messages })
   }
-  return { rows, texts, reset, append, error: chat.error }
+  return { rows, reset, append }
 }

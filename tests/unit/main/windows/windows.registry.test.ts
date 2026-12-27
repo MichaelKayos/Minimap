@@ -30,8 +30,9 @@ let windows: Windows
 let quitting = false
 const load = loaderFor(electron, () => quitting)
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
-/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
-const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
+/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (architecture/61). */
+const windowOf = (page: { pageId: number }): FakeWindow =>
+  created().find((window) => window.webContents.id === page.pageId)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
 const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 const registry = () => windows.registry
@@ -57,7 +58,7 @@ describe('Startseite und nach vorn holen', () => {
     expect(created()).toHaveLength(1)
     expect(electron.options[0]).toMatchObject({ title: 'Minimap' })
     expect(created()[0]!.focus).toHaveBeenCalledOnce()
-    expect(registry().startPage()).toBe(created()[0]!.webContents)
+    expect(registry().startPage()).toBe(asContents(created()[0]!.webContents))
   })
 
   it('baut die Startseite nach dem Schließen neu auf', () => {
@@ -92,6 +93,24 @@ describe('Startseite und nach vorn holen', () => {
     expect(other.focus).toHaveBeenCalled()
   })
 
+  it('bringAppToFront ohne Fokus: das zuletzt benutzte Fenster, etwa aus dem Tray (app-rahmen/78)', () => {
+    windows.showStartWindow()
+    const first = openWindow(environment)
+    const second = openWindow({ ...environment, path: absolutePath('/a/website'), name: 'website' })
+    first.emit('focus')
+    second.emit('focus')
+    first.emit('focus')
+    vi.clearAllMocks()
+    windows.bringAppToFront()
+    expect(first.focus).toHaveBeenCalledOnce()
+    expect(second.focus).not.toHaveBeenCalled()
+    first.emit('closed')
+    first.destroy()
+    windows.bringAppToFront()
+    expect(second.focus).not.toHaveBeenCalled()
+    expect(created()[0]!.focus).toHaveBeenCalledOnce()
+  })
+
   it('focusPage holt das Fenster zu einer Seite nach vorn, nur nach ihrer id', () => {
     const window = openWindow(environment)
     registry().focusPage(window.webContents.id)
@@ -100,22 +119,28 @@ describe('Startseite und nach vorn holen', () => {
     expect(window.focus).toHaveBeenCalledOnce()
   })
 
-  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (technik/181)', () => {
+  it('isAppPage: im Paket nur die Seite der App, über app:// statt file:// (security/06)', () => {
     const urls = ['app://minimap/index.html', 'file:///app/index.html', 'https://fremd.example/']
     expect(urls.map((url) => windows.isAppPage(url))).toEqual([true, false, false])
   })
 
-  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (technik/181)', () => {
+  it('im Paket lädt die Seite über app://; das Schema ist vor „bereit“ als sicher gemeldet (security/06)', () => {
     windows.showStartWindow()
     expect(created()[0]!['loadURL' as never]).toHaveBeenCalledWith('app://minimap/index.html')
+    // Mit dem Schema der Bündel von Nutzer-Erweiterungen, in einem Aufruf: Electron nimmt nur einen (erweiterungen/10).
+    expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledOnce()
     expect(electron.protocol.registerSchemesAsPrivileged).toHaveBeenCalledWith([
-      { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }
+      { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+      {
+        scheme: 'minimap-extension',
+        privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true }
+      }
     ])
     expect(electron.protocol.handle).toHaveBeenCalledWith('app', expect.any(Function))
   })
 })
 
-describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
+describe('Fenster-Register nach Seite (architecture/41, architecture/61)', () => {
   it('environmentOf: die Umgebung einer Seite, nach ihrer id; die Startseite und fremde Seiten haben keine', () => {
     const page = windows.showEnvironmentWindow(environment).page
     windows.showStartWindow()
@@ -137,7 +162,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
     expect(registry().focusedPage()).toBeNull()
     const window = openWindow(environment)
     electron.focused = window
-    expect(registry().focusedPage()).toBe(window.webContents)
+    expect(registry().focusedPage()).toBe(asContents(window.webContents))
   })
 
   it('environmentPages: die Seiten aller Umgebungs-Fenster mit ihrer Umgebung, ohne die Startseite', () => {
@@ -168,7 +193,7 @@ describe('Fenster-Register nach Seite (technik/75, technik/118)', () => {
     const one = openWindow(environment)
     const two = openWindow({ path: absolutePath('/b'), name: 'b' })
     one.destroy()
-    expect(registry().pages()).toEqual([created()[0]!.webContents, two.webContents])
+    expect(registry().pages()).toEqual([asContents(created()[0]!.webContents), asContents(two.webContents)])
   })
 
   it('closePage schließt das Fenster der Seite nach ihrer id; ohne Fenster geschieht nichts', () => {

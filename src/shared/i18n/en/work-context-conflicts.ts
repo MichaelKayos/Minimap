@@ -1,0 +1,26 @@
+/** Compare and decide competing versions of a work context (M15, ticket 55). */
+export const workContextConflicts = {
+  heading: 'Conflicts',
+  states: { open: 'Open', changed: 'Changed', deciding: 'Deciding', rejected: 'Rejected' },
+  titleLabel: 'Name',
+  base: 'Base',
+  own: 'Your version',
+  other: 'Other version',
+  current: 'Current version',
+  differing: 'Differing version',
+  you: 'You',
+  origins: { user: 'User', agent: 'Agent', system: 'Minimap' },
+  deleted: 'Deleted',
+  empty: 'Empty',
+  loading: 'Loading',
+  keep: 'Keep',
+  take: 'Take',
+  choose: (version: string) => `Choose ${version.toLowerCase()}`,
+  combine: 'Combine',
+  combination: 'Combination',
+  applyCombination: 'Apply combination',
+  cancel: 'Cancel',
+  recompare: 'Compare again',
+  undo: 'Undo',
+  decisions: (label: string) => `Decision for ${label}`
+}

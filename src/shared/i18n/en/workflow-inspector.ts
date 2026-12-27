@@ -53,6 +53,7 @@ export const workflowInspector = {
   reuseCancel: 'Cancel',
   reuseConfirm: 'Send once',
   sessionName: 'Name or session ID',
+  provider: 'Provider',
   model: 'Model',
   effort: 'Effort',
   rights: 'Permissions',
@@ -71,21 +72,48 @@ export const workflowInspector = {
     previous: 'Previous session',
     named: 'Named session',
     selected: 'Selected session',
-    'read-only': 'Read only',
-    edit: 'Edit',
-    full: 'Full access',
     worktree: 'Dedicated worktree',
     workspace: 'Working directory',
     low: 'Low',
     medium: 'Medium',
     high: 'High'
   },
+  /** Rechtestufen (`capabilityProfileSchema`), getrennt von `choices`: `workspace` heißt dort die Isolation. */
+  levels: { 'read-only': 'Read only', workspace: 'Edit', full: 'Full access' },
   rules: {
     result: 'Result',
     confirmation: 'Confirmation',
     artifact: 'Artifact',
     command: 'Command result',
     ticket: 'Ticket status'
+  },
+  facts: {
+    title: 'Checked conditions',
+    pull: 'Pull request',
+    choose: 'Choose',
+    minutes: 'Deadline in minutes',
+    condition: 'Condition',
+    add: 'Add condition',
+    remove: 'Remove condition',
+    kinds: {
+      'checks-passed': 'CI green',
+      draft: 'Draft status',
+      label: 'Label set',
+      review: 'Review submitted',
+      opened: 'New pull request'
+    },
+    label: 'Label',
+    verdict: 'Verdict',
+    state: 'Status',
+    branch: 'Branch',
+    states: { draft: 'Draft', ready: 'Not a draft' },
+    verdicts: { approved: 'approved', changes: 'changes requested' },
+    words: {
+      checks: 'CI green',
+      label: (name: string, fresh: boolean) => `Label “${name}”${fresh ? ' newly set' : ''}`,
+      review: (verdict: string) => `Review: ${verdict}`,
+      opened: (branch: string, draft: boolean) => `New ${draft ? 'draft ' : ''}pull request from ${branch}`
+    }
   },
   calledWorkflow: 'Workflow ID',
   version: 'Published version',

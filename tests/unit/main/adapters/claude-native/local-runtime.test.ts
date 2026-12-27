@@ -9,8 +9,9 @@ import { runClaudePrint } from '@src/main/adapters/platform/claude-print-process
 import { nativeClaudeProvider } from '@src/main/adapters/claude-native'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import type { Print } from '@src/main/adapters/claude-native/access'
-import { nativeOpen, nativeStart, nativeAnswer } from '@src/shared/sessions/native-provider'
+import { nativeOpen, nativeStart, providerAnswer } from '@src/shared/sessions/native-provider'
 import type { NativeEvent } from '@src/shared/sessions/native-session'
+import { cliCallsOver } from '@tests/fakes/cli-calls'
 
 // Keine Anmeldedaten übernehmen. Nur der Test leitet die echte CLI an einen
 // lokalen Ersatz für die Messages-API und simuliert das angemeldete Konto.
@@ -153,7 +154,10 @@ function adapter(file: string) {
       shellVariables: async () => ({})
     },
     { available: async () => true, permissions: async () => ({}) },
-    environmentFiles
+    environmentFiles,
+    undefined,
+    undefined,
+    cliCallsOver(print)
   )
 }
 
@@ -196,7 +200,7 @@ async function chat(file: string, cwd: string) {
     if (event?.kind !== 'requested') throw Error('Anfrage fehlt')
     const { actionId, requestId, subject } = event.request
     if (kind === 'command') expect(subject).toBe('node check.cjs')
-    const input = parse(nativeAnswer, {
+    const input = parse(providerAnswer, {
       sessionId,
       runId: event.runId,
       actionId,
@@ -217,92 +221,89 @@ async function chat(file: string, cwd: string) {
   return { events, send, answer, end, dispose: provider.dispose }
 }
 const binary = process.env['MINIMAP_LOCAL_CLAUDE']
-it.skipIf(!binary)(
-  'führt Lesen, Rückfrage, Dateifreigabe und Fortsetzung mit echter CLI und lokalem Modell aus',
-  async () => {
-    if (!binary || !isAbsolute(binary)) throw Error('Absoluter CLI-Pfad fehlt')
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-claude-')))
-    local.root = root
-    const cwd = join(root, 'projekt')
-    await mkdir(cwd)
-    const dir = join(cwd, '.claude', 'skills', 'review')
-    await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'SKILL.md'), 'Prüfe die Testdatei. SKILL_LOCAL_OK')
-    const path = join(cwd, 'demo.txt')
-    await writeFile(path, 'ALT\n')
-    const api = await backend()
-    const test = await chat(binary, cwd)
-    try {
-      const read = { name: 'Read', input: { file_path: path } }
-      const write = { name: 'Edit', input: { file_path: path, old_string: 'ALT', new_string: 'NEU' } }
-      api.steps.push(read, write, {
-        name: 'AskUserQuestion',
-        input: {
-          questions: [
-            {
-              question: 'Auswahl?',
-              header: 'Test',
-              multiSelect: false,
-              options: [
-                { label: 'A', description: 'Eins' },
-                { label: 'B', description: 'Zwei' }
-              ]
-            }
-          ]
-        }
+it('führt Lesen, Rückfrage, Dateifreigabe und Fortsetzung mit echter CLI und lokalem Modell aus', async ({ skip }) => {
+  skip(!binary, 'nur auf Wunsch: MINIMAP_LOCAL_CLAUDE nennt keine CLI')
+  if (!binary || !isAbsolute(binary)) throw Error('Absoluter CLI-Pfad fehlt')
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'minimap-claude-')))
+  local.root = root
+  const cwd = join(root, 'projekt')
+  await mkdir(cwd)
+  const dir = join(cwd, '.claude', 'skills', 'review')
+  await mkdir(dir, { recursive: true })
+  await writeFile(join(dir, 'SKILL.md'), 'Prüfe die Testdatei. SKILL_LOCAL_OK')
+  const path = join(cwd, 'demo.txt')
+  await writeFile(path, 'ALT\n')
+  const api = await backend()
+  const test = await chat(binary, cwd)
+  try {
+    const read = { name: 'Read', input: { file_path: path } }
+    const write = { name: 'Edit', input: { file_path: path, old_string: 'ALT', new_string: 'NEU' } }
+    api.steps.push(read, write, {
+      name: 'AskUserQuestion',
+      input: {
+        questions: [
+          {
+            question: 'Auswahl?',
+            header: 'Test',
+            multiSelect: false,
+            options: [
+              { label: 'A', description: 'Eins' },
+              { label: 'B', description: 'Zwei' }
+            ]
+          }
+        ]
+      }
+    })
+    await test.send('Erster Auftrag', 'approval', true)
+    await test.answer('file', 'approve')
+    await test.answer('question', 'reply')
+    expect(await test.end()).toBe('completed')
+    expect(await readFile(path, 'utf8')).toBe('NEU\n')
+    expect(api.messages[0]).toContain('image/png')
+    expect(api.messages[0]).toContain('SKILL_LOCAL_OK')
+    expect(test.events).toContainEqual(
+      expect.objectContaining({
+        kind: 'tool',
+        tool: expect.objectContaining({ action: 'file', status: 'completed' })
       })
-      await test.send('Erster Auftrag', 'approval', true)
-      await test.answer('file', 'approve')
-      await test.answer('question', 'reply')
-      expect(await test.end()).toBe('completed')
-      expect(await readFile(path, 'utf8')).toBe('NEU\n')
-      expect(api.messages[0]).toContain('image/png')
-      expect(api.messages[0]).toContain('SKILL_LOCAL_OK')
-      expect(test.events).toContainEqual(
-        expect.objectContaining({
-          kind: 'tool',
-          tool: expect.objectContaining({ action: 'file', status: 'completed' })
-        })
-      )
-      api.steps.push(read, { name: 'Write', input: { file_path: path, content: 'NICHT SCHREIBEN' } })
-      await test.send('Zweiter Auftrag', 'approval')
-      await test.answer('file', 'deny')
-      expect(await test.end()).toBe('failed')
-      expect(await readFile(path, 'utf8')).toBe('NEU\n')
-      expect(api.messages.at(-1)).toContain('Erster Auftrag')
-      await checkCommands(test, api.steps, cwd)
-      await test.send('Kontrolle', 'read-only')
-      expect(await test.end()).toBe('completed')
-      const tools = JSON.parse(api.messages.at(-1)!).tools.map((item: { name: string }) => item.name)
-      expect(tools).toContain('Read')
-      for (const name of ['Edit', 'Write']) expect(tools).not.toContain(name)
-      const outside = join(root, 'extern.txt')
-      await writeFile(outside, 'PRIVAT_AUSSERHALB')
-      api.steps.push({ name: 'Read', input: { file_path: outside } })
-      await test.send('Grenze', 'read-only')
-      await test.end()
-      expect(api.messages.at(-1)).not.toContain('PRIVAT_AUSSERHALB')
-      expect(test.events.some((event) => event.kind === 'tool' && event.tool.status === 'completed')).toBe(false)
-      api.steps.push({ name: 'Bash', input: { command: 'node check.cjs' } })
-      await test.send('Nur lesen', 'read-only')
-      const state = await test.end()
-      // Nach einem früheren Bash-Aufruf kann dessen Beschreibung im Modellkontext
-      // bleiben. Entscheidend sind das Verweigern und die unveränderte Zählerdatei.
-      expect(state).toBe('failed')
-      expect(test.events.some((event) => event.kind === 'requested')).toBe(false)
-      expect(await readFile(join(cwd, 'count.txt'), 'utf8')).toBe('1')
-      await test.send('Weiterlesen', 'read-only')
-      expect(await test.end()).toBe('completed')
-    } finally {
-      test.dispose()
-      api.close()
-      local.url = ''
-      local.root = ''
-      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
-    }
-  },
-  160000
-)
+    )
+    api.steps.push(read, { name: 'Write', input: { file_path: path, content: 'NICHT SCHREIBEN' } })
+    await test.send('Zweiter Auftrag', 'approval')
+    await test.answer('file', 'deny')
+    expect(await test.end()).toBe('failed')
+    expect(await readFile(path, 'utf8')).toBe('NEU\n')
+    expect(api.messages.at(-1)).toContain('Erster Auftrag')
+    await checkCommands(test, api.steps, cwd)
+    await test.send('Kontrolle', 'read-only')
+    expect(await test.end()).toBe('completed')
+    const tools = JSON.parse(api.messages.at(-1)!).tools.map((item: { name: string }) => item.name)
+    expect(tools).toContain('Read')
+    for (const name of ['Edit', 'Write']) expect(tools).not.toContain(name)
+    const outside = join(root, 'extern.txt')
+    await writeFile(outside, 'PRIVAT_AUSSERHALB')
+    api.steps.push({ name: 'Read', input: { file_path: outside } })
+    await test.send('Grenze', 'read-only')
+    await test.end()
+    expect(api.messages.at(-1)).not.toContain('PRIVAT_AUSSERHALB')
+    expect(test.events.some((event) => event.kind === 'tool' && event.tool.status === 'completed')).toBe(false)
+    api.steps.push({ name: 'Bash', input: { command: 'node check.cjs' } })
+    await test.send('Nur lesen', 'read-only')
+    const state = await test.end()
+    // Nach einem früheren Bash-Aufruf kann dessen Beschreibung im Modellkontext
+    // bleiben. Entscheidend sind das Verweigern und die unveränderte Zählerdatei.
+    expect(state).toBe('failed')
+    expect(test.events.some((event) => event.kind === 'requested')).toBe(false)
+    expect(await readFile(join(cwd, 'count.txt'), 'utf8')).toBe('1')
+    await test.send('Weiterlesen', 'read-only')
+    expect(await test.end()).toBe('completed')
+  } finally {
+    test.dispose()
+    api.close()
+    local.url = ''
+    local.root = ''
+    await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  }
+}, 160000)
 
 async function checkCommands(test: Awaited<ReturnType<typeof chat>>, steps: Step[], cwd: string) {
   const marker = join(cwd, 'count.txt')

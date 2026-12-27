@@ -18,7 +18,7 @@ export interface CanvasFilePreview {
 /** So viele Dateiknoten einer Canvas hält die App höchstens aktuell. */
 export const MAX_CANVAS_FILES = 50
 
-const canvasState = schemaOf<CanvasState>()(
+export const canvasState = schemaOf<CanvasState>()(
   v.variant('kind', [
     v.object({ kind: v.literal('text'), text: v.string(), hash: v.string() }),
     v.object({ kind: v.literal('tooLarge') }),
@@ -28,7 +28,7 @@ const canvasState = schemaOf<CanvasState>()(
 
 const canvasUpdate = schemaOf<CanvasUpdate>()(v.object({ slot, path: v.string(), state: canvasState }))
 
-const canvasSaveResult = schemaOf<CanvasSaveResult>()(
+export const canvasSaveResult = schemaOf<CanvasSaveResult>()(
   v.variant('kind', [
     v.object({ kind: v.literal('saved'), hash: v.string() }),
     v.object({ kind: v.literal('changed'), state: canvasState }),
@@ -36,7 +36,7 @@ const canvasSaveResult = schemaOf<CanvasSaveResult>()(
   ])
 )
 
-const canvasFilePreview = schemaOf<CanvasFilePreview>()(v.object({ path: v.string(), preview: filePreview }))
+export const canvasFilePreview = schemaOf<CanvasFilePreview>()(v.object({ path: v.string(), preview: filePreview }))
 
 export const canvas = {
   /**
@@ -45,7 +45,7 @@ export const canvas = {
    * auch die Beobachtung ihrer Dateiknoten.
    */
   show: message('canvas.show', { in: v.object({ slot, path: v.optional(entry) }), reads: true }),
-  update: event('canvas.update', canvasUpdate),
+  update: event('canvas.update', canvasUpdate, { role: 'state' }),
   /**
    * Schreibt die Canvas, wenn die Datei noch den Stand `baseHash` hat. `create`
    * legt eine gelöschte Datei wieder an.
@@ -69,5 +69,5 @@ export const canvas = {
    * die geänderten, je Datei ein Ereignis. Ein Bild trägt nur seine Adresse.
    * Die Oberfläche setzt den Stand je Datei.
    */
-  files: event('canvas.files', v.object({ slot, files: v.record(v.string(), canvasFilePreview) }))
+  files: event('canvas.files', v.object({ slot, files: v.record(v.string(), canvasFilePreview) }), { role: 'state' })
 }

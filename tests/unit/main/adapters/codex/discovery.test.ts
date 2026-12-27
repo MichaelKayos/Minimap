@@ -134,5 +134,12 @@ it('schließt bei einer abgelaufenen Leseabfrage niemals die Chat-Verbindung', a
   await vi.advanceTimersByTimeAsync(18000)
   expect(await result).toEqual({ reason: 'timeout' })
   expect(pipe.close).not.toHaveBeenCalled()
+  // Wer länger wartet, etwa auf den Start eines MCP-Servers, sagt es dem Aufruf.
+  const slow = vi.fn()
+  void rpc.call('thread/start', {}, true, 40_000).then(slow)
+  await vi.advanceTimersByTimeAsync(39_999)
+  expect(slow).not.toHaveBeenCalled()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(slow).toHaveBeenCalledWith({ reason: 'timeout' })
   rpc.close()
 })

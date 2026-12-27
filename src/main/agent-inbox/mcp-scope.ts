@@ -1,5 +1,5 @@
 import type { InboxPeer } from '../ports/inbox-host'
-import type { AgentProfile } from '../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../shared/agent-profiles/model'
 import type { InboxGrant, InboxRight } from '../../shared/agent-inbox/access'
 import type { InboxChannel, InboxAccess, InboxRules } from './access'
 import type { InboxRoot } from './inbox-root'
@@ -7,7 +7,7 @@ import type { InboxCoordinator } from './coordinator'
 import type { InboxClaims } from './claims'
 import { scanProfiles, type InboxScan } from './scan'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import type { AppData } from '../ports/app-data'
+import type { InboxProfile } from '../ports/inbox-profile'
 import type { ToolCall, ArgumentsOf } from './mcp-tools'
 
 export type Peer = InboxRoot & InboxPeer
@@ -17,7 +17,7 @@ export interface McpParts {
   claims: InboxClaims
   access: InboxAccess
   files: EnvironmentFiles
-  data: AppData
+  data: InboxProfile
   desktop?: boolean
   readDelivery?: import('./delivery-service').InboxDelivery['read']
   managed?: { handle(peer: Peer, request: ToolCall): Promise<unknown> } | undefined
@@ -27,11 +27,13 @@ export const invalid = { reason: 'invalid_input' } as const
 export const unavailable = { reason: 'unavailable' } as const
 export const missing = { reason: 'missing' } as const
 const scope: readonly InboxRight[] = ['read', 'send', 'create', 'delegate', 'activate', 'claim', 'round', 'continue']
+// Die Herkunft steht als Wort in der Liste der Verbindungen: `HTTP` für den MCP-Endpunkt der App (mcp-server/05),
+// sonst `MCP` (stdio). Dieselbe Freigabe gilt für beide (ADR 0020, „Identität und Herkunft“).
 const channelFor = (peer: Peer): InboxChannel => ({
   inboxId: peer.id,
   ...(peer.ephemeral ? {} : { principalId: peer.principalId }),
   connectionId: peer.connectionId,
-  client: 'MCP',
+  client: peer.origin === 'http' ? 'HTTP' : 'MCP',
   scope
 })
 

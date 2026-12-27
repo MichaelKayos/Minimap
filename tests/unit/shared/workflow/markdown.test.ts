@@ -228,7 +228,9 @@ describe('Feature lesen', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
-      sessions: []
+      sessions: [],
+      autopilot: false,
+      fastlane: false
     })
     expect(featureInfo('x', '---\ndescription: "Kurz."\n---\n# Titel\n\nAbsatz.\n')).toMatchObject({
       description: 'Kurz.'
@@ -239,7 +241,9 @@ describe('Feature lesen', () => {
       sunset: false,
       sunsetReason: '',
       epic: '',
-      sessions: []
+      sessions: [],
+      autopilot: false,
+      fastlane: false
     })
   })
 

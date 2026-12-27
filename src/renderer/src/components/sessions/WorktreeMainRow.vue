@@ -17,8 +17,10 @@ const gitBranch = useGitBranchStore()
 </script>
 
 <template>
-  <ul class="main-list">
+  <ul class="main-list" role="none">
     <li
+      role="treeitem"
+      aria-level="1"
       class="main-row side-row"
       :class="{ current }"
       :tabindex="active ? 0 : -1"

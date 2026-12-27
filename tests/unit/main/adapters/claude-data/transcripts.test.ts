@@ -24,7 +24,12 @@ it('nennt die Änderungszeit auch aus einem BigInt-Zeitstempel des Dateiwächter
     return closed
   })
 
-  const index = await watchTranscripts(cwd, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
+  const index = await watchTranscripts(
+    cwd,
+    vi.fn(),
+    { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+    fakeFileWatcher()
+  )
 
   expect(index.modifiedAt(sid('abc'))).toBe(1_767_000_000_001.25)
 })
@@ -41,13 +46,18 @@ describe('Änderungen an den Dateien', () => {
       update = folder.update
       return closed
     })
-    const index = await watchTranscripts(claudeDir, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
+    const index = await watchTranscripts(
+      claudeDir,
+      vi.fn(),
+      { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+      fakeFileWatcher()
+    )
     return { index, update }
   }
 
   beforeEach(() => {
     vi.mocked(readTranscriptSummary).mockReset().mockResolvedValue({})
-    vi.mocked(readHistoryFile).mockReset().mockResolvedValue([])
+    vi.mocked(readHistoryFile).mockReset().mockResolvedValue({ value: [] })
   })
 
   it('übergeht fremde Dateien', async () => {
@@ -87,7 +97,7 @@ describe('Änderungen an den Dateien', () => {
     expect(readTranscriptSummary).toHaveBeenCalledWith(transcript)
     expect(update(['projekt', 'abc.jsonl'], transcript, true)).toEqual({ kind: 'removed', sessionId: sid('abc') })
     expect(index.modifiedAt(sid('abc'))).toBeUndefined()
-    await expect(index.historyOf(sid('abc'))).resolves.toEqual([])
+    await expect(index.historyOf(sid('abc'))).resolves.toEqual({ reason: 'missing' })
     expect(readHistoryFile).not.toHaveBeenCalled()
   })
 
@@ -131,7 +141,7 @@ describe('Änderungen an den Dateien', () => {
   })
 })
 
-it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter es meldet (technik/159)', async () => {
+it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter es meldet (testing/27)', async () => {
   const root = mkdtempSync(join(tmpdir(), 'minimap-transcripts-'))
   try {
     mkdirSync(join(root, 'projects', 'p'), { recursive: true })
@@ -141,8 +151,13 @@ it('liest den Verlauf neu, wenn sich die Datei geändert hat, bevor der Wächter
       update = folder.update
       return closed
     })
-    vi.mocked(readHistoryFile).mockReset().mockResolvedValue([])
-    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
+    vi.mocked(readHistoryFile).mockReset().mockResolvedValue({ value: [] })
+    const index = await watchTranscripts(
+      root,
+      vi.fn(),
+      { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+      fakeFileWatcher()
+    )
     writeFileSync(file, 'alt\n')
     update(['p', 'abc.jsonl'], file, false, { dev: 1, ino: 1, size: 4, mtimeMs: 1 } as Stats)
     await index.historyOf(sid('abc'))
@@ -173,7 +188,12 @@ it('liest die erste Zeile neu, wenn die Datei ersetzt oder gekürzt wurde', asyn
       update = folder.update
       return closed
     })
-    const index = await watchTranscripts(root, vi.fn(), { error: vi.fn(), info: vi.fn() }, fakeFileWatcher())
+    const index = await watchTranscripts(
+      root,
+      vi.fn(),
+      { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+      fakeFileWatcher()
+    )
     const parts = ['p', 'kind.jsonl']
 
     writeFileSync(file, derived('eltern-alt'))

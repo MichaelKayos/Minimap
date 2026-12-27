@@ -3,9 +3,10 @@ import { computed, onMounted, ref } from 'vue'
 import type { RoleDifference, RoleBaseline } from '../../../../shared/agent-inbox/role-review'
 import { storeToRefs } from 'pinia'
 import { useInboxRoles } from '../../stores/inbox-roles'
-import { useMessages } from '../../composables/use-i18n'
+import { providerLimits, providerName } from '../../agent-inbox/profiles'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 
-const messages = useMessages()
+const messages = useInboxProfileMessages()
 const text = computed(() => messages.value.inboxProfile)
 const roles = useInboxRoles()
 const { pending, busy, failed } = storeToRefs(roles)
@@ -18,9 +19,9 @@ async function load(item?: RoleDifference) {
 function fields({ profile, template }: RoleBaseline) {
   const t = text.value
   return [
-    [t.provider, profile.provider === 'mailbox' ? t.mailbox : t.claude],
+    [t.provider, profile.provider === 'mailbox' ? t.mailbox : providerName(profile.provider, messages.value)],
     [t.activation, messages.value.inbox.involvement[profile.activation]],
-    [t.capability, t.capabilities[profile.capabilityProfile]],
+    [t.capability, [t.capabilities[profile.capabilityProfile], ...providerLimits(profile, messages.value)].join(' · ')],
     [t.targets, profile.allowedTargets.join(', ') || t.noTemplate],
     [t.model, profile.model + ' · ' + profile.effort],
     [t.template, profile.template || t.noTemplate],
@@ -35,10 +36,10 @@ onMounted(() => load())
 </script>
 <template>
   <section :aria-busy="busy">
-    <header>
-      <h3>{{ text.roles }}</h3>
+    <h2 class="with-action" data-setting="roles">
+      {{ text.roles }}
       <button class="button" type="button" :disabled="busy" @click="load()">{{ messages.inboxAccess.reload }}</button>
-    </header>
+    </h2>
     <p v-if="failed" role="alert">{{ text.reviewFailed }}</p>
     <p v-else-if="!busy && !pending.length">{{ text.reviewed }}</p>
     <details v-for="item in pending" :key="item.token" :data-role-id="item.after.profile.id">
@@ -68,18 +69,11 @@ onMounted(() => load())
   </section>
 </template>
 <style scoped>
-section {
-  margin: 18px 0;
-}
-header,
 label {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 12px 0;
-}
-header {
-  justify-content: space-between;
 }
 details {
   border-top: 1px solid var(--line);

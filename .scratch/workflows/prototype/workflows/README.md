@@ -17,6 +17,30 @@ Die HTML-Datei läuft direkt im Desktop-Browser, ohne Server oder Installation. 
 7. [Lauf 42](clickdummy.html#de&run=42) öffnen, [die Entscheidungsgrundlage prüfen](clickdummy.html#de&run=42&dialog=respond), eine Antwort wählen und danach „Schritt“ drücken. „Überarbeiten“ führt zurück zur Recherche. An einer Agentenaufgabe über „Session öffnen“ den simulierten Arbeitsbereich einblenden. Die [Inbox](clickdummy.html#de&dialog=inbox) führt zur gleichen Rückfrage. Zeitverlauf, Variablen, Artefakte und Bericht unter „Laufdaten“ ansehen. [Neustart](clickdummy.html#de&run=42&dialog=newrun) erzeugt eine eigene Nummer aus dem bisherigen Modellstand.
 8. [Paralleles Review](clickdummy.html#de&sim=2), [Autopilot](clickdummy.html#de&edit=4), [Verlauf](clickdummy.html#de&tab=2) und [Vorlagen](clickdummy.html#de&tab=3) prüfen.
 
+## Projekt-Skills als Workflows
+
+Nachtrag vom 20.12.2026, nach der Freigabe: Hinter den fünf Beispielen stehen elf Skills dieses Repos aus `.claude/skills/` als Workflows, mit Schritten, Befehlen, Rollen und Teilprozessen aus ihren `SKILL.md` (gekürzt); Versionen, Läufe und Agentenzuordnung sind erfunden. Sie zeigen, was ein Projekt-Skill als Workflow ist, umgekehrt zu [Workflows als Skills](../../specs/workflows-als-skills.md). Die Reihenfolge der älteren Einträge bleibt, die Links oben gelten weiter.
+
+| Workflow | Skill | Was er zeigt |
+|---|---|---|
+| [UI-Clickdummy](clickdummy.html#de&edit=5) | `ui-clickdummy` | parallele Prüfung, Abnahme mit Rücksprung, Teilprozess „Feature umsetzen“ |
+| [Ticket umsetzen](clickdummy.html#de&edit=6) | `implement-ticket` | Worktree-Befehl, zwei Writer parallel, offene Befunde gehen über „Befunde beheben“ zurück ins Review |
+| [Feature umsetzen](clickdummy.html#de&edit=7) | `implement-feature` | Wellen als Teilprozess, drei Reviewer parallel, [laufend als #35](clickdummy.html#de&run=35) |
+| [An Autopilot übergeben](clickdummy.html#de&edit=8) | `ready-for-orchestrator` | Bestätigung mit Rücksprung, Commit, „Merge entscheiden“ |
+| [Produktreview](clickdummy.html#de&edit=9) | `product-review` | drei Perspektiven, zwei Enden („Nur Bericht“) |
+| [Integrationsreview](clickdummy.html#de&edit=10) | `integration-review` | nur lesend, Gegenprüfung nach der Parallelphase, [abgeschlossen als #34](clickdummy.html#de&run=34) |
+| [Fundament-Review](clickdummy.html#de&edit=11) | `foundation-review` | Baseline-Befehl, Recherche neben Reviewern, Teilprozess „Plan umsetzen“ |
+| [Designsystem-Audit](clickdummy.html#de&edit=12) | `design-system-audit` | Befehle der Skill-Skripte, Vergleich mit Rücksprung |
+| [Live-Prüfung](clickdummy.html#de&edit=13) | `live-check` | fast nur Befehle (`npm run live`), Schleife bis behoben |
+| [Feature-Discovery](clickdummy.html#de&edit=14) | `feature-discovery-research` | Empfehlung mit Go oder Parken, Teilprozess „Clickdummy“ |
+| [Produkt-Intelligence](clickdummy.html#de&edit=15) | `continuous-product-intelligence` | Entwurf, Modusweiche am Anfang |
+| [Von der Idee zum gemergten PR](clickdummy.html#de&edit=16) | Ablauf aus `AGENTS.md` und `docs/agents/issue-tracker.md` | Grilling, Clickdummy nur bei Oberfläche, Übergabe an den Autopilot, Bau im Worktree, Draft-PR mit CI, Review-Session, Abnahme und Merge durch dich; rotes CI und „zurückgeben“ führen zurück in den Bau |
+| [PR übernehmen und weiterarbeiten](clickdummy.html#de&edit=17) | `claim-pr` | PR beanspruchen (Labels `claimed` und `owner:<login>`), Stand mit `gh pr checkout` auschecken, weiterarbeiten, pushen; fertig: freigeben und bereit zum Review; sonst Übergabenotiz, Anspruch freigeben, eine andere Person übernimmt auf ihrem Rechner |
+
+[Review der Projekt-Skills mit Editor-Bedarf](review-projekt-skills.md) (20.12.2026, 22/40).
+
+`testing` ist Wissen, kein Ablauf: Es steht wie die übrigen Skills in der Auswahl „Skill“ einer Aufgabe. Zum Durchspielen: [UI-Clickdummy mit Rückfrage simulieren](clickdummy.html#de&sim=5&scenario=1), an der Abnahme „Überarbeiten“ wählen, der Lauf springt zurück zu „Entwurf bauen“.
+
 ## Weitere Einstiege
 
 [Viele Einträge](clickdummy.html#de&stress) · [Leere Bibliothek](clickdummy.html#de&empty) · [Archiv](clickdummy.html#de&archive) · [Unbekannter Agent](clickdummy.html#de&missing&edit=0) · [Listenansicht](clickdummy.html#list) · [Prototyp-Leiste](clickdummy.html#de&panel)
@@ -25,7 +49,7 @@ Die HTML-Datei läuft direkt im Desktop-Browser, ohne Server oder Installation. 
 
 [Änderungen](clickdummy.html#de&dialog=proposal) · [Version vergleichen](clickdummy.html#de&dialog=diff) · [Agenten](clickdummy.html#de&dialog=agents) · [Aufgabentest](clickdummy.html#de&dialog=test) · [Wiederherstellung](clickdummy.html#de&run=42&dialog=respond:7) · [Abbruch](clickdummy.html#de&run=42&dialog=cancelrun) · [Bericht](clickdummy.html#de&run=42&dialog=report) · [Archiv statt Löschen](clickdummy.html#de&dialog=remove)
 
-Direkte Einstiege erzeugen jeweils frische Beispieldaten. Antworten zum Abgleich und zur Freigabe erfordern eine bewusste Auswahl. Esc schließt den Dialog. In schmalen Fenstern lässt sich der Inspektor mit dem Kreuz ausblenden.
+Direkte Einstiege erzeugen jeweils frische Beispieldaten. Breite Workflows öffnen ohne Inspektor, damit sie lesbar eingepasst sind; das Symbol rechts in der zweiten Leiste blendet ihn ein. Antworten zum Abgleich und zur Freigabe erfordern eine bewusste Auswahl. Esc schließt den Dialog. In schmalen Fenstern lässt sich der Inspektor mit dem Kreuz ausblenden.
 
 ## Grenzen der Simulation
 

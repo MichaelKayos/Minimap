@@ -1,16 +1,18 @@
 export const inboxBackground = {
-  title: 'Hintergrundbetrieb',
-  enable: 'Inbox nach dem Schließen dieser Umgebung weiter ausführen',
-  scope:
-    'Gilt für diese Inbox und ihre Worktrees. Beim nächsten Öffnen der Umgebung wird die Einstellung wieder angewendet.',
-  unavailable: 'Systemstatus oder Freigabe nicht verfügbar. Einstellung prüfen.',
   status: (roots: number, running: number, paused: number) =>
     'Minimap · Inbox · ' + roots + ' aktiv · ' + running + ' in Arbeit · ' + paused + ' pausiert',
-  open: 'Minimap öffnen',
   stop: 'Alle Inboxen anhalten …',
-  quit: 'Minimap beenden',
   confirm: 'Alle Inboxen anhalten und laufende Aufträge stoppen?',
   cancel: 'Abbrechen',
+  /** In der Rückfrage beim Beenden der App: Diese Turns enden mit ihr. */
+  closing: (count: number) => (count === 1 ? '1 Inbox-Turn wird beendet.' : `${count} Inbox-Turns werden beendet.`),
   emergency: 'Notstopp',
-  failure: 'Nicht alle Inboxen konnten angehalten werden. Prüfe die Ausführung in Minimap.'
+  failure: 'Nicht alle Inboxen konnten angehalten werden. Prüfe die Ausführung in Minimap.',
+  /** Der Auftrag, mit dem ein angehaltener Autopilot-Lauf weiterläuft, sobald seine Entscheidung beantwortet ist (Q94). */
+  decisionAnswered: (interactionId: string, version: number) =>
+    'Die Entscheidung ' +
+    interactionId +
+    ' ist beantwortet (Fassung ' +
+    version +
+    '). Lies die Antwort mit get_response und setze die Arbeit am Ticket fort.'
 }

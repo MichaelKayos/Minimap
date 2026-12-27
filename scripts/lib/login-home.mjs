@@ -1,7 +1,7 @@
 // Ein HOME für Läufe, in denen Minimap `claude` über eine Login-Shell sucht
 // (Linux, macOS), ohne dass die Profile des Nutzers mitspielen: Seine
 // `~/.profile` oder `~/.zshrc` stellten sonst etwa `~/.local/bin` mit dem
-// echten `claude` vor das nachgebaute (technik/46). Für den Starttest des
+// echten `claude` vor das nachgebaute (testing/10). Für den Starttest des
 // Linux- und macOS-Pakets und die E2E-Stufe „real“.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

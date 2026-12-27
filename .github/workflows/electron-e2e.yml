@@ -1,276 +1,265 @@
 name: Electron E2E
 
-# Bei Pull Requests gegen main und weiter von Hand. Typprüfung und Unit-Tests
-# laufen zusätzlich bei jedem Push in checks.yml.
+# Der Nachtlauf (testarchitektur/105): der eine geplante Lauf je Nacht, nur bei neuem Stand von main, und die E2E-Suite außerhalb der Pull-Request-Prüfung (infrastructure/22, infrastructure/23, ADR 0023). Bei jedem Pull Request läuft
+# sie nur unter Linux, als Job „E2E (Linux)“ in checks.yml: Die Fake-Stufe ersetzt Plattform, `claude` und Terminal und
+# prüft darum auf jedem System dasselbe. Was ein System eigen hat, prüft der Job „Plattform“ in checks.yml.
+# Der Name bleibt „Electron E2E“: „Nachtlauf melden“ und nachstarten.yml hören auf ihn.
+# Hier laufen:
+# - nachts auf main alle drei Systeme, die README-Screenshots unter macOS und der Rauchtest im Browser unter macOS
+#   (`test:web`, Chromium und WebKit; Schrift und Layout sind Sache des Systems, testarchitektur/23), dazu aus checks.yml
+#   (`teil: nacht`) Plattform-Suite, PTY und Paket unter Windows und macOS, die Probe „Entfernen“ und Node 26, und die Mutationstests (testarchitektur/106);
+# - von Hand Linux, mit `systeme: alle` alles außer Screenshots, Zeiten und
+#   Mutationstests, die es mit `mutation: <Minuten>` gibt;
+# - bei einem bereiten Pull Request mit dem Label `alle-systeme` macOS, Windows, der Rauchtest und die Plattform-Jobs. Ohne das Label
+#   startet ein Pull Request hier keinen Job.
+# Vor einem Beta-Release ruft pakete.yml nicht diesen Workflow, sondern electron-e2e-plattform.yml je System selbst auf
+# (release-workflow/07): Jedes Paket wartet nur auf den Strang seines Systems.
+# Reihenfolge je System (electron-e2e-plattform.yml): Testbuild, Fake-Stufe in drei Teilen, dann weitere Stufen,
+# Screenshots und Paket. Windows wartet nicht auf macOS, und ein roter Teil hält nur die Folgejobs seines Systems an.
 on:
   pull_request:
     branches: [main]
+    # `labeled`: Das Label `alle-systeme` startet macOS und Windows, ohne auf einen neuen Push zu warten.
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  schedule:
+    # 20:23 UTC: GitHub startete die Läufe im Dezember 2026 fünf bis sechs Stunden zu spät. So enden sie auch dann vor
+    # 6 Uhr UTC, und pünktlich beginnen sie nach dem Arbeitstag.
+    - cron: '23 20 * * *'
   workflow_dispatch:
+    inputs:
+      systeme:
+        description: linux oder alle (dann auch macOS, Windows und der Rauchtest im Browser)
+        type: choice
+        options: [linux, alle]
+        default: linux
+      # Playwright-Trace je Fall (testarchitektur/73): `wiederholung` wie nachts und im Pull Request (erster Durchgang ohne,
+      # rote Fälle einzeln mit Trace), `an` schon im ersten Durchgang, `aus` nie, etwa zum Messen der Mehrzeit.
+      trace:
+        description: wiederholung, an oder aus (Playwright-Trace je Fall)
+        type: choice
+        options: [wiederholung, an, aus]
+        default: wiederholung
+      mutation:
+        description: Minuten für die Mutationstests (testarchitektur/106), 0 heißt keine
+        type: string
+        default: '0'
 
 permissions:
   contents: read
 
+# Ein neuer Push macht den Lauf für den alten Stand überflüssig. Der Lauf nach dem Label hat eine eigene Gruppe, damit
+# ein Push ihn nicht abbricht, bevor er begonnen hat; ein anderes Label startet nichts. Von Hand mit verschiedenem Trace
+# gestartete Läufe haben je eine eigene Gruppe: Sie laufen zum Vergleich nebeneinander (testarchitektur/73).
 concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.ref }}
+  group: e2e-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event.action == 'labeled' && 'label' || 'push' }}${{ inputs.trace && format('-{0}', inputs.trace) || '' }}
   cancel-in-progress: true
 
 jobs:
-  # Am Stück liefen Typprüfung, Unit-Tests und die Fake-Stufe über das 15-Minuten-Limit.
-  # Die Fake-Stufe läuft in drei Teilen. Danach starten die Unit-Tests und die weiteren
-  # Electron-Stufen auch bei Fehlern in der Fake-Stufe (`!cancelled()`).
-  # Drei Fake-Teile und die zwei macOS-Jobs aus checks.yml belegen die fünf macOS-Runner.
-  # Ein sechster paralleler Job wartete früher ohne Runner bis zum Abbruch. Darum warten
-  # auch das macOS-Paket, die Unit-Tests und die weiteren Stufen auf die Fake-Stufe.
-  # Die Wartezeit auf einen Runner zählt zu `timeout-minutes`: Ein macOS-Job, der hinter den Jobs
-  # aus checks.yml wartete, brach nach 15 Minuten ohne Runner ab. Unter macOS hat der Job darum
-  # 35 Minuten; die Laufzeit der Prüfung begrenzen die Limits der Schritte.
-  unit:
-    name: Typprüfung und Unit-Tests (${{ matrix.platform }})
-    needs: electron
-    if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos
-            runner: macos-15
-          - platform: windows
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
-    env:
-      TZ: Etc/UTC
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        timeout-minutes: 5
-      - run: npm run native:job-object
-        if: matrix.platform == 'windows'
-        timeout-minutes: 3
-      - run: npm run typecheck
-        # Auf macOS erschöpft bereits die Typprüfung den Standard-Heap von Node 24.
-        env:
-          NODE_OPTIONS: ${{ runner.os == 'macOS' && '--max-old-space-size=4096' || '' }}
-        timeout-minutes: 5
-      - run: npm test
-        env:
-          MINIMAP_SERIAL_IO: ${{ runner.os == 'Windows' && '1' || '0' }}
-        timeout-minutes: 12
-
-  electron:
-    name: Electron (${{ matrix.platform }}, ${{ matrix.shard }}/3)
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [macos, windows]
-        shard: [1, 2, 3]
-        include:
-          - platform: macos
-            runner: macos-15
-          - platform: windows
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
-    env:
-      TZ: Etc/UTC
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        timeout-minutes: 5
-      - run: npm run native:job-object
-        if: matrix.platform == 'windows'
-        timeout-minutes: 3
-      - run: npm run build:e2e
-        timeout-minutes: 3
-      - name: Prüfe Electron und erzeuge README-Screenshots
-        timeout-minutes: 12
-        run: node tests/e2e/run.mjs --screenshots --shard=${{ matrix.shard }}/3
-        env:
-          MINIMAP_SCREENSHOT_OUTPUT_DIR: ${{ runner.temp }}/minimap-readme-screenshots
-      # Jeder Teil lädt die Bilder hoch, die in seinen Fällen entstanden; der Job screenshots fügt sie zusammen.
-      - name: Lade README-Screenshots dieses Teils hoch
-        uses: actions/upload-artifact@v7
-        with:
-          name: readme-screenshots-${{ matrix.platform }}-${{ matrix.shard }}
-          path: ${{ runner.temp }}/minimap-readme-screenshots/*.png
-          if-no-files-found: ignore
-      - name: Lade E2E-Protokolle und Fehlerbilder hoch
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: electron-e2e-diagnostics-${{ matrix.platform }}-${{ matrix.shard }}
-          path: artifacts/e2e/
-          if-no-files-found: ignore
-
-  electron-stages:
-    name: Weitere Electron-Stufen (${{ matrix.platform }})
-    needs: electron
-    if: ${{ !cancelled() }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos
-            runner: macos-15
-          - platform: windows
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.platform == 'macos' && 35 || 15 }}
-    env:
-      TZ: Etc/UTC
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        timeout-minutes: 5
-      - run: npm run native:job-object
-        if: matrix.platform == 'windows'
-        timeout-minutes: 3
-      - id: build
-        run: npm run build:e2e
-        timeout-minutes: 3
-      - name: Prüfe die Stufe real
-        run: node tests/e2e/run.mjs --stage=real
-        # Mit den Gästen des Design Studios (design-studio/10–14) rund 30 Fälle, auf macOS über 5 Minuten.
-        timeout-minutes: 12
-      # Mit fertigem Testbuild laufen beide Sprachstufen auch nach einem Testfehler weiter.
-      - name: Prüfe die Stufe sprache
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tests/e2e/run.mjs --stage=sprache
-        timeout-minutes: 2
-      - name: Prüfe die Stufe englisch
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: node tests/e2e/run.mjs --stage=englisch
-        timeout-minutes: 2
-      - name: Lade E2E-Protokolle und Fehlerbilder hoch
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: electron-e2e-diagnostics-${{ matrix.platform }}-stages
-          path: artifacts/e2e/
-          if-no-files-found: ignore
-
-  # Alle sechs README-Bilder je System beisammen, wie früher aus einem Lauf.
-  screenshots:
-    name: README-Screenshots (${{ matrix.platform }})
-    needs: electron
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [macos, windows]
+  # Hat der Stand von main schon einen grünen Nachtlauf, endet der Lauf hier (testarchitektur/105). Sonst und bei jedem anderen
+  # Auslöser meldet der Job `neu`. Dieselbe Bedingung wie früher am ersten Tor: Ohne Label startet ein Pull Request nichts.
+  stand:
+    name: Neuer Stand
+    if: >-
+      github.event_name != 'pull_request' || (!github.event.pull_request.draft && (
+        (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      neu: ${{ steps.stand.outputs.neu }}
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/checkout@v7
         with:
-          pattern: readme-screenshots-${{ matrix.platform }}-*
-          path: screenshots
-          merge-multiple: true
-      - name: Prüfe, ob alle sechs Bilder da sind
+          persist-credentials: false
+      # Kein npm ci: Das Skript braucht nur Node und `gh`.
+      - id: stand
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          missing=0
-          for file in startseite session-raster leseansicht neue-session workflow-features workflow-ticket; do
-            if [ ! -f "screenshots/$file.png" ]; then
-              echo "::error::README-Screenshot fehlt: $file.png"
-              missing=1
-            fi
-          done
-          exit $missing
-      - name: Lade README-Screenshots hoch
+          node scripts/nachtlauf/noetig.mjs > stand.txt
+          tee -a "$GITHUB_OUTPUT" < stand.txt
+
+  # Erstes Tor (infrastructure/18): Format, oxlint, fallow ohne Coverage und Typprüfung auf Linux. Alle übrigen Jobs warten darauf.
+  schnellpruefung:
+    name: Schnellprüfung
+    needs: stand
+    if: needs.stand.outputs.neu == 'true'
+    uses: ./.github/workflows/schnellpruefung.yml
+
+  linux:
+    name: Linux
+    needs: schnellpruefung
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/electron-e2e-plattform.yml
+    with:
+      platform: linux
+      runner: ubuntu-24.04
+      timeout: 20
+      package: linux
+      package-timeout: 20
+      trace: ${{ inputs.trace || 'wiederholung' }}
+
+  windows:
+    name: Windows
+    needs: schnellpruefung
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.systeme == 'alle') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && (
+        (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
+    uses: ./.github/workflows/electron-e2e-plattform.yml
+    with:
+      platform: windows
+      runner: windows-2025
+      timeout: 15
+      package: win
+      package-timeout: 20
+      trace: ${{ inputs.trace || 'wiederholung' }}
+
+  macos:
+    name: macOS
+    needs: schnellpruefung
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.systeme == 'alle') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && (
+        (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
+    uses: ./.github/workflows/electron-e2e-plattform.yml
+    with:
+      platform: macos
+      runner: macos-15
+      timeout: 35
+      package: mac
+      package-timeout: 35
+      screenshots: ${{ github.event_name == 'schedule' }}
+      trace: ${{ inputs.trace || 'wiederholung' }}
+
+  # Was der Push auf main nicht fährt (testarchitektur/104, testarchitektur/105): Plattform-Suite, PTY und Paket unter Windows und macOS, die
+  # Probe „Entfernen“ und Node 26.
+  pruefungen:
+    name: Prüfungen
+    needs: schnellpruefung
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.systeme == 'alle') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && (
+        (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
+    uses: ./.github/workflows/checks.yml
+    with:
+      teil: nacht
+
+  # Rauchtest im Browser gegen `dev:web` (tests/web/): unter Linux brach eine Leiste bei 200 % um (testarchitektur/23), darum
+  # unter macOS. 170 Fälle mit einem Worker brauchen gut 10 Minuten; im Pull Request nur mit dem Label.
+  browser:
+    name: Rauchtest im Browser (macOS)
+    needs: schnellpruefung
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.systeme == 'alle') ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft && (
+        (github.event.action == 'labeled' && github.event.label.name == 'alle-systeme') ||
+        (github.event.action != 'labeled' && contains(github.event.pull_request.labels.*.name, 'alle-systeme'))))
+    runs-on: macos-15
+    # Die Wartezeit auf einen Runner zählt mit.
+    timeout-minutes: 35
+    env:
+      TZ: Etc/UTC
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # npm ci, Chromium und WebKit; Electron und Browser aus dem Cache.
+      - uses: ./.github/actions/setup
+        with:
+          browsers: chromium webkit
+      - run: npm run test:web
+        timeout-minutes: 20
+      - name: Browser-Spuren bei Fehlern sichern
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: readme-screenshots-${{ matrix.platform }}
-          path: screenshots/*.png
-          if-no-files-found: error
+          name: browser-spuren
+          path: artifacts/web/**/trace.zip
+          if-no-files-found: ignore
+          retention-days: 7
 
-  # Die Pakete der drei Systeme (suche/06, technik/44, technik/45): Bau, Prüfung des Inhalts samt
-  # Start des mitgelieferten ripgrep (check-*-package.mjs, Teil von build:*), dann ein Start der App mit
-  # frischem Profil, nachgebautem `claude` und angehängtem Terminal (smoke-*-package.mjs).
-  windows-package:
-    name: Paket für Windows x64
-    runs-on: windows-2025
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        timeout-minutes: 5
-      - run: npm run native:job-object
-        timeout-minutes: 3
-      - run: npm run build:win
-        timeout-minutes: 8
-      - name: Starte das Paket
-        run: node scripts/package/smoke-win-package.mjs
-        timeout-minutes: 3
-
-  linux-package:
-    name: Paket für Linux x64
+  # Mutationstests für src/shared und src/main/ports (testarchitektur/106): Datei für Datei, zuletzt geänderte zuerst, bis die Zeit
+  # um ist. Der Stand liegt im Cache, die nächste Nacht macht dort weiter; er wird auch nach einem roten Lauf gesichert.
+  # Rot nur, wenn Stryker scheitert, nie wegen eines niedrigen Werts. Kein Teil von „CI grün“ und nie im Pull Request.
+  mutation:
+    name: Mutationstests
+    needs: schnellpruefung
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mutation != '0')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 120
+    env:
+      TZ: Etc/UTC
     steps:
+      # Mit Geschichte für die Zeit der letzten Änderung, ohne Inhalte alter Dateien.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+          fetch-depth: 0
+          filter: blob:none
+      - uses: ./.github/actions/setup
+      - uses: actions/cache/restore@v6
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        timeout-minutes: 5
-      - run: npm run build:linux
-        timeout-minutes: 8
-      # Ubuntu 24.04 sperrt unprivilegierte User-Namespaces per AppArmor; ohne sie startet die
-      # Sandbox von Chromium nicht. Die App läuft weiter mit Sandbox, nicht mit --no-sandbox.
-      - name: Erlaube User-Namespaces für die Sandbox
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # Ohne Anzeige startet sich der Test selbst unter xvfb-run.
-      - name: Starte das Paket
-        run: node scripts/package/smoke-linux-package.mjs
-        timeout-minutes: 3
+          path: reports/mutation/stand.json
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: mutation-
+      - run: node scripts/nachtlauf/mutation.mjs --minuten="$MINUTEN"
+        shell: bash
+        env:
+          MINUTEN: ${{ inputs.mutation || '90' }}
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: reports/mutation/stand.json
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # Apple Silicon, ad hoc signiert (electron-builder.yml). Wie die übrigen macOS-Jobs erst nach der
-  # Fake-Stufe: Sonst wartete ein sechster macOS-Job ohne Runner (siehe oben), darum auch 35 Minuten.
-  macos-package:
-    name: Paket für macOS arm64
-    needs: electron
-    if: ${{ !cancelled() }}
-    runs-on: macos-15
-    timeout-minutes: 35
+  # Zeiten je Spec-Datei nachziehen (testarchitektur/70): Nachts, nach dem grünen Linux-Strang, bildet der Job aus den Berichten
+  # der drei Teile (`fake-<i>-result.json` in ihren Diagnose-Artefakten) neue Zeiten, je Datei der Median aus alter Zeit
+  # und neuer Messung. Verschiebt sich ein Teil der CI um mehr als 10 % (SHIFT_LIMIT in scripts/lib/e2e-plan.mjs),
+  # meldet er das als GitHub-Issue mit dem Label `e2e-zeiten` (ein offenes bekommt einen Kommentar); übernommen werden
+  # die Zeiten lokal mit `npm run e2e:zeiten -- <lauf-id>`. Kein Pull Request und kein Schreibrecht auf Branches. Ohne
+  # Verschiebung bleibt der Job grün und still: Ein roter Job würde „Nachtlauf melden“ als Fall auslösen.
+  timings:
+    name: E2E-Zeiten nachziehen
+    needs: linux
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Kein npm ci: Beide Skripte brauchen nur Node und `gh`.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-        timeout-minutes: 5
-      - run: npm run build:mac
-        timeout-minutes: 10
-      - name: Starte das Paket
-        run: node scripts/package/smoke-mac-package.mjs
-        timeout-minutes: 3
+      # Nur die drei Teile, nicht `-stages`: Deren Berichte gehören zu anderen Stufen.
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: electron-e2e-diagnostics-linux-[0-9]
+          path: ${{ runner.temp }}/e2e-zeiten
+      - id: timings
+        run: node scripts/measure/e2e-timings.mjs "$RUNNER_TEMP/e2e-zeiten" --write --top=0
+      - name: Melde die neuen Zeiten als Issue
+        if: steps.timings.outputs.propose == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BISHER: ${{ steps.timings.outputs.before }}
+          NEU: ${{ steps.timings.outputs.after }}
+          SHIFT: ${{ steps.timings.outputs.shift }}
+        run: node scripts/nachtlauf/zeiten-melden.mjs --run="$GITHUB_RUN_ID" --before="$BISHER" --after="$NEU" --shift="$SHIFT"

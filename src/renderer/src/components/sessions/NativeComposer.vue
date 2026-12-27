@@ -1,23 +1,35 @@
 <script setup lang="ts">
 import { computed, nextTick, useId, useTemplateRef, watch } from 'vue'
-import { ArrowUp, Plus, Square } from '@lucide/vue'
+import { ArrowUp, Plus, Square, AtSign } from '@lucide/vue'
+import type { NativeMail } from '../../composables/use-native-mail'
 import type { SessionId } from '../../../../shared/brands'
 import type { NativeCapabilities } from '../../../../shared/sessions/native-provider'
 import type { NativeSnapshot } from '../../../../shared/sessions/native-session'
 import { useNativeChatStore } from '../../stores/native-chat'
-import { useMarkdownHandoffStore } from '../../stores/markdown-handoff'
-import { useMessages } from '../../composables/use-i18n'
-import { useNativeReferences } from '../../composables/use-native-references'
-import NativeDraftReferences from './NativeDraftReferences.vue'
+import { usePluginSlotsStore } from '../../stores/plugin-slots'
+import { useNativeReferences, type ReferenceCatalog } from '../../composables/use-native-references'
+import NativeComposerContext from './NativeComposerContext.vue'
 import NativeContextMeter from './NativeContextMeter.vue'
+import NativeSessionWords from './NativeSessionWords.vue'
+import type { NativeGrant } from '../../../../shared/sessions/native-grants'
+import type { RunTokens } from '../../sessions/native-run-tokens'
 import NativeSkillText from './NativeSkillText.vue'
 import NativeQueue from './NativeQueue.vue'
 import NativeOptions from './NativeOptions.vue'
+import NativeMailRecipients from './NativeMailRecipients.vue'
+import NativeMailButtons from './NativeMailButtons.vue'
 import NativeReferencePicker from './NativeReferencePicker.vue'
 import NativeAttachmentNotices from './NativeAttachmentNotices.vue'
+import NativeComposerWork from './NativeComposerWork.vue'
+import NativePageContext from './NativePageContext.vue'
+import NativeGlanceButton from './NativeGlanceButton.vue'
 import { imageFile } from '../../../../shared/sessions/native-context'
+import { composerKey, composerSettings, composing, offersInteractions } from '../../sessions/native-composer'
+import { useNativeComposerTexts } from '../../composables/use-native-composer-texts'
+import { sessionCloud, sessionModel, sessionTools } from '../../sessions/native-options'
 
 const props = defineProps<{
+  mail?: NativeMail
   sessionId: SessionId
   cwd: string | undefined
   activePane: boolean
@@ -25,55 +37,72 @@ const props = defineProps<{
   capabilities: NativeCapabilities | undefined
   canSend: boolean
   busy: boolean
+  grants?: readonly NativeGrant[]
+  tokens?: RunTokens | undefined
+  draftProvider?: NativeSnapshot['providerId'] | undefined
+  catalog?: ReferenceCatalog | undefined
 }>()
 const draft = useNativeChatStore().draftFor(props.sessionId)
-const handoff = useMarkdownHandoffStore()
+const slots = usePluginSlotsStore()
 const emit = defineEmits<{ submit: []; interrupt: []; context: [button: HTMLElement] }>()
-const messages = useMessages()
-const t = computed(() => messages.value.nativeReferences)
-const sendLabel = computed(() => (draft.planning ? messages.value.nativePlan.create : messages.value.nativeChat.send))
+const allowed = computed(() => !!props.mail && !!props.snapshot && !props.busy && !props.mail.blocked.value)
+const sendable = computed(() => (draft.mail ? allowed.value && props.mail?.valid.value : props.canSend))
+const recipients = computed(() => draft.mail && props.mail)
+const settings = computed(() =>
+  composerSettings(props.snapshot, props.draftProvider, draft.options, props.capabilities, !!draft.mail)
+)
+/** Was für die ganze Session gilt, unter den Knöpfen (`NativeSessionWords.vue`). */
+const sessionWords = computed(() => ({
+  grants: props.grants ?? [],
+  tokens: props.tokens,
+  providerId: props.snapshot?.providerId ?? props.draftProvider,
+  model: sessionModel(props.snapshot) ?? draft.options?.model,
+  tools: sessionTools(props.snapshot),
+  cloud: sessionCloud(props.snapshot)
+}))
+const controls = computed(() => props.snapshot && props.mail)
+const page = useTemplateRef('page')
+function submit() {
+  if (!sendable.value) return
+  if (draft.mail) return props.mail?.open('review')
+  page.value?.attach()
+  emit('submit')
+}
+function address() {
+  const range = query.value
+  dismiss()
+  props.mail?.open('targets', range?.tab === 'files' ? range : undefined)
+}
 const field = useTemplateRef('field')
 const skillText = useTemplateRef('skillText')
 const selectedSkills = computed(() =>
   draft.references.filter((item) => item.kind === 'skill').map((item) => '/' + item.id)
 )
 const listId = useId()
-const addLabel = computed(() => (skills.value ? t.value.addBoth : t.value.add))
-const addTitle = computed(() => (skills.value ? t.value.addBoth : t.value.files + ' (@)'))
 const addControls = computed(() => (query.value ? listId : undefined))
 const activeOption = computed(() => (matches.value.length ? listId + '-' + active.value : undefined))
 const imageWarning = computed(() => !images.value && draft.attachments.some((file) => imageFile.test(file.name)))
 const discardBlocked = computed(() => props.busy || draft.review?.state === 'pending')
 const lockedReview = computed(() => !!draft.review && (discardBlocked.value || !!draft.review.commandId))
+const pageLocked = computed(() => props.busy || lockedReview.value || props.snapshot?.phase === 'active')
 const interruptDisabled = computed(() => props.busy || props.snapshot?.phase !== 'active' || !!props.snapshot.control)
 const skills = computed(() => props.capabilities?.features.skills === 'confirmed')
-const placeholder = computed(() =>
-  draft.planning
-    ? messages.value.nativePlan.mode
-    : skills.value
-      ? messages.value.nativeChat.withSkills
-      : messages.value.nativeChat.placeholder
-)
-const {
-  query,
-  active,
-  matches,
-  loading,
-  problem,
-  open,
-  update,
-  choose,
-  key,
-  remove,
-  drop,
-  dismiss,
-  moved,
-  insertPaths,
-  paste,
-  resolveCollision,
-  images
-} = useNativeReferences(props, draft, field)
+/** „Interaktiv darstellen …“ der Erweiterung, nur wenn der Anbieter den Server annehmen kann (Ticket 41). */
+const interaction = computed(() => (offersInteractions(props.capabilities) ? slots.nativeChat?.composer : undefined))
+const composerTexts = useNativeComposerTexts(props.sessionId, draft, skills)
+const { messages, t, labels, texts, sendLabel, sendTitle, inputTitle } = composerTexts
+const referenceInput = useNativeReferences(props, draft, field, (range) => {
+  if (!allowed.value) return false
+  props.mail?.open('targets', range)
+  return true
+})
+const { query, active, matches, unavailable, loading, problem, open, update, choose, key } = referenceInput
+const { remove, drop, dismiss, moved, insertPaths, paste, resolveCollision, images } = referenceInput
 const references = useTemplateRef('references')
+/** Eine Meldung über dem Feld: zuerst der Fehler der Auswahl, sonst Bilder ohne Unterstützung. */
+const alert = computed(() =>
+  problem.value ? t.value[problem.value] : imageWarning.value ? t.value.noImages : undefined
+)
 function openPicker(tab: 'files' | 'skills') {
   open(tab)
   void nextTick(() => references.value?.focus())
@@ -97,50 +126,34 @@ watch(
   { immediate: true, flush: 'post' }
 )
 function togglePicker() {
-  if (!problem.value && query.value) {
-    dismiss()
-    focus()
-  } else openPicker('files')
+  if (problem.value || !query.value) return openPicker('files')
+  dismiss()
+  focus()
 }
+const addressable = computed(() => allowed.value && query.value?.tab === 'files')
 defineExpose({ focus })
 function enter(event: KeyboardEvent) {
-  if (event.isComposing) return
-  if (query.value) {
-    key(event)
+  if (addressable.value && event.key === 'Tab' && !event.shiftKey && !composing(event)) {
+    event.preventDefault()
+    address()
     return
   }
-  if (event.key !== 'Enter' || event.shiftKey) return
+  const action = composerKey(event, !!query.value, !!sendable.value)
+  if (action === 'picker') return key(event)
+  if (action === 'none') return
   event.preventDefault()
-  if (props.canSend) emit('submit')
+  if (action === 'send') submit()
 }
 function leave(event: FocusEvent) {
   const form = event.currentTarget
   if (form instanceof HTMLElement && event.relatedTarget instanceof Node && form.contains(event.relatedTarget)) return
   dismiss()
 }
-function discardHandoff() {
-  if (!draft.review || discardBlocked.value) return
-  delete draft.review
-  draft.text = ''
-  focus()
-}
-function settle(replace: boolean) {
-  resolveCollision(replace)
-  focus()
-}
-function clearQuote() {
-  draft.quote = ''
-  focus()
-}
-function removeFromMessage(index: number) {
-  remove(index)
-  focus()
-}
 </script>
 <template>
   <form
     :class="{ picking: !!query }"
-    @submit.prevent="emit('submit')"
+    @submit.prevent="submit"
     @dragover.prevent.stop
     @drop.prevent.stop="drop"
     @focusout="leave"
@@ -154,6 +167,7 @@ function removeFromMessage(index: number) {
       @update:filter="active = 0"
       @navigate="key"
       :matches="matches"
+      :unavailable="unavailable"
       :active="active"
       :loading="loading"
       :list-id="listId"
@@ -165,35 +179,39 @@ function removeFromMessage(index: number) {
       "
       @choose="choose"
       @open="openPicker"
+      ><button v-if="allowed" type="button" class="button quiet" @click="address">
+        <AtSign :size="14" />{{ labels.sessions }}
+      </button>
+      <component :is="interaction" v-if="interaction" :session-id="sessionId"
+    /></NativeReferencePicker>
+    <p v-if="alert" role="alert">{{ alert }}</p>
+    <NativeAttachmentNotices
+      :collision="draft.collisions[0]"
+      :attachments="draft.attachments"
+      @resolve="
+        resolveCollision($event);
+        focus()
+      "
     />
-    <p v-if="problem" role="alert">{{ t[problem] }}</p>
-    <p v-else-if="imageWarning" role="alert">
-      {{ t.noImages }}
-    </p>
-    <NativeAttachmentNotices :collision="draft.collisions[0]" :attachments="draft.attachments" @resolve="settle" />
-    <div v-if="draft.quote" class="quote">
-      <span class="truncate">{{ draft.quote }}</span>
-      <button type="button" class="button quiet" @click="clearQuote">{{ messages.nativeChat.remove }}</button>
-    </div>
-    <NativeDraftReferences :session-id="sessionId" @remove="removeFromMessage" />
-    <div v-if="draft.review" class="quote review-draft">
-      <span role="status"
-        >{{ messages.reviewHandoff.draft[draft.review.state] }} · <bdi>{{ draft.review.path }}</bdi></span
-      >
-      <button
-        v-if="draft.review.state === 'restored' || draft.review.state === 'outdated'"
-        type="button"
-        class="button quiet check-handoff"
-        :disabled="discardBlocked"
-        @click="handoff.recheck(sessionId)"
-      >
-        {{ messages.reviewHandoff.recheck }}
-      </button>
-      <button type="button" class="button quiet discard-handoff" :disabled="discardBlocked" @click="discardHandoff">
-        {{ messages.reviewHandoff.discard }}
-      </button>
-    </div>
+    <NativeComposerContext :session-id="sessionId" :discard-blocked="discardBlocked" @remove="remove" @focus="focus" />
     <NativeQueue :session-id="sessionId" :snapshot="snapshot" :busy="busy" :capabilities="capabilities" />
+    <NativeComposerWork :session-id="sessionId" :snapshot="snapshot" :cwd="cwd" />
+    <NativeMailRecipients
+      v-if="recipients"
+      :mail="recipients"
+      @clear="
+        draft.mail = undefined;
+        focus()
+      "
+    />
+    <NativePageContext
+      ref="page"
+      :session-id="sessionId"
+      :capabilities="capabilities"
+      :cwd="cwd"
+      :disabled="pageLocked"
+      @send="submit"
+    />
     <div class="editor">
       <textarea
         ref="field"
@@ -201,7 +219,7 @@ function removeFromMessage(index: number) {
         v-model="draft.text"
         :readonly="lockedReview"
         :aria-label="messages.nativeChat.message"
-        :placeholder="placeholder"
+        :placeholder="texts.placeholder"
         rows="1"
         maxlength="100000"
         @keydown="enter"
@@ -210,7 +228,7 @@ function removeFromMessage(index: number) {
         @select="moved"
         @input="update"
         @paste="paste"
-        :title="t.keys"
+        :title="inputTitle"
         :aria-controls="addControls"
         :aria-activedescendant="activeOption"
       />
@@ -226,27 +244,30 @@ function removeFromMessage(index: number) {
       <button
         type="button"
         class="button quiet add"
-        :aria-label="addLabel"
-        :title="addTitle"
+        :aria-label="texts.add"
+        :title="texts.addTitle"
         :aria-expanded="!!query"
         :aria-controls="addControls"
         @mousedown.prevent
-        @click="togglePicker()"
+        @click="togglePicker"
       >
         <Plus aria-hidden="true" />
       </button>
+      <NativeGlanceButton :capabilities="capabilities" :draft="draft" />
+      <NativeMailButtons v-if="controls" :mail="controls" :allowed="allowed" @dismiss="dismiss" />
       <NativeOptions
-        v-if="snapshot && draft.options && capabilities"
-        v-model="draft.options"
+        v-if="settings"
+        v-bind="settings"
+        @update:model-value="draft.options = $event"
+        :session-id="sessionId"
         :draft="draft"
         :busy="busy"
-        :capabilities="capabilities"
-        :snapshot="snapshot"
         @opening="dismiss"
       />
       <NativeContextMeter
         v-if="snapshot"
-        :usage="snapshot.contextUsage"
+        :snapshot="snapshot"
+        :draft="draft"
         @open="
           dismiss();
           emit('context', $event)
@@ -267,13 +288,14 @@ function removeFromMessage(index: number) {
         type="submit"
         class="button send"
         :aria-label="sendLabel"
-        :title="sendLabel + ' · ' + t.keys"
-        :class="{ primary: !waiting }"
-        :disabled="!canSend"
+        :title="sendTitle"
+        :class="{ primary: !waiting || draft.mail, preview: !!draft.mail }"
+        :disabled="!sendable"
       >
-        <ArrowUp aria-hidden="true" />
+        <template v-if="draft.mail">{{ labels.preview }}</template><ArrowUp v-else aria-hidden="true" />
       </button>
     </div>
+    <NativeSessionWords v-bind="sessionWords" />
   </form>
 </template>
 <style scoped src="./native-composer.css"></style>

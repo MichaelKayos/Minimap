@@ -23,7 +23,7 @@ stage: verify
 
 - 12.12.2026 · 8e205b112, 5609e12e7, 5881ce893 · Gebaut in Welle 11, Prüfung am Ende. Hintergrundbetrieb nur nach Opt-in je bestätigter Inbox. 46 Domänen- und zwei Oberflächentests bestanden. Beim nächsten Programmstart erst wieder nach Öffnen der bestätigten Umgebung aktiv. Keine automatische Einrichtung eines Systemdiensts. Betriebssystem-Menü und Tastaturbedienung insbesondere unter Linux noch manuell zu prüfen.
 
-- 12.12.2026 · 4674a4433 · Erste Gesamtprüfung. `npm run check` endete nach erfolgreichem Abhängigkeits-, Format- und Typcheck in ESLint. `InboxBackground.vue:19:5` meldete `Eine Komponente und ein Composable ändern nichts am Backend: Was Daten ändert, geht über einen Store (technik/138)`. Noch kein Abdeckungs- oder Buildnachweis.
+- 12.12.2026 · 4674a4433 · Erste Gesamtprüfung. `npm run check` endete nach erfolgreichem Abhängigkeits-, Format- und Typcheck in ESLint. `InboxBackground.vue:19:5` meldete `Eine Komponente und ein Composable ändern nichts am Backend: Was Daten ändert, geht über einen Store (architecture/77)`. Noch kein Abdeckungs- oder Buildnachweis.
 
 - 12.12.2026 · 331063d8c · Korrekturen aus der ersten unabhängigen Prüfung. Zustandsänderungen über den Store geleitet. Die gezielten Tests für Umschalten, Lesefehler und abgelehnte Einstellung bestanden.
 

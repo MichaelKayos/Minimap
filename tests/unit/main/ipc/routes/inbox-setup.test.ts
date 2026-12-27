@@ -1,3 +1,4 @@
+import { jsonInbox } from '@src/main/adapters/app-data/inbox-profile'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,8 +7,8 @@ import { absolutePath } from '@src/shared/brands'
 import { inboxAccess } from '@src/shared/contract/inbox-access'
 import { routeInboxAccess } from '@src/main/ipc/routes/inbox-access'
 import { routeHarness } from '@tests/support/route-harness'
-import type { Page } from '@src/main/ports/page'
-import { fakePage } from '@tests/fakes/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fakePage } from '@tests/fakes/connection'
 import {
   createInboxAccess,
   createInboxClaims,
@@ -31,7 +32,7 @@ it('prüft das lokale Protokoll am bestätigten Stamm ohne Agent, Schreibfreigab
     version: '1',
     runtime: 'Test'
   })
-  const data = createAppData(appFiles.file)
+  const data = jsonInbox(createAppData(appFiles.file))
   const coordinator = createInboxCoordinator({
     host: inboxHost(appFiles.file),
     desktop: true,
@@ -62,7 +63,7 @@ it('prüft das lokale Protokoll am bestätigten Stamm ohne Agent, Schreibfreigab
       inboxAccess: access,
       platform: { id: 'win32' },
       files,
-      appData: data
+      inboxProfile: data
     })
   )
   try {

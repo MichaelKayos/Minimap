@@ -51,6 +51,13 @@ describe('TicketState', () => {
     expect(request).toHaveBeenCalledWith(two.path, true)
   })
 
+  it('der Start nennt im Namen Vorlage und Ticket und im Tooltip Alt+Klick (session-templates/11)', async () => {
+    const { wrapper } = await mountState(standardTickets()[1]!, standardTickets())
+    const start = wrapper.get('button.start')
+    expect(start.attributes('aria-label')).toBe('Bauen: Session für #02 starten')
+    expect(start.attributes('title')).toContain('Alt+Klick: mit Optionen')
+  })
+
   it('blockiert: die Nummer des Blockers öffnet sein Ticket, ein fehlender ist nur Text', async () => {
     const blocked = ticket('05', { blockedBy: ['02', '09'] })
     const { wrapper, workflow } = await mountState(blocked)

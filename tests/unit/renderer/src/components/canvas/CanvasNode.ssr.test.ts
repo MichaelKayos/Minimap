@@ -40,6 +40,7 @@ function render(node: CanvasNode, setup: Setup = {}, selected = false): Promise<
     html: (key) => setup.html?.[key],
     file: (path) => setup.files?.[path],
     resolved: (path) => `umgebung/${path}`,
+    projectFiles: () => undefined,
     image: (path) => setup.images?.[path],
     openFile: () => undefined,
     editable: () => setup.editable ?? true,

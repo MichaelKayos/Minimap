@@ -19,6 +19,11 @@ export function useNativeFind(
     previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     searching.value = true
   }
+  /** Der Knopf „Suchen“: schließt die offene Suche und öffnet sie sonst. */
+  function toggleFind() {
+    if (searching.value) closeFind()
+    else find()
+  }
   useKeys(
     {
       'native-find': ({ target }) => {
@@ -29,5 +34,5 @@ export function useNativeFind(
     { capture: true }
   )
 
-  return { searching, closeFind, find }
+  return { searching, closeFind, toggleFind }
 }

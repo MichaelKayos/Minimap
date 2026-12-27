@@ -1,10 +1,16 @@
 <script setup lang="ts">
+/**
+ * Die MCP-Konfiguration der Inbox ohne laufende App (stdio): der Eintrag `inbox --environment <ordner>` nur zum
+ * Kopieren (nie in eine Projektdatei geschrieben, mcp-server Q12) und „Verbindung prüfen“
+ * (`src/main/ipc/routes/inbox-access.ts`). Seit mcp-server/09 ein Teil des Abschnitts *Ohne laufende App (stdio)* der
+ * Gruppe „MCP-Server“ (`stdioSettings` im Renderer-Teil der Inbox); die Liste „Zugriffe“ bleibt in den
+ * Inbox-Einstellungen (Q28).
+ */
 import { computed, onMounted, ref } from 'vue'
 import type { InboxConfigurationResult } from '../../../../shared/agent-inbox/project-setup'
 import { api } from '../../app/api'
 import { useMessages } from '../../composables/use-i18n'
 import { useInboxAccess } from '../../stores/inbox-access'
-import InboxCommunicationSettings from './InboxCommunicationSettings.vue'
 
 const access = useInboxAccess()
 const t = useMessages()
@@ -33,9 +39,8 @@ async function copy() {
 onMounted(() => refresh(false))
 </script>
 <template>
-  <InboxCommunicationSettings connections-only />
   <section :aria-busy="busy">
-    <h3>{{ words.configuration }}</h3>
+    <h4>{{ words.configuration }}</h4>
     <template v-if="config">
       <p>{{ words.environment }} · {{ config.environment }}</p>
       <pre>{{ config.configuration }}</pre>
@@ -49,8 +54,8 @@ onMounted(() => refresh(false))
   </section>
 </template>
 <style scoped>
-h3 {
-  margin: 24px 0 8px;
+h4 {
+  margin: 8px 0;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
   font-size: var(--text-base);

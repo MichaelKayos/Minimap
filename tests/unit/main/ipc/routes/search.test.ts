@@ -4,14 +4,15 @@ import { absolutePath } from '@src/shared/brands'
 import { TEXT_SEARCH_LIMITS } from '@src/shared/text-search'
 import type { FileSearch, TextSearches } from '@src/main/explorer'
 import type { EnvironmentFiles } from '@src/main/ports/environment-files'
-import type { Page } from '@src/main/ports/page'
-import type { ScopeOf } from '@src/main/page/window-scope'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import type { ScopeOf } from '@src/main/page/connection-scope'
 import { routeSearch } from '@src/main/ipc/routes/search'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const root = absolutePath('/projekte/minimap')
-const inFolder = { id: 1 } as Page
-const onStartPage = { id: 2 } as Page
+const inFolder = fakePage(1)
+const onStartPage = fakePage(2)
 
 function route() {
   const registry = { environmentOf: (page: Page) => (page === inFolder ? { path: root, name: 'minimap' } : null) }

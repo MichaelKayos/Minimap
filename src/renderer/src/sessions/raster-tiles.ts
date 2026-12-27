@@ -6,7 +6,7 @@ import { sessionRank, unknownRank, type Session, type SessionStatus } from '../.
 import type { Build } from './start-steps'
 import type { SessionId } from '../../../shared/brands'
 
-/** Die Session einer Kachel. Die startende hat noch keine ID: `''` (technik/186). */
+/** Die Session einer Kachel. Die startende hat noch keine ID: `''` (architecture/102). */
 export type TileSession = Omit<Session, 'id'> & { id: SessionId | '' }
 
 /** Die Kachel gehört zu einer Session mit ID, nicht zur startenden. */
@@ -74,6 +74,25 @@ export function rasterTiles(input: {
   return tiles
     .sort((a, b) => rasterRank(a.status) - rasterRank(b.status))
     .map(({ key, session, provisional: early }) => ({ key, session, provisional: early }))
+}
+
+/** Ein Platz im Raster: eine Kachel oder, ohne `tile`, die Karte „Neue Session“. */
+interface RasterPlace {
+  key: string
+  tile?: RasterTile
+}
+
+/**
+ * Die Plätze des Rasters: die Karte „Neue Session“ vorn, mit `needsYouFirst`
+ * (Ansicht eines Worktrees, worktree-management/29) hinter den Kacheln am
+ * Anfang, die dich brauchen. Eine Liste, damit keine Kachel beim Wechsel neu
+ * entsteht und ihr Terminal verliert.
+ */
+export function rasterPlaces(tiles: readonly RasterTile[], needsYouFirst: boolean): RasterPlace[] {
+  const places: RasterPlace[] = tiles.map((tile) => ({ key: tile.key, tile }))
+  const others = needsYouFirst ? tiles.findIndex(({ session }) => session.status !== 'needs-you') : 0
+  places.splice(others < 0 ? tiles.length : others, 0, { key: 'new-session' })
+  return places
 }
 
 /**

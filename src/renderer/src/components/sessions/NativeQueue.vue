@@ -34,12 +34,12 @@ const status = computed(() => (queue.sending ? t.value.pending : queue.waiting ?
 <template>
   <div v-if="actions?.conflict()" class="queue controls">
     <span role="alert">{{ t.conflict }}</span>
-    <button class="button quiet stored" type="button" @click="actions?.choose(true)">{{ t.stored }}</button>
-    <button class="button quiet local" type="button" @click="actions?.choose(false)">{{ t.local }}</button>
+    <button class="button quiet stored small" type="button" @click="actions?.choose(true)">{{ t.stored }}</button>
+    <button class="button quiet local small" type="button" @click="actions?.choose(false)">{{ t.local }}</button>
   </div>
   <div v-if="retryable" class="queue controls">
     <span class="problem" role="status">{{ t.unsaved }}</span>
-    <button class="button quiet retry-draft" type="button" :disabled="busy" @click="actions?.retryDraft()">
+    <button class="button quiet retry-draft small" type="button" :disabled="busy" @click="actions?.retryDraft()">
       {{ t.saveAgain }}
     </button>
   </div>
@@ -48,10 +48,10 @@ const status = computed(() => (queue.sending ? t.value.pending : queue.waiting ?
     <div class="controls">
       <strong>{{ t.title }} ({{ queue.items.length }})</strong>
       <span role="status">{{ status }}</span>
-      <button v-if="queue.waiting" type="button" class="button quiet pause" @click="queue.waiting = null">
+      <button v-if="queue.waiting" type="button" class="button quiet pause small" @click="queue.waiting = null">
         {{ t.pause }}
       </button>
-      <button v-else-if="idle" type="button" class="button next" :disabled="!canSend" @click="actions?.send()">
+      <button v-else-if="idle" type="button" class="button next small" :disabled="!canSend" @click="actions?.send()">
         {{ sendLabel }}
       </button>
     </div>
@@ -86,10 +86,5 @@ section.queue {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-}
-.button {
-  min-height: 26px;
-  padding: 2px 6px;
-  font-size: inherit;
 }
 </style>

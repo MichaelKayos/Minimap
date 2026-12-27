@@ -8,7 +8,7 @@ stage: verify
 
 **Type:** research
 
-**Status:** claimed
+**Status:** resolved
 
 [IR-10](../specs/befunde.md) · P1 · QA und Autopilot · Fehler im Prüflauf · 1–3 PT · Sicherheit hoch für Ausfall, Ursache offen · Vor Merge ja
 
@@ -47,3 +47,5 @@ Danach bestanden `npm run check`, `npm run quality:change -- --base abb81a62a` u
 14.12.2026 · Tatsächliche Starts im zweiten Worktree und Aufräumen im Fehlerfall ergänzt. Sechs Fälle je zehnmal mit frischen Profilen auf macOS und Windows bestanden. [Nachweise und Grenzen](../specs/abschluss-b-c.md). Erneut zur Abnahme vorgelegt.
 
 Erster Gesamtlauf von `npm run check` (Exit 1) nach 12.722 bestandenen Tests bei `fallow health`. Ausgabe `src/main/adapters/platform/claude-print-process.ts:261 port.on("message")` · `1 Funktionen über einer Schwelle, Deckel 0: Es kam etwas hinzu.` Die erste Änderungsprüfung mit dieser Abdeckung meldete `30.0 ! CRAP (0% tested)`. Der neue Test `windows-print-worker.test.ts` übt den Rückkanal des Workers mit einem echten Kindprozess aus. Danach bestanden `npm run check` und beide Änderungsprüfungen.
+
+14.12.2026 · Nach unabhängiger Prüfung auf `a59cd3420` und ausdrücklicher Abnahme geschlossen. Unter Windows bestanden alle sechs Fälle in zehn Durchgängen ohne Wiederholung eines Fehlers, einschließlich gleicher und frischer ID sowie der Herkunft „automatisch“. Die [früheren Messreihen für macOS und Windows](../specs/abschluss-b-c.md) betreffen unveränderte Startpfade. Die historische Ursache bleibt ungewiss. Die macOS-Freigabe des Gesamtstands steht getrennt aus.

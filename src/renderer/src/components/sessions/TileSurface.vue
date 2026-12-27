@@ -18,7 +18,7 @@ const t = useMessages()
 <template>
   <div class="surface" :class="{ failed: retry }" :role="retry && !reconnect ? 'alert' : 'status'">
     <p class="step">{{ text }}</p>
-    <button v-if="retry" type="button" class="button" @click.stop="$emit('retry')">
+    <button v-if="retry" type="button" class="button small" @click.stop="$emit('retry')">
       {{ reconnect ? t.environment.terminal.reconnect : t.start.steps.retry }}
     </button>
   </div>
@@ -48,11 +48,5 @@ const t = useMessages()
 
 .surface.failed .step {
   color: var(--text);
-}
-
-.surface .button {
-  min-height: 26px;
-  padding: 3px 10px;
-  font-size: var(--text-s);
 }
 </style>

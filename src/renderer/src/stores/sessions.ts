@@ -53,6 +53,8 @@ export const useSessionsStore = defineStore('sessions', () => {
   const environment = useEnvironmentStore()
   let root: string | undefined
   const loadingLists = ref(false)
+  /** Die Konten, deren Sessions in der Liste fehlen (mehrere-konten/03). */
+  const unreadAccounts = shallowRef<readonly string[]>([])
   function availability(id: SessionId) {
     const row = sessions.value?.find((item) => item.id === id)
     if (row) {
@@ -61,7 +63,8 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
     if (native.deleted.has(id) || terminal.deleted.has(id)) return 'deleted'
     if (loadingLists.value) return 'checking'
-    return failure.value ? 'unavailable' : 'missing'
+    // Fehlt ein Konto in der Liste, sagt eine fehlende Session nichts (mehrere-konten/03).
+    return failure.value || unreadAccounts.value.length ? 'unavailable' : 'missing'
   }
   /** Ein fehlendes Statuswort allein ist kein Nachweis für einen Ausfall. */
   function statusFallback(id: SessionId | '' | undefined): string {
@@ -101,6 +104,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     state.pending = false
     state.error = undefined
     state.rows = list.sessions
+    if (state === terminal) unreadAccounts.value = list.unreadAccounts ?? []
     for (const id of list.deleted ?? []) state.deleted.add(id)
     for (const row of state.rows) state.deleted.delete(row.id)
     combine()
@@ -130,6 +134,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     if (!next || root !== next) {
       Object.assign(native, source())
       Object.assign(terminal, source())
+      unreadAccounts.value = []
     }
     root = next
     nativeFailure.value = undefined
@@ -151,14 +156,32 @@ export const useSessionsStore = defineStore('sessions', () => {
     ]
   })
 
-  /** Archiviert eine Session; Fehler und Hinweis behandelt der Aufrufer. */
+  const isNative = (id: string) => !!sessions.value?.some((item) => item.id === id && item.kind === 'native')
+  type Shelved = Awaited<ReturnType<typeof api.native.archive>>
+  /** Das Ergebnis des nativen Archivs in der Form der Terminal-Sessions, mit Text aus dem Katalog. */
+  function shelved(result: Shelved): Awaited<ReturnType<typeof api.sessions.archive>> {
+    if ('value' in result) return { ok: true }
+    const words = m().nativeChat.nativeManagement
+    if (result.reason === 'busy') return { ok: false, failure: { kind: 'busy', message: words.archiveBusy } }
+    if (result.reason === 'gone') return { ok: false, failure: { kind: 'gone', message: words.archiveGone } }
+    return { ok: false, failure: { kind: 'unexpected', message: words.failed } }
+  }
+
+  /**
+   * Archiviert eine Session, je nach Art über das Register der Agenten-Sessions oder das Agent SDK
+   * (native-agent-sessions/81); Fehler und Hinweis behandelt der Aufrufer.
+   */
   function archive(sessionId: SessionId): ReturnType<typeof api.sessions.archive> {
-    return api.sessions.archive(sessionId)
+    return isNative(sessionId) ? api.native.archive(sessionId).then(shelved) : api.sessions.archive(sessionId)
+  }
+  /** Holt eine Agenten-Session aus dem Archiv; Terminal-Sessions haben kein Wiederherstellen. */
+  function unarchive(sessionId: SessionId): ReturnType<typeof api.sessions.archive> {
+    return api.native.unarchive(sessionId).then(shelved)
   }
 
   /** Benennt eine Session um; Fehler und Hinweis behandelt der Aufrufer. */
   function rename(request: Parameters<typeof api.sessions.rename>[0]): ReturnType<typeof api.sessions.rename> {
-    if (sessions.value?.some((item) => item.id === request.sessionId && item.kind === 'native')) {
+    if (isNative(request.sessionId)) {
       return api.native.rename(request).then((result) =>
         'reason' in result
           ? {
@@ -179,6 +202,7 @@ export const useSessionsStore = defineStore('sessions', () => {
   return {
     sessions,
     loadingLists,
+    unreadAccounts,
     availability,
     statusFallback,
     inRaster,
@@ -187,6 +211,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     failure,
     follow,
     archive,
+    unarchive,
     rename,
     nativeFailure,
     retryNative,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { electron, setup as setupWith, shown } from './guest-electron-fake'
+import { boxOf, electron, setup as setupWith, shown } from './guest-electron-fake'
 
 vi.mock('electron', async () => (await import('./guest-electron-fake')).electronModule)
 
@@ -16,6 +16,7 @@ function answer(
 
 beforeEach(() => {
   electron.views.length = 0
+  electron.boxes.length = 0
   electron.sessions.clear()
 })
 afterEach(() => void vi.useRealTimers())
@@ -25,12 +26,25 @@ describe('View-Adapter: Lage, Tabwechsel und Einfrieren', () => {
     const { host, open, view, window } = setup()
     await open()
     host.place('t1', shown(2))
-    expect(view().setBounds).toHaveBeenLastCalledWith({ x: 12, y: 25, width: 126, height: 64 })
+    expect(boxOf(view()).setBounds).toHaveBeenLastCalledWith({ x: 12, y: 25, width: 126, height: 64 })
+    expect(view().setBounds).toHaveBeenLastCalledWith({ x: 0, y: 0, width: 126, height: 64 })
     expect(window.contentView.addChildView).toHaveBeenCalledOnce()
     host.place('t1', { generation: 1, shown: false })
     expect(window.contentView.removeChildView).not.toHaveBeenCalled()
     host.place('t1', { generation: 3, shown: false })
-    expect(window.contentView.removeChildView).toHaveBeenCalledWith(view())
+    expect(window.contentView.removeChildView).toHaveBeenCalledWith(boxOf(view()))
+  })
+
+  it('zeigt nur den sichtbaren Teil: Der Container schneidet ab, die View behält Größe und Lage', async () => {
+    const { host, open, view } = setup()
+    await open()
+    host.place('t1', {
+      generation: 1,
+      rect: { x: 10, y: 20, width: 100, height: 200 },
+      clip: { x: 10, y: 60, width: 100, height: 80 }
+    })
+    expect(boxOf(view()).setBounds).toHaveBeenLastCalledWith({ x: 12, y: 75, width: 126, height: 100 })
+    expect(view().setBounds).toHaveBeenLastCalledWith({ x: 0, y: -50, width: 126, height: 250 })
   })
 
   it('schaltet JS-Dialoge schon in der View ab, bevor CDP sie abfangen kann (S16)', async () => {
@@ -259,7 +273,7 @@ describe('View-Adapter: Viewport über CDP-Emulation (design-studio/12)', () => 
     await open()
     const contents = view().webContents
     host.place('t1', mobile(1))
-    expect(view().setBounds).toHaveBeenLastCalledWith({ x: 40, y: 60, width: 390, height: 844 })
+    expect(boxOf(view()).setBounds).toHaveBeenLastCalledWith({ x: 40, y: 60, width: 390, height: 844 })
     expect(contents.debugger.sendCommand).toHaveBeenLastCalledWith('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
@@ -337,5 +351,23 @@ describe('View-Adapter: Viewport über CDP-Emulation (design-studio/12)', () => 
     next.navigateTo('http://127.0.0.1:4000/')
     await navigated
     expect(emulations(next)).toHaveLength(1)
+  })
+})
+
+describe('View-Adapter: Breite aus dev_resize (agent-driven-interactions/62, 63)', () => {
+  it('eine neue Platzierung des Prüftabs setzt die Breite nicht zurück', async () => {
+    const { host, open, view, window } = setup()
+    window.webContents.getZoomFactor.mockReturnValue(1)
+    await open()
+    host.place('t1', shown(1))
+    const contents = view().webContents
+    answer(contents, { 'Runtime.evaluate': { result: { value: [600, 400] } } })
+    const document = { tabId: 't1', documentEpoch: 1 }
+    expect(await host.interact!(document, { kind: 'viewport', width: 600, height: 400 }, () => true)).toBe(true)
+    host.place('t1', shown(2))
+    const last = contents.debugger.sendCommand.mock.calls
+      .filter(([method]) => String(method).startsWith('Emulation.'))
+      .at(-1)
+    expect(last).toEqual(['Emulation.setDeviceMetricsOverride', expect.objectContaining({ width: 600, height: 400 })])
   })
 })

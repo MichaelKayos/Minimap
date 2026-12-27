@@ -1,0 +1,52 @@
+{
+  "config": {},
+  "suites": [
+    {
+      "title": "eigenschaften/erstes-fenster.e2e.mjs",
+      "file": "eigenschaften/erstes-fenster.e2e.mjs",
+      "specs": [
+        {
+          "title": "öffnet ein Fenster",
+          "file": "eigenschaften/erstes-fenster.e2e.mjs",
+          "tests": [{ "results": [{ "duration": 2000, "status": "passed", "retry": 0 }] }]
+        }
+      ]
+    },
+    {
+      "title": "jobs/17-produkte-im-studio-entwickeln/persona-anlegen.e2e.mjs",
+      "file": "jobs/17-produkte-im-studio-entwickeln/persona-anlegen.e2e.mjs",
+      "specs": [],
+      "suites": [
+        {
+          "title": "Persona anlegen",
+          "file": "jobs/17-produkte-im-studio-entwickeln/persona-anlegen.e2e.mjs",
+          "specs": [
+            {
+              "title": "legt eine Persona an",
+              "file": "jobs/17-produkte-im-studio-entwickeln/persona-anlegen.e2e.mjs",
+              "tests": [{ "results": [{ "duration": 3000, "status": "passed", "retry": 0 }] }]
+            },
+            {
+              "title": "benennt sie um",
+              "file": "jobs/17-produkte-im-studio-entwickeln/persona-anlegen.e2e.mjs",
+              "tests": [{ "results": [{ "duration": 1000, "status": "passed", "retry": 0 }] }]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "jobs/07-backlog-steuern/ticket-pruefen.e2e.mjs",
+      "file": "jobs/07-backlog-steuern/ticket-pruefen.e2e.mjs",
+      "specs": [
+        {
+          "title": "prüft ein Ticket",
+          "file": "jobs/07-backlog-steuern/ticket-pruefen.e2e.mjs",
+          "tests": [{ "results": [{ "duration": 10000, "status": "passed", "retry": 0 }] }]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": { "duration": 17500 }
+}

@@ -1,13 +1,14 @@
+import type { RemoteBranchInfo } from '../../../shared/git/branches'
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
-import type { BranchesInfo, LocalBranch, RemoteBranchInfo } from '../../../shared/git/branches'
+import type { BranchesInfo, LocalBranch } from '../../../shared/git/branches'
 import type { GitAction, GitActionOutcome, GitActionReason } from '../../../shared/git/git-actions'
 import type { GitBarReason } from '../../../shared/git/git-bar'
 import { api } from '../app/api'
 import { m } from '../composables/use-i18n'
 import { reportError } from '../errors/report-error'
-import { findSwitchStash, isValidNewBranchName, trackingLocalBranch } from '../git-bar/branch-rules'
-import { sessionsGuardText, stashLabel } from '../git-bar/stash-rows'
+import { findSwitchStash, isValidNewBranchName } from '../git-bar/branch-rules'
+import { stashLabel } from '../git-bar/stash-rows'
 import { latest } from '../util/latest'
 import { useDialogsStore } from './dialogs'
 import { useGitActionsStore } from './git-actions'
@@ -15,7 +16,7 @@ import { useGitHistoryStore } from './git-history'
 import { useGitStashesStore } from './git-stashes'
 import { useGitSyncStore } from './git-sync'
 import { useGitWorkingStore } from './git-working'
-import { useViewStore } from './view'
+import { useGitBarStore } from './git-bar'
 
 /** Was die Leiste über lokale und Remote-Branches weiß. */
 type BranchesRead =
@@ -50,7 +51,12 @@ export const useGitBranchesStore = defineStore('git-branches', () => {
       answer = result.ok
         ? {
             kind: 'read',
-            info: { local: result.local, remote: result.remote, defaultRemote: result.defaultRemote }
+            info: {
+              local: result.local,
+              remote: result.remote,
+              defaultRemote: result.defaultRemote,
+              ...(result.manager && { manager: result.manager })
+            }
           }
         : { kind: 'failed', reason: result.reason }
     } catch (error) {
@@ -71,22 +77,7 @@ export const useGitBranchesStore = defineStore('git-branches', () => {
 
   function openRemoteBranches(): void {
     void load()
-    void useViewStore().showOverlay({ kind: 'gitRemoteBranches' })
-  }
-
-  /** Fragt bei laufenden Sessions im Hauptordner nach, bevor ein Wechsel Dateien ändert (I4). */
-  async function guardSessions(action: GitAction, branch: string): Promise<boolean> {
-    const actions = useGitActionsStore()
-    if (!actions.needsGuard(action)) return true
-    const sessions = await actions.sessionsInFolder()
-    if (sessions.length === 0) return true
-    const texts = m().gitBranches.switchQuestion
-    return useDialogsStore().confirm({
-      title: texts.title(branch),
-      body: sessionsGuardText(sessions),
-      action: texts.action,
-      name: 'git-branch-switch-guard'
-    })
+    void useGitBarStore().showInWorkspace({ kind: 'gitRemoteBranches' })
   }
 
   /** Bietet beim Zurückwechseln an, den zuvor angelegten Wechsel-Stash wieder anzuwenden (I11). */
@@ -102,7 +93,7 @@ export const useGitBranchesStore = defineStore('git-branches', () => {
       action: texts.action,
       name: 'git-branch-restore-stash'
     })
-    if (confirmed) await stashes.pop(found)
+    if (confirmed) await stashes.apply(found, 'stash-pop')
   }
 
   /** Wechselt per `switch` oder `track`; bei `local-changes` mit „Stashen & wechseln“ (I11, I24). */
@@ -115,7 +106,7 @@ export const useGitBranchesStore = defineStore('git-branches', () => {
     const history = useGitHistoryStore()
     const stashes = useGitStashesStore()
 
-    if (!(await guardSessions(action, targetBranch))) return { ok: false, reason: 'cancelled' }
+    if (!(await actions.preflight(action))) return { ok: false, reason: 'cancelled' }
 
     const previousBranch = working.read.kind === 'read' ? working.read.state.branch : null
     outcome.value = undefined
@@ -212,38 +203,21 @@ export const useGitBranchesStore = defineStore('git-branches', () => {
     return result
   }
 
-  /** Löscht einen Branch auf `origin` nach destruktiver Rückfrage sichtbar via `push origin --delete` (I6, I19). */
-  async function deleteRemote(branch: RemoteBranchInfo, commitInfo: string): Promise<GitActionOutcome> {
-    if (read.value.kind === 'read' && read.value.info.defaultRemote === branch.name) {
-      return { ok: false, reason: 'refused' }
-    }
-    const localBranch =
-      read.value.kind === 'read' ? (trackingLocalBranch(read.value.info.local, branch.name)?.name ?? null) : null
-    const texts = m().gitBranches.remote
-    const confirmed = await useDialogsStore().confirm({
-      title: texts.deleteTitle(branch.name),
-      body: texts.deleteBody(commitInfo, localBranch),
-      action: texts.deleteAction,
-      destructive: true,
-      name: 'git-remote-branch-delete'
-    })
-    if (!confirmed) return { ok: false, reason: 'cancelled' }
-
+  /** Fetch über `useGitSyncStore()` und danach Remote-Branches neu lesen. */
+  async function deleteRemote(row: RemoteBranchInfo) {
+    if (!row.proof || !row.tip) return
     outcome.value = undefined
     const result = await useGitActionsStore().run({
       kind: 'delete-remote-branch',
       remote: 'origin',
-      branch: branch.name
+      branch: row.name,
+      proof: row.proof,
+      tip: row.tip
     })
-    if (result.ok) {
-      void Promise.all([load(), useGitWorkingStore().load()])
-    } else if (result.reason !== 'cancelled') {
+    if (!result.ok && result.reason !== 'cancelled')
       outcome.value = { reason: result.reason, gitMessage: result.gitMessage }
-    }
-    return result
+    await Promise.all([load(), useGitWorkingStore().load(), useGitHistoryStore().load()])
   }
-
-  /** Fetch über `useGitSyncStore()` und danach Remote-Branches neu lesen. */
   async function fetchRemote(): Promise<boolean> {
     const ok = await useGitSyncStore().fetch()
     await load()
@@ -266,6 +240,10 @@ export const useGitBranchesStore = defineStore('git-branches', () => {
     checkoutRemote,
     createBranch,
     deleteBranch,
+    manageBranches() {
+      const manager = read.value.kind === 'read' ? read.value.info.manager : undefined
+      if (manager) api.app.openExternal({ url: manager.url })
+    },
     deleteRemote,
     fetchRemote,
     clearOutcome

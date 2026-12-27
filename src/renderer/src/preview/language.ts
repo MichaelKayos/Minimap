@@ -54,3 +54,11 @@ export function languageOf(fileName: string): string | undefined {
   const dot = name.lastIndexOf('.')
   return dot < 0 ? undefined : languageOfAlias(name.slice(dot + 1))
 }
+
+const names = new Map(bundledLanguagesInfo.map(({ id, name }) => [id, name] as const))
+
+/** Der Anzeigename einer Sprache zu einer Kennung wie `ts`, etwa „TypeScript“; unbekannt bleibt die Kennung. */
+export function languageName(alias: string): string {
+  const id = languageOfAlias(alias)
+  return (id && names.get(id)) ?? alias
+}

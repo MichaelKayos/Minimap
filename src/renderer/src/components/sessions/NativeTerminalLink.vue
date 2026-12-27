@@ -43,7 +43,7 @@ async function accept() {
 }
 </script>
 <template>
-  <button v-if="source" type="button" class="button quiet return-chat" :title="source.name" @click="open = true">
+  <button v-if="source" type="button" class="button quiet return-chat small" :title="source.name" @click="open = true">
     {{ t.origin }}
   </button>
   <ModalDialog
@@ -65,11 +65,6 @@ async function accept() {
   </ModalDialog>
 </template>
 <style scoped>
-.return-chat {
-  font-size: var(--text-s);
-  min-height: 26px;
-  padding: 2px 6px;
-}
 .return-dialog {
   width: min(440px, 90vw);
   padding: 16px;

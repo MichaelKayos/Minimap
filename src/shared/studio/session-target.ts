@@ -1,6 +1,7 @@
+import { isClaudeInstance } from '../accounts/instance'
 import type { Session } from '../session'
 import { sameTarget, targets } from '../provider-settings'
-import type { ProviderTarget } from '../sessions/provider-offer'
+import type { ProviderTarget } from '../sessions/provider-target'
 
 /** Nur der Hintergrundstart liefert die Session-ID und kann report_result mitgeben.
  * Der direkte Start liefert eine Shell-ID. Chat-Zustellung folgt mit Studio 23. */
@@ -14,7 +15,7 @@ export function receivesStudioFeedback(
 ): boolean {
   return (
     session.kind !== 'native' &&
-    (!session.providerId || session.providerId === targets.background.instanceId) &&
+    (!session.providerId || isClaudeInstance(session.providerId)) &&
     !session.archived &&
     !session.worktreeRemoved
   )

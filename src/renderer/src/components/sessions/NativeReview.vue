@@ -9,9 +9,16 @@ import { useDomEvent } from '../../composables/use-dom-event'
 import { lineCount } from '../../preview/line-count'
 import { CODE_LINE_HEIGHT, CODE_PADDING_TOP, lineTop } from '../../preview/line-target'
 import { useNativeReviews } from '../../stores/native-reviews'
+import { reviewBasis, reviewHints, selectedLine } from '../../sessions/native-review-view'
 import FilePreviewCode from '../preview/FilePreviewCode.vue'
 
-const props = defineProps<{ sessionId: SessionId; sequence: number; referenceFull?: boolean }>()
+const props = defineProps<{
+  sessionId: SessionId
+  sequence: number
+  referenceFull?: boolean
+  /** Die Zeile eines Belegsprungs aus dem Verlauf (native-agent-sessions/48); sonst die erste. */
+  line?: number | undefined
+}>()
 const emit = defineEmits<{
   close: []
   reference: [input: Extract<NativeDraft['references'][number], { kind: 'review-line' }>]
@@ -20,7 +27,7 @@ const messages = useMessages()
 const t = computed(() => messages.value.nativeChat.review)
 const review = shallowRef<NativeReview>()
 const side = ref<'source' | 'diff' | 'patch'>('source')
-const line = ref(1)
+const line = ref(props.line ?? 1)
 const loading = ref(false)
 const failed = ref(false)
 const store = useNativeReviews()
@@ -43,14 +50,7 @@ const validLine = computed(() => Number.isInteger(line.value) && line.value >= 1
 const highlight = computed(() =>
   canReview.value && validLine.value ? { '--selected-top': lineTop(line.value) + 'px' } : undefined
 )
-const basis = computed(() => {
-  const data = review.value
-  if (!data) return ''
-  const labels = t.value
-  if (side.value === 'patch') return data.partial ? labels.partial : labels.patchBasis
-  if (side.value === 'diff') return [labels.base, data.base, '·', labels.scope].join(' ')
-  return [labels[data.state], data.version ?? '', data.base ? '' : labels.noBase].join(' ').trim()
-})
+const basis = computed(() => reviewBasis(review.value, side.value, t.value))
 const modes = computed(() =>
   (['source', 'diff', 'patch'] as const).map((mode) => ({
     mode,
@@ -59,12 +59,7 @@ const modes = computed(() =>
 )
 const scroll = useTemplateRef('scroll')
 const back = useTemplateRef('back')
-const selected = computed(() => {
-  if (!text.value || !validLine.value) return undefined
-  const value = text.value.split('\n')[line.value - 1]
-  if (value !== undefined && value.length <= 4096) return value
-  return undefined
-})
+const selected = computed(() => selectedLine(text.value, line.value, validLine.value))
 async function refresh() {
   if (loading.value) return
   loading.value = true
@@ -81,13 +76,16 @@ async function refresh() {
     loading.value = false
   }
 }
-const reviewHints = computed(() => {
-  const hints: { text: string; role: 'status' | 'alert' }[] = []
-  if (stale.value) hints.push({ text: t.value.stale, role: 'status' })
-  if (validLine.value && selected.value === undefined) hints.push({ text: t.value.longLine, role: 'status' })
-  if (props.referenceFull) hints.push({ text: messages.value.nativeReferences.limit, role: 'alert' })
-  return hints
-})
+const hints = computed(() =>
+  reviewHints(
+    {
+      stale: stale.value,
+      tooLong: validLine.value && selected.value === undefined,
+      referenceFull: !!props.referenceFull
+    },
+    messages.value
+  )
+)
 const canReference = computed(() => !loading.value && selected.value !== undefined)
 function select() {
   if (!scroll.value || !validLine.value) return
@@ -122,9 +120,13 @@ watch(side, async () => {
   await nextTick()
   scroll.value?.scrollTo(0, 0)
 })
-onMounted(() => {
+onMounted(async () => {
   back.value?.focus()
-  void refresh()
+  await refresh()
+  // Ein Belegsprung zeigt seine Zeile, sobald der Inhalt steht.
+  if (props.line === undefined) return
+  await nextTick()
+  select()
 })
 // Auch in WebKit muss Escape nach einem Klick noch die Prüfung erreichen.
 function focusReviewButton(event: MouseEvent) {
@@ -189,7 +191,7 @@ useDomEvent('window', 'focus', () => void refresh())
       <button class="button mark" type="button" :aria-pressed="marked" :disabled="loading" @click="toggleCheck">
         {{ markLabel }}
       </button>
-      <span v-for="hint in reviewHints" :key="hint.text" :role="hint.role">{{ hint.text }}</span>
+      <span v-for="hint in hints" :key="hint.text" :role="hint.role">{{ hint.text }}</span>
     </div>
   </aside>
 </template>

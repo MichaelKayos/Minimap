@@ -1,0 +1,10 @@
+[
+  {
+    "launcher": "run",
+    "args": [
+      "--version"
+    ],
+    "env": {},
+    "cwd": null
+  }
+]

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { claudeCli } from '@src/main/adapters/claude-cli'
 import { watchActivity } from '@src/main/sessions/activity'
 import { sid } from '@tests/fakes/session-id'
+import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 afterEach(() => vi.useRealTimers())
 
@@ -12,7 +13,7 @@ async function pollWith(stdout: string, polls: number) {
   const changed = vi.fn()
   const runClaude = vi.fn(async () => ({ exitCode: 0, stdout, stderr: '' }))
   const watch = watchActivity(
-    { cli: claudeCli({ runClaude }), data: { readHostApp: async () => undefined }, log },
+    { cli: claudeCli(cliCallsOn({ runClaude })), data: { readHostApp: async () => undefined }, log },
     () => true,
     changed,
     () => false,

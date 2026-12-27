@@ -7,7 +7,7 @@ import { EditorView } from '@codemirror/view'
 import { flushPromises } from '@vue/test-utils'
 import type { Pinia } from 'pinia'
 import { afterEach, vi } from 'vitest'
-import type { FakeApiOverrides } from '@tests/unit/fake-api'
+import type { FakeApi, FakeApiOverrides } from '@tests/unit/fake-api'
 import { mountWithApp } from '@tests/unit/mount'
 import type { FilePreview as Preview } from '@src/shared/explorer'
 import FilePreview from '@src/renderer/src/components/preview/FilePreview.vue'
@@ -29,7 +29,8 @@ export const text = (value: string, hash = 'h1', truncated = false): Preview => 
 })
 
 interface Options {
-  api?: FakeApiOverrides
+  /** Fertige Fake-API (etwa mit Antworten für Nutzer-Erweiterungen) oder Vorgaben für eine neue. */
+  api?: FakeApi | FakeApiOverrides
   path?: string
   props?: Record<string, unknown>
   attach?: boolean

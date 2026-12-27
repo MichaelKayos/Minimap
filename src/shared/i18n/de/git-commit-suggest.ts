@@ -20,6 +20,8 @@ export const gitCommitSuggest = {
   },
   reasons: {
     'claude-missing': 'Claude Code nicht gefunden',
+    'account-off': 'Standardkonto in diesem Projekt aus',
+    'project-unknown': 'Projekt dieses Worktrees nicht feststellbar',
     'no-repo': 'Kein Git-Repository',
     worktree: 'Nur im Hauptordner möglich',
     'nothing-staged': 'Keine Dateien vorgemerkt',

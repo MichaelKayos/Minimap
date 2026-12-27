@@ -6,12 +6,12 @@ epic: "releasing-and-publishing"
 
 # Updates
 
-Wird auf GitHub ein neues Release von Minimap veröffentlicht, erfährt die installierte App davon und kann sich selbst aktualisieren. Heute gibt es keine Aktualisierung aus der App: Updates gehen nur von Hand (`git pull`, `npm run install-app`, siehe `technik/02`).
+Wird auf GitHub ein neues Release von Minimap veröffentlicht, erfährt die installierte App davon und kann sich selbst aktualisieren. Heute gibt es keine Aktualisierung aus der App: Updates gehen nur von Hand (`git pull`, `npm run install-app`, siehe `infrastructure/01`).
 
 ## Ausgangslage
 
 - Pakete: electron-builder 27 (`electron-builder.yml`), macOS arm64 als `dir`-Ziel (keine `.dmg`, keine `.zip`), Windows x64 als `--dir`, Linux als `dir` und AppImage. Alle Builds mit `--publish never`.
-- Signieren: macOS ad hoc, ohne Hardened Runtime und Notarisierung; Windows unsigniert. Die Entscheidung steht in `technik/107` aus; bis dahin gilt unter macOS nur der Hinweis (Entscheidung 2).
+- Signieren: macOS ad hoc, ohne Hardened Runtime und Notarisierung; Windows unsigniert. Die Entscheidung steht in `security/05` aus; bis dahin gilt unter macOS nur der Hinweis (Entscheidung 2).
 - Veröffentlichung: `release/02` (Pakete auf GitHub Releases mit SHA256) und `release/01` (Release-Stand) sind offen.
 - Version: `package.json` trägt `0.1.0`; es gibt noch keine Tags und keine Releases.
 
@@ -20,7 +20,7 @@ Wird auf GitHub ein neues Release von Minimap veröffentlicht, erfährt die inst
 Aus dem Grilling ([01](issues/01-grilling-updates.md)), Runde 1, 2026-12-12.
 
 1. **Umfang.** Die App lädt ein Update im Hintergrund und installiert es beim Neustart. Sie startet nie von selbst neu.
-2. **macOS ohne Entwicklerkonto.** Squirrel.Mac verlangt dieselbe Signatur wie die installierte App; ad hoc signiert scheitert das. Solange `technik/107` nicht anders entscheidet, bleibt macOS ad hoc und bekommt nur den Hinweis auf die neue Version mit Link zum Release. Windows und Linux (AppImage) aktualisieren sich selbst. Mit Developer ID bekommt macOS denselben Weg. Kein eigener Updater, der die `.app` tauscht.
+2. **macOS ohne Entwicklerkonto.** Squirrel.Mac verlangt dieselbe Signatur wie die installierte App; ad hoc signiert scheitert das. Solange `security/05` nicht anders entscheidet, bleibt macOS ad hoc und bekommt nur den Hinweis auf die neue Version mit Link zum Release. Windows und Linux (AppImage) aktualisieren sich selbst. Mit Developer ID bekommt macOS denselben Weg. Kein eigener Updater, der die `.app` tauscht.
 3. **Mechanismus.** `electron-updater` mit dem GitHub-Provider. Jeder Release-Build legt `latest*.yml` und Blockmaps ans Release. Die Ziele ändern sich: Windows bekommt einen NSIS-Installer, macOS eine `.zip`, Linux behält das AppImage.
 4. **Kanal.** Angeboten werden nur volle GitHub-Releases; Vorabversionen nur mit einer Einstellung „Vorabversionen einbeziehen“. Das erste öffentliche Release (Early Access, `release/01`) erscheint darum als volles Release mit „Early Access“ im Titel, nicht als Pre-release.
 5. **Wann prüfen.** Beim Start und danach alle 6 Stunden, dazu „Nach Updates suchen …“ im App-Menü. Das automatische Prüfen lässt sich abschalten (jede Prüfung fragt GitHub an); voreingestellt ist es an.
@@ -29,7 +29,7 @@ Aus dem Grilling ([01](issues/01-grilling-updates.md)), Runde 1, 2026-12-12.
 
 Runde 2, 2026-12-12.
 
-8. **Release-Build.** Ein GitHub-Actions-Workflow startet bei einem Tag `v*`, baut macOS, Windows und Linux parallel und lädt Pakete, `latest*.yml` und Blockmaps als **Entwurf** eines Releases hoch. Veröffentlicht wird der Entwurf von Hand. Der Workflow bricht ab, wenn Tag und Version in `package.json` nicht übereinstimmen.
+8. **Release-Build.** Ein GitHub-Actions-Workflow startet bei einem Tag `v*`, baut macOS, Windows und Linux parallel und lädt Pakete, `latest*.yml` und Blockmaps als **Entwurf** eines Releases hoch. Veröffentlicht wird der Entwurf von Hand. Der Workflow bricht ab, wenn Tag und Version in `package.json` nicht übereinstimmen. *Geändert im Grilling [release-workflow/01](../release-workflow/issues/01-grilling-release-workflow.md), 2026-12-15: Der Workflow startet nur von Hand und legt den Tag selbst an, siehe [Release-Workflow](../release-workflow/spec.md).*
 9. **Eigenes Feature „Release-Workflow“.** Release-Workflow und Regeln für Version und Tag sind ein eigenes Feature im Epic `releasing-and-publishing`. „Updates“ deckt nur ab, was die App tut, und seine Tickets warten auf dieses Feature. `release/02` verweist darauf; der Bereich `release` bleibt im Epic `early-access-release`.
 10. **Windows-Installer.** NSIS, pro Benutzer (`%LOCALAPPDATA%`), One-Click, ohne Administratorrechte. So installieren sich Updates ohne UAC-Abfrage. Unsigniert warnt SmartScreen bei der ersten Installation.
 11. **Einstellungen.** „Automatisch nach Updates suchen“ und „Vorabversionen einbeziehen“ sind Häkchen im App-Menü neben „Nach Updates suchen …“, gespeichert in `settings.json`. Kein Einstellungsfenster.

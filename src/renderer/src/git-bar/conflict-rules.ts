@@ -6,7 +6,7 @@
 import type { CheckoutOperation } from '../../../shared/git/checkout-status'
 import type { OpenOperation } from '../../../shared/git/git-actions'
 import type { FolderSession } from '../../../shared/git/main-folder-sessions'
-import type { WorkingChange } from '../../../shared/git/working-changes'
+import type { WorkingChange, WorkingState } from '../../../shared/git/working-changes'
 import type { NewSessionRequest } from '../../../shared/new-session'
 import { m } from '../composables/use-i18n'
 import { sessionGuardBody } from './sync-rules'
@@ -63,4 +63,11 @@ export function claudeConflictRequest(
     name: texts.sessionName,
     prompt: texts.prompt(operation, paths, branch, upstream)
   }
+}
+
+export function mergeCaption(state: WorkingState) {
+  return state.mergeSubject ?? m().gitConflicts.dock.mergeMessage(state.branch, state.upstream)
+}
+export function unresolved(listed: number, observed?: number) {
+  return Math.max(listed, observed ?? 0)
 }

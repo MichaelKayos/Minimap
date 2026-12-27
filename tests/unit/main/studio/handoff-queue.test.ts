@@ -1,14 +1,15 @@
+import { documentWords } from '@tests/support/studio-document'
+import { createHandoffJournal } from '@src/main/adapters/app-data/handoff-journal'
 import { cp, mkdir, mkdtemp, readFile, readdir, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
-import { createHandoffJournal, createHandoffQueue } from '@src/main/studio'
+import { createHandoffQueue } from '@src/main/studio'
 import type { HandoffQueue, HandoffQueueParts } from '@src/main/studio/handoff-queue'
 import type { HandoffRequest } from '@src/main/studio/handoff-write'
 import { APP_FILES, type AppData, type AppFile } from '@src/main/ports/app-data'
 import { absolutePath, type AbsolutePath, type SessionId } from '@src/shared/brands'
-import { messages } from '@src/shared/i18n/current'
 import type { ListedNow } from '@src/shared/sessions/listed-activity'
 import type { TerminalScreen } from '@src/shared/terminal'
 import { sid } from '@tests/fakes/session-id'
@@ -26,14 +27,17 @@ function memoryAppData(): AppData & { stored: Map<AppFile, unknown> } {
   const stored = new Map<AppFile, unknown>()
   return {
     stored,
-    read: (file) => stored.get(file),
-    inspect: vi.fn(),
     removeHistoryVersion: vi.fn(),
-    readChecked: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
-    setKey: (file, key, value) => void stored.set(file, { ...(stored.get(file) as object), [key]: value }),
+    read: (file) => ({ ok: true, value: stored.get(file) as Record<string, unknown> | undefined }),
+    setKey: (file, key, value) => {
+      stored.set(file, { ...(stored.get(file) as object), [key]: value })
+      return { ok: true }
+    },
     update: (file, change) => {
       const next = change(stored.get(file))
-      if (next !== undefined) stored.set(file, JSON.parse(JSON.stringify(next)))
+      if (next === undefined) return { ok: false, reason: 'unchanged' }
+      stored.set(file, JSON.parse(JSON.stringify(next)))
+      return { ok: true }
     }
   }
 }
@@ -81,7 +85,7 @@ function queueFor(world: World, extra: Partial<HandoffQueueParts> = {}): Handoff
     beginTyping: (id) => !typing.has(id) && !!typing.add(id),
     endTyping: (id) => void typing.delete(id),
     platform: process.platform === 'win32' ? 'win32' : 'posix',
-    words: () => messages().studio.handoff.document,
+    words: () => documentWords(),
     now: () => new Date('2026-12-12T10:00:00.000Z'),
     pause: async () => {},
     changed: () => {},
@@ -205,6 +209,36 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     expect(queue.of(world.env)[0]?.state).toBe('held')
   })
 
+  it('ein wartender oder gerade getippter Auftrag gilt für Prototyp und Session als ausstehend, ein zurückgehaltener nicht', async () => {
+    world.listed[kunde] = running
+    const queue = make()
+    const fremd = sid('3f2a9c1e-1b2c-4d5e-8f90-1234567890ff')
+    expect(queue.pending(world.env, prototype, undefined)).toBe(false)
+    expect(queue.running()).toBe(0)
+    await queue.send(world.env, await request(), kunde)
+    expect(queue.pending(world.env, prototype, undefined)).toBe(true)
+    // Laufende Arbeit für Beenden und Abschalten des Studios (erweiterungen/36).
+    expect(queue.running()).toBe(1)
+    expect(queue.pending(world.env, 'pr-01m9fh5nt0garhjtzz', kunde)).toBe(true)
+    expect(queue.pending(world.env, 'pr-01m9fh5nt0garhjtzz', fremd)).toBe(false)
+    expect(queue.pending(absolutePath(join(world.directory, 'anders')), prototype, kunde)).toBe(false)
+    expect(queue.hold(world.env, handoff)).toEqual({ ok: true, state: 'held' })
+    expect(queue.pending(world.env, prototype, kunde)).toBe(false)
+    expect(queue.running()).toBe(0)
+    // Beim Tippen des Verweises: noch ausstehend; nach Enter „Gesendet“, nicht mehr.
+    const terminal = world.terminals[kunde]!
+    const write = terminal.write.bind(terminal)
+    const whileTyping: boolean[] = []
+    terminal.write = (data: string) => {
+      whileTyping.push(queue.pending(world.env, prototype, undefined))
+      return write(data)
+    }
+    world.listed[kunde] = free
+    expect(await queue.deliver(world.env, handoff)).toEqual({ ok: true, state: 'sent' })
+    expect(whileTyping).toEqual([true, true])
+    expect(queue.pending(world.env, prototype, kunde)).toBe(false)
+  })
+
   it('höchstens ein wartender Auftrag je Session: ein zweiter wird abgelehnt, ohne Datei', async () => {
     world.listed[kunde] = running
     const queue = make()
@@ -269,9 +303,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     const queue = make()
     await queue.send(world.env, await request(), kunde)
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     world.listed[kunde] = free
     expect(await queue.deliver(world.env, handoff)).toEqual({ ok: true, state: 'sent' })
     world.appData.update = update
@@ -286,9 +318,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   it('nach gescheitertem Journal und geänderter Vorschau: keine Übernahme der alten Datei, exists', async () => {
     const queue = make()
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     const wanted = await request()
     expect(await queue.send(world.env, wanted, kunde)).toEqual({ reason: 'failed' })
     world.appData.update = update
@@ -300,9 +330,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   it('Journal nicht schreibbar beim Anlegen: Grund failed statt Ausnahme; ein zweites „Senden“ übernimmt die Datei', async () => {
     const queue = make()
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     const wanted = await request()
     expect(await queue.send(world.env, wanted, kunde)).toEqual({ reason: 'failed' })
     expect(world.terminals[kunde]!.written).toEqual([])
@@ -315,9 +343,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   it('nach gescheitertem Journal und geänderter Vorschau: keine Übernahme der alten Datei, exists', async () => {
     const queue = make()
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     const wanted = await request()
     expect(await queue.send(world.env, wanted, kunde)).toEqual({ reason: 'failed' })
     world.appData.update = update
@@ -331,9 +357,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     const queue = make()
     await queue.send(world.env, await request(), kunde)
     const update = world.appData.update
-    world.appData.update = () => {
-      throw new Error('App-Daten gesperrt')
-    }
+    world.appData.update = () => ({ ok: false, reason: 'io' })
     expect(queue.hold(world.env, handoff)).toEqual({ reason: 'failed' })
     world.listed[kunde] = free
     await new Promise((done) => setTimeout(done, 40))
@@ -397,7 +421,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   })
 
   it('Session mit Studio-Werkzeug: der Auftrag bittet um report_result, nicht um die Datei (design-studio/24, S8)', async () => {
-    const words = messages().studio.handoff.document
+    const words = documentWords()
     const queue = make({ resultWay: () => ({ kind: 'tool' }) })
     await queue.send(world.env, await request(), kunde)
     const text = await readFile(handoffFile(world.env), 'utf8')
@@ -407,7 +431,7 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
   })
 
   it('andere Sessions bleiben auf dem Dateiweg, mit Grund (Q15, N15)', async () => {
-    const words = messages().studio.handoff.document
+    const words = documentWords()
     const queue = make({ resultWay: () => ({ kind: 'file', reason: 'not-studio-started' }) })
     await queue.send(world.env, await request(), kunde)
     expect(await readFile(handoffFile(world.env), 'utf8')).toContain(words.resultHint)

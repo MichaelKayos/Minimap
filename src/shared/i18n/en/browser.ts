@@ -3,13 +3,19 @@ import type { BrowserMessages } from '../de/browser'
 /** Texts: see ../index.ts. Section `browser`: the Studio browser view (design-studio/09). */
 export const browser: BrowserMessages = {
   heading: 'Studio',
-  tabs: 'Tabs',
+  model: 'Product model',
+  tabs: 'Browser tabs',
   draftUnavailable: 'The source of this comment is unavailable.',
   resumeDraft: 'Resume comment',
   draftFailure: {
     title: 'Comment not saved',
     body: 'The draft could not be saved locally. Cancel to keep the tab and your text open.',
     action: 'Try again'
+  },
+  draftLeave: {
+    body: 'The Studio comment could not be saved. If you discard changes, only unsaved changes will be lost when closing. The last saved version will be kept.',
+    keep: 'Keep editing',
+    discard: 'Discard unsaved changes'
   },
   newTab: 'New tab',
   closeTab: 'Close tab',
@@ -33,7 +39,6 @@ export const browser: BrowserMessages = {
     elements: 'Mark elements',
     area: 'Mark area'
   },
-  leaveMode: 'Stop marking',
   loading: 'Loading',
   empty: {
     title: 'No tab open',

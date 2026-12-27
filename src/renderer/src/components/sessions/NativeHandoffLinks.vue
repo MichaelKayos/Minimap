@@ -53,7 +53,7 @@ onMounted(async () => {
       <summary>{{ t.links }} ({{ links.length }})</summary>
       <div v-for="row in links" :key="row.id" class="row">
         <span class="truncate" :title="summary(row)">{{ row.name }}<small>{{ summary(row) }}</small></span>
-        <button type="button" class="button quiet" :disabled="busy" @click="go(() => store.open(row))">
+        <button type="button" class="button quiet small" :disabled="busy" @click="go(() => store.open(row))">
           {{ t.open }}
         </button>
       </div>
@@ -65,20 +65,20 @@ onMounted(async () => {
         <span class="truncate" :title="summary(row)"
           >{{ row.title || t.unknown }}<small>{{ summary(row) }}</small></span
         >
-        <button type="button" class="button quiet" :disabled="busy" @click="go(() => store.openChat(row.id))">
+        <button type="button" class="button quiet small" :disabled="busy" @click="go(() => store.openChat(row.id))">
           {{ t.open }}
         </button>
         <button
           v-if="row.location === 'nowhere'"
           type="button"
-          class="button quiet"
+          class="button quiet small"
           :disabled="busy"
           @click="go(() => store.openChat(row.id, true))"
         >
           {{ t.resume }}
         </button>
       </div>
-      <button v-if="limit < matches.length" class="button quiet" type="button" @click="limit += 15">
+      <button v-if="limit < matches.length" class="button quiet small" type="button" @click="limit += 15">
         {{ t.more }}
       </button>
     </details>
@@ -111,10 +111,5 @@ span {
 small {
   display: block;
   color: var(--muted);
-}
-.button {
-  font-size: var(--text-s);
-  padding: 4px 6px;
-  min-height: 26px;
 }
 </style>

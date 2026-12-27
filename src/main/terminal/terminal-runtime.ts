@@ -3,7 +3,7 @@
  * sie kennt, wie ihre Ereignisse und Zeitgeber zum Lebenszyklus kommen und wie
  * seine Wirkungen sie erreichen (Schreiben, Größe, Beenden, Ausgabe, Ende).
  * Ausgeführt werden die Wirkungen nur von `dispatch` in `terminals.ts`
- * (technik/129, terminal/29); hier steht, was eine einzelne Wirkung tut.
+ * (architecture/70, terminal/29); hier steht, was eine einzelne Wirkung tut.
  */
 import { outputFlow, type OutputFlow } from '../../shared/terminal/output-flow'
 import { startFilter, steadyCursor, type OutputBatcher, type OutputFilter } from '../../shared/terminal/terminal-output'
@@ -15,31 +15,42 @@ import {
   type LifecycleTimer
 } from '../../shared/terminal/terminal-lifecycle'
 import { terminal } from '../../shared/contract/terminal'
-import { shell } from '../../shared/contract/shell'
-import type { PtyExit, ShellData, TerminalSize } from '../../shared/terminal'
+import type { PtyExit, TerminalData, TerminalKind, TerminalSize } from '../../shared/terminal'
 import { publish } from '../page/publish'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
+import type { PreparedCall } from '../ports/agent-cli'
 import type { AttachId, TerminalCommand } from '../ports/claude-cli'
 import type { ShellCommand } from '../ports/host-platform'
 import type { Disposable } from '../ports/disposable'
 import type { Logger } from '../ports/logger'
-import type { PtyHandle, PtyPort } from '../ports/pty'
+import type { PtyHandle, PtyPort, TerminalRun } from '../ports/pty'
 import { namedTimers, ptyEnvironment } from './terminal-pty'
 import { terminalTimings, type TerminalTimings } from './terminal-timings'
-import { shellReplay, type ShellReplay } from './shell-replay'
-import type { SessionId } from '../../shared/brands'
+import { terminalReplay, type TerminalReplay } from './terminal-replay'
+import { observeTerminal, type TerminalObserver } from './terminal-observer'
+import type { SessionId, TerminalId } from '../../shared/brands'
+import { terminalIdOf } from './terminal-ids'
 
 /** Was zu einer PTY gehört, solange der Lebenszyklus sie kennt. */
 export interface Runtime {
   pty: PtyHandle
+  /** Die Kennung, unter der das Fenster das Terminal anspricht (terminal/77), aus der Nummer der PTY. */
+  terminalId: TerminalId
+  /** Die Art des Terminals (ADR 0026 Q37). */
+  kind: TerminalKind
   /** Das Fenster, das dieses Terminal zeigt. Verglichen wird seine `id`. */
-  owner: Page
+  owner: WindowConnection
   /** Die Verbindung des Renderers, der dieses Attach oder diese Shell geöffnet hat. */
   connection?: string | undefined
   /** Nur beim Anhängen: Die Aufzeichnung misst `claude attach`. */
   timings?: TerminalTimings
   /** Claude läuft direkt als Wurzel der PTY, ohne Shell-Wrapper. */
   directWriter?: boolean
+  /**
+   * Nur bei einem direkten Terminal (Codex, Gemini): wo es startete und was das
+   * Anhängen erlaubte, für die neue Seite nach dem Neuladen (terminal/73).
+   */
+  direct?: Pick<AttachTarget, 'id' | 'cwd' | 'permission' | 'instanceId'>
   /** Ohne die Startdateien der Shell (terminal/26), dann durch `cursor`. */
   filter: OutputFilter
   cursor: OutputBatcher
@@ -47,6 +58,7 @@ export interface Runtime {
   /** Erfüllt sich, sobald niemand mehr auf das Ende warten muss. */
   settled: Promise<void>
   settle(): void
+  lost(): void
   endOutput(): void
   /** Das Protokoll, das das Terminal bekam. */
   log: Pick<Logger, 'info'>
@@ -56,10 +68,14 @@ export interface Runtime {
   folderUse?: Disposable | undefined
   /** Nur bei einer Shell: ihre Nummer im Fenster, für Ausgabe und Ende. */
   shellId?: string
-  /** Nur bei einer Shell: die Flusskontrolle ihrer Ausgabe (`output-flow.ts`). */
-  flow?: OutputFlow
-  /** Nur bei einer Shell: ihre letzte Ausgabe fürs Neuladen des Fensters (terminal/48). */
-  replay?: ShellReplay
+  /** Die Flusskontrolle der Ausgabe (`output-flow.ts`), für jede Art (terminal/78); `trackPty` legt sie an. */
+  flow: OutputFlow
+  /**
+   * Nur bei einer Shell und einem direkten Terminal: die letzte Ausgabe fürs
+   * Neuladen des Fensters (terminal/48, terminal/78). `claude attach` zeichnet
+   * neu, ein Start-Terminal endet mit dem Neuladen (ADR 0026).
+   */
+  replay?: TerminalReplay
   /**
    * Nur bei einer Shell: welche es ist und wo sie startete, für die neue Seite
    * nach dem Neuladen; `number` ist die Nummer gleicher Titel, die das Fenster
@@ -69,7 +85,7 @@ export interface Runtime {
 }
 
 /** Was ein Terminal mitbringt; Zeitgeber, das Warten aufs Ende und die Ereignisse der PTY kommen in `trackPty` dazu. */
-export type RuntimeParts = Omit<Runtime, 'timers' | 'settled' | 'settle' | 'endOutput'>
+export type RuntimeParts = Omit<Runtime, 'terminalId' | 'flow' | 'timers' | 'settled' | 'settle' | 'lost' | 'endOutput'>
 
 /** Startet die PTY zur Wirkung `spawn`. */
 export type Spawn = (effect: Extract<LifecycleEffect, { kind: 'spawn' }>) => Runtime
@@ -79,26 +95,56 @@ export type Performers<E extends { kind: string }> = {
   [K in E['kind']]: (effect: Extract<E, { kind: K }>, spawn?: Spawn) => void
 }
 
-/** Die Session, wie `claude attach` sie startet. */
+/** Die Session, wie `claude attach` oder ein direkter PTY-Befehl sie startet. */
 export interface AttachTarget {
+  instanceId?: string | undefined
   permission?: () => import('../../shared/failure').Failure | undefined
   id: SessionId
-  attachId: AttachId
+  attachId?: AttachId | undefined
+  /** Direkter Befehl für Anbieter ohne Hintergrund-Attach. */
+  command?: TerminalCommand | undefined
+  /** Der vorbereitete Aufruf von `claude attach` (`CliCalls.prepare`, cli-aufrufe/52); ein direkter Befehl hat keinen. */
+  prepared?: PreparedCall | undefined
+  /** Ermittelt nach dem Start einer neuen direkten PTY-Session die echte Session-ID beim Anbieter. */
+  discoverSessionId?: ((output?: string) => Promise<SessionId | undefined>) | undefined
+  onDiscovered?: ((sessionId: SessionId) => void) | undefined
   cwd: string
 }
 
 /** Was eine PTY zum Anhängen von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
-export interface PtyParts {
-  attachSession(id: AttachId): TerminalCommand
+export interface PtyParts extends TerminalObserver {
+  /** Der Befehl zum Anhängen aus dem Aufruf, den die Route vorbereitet hat (`prepared`). */
+  attachSession(session: Pick<AttachTarget, 'attachId' | 'prepared'>): TerminalCommand
   pty: PtyPort
   log: Pick<Logger, 'info'>
 }
 
-function publishShellData(own: Runtime | undefined, phase: ShellData['phase'], data: string): void {
-  if (own?.shellId === undefined) return
-  const { owner, shellId, connection } = own
-  if (data) own.flow?.sent(data.length)
-  publish(owner, shell.data, { shellId, phase, data, ...(connection !== undefined && { connection }) })
+/**
+ * Meldet dem Fenster das Terminal seiner Verbindung, mit Kennung und Art
+ * (`terminal.opened`, terminal/77): vor jeder Ausgabe dieser Verbindung, denn
+ * erst damit meldet sich das Fenster für `data` und `exit` an.
+ */
+export function announceTerminal({ owner, connection, terminalId, kind }: Runtime): void {
+  if (connection !== undefined) publish(owner, terminal.opened, { connection, terminalId, kind })
+}
+
+/** Ausgabe an das Fenster, das das Terminal gerade zeigt, unter seiner Kennung. */
+export function publishTerminalData(own: Runtime | undefined, phase: TerminalData['phase'], data: string): void {
+  if (!own) return
+  const { owner, terminalId, connection } = own
+  if (data) own.flow.sent(data.length)
+  publish(owner, terminal.data, { terminalId, phase, data, ...(connection !== undefined && { connection }) })
+}
+
+/** Die Nutzlast von `terminal.ended` (erweiterungen/14): Kennung, Art und wie es endete, nie Code oder Ausgabe. */
+export function endedPayload({ terminalId, kind }: Pick<Runtime, 'terminalId' | 'kind'>, exit: PtyExit) {
+  const end = exit.kind === 'exited' ? (exit.killed ? 'killed' : 'exited') : exit.kind
+  return { terminalId, kind, end } as const
+}
+
+/** Das Ende eines Terminals ohne Session an sein Fenster; das einer Session meldet `report-exit`. */
+function publishExit({ owner, terminalId, kind, connection }: Runtime, exit: PtyExit): void {
+  publish(owner, terminal.exit, { terminalId, kind, exit, ...(connection !== undefined && { connection }) })
 }
 
 /**
@@ -138,8 +184,10 @@ export function lifecyclePerformers(
     'report-exit'({ pty, sessionId, exit, stopping }) {
       const own = runtime(pty)
       if (!own) return
-      const { connection, owner } = own
+      const { connection, owner, terminalId, kind } = own
       publish(owner, terminal.exit, {
+        terminalId,
+        kind,
         sessionId,
         exit,
         ...(connection !== undefined && { connection }),
@@ -149,34 +197,36 @@ export function lifecyclePerformers(
     changed: ({ exitedId }) => changed(exitedId),
     refused() {},
     settled: ({ pty }) => runtime(pty)?.settle(),
-    lost: ({ pty }) => runtime(pty)?.log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS }),
-    'start-ended': ({ pty, exit }) => runtime(pty)?.ended?.(exit),
+    lost: ({ pty }) => runtime(pty)?.lost(),
+    'start-ended'({ pty, exit }) {
+      const own = runtime(pty)
+      // Ging es nicht wie gewohnt zu Ende, schreibt das Fenster den Grund ins Terminal.
+      if (own && exit) publishExit(own, exit)
+      own?.ended?.(exit)
+    },
     'shell-exit'({ pty, exit }) {
       const own = runtime(pty)
-      if (own?.shellId === undefined) return
-      const { owner, shellId, connection } = own
-      publish(owner, shell.exit, { shellId, exit, ...(connection !== undefined && { connection }) })
+      if (own?.shellId !== undefined) publishExit(own, exit)
     },
-    'shell-acked'({ pty, chars, connection }) {
-      const own = runtime(pty)
-      if (own?.connection === connection) own?.flow?.acked(chars)
-    },
+    acked: ({ pty, chars, connection }) => connected(pty, connection)?.flow.acked(chars),
     'shell-reopened'({ pty, connection }) {
       const own = runtime(pty)
       if (!own) return
       own.connection = connection
-      publishShellData(own, 'replay', '')
-      own.flow?.reset()
+      announceTerminal(own)
+      publishTerminalData(own, 'replay', '')
+      own.flow.reset()
     },
-    'shell-hold': ({ pty, data }) => runtime(pty)?.replay?.push(data),
-    'shell-away': ({ pty }) => runtime(pty)?.flow?.reset(),
-    'shell-replay'({ pty, rows, connection }) {
+    hold: ({ pty, data }) => runtime(pty)?.replay?.push(data),
+    away: ({ pty }) => runtime(pty)?.flow.reset(),
+    replay({ pty, rows, connection }) {
       const own = runtime(pty)
-      if (own?.shellId === undefined || !own.replay) return
+      if (!own?.replay) return
       own.connection = connection
-      own.flow?.reset()
+      announceTerminal(own)
+      own.flow.reset()
       if (rows !== undefined) own.replay.resize(rows)
-      publishShellData(own, 'replay', own.replay.text())
+      publishTerminalData(own, 'replay', own.replay.text())
     }
   }
 }
@@ -204,8 +254,17 @@ export function pendingExitsOf(lifecycle: Lifecycle, runtimes: ReadonlyMap<numbe
 }
 
 /** Hängt die PTY an den Lebenszyklus: Ihre Ereignisse und Zeitgeber gehen an `dispatch`. */
-export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: LifecycleEvent) => void): Runtime {
-  const { pty, timings, directWriter, folderUse } = parts
+export function trackPty(
+  id: number,
+  parts: RuntimeParts,
+  dispatch: (event: LifecycleEvent) => void,
+  observer: TerminalObserver
+): Runtime {
+  const { pty, timings, directWriter, folderUse, kind, log } = parts
+  const terminalId = terminalIdOf(id)
+  const observation = observeTerminal(observer, parts.owner, terminalId)
+  // Start und Ende als Zeile `info` (architecture/120): Kennung, Art und wie es endete; nie Ordner, Befehl oder Ausgabe.
+  log.info('terminal.start', { terminal: terminalId, kind })
   let settle!: () => void
   const settled = new Promise<void>((resolve) => (settle = resolve))
   const timers = namedTimers<LifecycleTimer>((timer) => dispatch({ type: 'timeout', pty: id, timer }))
@@ -214,18 +273,35 @@ export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: Life
     dispatch({ type: 'output', pty: id, data })
   })
   pty.onExit((exit, processEnd) => {
+    observation.ended(exit.kind === 'exited' ? 'ended' : 'unknown')
+    log.info('terminal.end', {
+      terminal: terminalId,
+      kind,
+      exit: exit.kind,
+      ...(exit.kind === 'exited' && { code: exit.code })
+    })
     // Die Belegung gilt für diese PTY, auch wenn der Lebenszyklus ihr nicht mehr nachläuft.
     if (processEnd) folderUse?.dispose()
     timings?.exited()
     const processEnded = processEnd === 'never-started' || (directWriter && processEnd === 'root-exited')
     dispatch({ type: 'exit', pty: id, exit, ...(processEnded && { processEnded: true }) })
   })
-  void pty.started.then((started) => started && dispatch({ type: 'started', pty: id }))
+  void pty.started.then((started) => {
+    if (!started) return
+    observation.started(parts.direct?.instanceId ?? parts.shellInfo?.agent)
+    dispatch({ type: 'started', pty: id })
+  })
   return {
     ...parts,
+    terminalId,
+    flow: outputFlow(pty),
     timers,
     settled,
     settle,
+    lost() {
+      observation.ended('unknown')
+      log.info('Terminal verloren', { afterForceMs: LOST_AFTER_MS })
+    },
     endOutput: () => {
       output.dispose()
       parts.cursor.end()
@@ -233,18 +309,62 @@ export function trackPty(id: number, parts: RuntimeParts, dispatch: (event: Life
   }
 }
 
+const DISCOVERY_INTERVAL_MS = 1500
+
+function watchDirectDiscovery(
+  pty: PtyHandle,
+  placeholderId: SessionId,
+  discover: (output?: string) => Promise<SessionId | undefined>,
+  onDiscovered: (sessionId: SessionId) => void
+): void {
+  let done = false
+  let probing = false
+  let lastProbe = 0
+  let output = ''
+  const canProbe = (force: boolean, now: number): boolean =>
+    !done && !probing && (force || now - lastProbe >= DISCOVERY_INTERVAL_MS)
+  const accept = (found: SessionId | undefined): void => {
+    if (done || !found || found === placeholderId) return
+    done = true
+    dataListener.dispose()
+    output = ''
+    onDiscovered(found)
+  }
+  const probe = (force: boolean): void => {
+    const now = Date.now()
+    if (!canProbe(force, now)) return
+    lastProbe = now
+    probing = true
+    void discover(output)
+      .then(accept)
+      .catch(() => {})
+      .finally(() => {
+        probing = false
+      })
+  }
+  const dataListener = pty.onData((data) => {
+    // Nur zur Zuordnung bis zum ersten bestätigten Gespräch, nie ins Protokoll schreiben.
+    output = (output + data).slice(-8192)
+    probe(false)
+  })
+  pty.onExit(() => {
+    dataListener.dispose()
+    probe(true)
+  })
+}
+
 /** Startet `claude attach` für die Session in der PTY `id`; ihre Ausgabe geht an `owner`. */
 export function openAttachPty(
-  { attachSession, pty: ptyPort, log }: PtyParts,
+  { attachSession, pty: ptyPort, log, ...observer }: PtyParts,
   session: AttachTarget,
   { pty: id, size, connection }: { pty: number; size: TerminalSize; connection?: string | undefined },
-  owner: Page,
+  owner: WindowConnection,
   dispatch: (event: LifecycleEvent) => void
 ): Runtime {
   let command: TerminalCommand
   let env: Record<string, string>
   try {
-    command = attachSession(session.attachId)
+    command = session.command ?? attachSession(session)
     env = ptyEnvironment(command.env)
   } catch (error) {
     // Bis hier entstand kein Prozess. Nur die Schreibfreigabe dieser PTY ist wieder frei.
@@ -258,26 +378,42 @@ export function openAttachPty(
     env,
     cols: size.cols,
     rows: size.rows,
-    tree: 'descendants'
+    tree: session.command ? 'session' : 'descendants',
+    ...(session.command && { agentSession: session.id })
   })
+  if (session.discoverSessionId && session.onDiscovered) {
+    watchDirectDiscovery(pty, session.id, session.discoverSessionId, session.onDiscovered)
+  }
+  // Nur ein direktes Terminal übersteht das Neuladen; die neue Seite bekommt seinen Puffer (terminal/78).
+  const { id: sessionId, cwd, instanceId, permission } = session
+  const replay = session.command ? terminalReplay(size.rows) : undefined
+  // An die Verbindung, der das Terminal gerade gehört: Nach dem Neuladen wechselt sie (terminal/73).
+  // Ausgabe kommt erst nach dem Start, also nach `tracked`.
   const cursor = steadyCursor((data) => {
-    publish(owner, terminal.data, { sessionId: session.id, data, ...(connection !== undefined && { connection }) })
+    replay?.push(data)
+    publishTerminalData(tracked, 'live', data)
   })
   // Hinter dem Filter: Die Login-Shell vor der Startmarke zählt nicht (terminal/26).
-  return trackPty(
+  const tracked = trackPty(
     id,
     {
       pty,
+      kind: session.command ? 'direct' : 'attach',
       owner,
       connection,
       timings: terminalTimings(pty.started),
       directWriter: command.startMarker === null,
+      ...(session.command && { direct: { id: sessionId, cwd, instanceId, ...(permission && { permission }) } }),
+      ...(replay && { replay }),
       filter: startFilter(command.startMarker, (data) => cursor.push(data)),
       cursor,
       log
     },
-    dispatch
+    dispatch,
+    observer
   )
+  announceTerminal(tracked)
+  return tracked
 }
 
 /** Der bestätigte Startkontext. Die Belegung geht nur beim Spawn an die PTY über. */
@@ -287,10 +423,12 @@ export interface ShellOpening {
   cwd: string
   connection?: string
   takeFolderUse?: () => Disposable | undefined
+  /** Der Lauf des Agenten in diesem Terminal (Codex); sein Token je Session endet mit der PTY. */
+  agentRun?: TerminalRun | undefined
 }
 
 export function shellOpeningEvent(
-  owner: Page,
+  owner: WindowConnection,
   shellId: string,
   size: TerminalSize,
   opening: ShellOpening
@@ -307,8 +445,8 @@ export function shellOpeningEvent(
 }
 
 export function openShellPty(
-  { pty: port, log }: PtyParts,
-  { owner, shellId, opening }: { owner: Page; shellId: string; opening: ShellOpening },
+  { pty: port, log, ...observer }: PtyParts,
+  { owner, shellId, opening }: { owner: WindowConnection; shellId: string; opening: ShellOpening },
   { pty: id, size }: { pty: number; size: TerminalSize },
   current: () => Runtime | undefined,
   dispatch: (event: LifecycleEvent) => void
@@ -322,17 +460,19 @@ export function openShellPty(
     env: ptyEnvironment(command.env),
     cols: size.cols,
     rows: size.rows,
-    tree: 'session'
+    tree: 'session',
+    ...(opening.agentRun && { agentRun: opening.agentRun })
   })
-  const replay = shellReplay(size.rows)
+  const replay = terminalReplay(size.rows)
   const send = (data: string): void => {
     replay.push(data)
-    publishShellData(current(), 'live', data)
+    publishTerminalData(current(), 'live', data)
   }
-  return trackPty(
+  const tracked = trackPty(
     id,
     {
       pty,
+      kind: 'shell',
       owner,
       connection,
       log,
@@ -340,10 +480,12 @@ export function openShellPty(
       cursor: { push: send, end() {} },
       shellId,
       folderUse,
-      flow: outputFlow(pty),
       replay,
       shellInfo: { shell: command.name, folder: cwd, ...(opening.agent && { agent: opening.agent }) }
     },
-    dispatch
+    dispatch,
+    observer
   )
+  announceTerminal(tracked)
+  return tracked
 }

@@ -7,6 +7,8 @@ import type { Tab } from '../../sessions/native-references'
 const props = defineProps<{
   tab: Tab
   matches: string[]
+  /** Skills, deren Kopf sich nicht lesen lässt. */
+  unavailable?: string[]
   active: number
   loading: boolean
   listId: string
@@ -41,6 +43,7 @@ watch(
       >
         {{ t.skills }}
       </button>
+      <slot />
       <button class="button quiet close" type="button" :aria-label="t.close" :title="t.close" @click="$emit('dismiss')">
         ×
       </button>
@@ -64,7 +67,7 @@ watch(
         {{ t.external }}
       </button>
     </div>
-    <p v-if="!matches.length" role="status">{{ loading ? t.loading : t.empty }}</p>
+    <p v-if="!matches.length && !unavailable?.length" role="status">{{ loading ? t.loading : t.empty }}</p>
     <div :id="listId" ref="list" role="listbox" :aria-label="t[tab]">
       <button
         v-for="(item, index) in matches"
@@ -83,6 +86,11 @@ watch(
         <span class="truncate">{{ item }}</span>
         <span v-if="active === index" class="enter" aria-hidden="true">↵</span>
       </button>
+      <div v-for="item in unavailable" :key="item" role="option" aria-disabled="true" aria-selected="false">
+        <span class="prefix" aria-hidden="true">/</span>
+        <span class="truncate">{{ item }}</span>
+        <span class="enter">{{ t.unreadable }}</span>
+      </div>
     </div>
   </NativePopover>
 </template>
@@ -156,6 +164,10 @@ watch(
   justify-content: flex-start;
   width: 100%;
   gap: 8px;
+}
+[aria-disabled] {
+  padding: 6px 7px;
+  color: var(--muted);
 }
 .picker .button[aria-pressed='true'],
 .picker .button[aria-selected='true'] {

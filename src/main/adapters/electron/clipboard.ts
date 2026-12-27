@@ -1,4 +1,4 @@
-/** Port `ClipboardHost` mit der Zwischenablage von Electron (technik/84). */
+/** Port `ClipboardHost` mit der Zwischenablage von Electron (architecture/47). */
 import { clipboard, ClipboardItem } from 'electron'
 import type { ClipboardHost } from '../../ports/host-clipboard'
 import type { Logger } from '../../ports/logger'

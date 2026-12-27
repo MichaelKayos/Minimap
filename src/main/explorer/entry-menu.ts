@@ -1,8 +1,8 @@
 /**
  * Das Rechtsklick-Menü einer Datei oder eines Ordners als Daten: Einträge,
  * Titel und was wählbar ist, kommen aus dem Register (`entryMenuCommands`,
- * technik/140) nach den Angaben der Oberfläche. Was eine Wahl tut, entscheidet
- * `context-menu.ts`; zeigen tut sie der Port `MenuHost` (technik/169).
+ * user-interface/05) nach den Angaben der Oberfläche. Was eine Wahl tut, entscheidet
+ * `context-menu.ts`; zeigen tut sie der Port `MenuHost` (architecture/93).
  */
 import { menuEntries } from '../../shared/commands'
 import { entryMenuCommands, type EntryMenuCommandId, type EntryMenuOffer } from '../../shared/entry-menu-commands'

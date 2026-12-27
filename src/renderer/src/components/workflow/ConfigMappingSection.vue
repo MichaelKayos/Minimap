@@ -4,10 +4,13 @@ import { triageStatuses, type TriageStatus, type WorkflowConfig } from '../../..
 import { useMessages } from '../../composables/use-i18n'
 import { mappingColumnsOf, openColumnsOf, setMappingOf } from '../../workflow/config-dialog'
 import AppIcon from '../ui/AppIcon.vue'
-import ConfigCodeText from './ConfigCodeText.vue'
+import SettingsRow from '../settings/SettingsRow.vue'
 import ConfigColumnOptions from './ConfigColumnOptions.vue'
 
-/** Abschnitt „Status-Zuordnung“ in „Workflow konfigurieren“: welcher Status in welche Spalte kommt, und die Spalte für alles andere. */
+/**
+ * Unterüberschrift „Status-Zuordnung“ im Abschnitt „Workflow › Board“ der Einstellungen (app-rahmen/90): welcher
+ * Status in welche Spalte kommt, und die Spalte für alles andere; je Status eine Zeile.
+ */
 const props = defineProps<{ config: WorkflowConfig }>()
 const emit = defineEmits<{ change: [config: WorkflowConfig] }>()
 const t = useMessages()
@@ -22,36 +25,25 @@ function setMapping(status: TriageStatus, column: string): void {
 </script>
 
 <template>
-  <section class="group" aria-labelledby="workflow-config-mapping">
-    <div class="group-heading">
-      <h2 id="workflow-config-mapping">{{ t.workflow.config.mapping }}</h2>
-      <p class="hint">
-        <ConfigCodeText v-slot="{ text }" :text="t.workflow.config.mappingHint"><code>{{ text }}</code></ConfigCodeText>
-      </p>
-    </div>
-    <label class="field">
-      <span class="caption">{{ t.workflow.config.fallback }}</span>
-      <select
-        :value="config.fallback"
-        @change="emit('change', { ...config, fallback: ($event.target as HTMLSelectElement).value })"
-      >
-        <ConfigColumnOptions :columns="openColumns" />
-      </select>
-    </label>
-    <div class="mapping">
-      <label v-for="status in triageStatuses" :key="status" class="mapping-row">
-        <span class="status">
-          <span class="status-name">{{ t.workflow.statusWords[status] }}</span>
-          <code>{{ status }}</code>
-        </span>
-        <AppIcon name="arrow" class="small" />
-        <select
-          :value="config.mapping[status]"
-          @change="setMapping(status, ($event.target as HTMLSelectElement).value)"
-        >
-          <ConfigColumnOptions :columns="columnsFor(status)" />
-        </select>
-      </label>
-    </div>
-  </section>
+  <h2 data-setting="mapping">{{ t.workflow.config.mapping }}</h2>
+  <SettingsRow :label="t.workflow.config.fallback" setting="mapping-fallback">
+    <select
+      :value="config.fallback"
+      @change="emit('change', { ...config, fallback: ($event.target as HTMLSelectElement).value })"
+    >
+      <ConfigColumnOptions :columns="openColumns" />
+    </select>
+  </SettingsRow>
+  <SettingsRow
+    v-for="status in triageStatuses"
+    :key="status"
+    :label="t.workflow.statusWords[status] ?? status"
+    :setting="`mapping-${status}`"
+  >
+    <code class="mapping-status">{{ status }}</code>
+    <AppIcon name="arrow" class="small mapping-arrow" />
+    <select :value="config.mapping[status]" @change="setMapping(status, ($event.target as HTMLSelectElement).value)">
+      <ConfigColumnOptions :columns="columnsFor(status)" />
+    </select>
+  </SettingsRow>
 </template>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '../../../fakes/pty'
-import { quitWaitMs, terminalDrain } from '@src/main/app/quit-drain'
+import { ownTerminalDrain, quitWaitMs, terminalDrain } from '@src/main/app/quit-drain'
+import { createLifecycle } from '@src/main/app/lifecycle'
 import { unixPty } from '@src/main/adapters/node-pty/unix'
 
 /** `waitsForExitsOnQuit`: wie bei beiden Adaptern seit terminal/25; `waitMs` wie unter Windows. */
@@ -56,7 +57,7 @@ describe('Ende der App mit hängenden Terminals', () => {
     try {
       // Ein System ohne Prozesse: Der Test ruft weder `ps` noch `process.kill`.
       const system = { self: 1, snapshot: () => Promise.resolve(undefined), snapshotNow: () => undefined, kill() {} }
-      const unix = unixPty({ error: vi.fn(), info: vi.fn() }, undefined, system)
+      const unix = unixPty({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, undefined, system)
       const deps = { pty: unix, detachAll: vi.fn(), pendingExits: () => [new Promise<void>(() => {})] }
       const drain = terminalDrain({ ...deps, waitMs: quitWaitMs('linux') })
       drain.detach()
@@ -93,4 +94,17 @@ describe('Ende der App mit hängenden Terminals', () => {
       expect(order).toEqual(['beginQuit', 'detachAll'])
     }
   })
+})
+
+it('löscht Sandboxes erst, wenn die Terminals zu sind, und vor allem, was früher angemeldet ist (sandbox-projekt/09)', async () => {
+  const order: string[] = []
+  const step = (name: string) => ({ name, shutdown: () => void order.push(name) })
+  const lifecycle = createLifecycle({ error: vi.fn() })
+  let exited = () => {}
+  const { drain } = setup([new Promise<void>((resolve) => (exited = resolve)).then(() => void order.push('beendet'))])
+  lifecycle.own(step('settings'))
+  ownTerminalDrain(lifecycle.own, drain, [step('diagnostics.stop')], step('sandboxes.delete'))
+  setTimeout(() => exited(), 5)
+  for (const { run } of lifecycle.quitSteps()) await run()
+  expect(order).toEqual(['diagnostics.stop', 'beendet', 'sandboxes.delete', 'settings'])
 })

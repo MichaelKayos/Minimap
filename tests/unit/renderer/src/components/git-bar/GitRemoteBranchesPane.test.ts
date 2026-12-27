@@ -16,11 +16,12 @@ afterEach(() => {
   unmount = undefined
 })
 
-function mountPane() {
+function mountPane(defaultRemote: string | null = 'main', qualified = false, hosted = false) {
   const api = createFakeApi()
   api.answer(contract.gitBar.branches, () => ({
     ok: true,
-    defaultRemote: 'main',
+    defaultRemote,
+    ...(hosted && { manager: { host: 'GitHub', url: 'https://github.com/org/demo/branches' } }),
     local: [
       {
         name: 'main',
@@ -34,7 +35,13 @@ function mountPane() {
     ],
     remote: [
       { name: 'main', time: 1_700_000_000_000, author: 'Ada', subject: 'Start' },
-      { name: 'feature/remote', time: 1_700_000_100_000, author: 'Grace', subject: 'Neu' }
+      {
+        ...(qualified && { tip: HASH, proof: 'a'.repeat(64) }),
+        name: 'feature/remote',
+        time: 1_700_000_100_000,
+        author: 'Grace',
+        subject: 'Neu'
+      }
     ]
   }))
   api.answer(contract.gitBar.syncInfo, () => ({
@@ -79,7 +86,7 @@ describe('GitRemoteBranchesPane (git-integration/11)', () => {
     const remoteRow = wrapper.get('[data-remote-branch="feature/remote"]')
     expect(remoteRow.text()).toContain('Grace')
     expect(remoteRow.find('[data-action="checkout"]').exists()).toBe(true)
-    expect((remoteRow.get('[data-action="delete"]').element as HTMLButtonElement).disabled).toBe(false)
+    expect((remoteRow.get('[data-action="delete"]').element as HTMLButtonElement).disabled).toBe(true)
 
     // Auschecken nutzt track (I25).
     await remoteRow.get('[data-action="checkout"]').trigger('click')
@@ -89,26 +96,48 @@ describe('GitRemoteBranchesPane (git-integration/11)', () => {
       action: { kind: 'track', remote: 'origin', branch: 'feature/remote' }
     })
 
-    // Löschen fragt destruktiv nach und führt delete-remote-branch sichtbar aus (I6, I19).
     await remoteRow.get('[data-action="delete"]').trigger('click')
-    await flushPromises()
-    expect(useDialogsStore().question?.title).toBe('origin/feature/remote löschen?')
-    expect(useDialogsStore().question?.destructive).toBe(true)
-    useDialogsStore().answer(true)
-    await flushPromises()
-    expect(api.gitActions.run).toHaveBeenLastCalledWith({
-      requestId: 2,
-      action: { kind: 'delete-remote-branch', remote: 'origin', branch: 'feature/remote' }
-    })
+    expect(useDialogsStore().question).toBeFalsy()
+    expect(api.gitActions.run).toHaveBeenCalledTimes(1)
 
     // Fetch lädt neu.
     await wrapper.get('[data-action="fetch"]').trigger('click')
     await flushPromises()
     expect(api.gitActions.run).toHaveBeenLastCalledWith({
-      requestId: 3,
+      requestId: 2,
       action: { kind: 'fetch' }
     })
   })
+
+  it('übergibt nur das geprüfte Ziel samt Spitze', async () => {
+    const { wrapper, api } = mountPane('main', true)
+    await flushPromises()
+    await wrapper.get('[data-remote-branch="feature/remote"] [data-action="delete"]').trigger('click')
+    await flushPromises()
+    expect(api.gitBar.history).toHaveBeenCalled()
+    expect(api.gitActions.run.mock.calls[0]?.[0].action).toEqual({
+      kind: 'delete-remote-branch',
+      remote: 'origin',
+      branch: 'feature/remote',
+      tip: HASH,
+      proof: 'a'.repeat(64)
+    })
+  })
+  it.each([null, 'anderer'])(
+    'P1-C: bei unbekanntem oder veraltetem Standardbranch (%s) keine Löschung',
+    async (name) => {
+      const { wrapper, api } = mountPane(name)
+      await flushPromises()
+      expect(wrapper.get('[data-remote-branch="feature/remote"] [data-action="delete"]').attributes('title')).toContain(
+        'Git-Anbieter'
+      )
+      for (const button of wrapper.findAll('[data-action="delete"]')) {
+        expect(button.attributes('disabled')).toBeDefined()
+        await button.trigger('click')
+      }
+      expect(api.gitActions.run).not.toHaveBeenCalled()
+    }
+  )
 
   it('zeigt bei geschlossener Git-Leiste die Laufzeile für Fetch/Löschen mit Abbrechen', async () => {
     const { wrapper, api } = mountPane()
@@ -126,4 +155,13 @@ describe('GitRemoteBranchesPane (git-integration/11)', () => {
     await wrapper.get('.run-line [data-action="cancel"]').trigger('click')
     expect(api.gitActions.cancel).toHaveBeenCalledWith({ requestId: 9 })
   })
+})
+
+it('D34 öffnet die Branchverwaltung nur durch Klick und löscht dabei nichts', async () => {
+  const { wrapper, api } = mountPane('main', false, true)
+  await flushPromises()
+  expect(api.app.openExternal).not.toHaveBeenCalled()
+  await wrapper.get('[data-action="manage-branches"]').trigger('click')
+  expect(api.app.openExternal).toHaveBeenCalledWith({ url: 'https://github.com/org/demo/branches' })
+  expect(api.gitActions.run).not.toHaveBeenCalled()
 })

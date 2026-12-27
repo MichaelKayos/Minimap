@@ -5,7 +5,7 @@
  * wie im Clickdummy (Q80), „10:20–10:21“; das genaue Datum als Tooltip.
  */
 import { computed } from 'vue'
-import { resultTone, type RecentRow } from '../../autopilot/autopilot-view'
+import { resultTone, resultWord, type RecentRow } from '../../autopilot/autopilot-view'
 import { useMessages } from '../../composables/use-i18n'
 import { formatSpan, formatTime } from '../../util/format'
 import AutopilotTicketRow from './AutopilotTicketRow.vue'
@@ -26,7 +26,9 @@ const exact = computed(() => t.value.autopilot.tickets.span(formatTime(props.row
   <AutopilotTicketRow :label="row.label">
     <span class="status" :class="tone"
       ><span v-if="tone" class="status-dot" aria-hidden="true"></span
-      ><span :class="{ 'status-word': tone }">{{ t.status.autopilotRun[row.result] }}</span></span
+      ><span :class="{ 'status-word': tone }"
+        >{{ resultWord(row) }}<template v-if="row.cleanedAt"> · {{ t.autopilot.cleaned }}</template></span
+      ></span
     >
     <time :datetime="new Date(row.start).toISOString()" :title="exact">{{ span }}</time>
   </AutopilotTicketRow>

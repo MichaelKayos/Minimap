@@ -26,7 +26,7 @@ function sources(answers: Parameters<typeof fakeGitCli>[0]) {
 describe('readStashes (git-integration/10)', () => {
   it('liest die Liste im obersten Ordner des Checkouts', async () => {
     const { cli, sources: git } = sources({ stashList: listCase.run })
-    expect(await readStashes('/repo/app', git)).toEqual({ ok: true, stashes: listCase.expected })
+    expect(await readStashes('/repo/app', git)).toMatchObject({ ok: true, stashes: listCase.expected })
     expect(cli.calls).toEqual([{ command: 'stashList', args: ['/repo'] }])
   })
 

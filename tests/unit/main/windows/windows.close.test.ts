@@ -4,7 +4,7 @@
  */
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type FakeWindow } from '../../fake-window'
+import { asContents, type FakeWindow } from '../../fake-window'
 import { type Windows, dialog, environment, leave, loaderFor, mayCloseShells, scopes } from './windows.testutil'
 
 /** Alle Fenster, die `new BrowserWindow` seit dem letzten Test gebaut hat. */
@@ -28,8 +28,9 @@ let windows: Windows
 let quitting = false
 const load = loaderFor(electron, () => quitting)
 const created = (): FakeWindow[] => electron.created as FakeWindow[]
-/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (technik/118). */
-const windowOf = (page: { id: number }): FakeWindow => created().find((window) => window.webContents.id === page.id)!
+/** Das Fake-Fenster zur Seite: Heraus gibt `windows.ts` nur Seiten (architecture/61). */
+const windowOf = (page: { pageId: number }): FakeWindow =>
+  created().find((window) => window.webContents.id === page.pageId)!
 /** Öffnet die Umgebung und gibt ihr Fenster zurück. */
 const openWindow = (shown: OpenEnvironment): FakeWindow => windowOf(windows.showEnvironmentWindow(shown).page)
 
@@ -50,13 +51,34 @@ afterEach(() => vi.useRealTimers())
 describe('Rückfrage beim Schließen', () => {
   const closeEvent = () => ({ preventDefault: vi.fn() })
 
+  it('fragt nicht noch einmal nach Ungespeichertem, solange die Zustimmung zum Beenden gilt (sandbox-projekt/09)', async () => {
+    const transition = Symbol()
+    const window = openWindow(environment)
+    leave.stillAllowed.mockReturnValueOnce(false)
+    window.close.mockImplementation(() => window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, { transition })
+    await vi.waitFor(() => expect(leave.stillAllowed).toHaveBeenCalledOnce())
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(window.close).toHaveBeenCalledOnce()
+    windows.registry.closePage(window.webContents.id, { transition })
+    await vi.waitFor(() => expect(window.close).toHaveBeenCalledTimes(3))
+    expect(leave.stillAllowed).toHaveBeenLastCalledWith(asContents(window.webContents), transition)
+    expect(leave.askToLeave).not.toHaveBeenCalled()
+    expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
   it('hält das Fenster an, fragt, und schließt bei „ja“', async () => {
     leave.askToLeave.mockResolvedValue(true)
     const window = openWindow(environment)
     const event = closeEvent()
     window.emit('close', event)
     expect(event.preventDefault).toHaveBeenCalled()
-    expect(leave.askToLeave).toHaveBeenCalledWith(window.webContents, dialog, scopes.scopeOf)
+    expect(leave.askToLeave).toHaveBeenCalledWith(
+      asContents(window.webContents),
+      dialog,
+      scopes.scopeOf,
+      expect.any(Symbol)
+    )
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
     // Das erneute close geht ohne Rückfrage durch.
     expect(leave.askToLeave).toHaveBeenCalledOnce()
@@ -105,8 +127,8 @@ describe('Rückfrage beim Schließen', () => {
     const window = openWindow(environment)
     window.emit('close', closeEvent())
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledOnce())
-    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents)
-    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(window.webContents.id, environment.path)
+    expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents))
+    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents).id, environment.path)
   })
 
   it('lässt das Fenster offen, wenn die Rückfrage nach den Shells abgelehnt wird, und fragt danach wieder', async () => {
@@ -123,6 +145,17 @@ describe('Rückfrage beim Schließen', () => {
     expect(leave.closed).not.toHaveBeenCalled()
   })
 
+  it('lässt beim Umgebungswechsel nach widerrufener Freigabe das alte Fenster offen', async () => {
+    leave.askToLeave.mockResolvedValue(true)
+    leave.stillAllowed.mockReturnValueOnce(false)
+    const window = openWindow(environment)
+    window.close.mockImplementationOnce(() => void window.emit('close', closeEvent()))
+    windows.registry.closePage(window.webContents.id, true)
+    await vi.waitFor(() => expect(leave.stillAllowed).toHaveBeenCalledOnce())
+    expect(window.close).toHaveBeenCalledOnce()
+    expect(leave.closed).not.toHaveBeenCalled()
+  })
+
   it('fragt nicht nach Shells, wenn schon die Frage nach ungespeicherten Änderungen abgelehnt wurde', async () => {
     leave.askToLeave.mockResolvedValue(false)
     const window = openWindow(environment)
@@ -131,6 +164,19 @@ describe('Rückfrage beim Schließen', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(mayCloseShells).not.toHaveBeenCalled()
+  })
+
+  it('„Fenster schließen“ und Mod+W am letzten Tab gehen den Weg des ✕ (app-rahmen/98)', async () => {
+    leave.askToLeave.mockResolvedValue(false)
+    const window = openWindow(environment)
+    const event = closeEvent()
+    window.close.mockImplementationOnce(() => void window.emit('close', event))
+    windows.closeWindow({ pageId: window.webContents.id })
+    expect(window.close).toHaveBeenCalledOnce()
+    expect(event.preventDefault).toHaveBeenCalled()
+    await vi.waitFor(() => expect(leave.askToLeave).toHaveBeenCalledOnce())
+    windows.closeWindow({ pageId: 999 })
+    expect(window.close).toHaveBeenCalledOnce()
   })
 
   it('`closePage` stellt dieselbe Frage wie das Schließen des Fensters', async () => {
@@ -142,7 +188,7 @@ describe('Rückfrage beim Schließen', () => {
     window.close.mockImplementationOnce(() => void window.emit('close', event))
     windows.registry.closePage(window.webContents.id)
     expect(event.preventDefault).toHaveBeenCalled()
-    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents)))
     await Promise.resolve()
     await Promise.resolve()
     expect(window.close).toHaveBeenCalledOnce()
@@ -157,7 +203,7 @@ describe('Rückfrage beim Schließen', () => {
     windows.registry.closePage(window.webContents.id, { stop })
     await vi.waitFor(() => expect(window.close).toHaveBeenCalledTimes(2))
     expect(stop).toHaveBeenCalledOnce()
-    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(window.webContents.id, environment.path)
+    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents).id, environment.path)
     expect(leave.askToLeave).toHaveBeenCalledOnce()
     expect(mayCloseShells).not.toHaveBeenCalled()
   })
@@ -177,7 +223,7 @@ describe('Rückfrage beim Schließen', () => {
     expect(leave.closed).not.toHaveBeenCalled()
     expect(window.close).toHaveBeenCalledOnce()
     window.emit('close', closeEvent())
-    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents)))
   })
 
   it('verwirft die Zustimmung bei einer offenen Frage und fragt beim nächsten Schließen nach Shells', async () => {
@@ -193,7 +239,7 @@ describe('Rückfrage beim Schließen', () => {
     await Promise.resolve()
     await Promise.resolve()
     window.emit('close', closeEvent())
-    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(window.webContents))
+    await vi.waitFor(() => expect(mayCloseShells).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents)))
   })
 
   it('Neuladen fragt weder nach ungespeicherten Änderungen noch nach Shells (Entscheidung 9)', async () => {
@@ -213,7 +259,7 @@ describe('Rückfrage beim Schließen', () => {
     window.emit('close', event)
     expect(leave.closed).not.toHaveBeenCalled()
     window.emit('closed')
-    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(window.webContents.id, environment.path)
+    expect(leave.closed).toHaveBeenCalledExactlyOnceWith(asContents(window.webContents).id, environment.path)
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(leave.askToLeave).not.toHaveBeenCalled()
     expect(mayCloseShells).not.toHaveBeenCalled()

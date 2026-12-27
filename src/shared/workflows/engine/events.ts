@@ -58,7 +58,9 @@ function rerun(
   p: Pending,
   event: Extract<TaskEvent, { kind: 'retry' | 'revise' }>
 ): EngineReason | undefined {
-  if (!event.safeToRepeat || ctx.state.status === 'paused') return 'unsafeRestart'
+  const paused = ctx.state.status === 'paused'
+  // Das Ergebnis eines laufenden Auftrags gilt auch in der Pause; ausgeführt wird die Revision erst nach ihr.
+  if (!event.safeToRepeat || (paused && (event.kind !== 'revise' || p.status !== 'running'))) return 'unsafeRestart'
   if (event.kind === 'revise' && (p.status === 'running' || p.status === 'rejected'))
     return revise(ctx, t, event.targetId)
   if (event.kind !== 'retry' || (p.status !== 'failed' && p.status !== 'rejected')) return 'unsafeRestart'

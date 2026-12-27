@@ -43,7 +43,7 @@ export function forkingElectron({ forks, forkOptions, forkArgs, forkFails }: For
   }
 }
 
-export const log = { error: vi.fn(), info: vi.fn() }
+export const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }
 
 export const request = {
   file: 'C:\\claude.exe',

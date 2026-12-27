@@ -1,0 +1,13 @@
+{
+  "id": "zaehler",
+  "name": "Zähler",
+  "version": "1.0.0",
+  "minAppVersion": "0.1.0",
+  "renderer": "dist/renderer.js",
+  "contributes": {
+    "commands": { "zaehlen": { "title": "count" } },
+    "pages": { "uebersicht": { "title": "overview" } }
+  },
+  "settings": { "nurOffen": { "type": "boolean", "default": true, "title": "openOnly" } },
+  "messages": { "en": { "name": "Counter", "count": "Count", "overview": "Overview", "openOnly": "Open only" } }
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useMessages } from '../../composables/use-i18n'
+import { useFullConfirmation } from '../../composables/use-full-confirmation'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxStore } from '../../stores/inbox'
 import {
   changed,
@@ -9,6 +10,7 @@ import {
   deadEnds,
   newTeam,
   teamCommand,
+  teamConfirmsSave,
   teams,
   type TeamName,
   type Member
@@ -18,13 +20,14 @@ import type { InboxProfileWrite } from '../../../../shared/agent-inbox/profile-e
 import type { InboxDiagnostic } from '../../../../shared/agent-inbox/model'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
+import InboxTeamActions from './InboxTeamActions.vue'
 import InboxTeamReview from './InboxTeamReview.vue'
 import InboxTeamMember from './InboxTeamMember.vue'
 
 const props = defineProps<{ mode: 'team' | 'matrix' }>()
 const emit = defineEmits<{ close: [] }>()
 const store = useInboxStore()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const words = computed(() => t.value.inboxProfile)
 const team = ref<TeamName>('review')
 const matrix = props.mode === 'matrix'
@@ -33,6 +36,8 @@ const pending = ref(false)
 const warning = ref<InboxDiagnostic['reason']>()
 const prepared = ref<InboxProfileWrite[]>([])
 const reviewing = computed(() => prepared.value.length > 0)
+/** „Übernehmen“ mit `full` wartet an Ort und Stelle auf „Bestätigen“, bei jedem Übernehmen (cli-aufrufe/41). */
+const full = useFullConfirmation((_: true) => apply(true))
 const saved = ref(new Set<string>())
 const selected = computed(() => members.value.filter((m) => m.chosen))
 const changes = computed(() => selected.value.filter((row) => !locked(row) && changed(row)))
@@ -54,6 +59,7 @@ function rebuild() {
   members.value = matrix ? store.profiles.map(contact) : newTeam(team.value, words.value.presets, store.profiles)
   warning.value = undefined
   prepared.value = []
+  full.cancel()
 }
 watch(team, rebuild, { immediate: true })
 watch(
@@ -95,8 +101,9 @@ async function inspect() {
   if (!warning.value) prepared.value = checked
   pending.value = false
 }
-async function apply() {
+async function apply(confirmed = false) {
   if (pending.value || !reviewing.value) return
+  if (full.ask(!confirmed && teamConfirmsSave(prepared.value) ? true : undefined)) return
   pending.value = true
   for (const command of prepared.value) {
     const result = await store.saveProfile(command)
@@ -111,6 +118,7 @@ async function apply() {
   if (!warning.value) emit('close')
 }
 function back() {
+  if (full.cancel()) return
   if (reviewing.value) prepared.value = []
   else emit('close')
 }
@@ -164,15 +172,16 @@ const canReview = computed(
       <p v-if="!members.length">{{ t.inbox.noMatches }}</p>
       <p v-if="warning" role="alert">{{ profileProblem(warning, t) }}</p>
     </div>
-    <footer>
-      <button class="button" :disabled="pending" @click="back">{{ words.cancel }}</button>
-      <button v-if="reviewing" class="button primary" data-team-apply :disabled="pending" @click="apply">
-        {{ words.applyTeam }}
-      </button>
-      <button v-else class="button primary" data-team-review :disabled="!canReview" @click="inspect">
-        {{ words.reviewTeam }}
-      </button>
-    </footer>
+    <InboxTeamActions
+      :pending="pending"
+      :reviewing="reviewing"
+      :full-pending="full.pending.value"
+      :can-review="canReview"
+      @back="back"
+      @review="inspect"
+      @apply="apply()"
+      @confirm-full="full.confirm()"
+    />
   </ModalDialog>
 </template>
 <style scoped>

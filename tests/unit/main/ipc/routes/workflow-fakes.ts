@@ -6,13 +6,13 @@ import type { WorkflowConfigState } from '@src/shared/workflow/model'
 export type FakeContents = {
   name: string
   destroyed: boolean
-  isDestroyed: () => boolean
+  isClosed: () => boolean
   send: ReturnType<typeof vi.fn>
 }
 export type FakeWindow = { environment: { path: string }; contents: FakeContents }
 
 export function contentsOf(name: string): FakeContents {
-  const contents: FakeContents = { name, destroyed: false, isDestroyed: () => contents.destroyed, send: vi.fn() }
+  const contents: FakeContents = { name, destroyed: false, isClosed: () => contents.destroyed, send: vi.fn() }
   return contents
 }
 export const windowOf = (path: string, contents: FakeContents): FakeWindow => ({ environment: { path }, contents })

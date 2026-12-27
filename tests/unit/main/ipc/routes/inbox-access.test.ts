@@ -3,8 +3,8 @@ import { absolutePath } from '@src/shared/brands'
 import { inboxAccess } from '@src/shared/contract/inbox-access'
 import { routeInboxAccess } from '@src/main/ipc/routes/inbox-access'
 import { routeHarness } from '@tests/support/route-harness'
-import type { Page } from '@src/main/ports/page'
-import { fakePage } from '@tests/fakes/page'
+import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fakePage } from '@tests/fakes/connection'
 
 it('bindet die Entscheidung an den bestätigten Stamm und verwirft bei Fensterwechsel', async () => {
   const sender = fakePage(1)

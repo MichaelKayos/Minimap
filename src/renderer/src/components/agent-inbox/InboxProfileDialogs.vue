@@ -1,25 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, onMounted, onBeforeUnmount, watch } from 'vue'
-import { profilePresets, presetRights, type ProfilePreset } from '../../../../shared/agent-inbox/profile-presets'
-import type { InboxProfilePreview, InboxProfileWrite } from '../../../../shared/agent-inbox/profile-edit'
+import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import type { InboxGrant } from '../../../../shared/agent-inbox/access'
-import { useInboxViewStore } from '../../stores/inbox-view'
-import type { InboxDiagnostic } from '../../../../shared/agent-inbox/model'
-import { inboxProfileDir, inboxProfileFile, inboxProfileId } from '../../../../shared/agent-inbox/profile-edit'
+import { inboxProfileId } from '../../../../shared/agent-inbox/profile-edit'
+import { agentProfileDir, agentProfileFile } from '../../../../shared/agent-profiles/files'
 import { mergeTemplates } from '../../../../shared/workflow/templates'
-import {
-  agentMark,
-  editableProfile,
-  profileProblem,
-  profileTargets,
-  type ProfileDialog
-} from '../../agent-inbox/profiles'
-import { useMessages } from '../../composables/use-i18n'
+import { profileProblem, profileTargets } from '../../agent-inbox/profiles'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
+import { useInboxProfileEditor } from '../../composables/use-inbox-profile-editor'
 import { useOpenFile } from '../../composables/use-open-file'
 import { useInboxStore } from '../../stores/inbox'
+import { useInboxViewStore } from '../../stores/inbox-view'
 import { useWorkflowTemplatesStore } from '../../stores/workflow-templates'
 import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
+import InboxProfileActions from './InboxProfileActions.vue'
 import InboxProfileFields from './InboxProfileFields.vue'
 import InboxProfileList from './InboxProfileList.vue'
 import InboxProfilePreset from './InboxProfilePreset.vue'
@@ -27,111 +21,40 @@ import InboxProfilePreset from './InboxProfilePreset.vue'
 const props = defineProps<{ initial: 'list' | 'new'; editId?: string | undefined; grant?: InboxGrant | undefined }>()
 const emit = defineEmits<{ close: [] }>()
 
-const t = useMessages()
+const t = useInboxProfileMessages()
 const inbox = useInboxStore()
 const templatesStore = useWorkflowTemplatesStore()
 const openFile = useOpenFile()
-const dialog = ref<ProfileDialog>({ kind: props.initial })
-const busy = ref(false)
-const error = ref<InboxDiagnostic['reason']>()
-const fields = ref(editableProfile())
 const form = useTemplateRef('form')
 const memory = useInboxViewStore()
-const prep = ref(props.initial === 'new' && !props.grant)
-const preset = ref<ProfilePreset | ''>('')
-const mark = ref(agentMark('', false))
-const preview = ref<Extract<InboxProfilePreview, { ok: true }>>()
-const review = ref(false)
-const requested = props.grant?.requested
-if (requested) {
-  fields.value = {
-    ...editableProfile(),
-    name: requested.name,
-    provider: 'mailbox',
-    activation: 'disabled',
-    capabilities: requested.capabilities ?? [],
-    allowedTargets: ['human:owner']
-  }
-  mark.value = agentMark(requested.actor.slice(6), true)
+
+async function focusName(): Promise<void> {
+  await nextTick()
+  form.value?.querySelector<HTMLElement>('input[autofocus]')?.focus()
 }
-const canContinue = computed(() => !!fields.value.name.trim() || !!preset.value)
-const external = computed(() => fields.value.provider === 'mailbox')
-function prepare() {
-  const name = fields.value.name.trim()
-  const role = preset.value
-  if (!name && !role) return
-  if (role) {
-    const [label, prompt] = t.value.inboxProfile.presets[role]
-    fields.value.name = name || label || role
-    fields.value.description = label ?? ''
-    fields.value.body = prompt ?? ''
-    fields.value.capabilities = [...profilePresets[role]]
-    fields.value.capabilityProfile = presetRights(role)
+const editor = useInboxProfileEditor(
+  { initial: props.initial, editId: props.editId, grant: props.grant },
+  {
+    open: (profileId) => inbox.openProfile(profileId),
+    preview: (command) => inbox.previewProfile(command),
+    save: (command) => inbox.saveProfile(command),
+    marks: () => memory.preferences.marks,
+    rememberMarks: (marks) => memory.configure({ marks }),
+    close: () => emit('close'),
+    focus: focusName
   }
-  if (external.value) {
-    fields.value.activation = 'disabled'
-    fields.value.capabilityProfile = 'read-only'
-    fields.value.body = ''
-  }
-  mark.value = agentMark(inboxProfileId(fields.value.name), external.value)
-  prep.value = false
-  void focusName()
-}
-function cancel() {
-  if (review.value) {
-    review.value = false
-    return
-  }
-  if (props.initial === 'new' || props.editId) emit('close')
-  else showList()
-}
-function command(): InboxProfileWrite | undefined {
-  const active = dialog.value
-  if (active.kind === 'list' || !fields.value.name.trim()) return
-  return { ...active, ...(requested ? { id: requested.actor.slice(6) } : {}), fields: { ...fields.value } }
-}
-let revision = 0
-watch(
-  fields,
-  () => {
-    revision++
-    preview.value = undefined
-    review.value = false
-  },
-  { deep: true, flush: 'sync' }
 )
-const previewOpen = ref(false)
-let refresh: ReturnType<typeof setTimeout> | undefined
-onBeforeUnmount(() => clearTimeout(refresh))
-watch(
-  fields,
-  () => {
-    if (!previewOpen.value) return
-    clearTimeout(refresh)
-    refresh = setTimeout(() => void showPreview(), 200)
-  },
-  { deep: true }
-)
+const { requested, dialog, busy, error, fields, prep, preset, mark, preview, review, canContinue, id } = editor
+const { cancel, newProfile, editProfile, save, fullPending, confirmFull } = editor
+onBeforeUnmount(editor.dispose)
+onMounted(() => {
+  if (props.editId) void editProfile(props.editId)
+})
+
 function togglePreview(event: Event) {
-  if (!(event.target instanceof HTMLDetailsElement)) return
-  previewOpen.value = event.target.open
-  if (previewOpen.value) void showPreview()
-}
-async function showPreview() {
-  const value = command()
-  if (!value) return
-  const version = ++revision
-  const result = await inbox.previewProfile(value)
-  if (version !== revision) return
-  if ('reason' in result) {
-    error.value = result.reason
-    return
-  }
-  error.value = undefined
-  preview.value = result
+  if (event.target instanceof HTMLDetailsElement) editor.setPreviewOpen(event.target.open)
 }
 
-const id = computed(() => (dialog.value.kind === 'edit' ? dialog.value.id : undefined))
 const shownId = computed(
   () =>
     requested?.actor.slice(6) ??
@@ -142,49 +65,6 @@ const diagnostics = computed(() => inbox.snapshot.diagnostics.filter(({ kind }) 
 const total = computed(() => inbox.profiles.length + diagnostics.value.length)
 const targets = computed(() => profileTargets(id.value, fields.value, inbox.profiles, t.value.inbox.owner))
 const templates = computed(() => mergeTemplates(templatesStore.builtinTemplates, templatesStore.templates))
-
-onMounted(() => {
-  if (props.editId) void editProfile(props.editId)
-})
-
-function showList(): void {
-  dialog.value = { kind: 'list' }
-  error.value = undefined
-}
-
-async function focusName(): Promise<void> {
-  await nextTick()
-  form.value?.querySelector<HTMLElement>('input[autofocus]')?.focus()
-}
-
-function newProfile(): void {
-  fields.value = editableProfile()
-  error.value = undefined
-  prep.value = true
-  preset.value = ''
-  dialog.value = { kind: 'new' }
-  void focusName()
-}
-
-async function editProfile(profileId: string): Promise<void> {
-  if (busy.value) return
-  busy.value = true
-  error.value = undefined
-  const loaded = await inbox.openProfile(profileId)
-  busy.value = false
-  if ('reason' in loaded) {
-    error.value = loaded.reason
-    return
-  }
-  fields.value = editableProfile(loaded.profile, profileId)
-  prep.value = false
-  mark.value = {
-    ...(memory.preferences.marks?.[profileId] ?? agentMark(profileId, loaded.profile?.provider === 'mailbox'))
-  }
-  dialog.value = { kind: 'edit', id: profileId, version: loaded.version }
-  await focusName()
-}
-
 const heading = computed(() =>
   dialog.value.kind === 'list'
     ? t.value.inbox.agents
@@ -195,43 +75,9 @@ const heading = computed(() =>
 const submitLabel = computed(() =>
   prep.value ? t.value.inboxProfile.continue : review.value ? t.value.inboxProfile.allow : t.value.inboxProfile.save
 )
-async function canSave() {
-  if (review.value) return true
-  await showPreview()
-  if (!preview.value) return false
-  review.value = !!preview.value.approval
-  return !review.value
-}
-const closeOnSave = computed(() => !!props.editId || props.initial === 'new')
-async function save(): Promise<void> {
-  if (prep.value) {
-    prepare()
-    return
-  }
-  const input = command()
-  if (!input || busy.value) return
-  clearTimeout(refresh)
-  busy.value = true
-  error.value = undefined
-  if (!(await canSave())) {
-    busy.value = false
-    return
-  }
-  const approval = preview.value?.approval
-  const saved = await inbox.saveProfile(approval ? { ...input, approval } : input)
-  busy.value = false
-  if ('reason' in saved) {
-    error.value = saved.reason
-    review.value = false
-    return
-  }
-  memory.configure({ marks: { ...memory.preferences.marks, [saved.id]: { ...mark.value } } })
-  if (closeOnSave.value) emit('close')
-  else showList()
-}
 
 function editFile(): void {
-  const path = id.value && inboxProfileFile(id.value)
+  const path = id.value && agentProfileFile(id.value)
   if (!path) return
   emit('close')
   void openFile(path)
@@ -254,9 +100,9 @@ function editFile(): void {
             {{ heading }}
           </h1>
           <p v-if="dialog.kind === 'list'" class="subtitle">
-            {{ t.inboxProfile.countIn(total) }} <span class="path">{{ inboxProfileDir }}/</span>
+            {{ t.inboxProfile.countIn(total) }} <span class="path">{{ agentProfileDir }}/</span>
           </p>
-          <p v-else-if="!prep" class="subtitle path">{{ inboxProfileFile(shownId) }}</p>
+          <p v-else-if="!prep" class="subtitle path">{{ agentProfileFile(shownId) }}</p>
         </div>
         <button
           class="button quiet close"
@@ -305,15 +151,17 @@ function editFile(): void {
         </button>
         <button class="button" type="button" :disabled="busy" @click="emit('close')">{{ t.inboxProfile.close }}</button>
       </footer>
-      <footer v-else class="actions">
-        <button v-if="id && !review" class="button quiet left" type="button" :disabled="busy" @click="editFile">
-          <AppIcon name="file" />{{ t.inboxProfile.openFile }}
-        </button>
-        <button class="button" type="button" :disabled="busy" @click="cancel">{{ t.inboxProfile.cancel }}</button>
-        <button class="button primary" type="submit" :disabled="busy || !canContinue">
-          {{ submitLabel }}
-        </button>
-      </footer>
+      <InboxProfileActions
+        v-else
+        :busy="busy"
+        :can-open-file="!!id && !review"
+        :can-submit="canContinue"
+        :submit-label="submitLabel"
+        :full-pending="fullPending"
+        @open-file="editFile"
+        @cancel="cancel"
+        @confirm-full="confirmFull"
+      />
     </form>
   </ModalDialog>
 </template>

@@ -1,6 +1,32 @@
 import type { StatusMessages } from '../de/status'
 
 export const status: StatusMessages = {
+  autopilotCli: {
+    on: 'Autopilot on',
+    off: 'Autopilot off',
+    free: 'folder available',
+    git: 'Git missing or outdated',
+    claude: 'Claude missing',
+    auth: 'signed out',
+    trust: 'folder not trusted',
+    ready: 'ready',
+    picked: 'picked',
+    started: 'started',
+    result: 'result',
+    fetched: 'fetched',
+    advanced: 'fast-forwarded',
+    offline: 'offline',
+    cleaned: 'removed',
+    locked: 'folder locked',
+    unavailable: 'unavailable',
+    invalid: 'invalid arguments',
+    stopped: 'stopped',
+    limited: 'waiting'
+  },
+  limit: {
+    until: (time) => `limit until ${time}`,
+    open: 'limit reached'
+  },
   session: {
     'needs-you': 'needs you',
     free: 'ready',
@@ -29,12 +55,16 @@ export const status: StatusMessages = {
   autopilotRun: {
     running: 'running',
     'in-review': 'in review',
+    'question-open': 'question open',
     'check-red': 'check red',
     'needs-you': 'needs you',
+    deciding: 'awaiting decision',
     stuck: 'stuck',
+    'limit-stopped': 'stopped at limit',
     'prepare-failed': 'preparation failed',
     'start-failed': 'start failed'
   },
+  autopilotLimit: { time: 'time' },
   sessionHint: {
     'needs-you': "needs you: can't continue without you, for example a permission or a question",
     free: 'ready: done, waiting for your next message',
@@ -44,6 +74,12 @@ export const status: StatusMessages = {
   waitingFor: {
     'permission prompt': 'waiting for your permission',
     'input needed': 'waiting for your input',
+    /** Das Konto hielt den Start an (mehrere-konten/04). */
+    'account-missing': 'account is no longer registered',
+    'account-duplicate': 'account is registered twice',
+    'account-unreachable': 'account folder is unreachable',
+    'account-off': 'account is off in this project',
+    'project-unknown': 'cannot tell which project this worktree belongs to',
     other: (reason) => `waiting for: ${reason}`
   },
   originHint: {

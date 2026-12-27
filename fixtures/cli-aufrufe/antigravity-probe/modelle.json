@@ -1,0 +1,8 @@
+{
+  "args": [
+    "models"
+  ],
+  "options": {
+    "timeoutMs": 15000
+  }
+}

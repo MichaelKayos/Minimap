@@ -7,18 +7,22 @@
 import { fileProblemMessage } from '../errors/readable-error'
 import { isOpenWork } from '../../../shared/workflow/board'
 import type { Feature, FeatureEditResult, Ticket } from '../../../shared/workflow/model'
+import type { FeatureMarkChanges } from '../../../shared/workflow/write-plan'
 
 /** So viele Tickets stehen in der Liste von „Feature einstellen“, der Rest als „+N weitere“. */
 export const SHOWN_TICKETS = 5
 
-/** Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben. */
+/**
+ * Ungespeichert: Einstellen schlösse den Dialog und verwürfe die Eingaben.
+ * `otherChanged`: ein anderes Feld des Dialogs (Epic, Markierungen) ist geändert.
+ */
 export function editDirty(
   feature: Pick<Feature, 'title' | 'description'> | undefined,
   title: string,
   description: string,
-  epicChanged = false
+  otherChanged = false
 ): boolean {
-  return !!feature && (title.trim() !== feature.title || description !== feature.description || epicChanged)
+  return !!feature && (title.trim() !== feature.title || description !== feature.description || otherChanged)
 }
 
 /** Darf gespeichert werden? Es braucht einen Namen und eine Änderung. */
@@ -50,4 +54,21 @@ export function affectedTickets(tickets: readonly Ticket[]): { affected: Ticket[
   const affected = tickets.filter(isOpenWork)
   const shown = affected.slice(0, SHOWN_TICKETS)
   return { affected, shown, more: affected.length - shown.length }
+}
+
+/**
+ * Was „Feature bearbeiten“ schreibt: den Namen ohne Leerraum am Rand, gegen den
+ * gelesenen Stand der `spec.md`; das Epic nur, wenn es sich geändert hat (fehlt
+ * es, bleibt `epic:`, wie es ist; leer entfernt die Zeile). Ebenso die
+ * Markierungen (workflow-board/62, workflows/87): `marks` nennt nur die geänderten.
+ */
+export function featureEditRequest(
+  feature: Pick<Feature, 'id' | 'specHash'>,
+  title: string,
+  description: string,
+  epic: { changed: boolean; id: string },
+  marks: FeatureMarkChanges = {}
+): { feature: string; hash: string; title: string; description: string; epic?: string } & FeatureMarkChanges {
+  const request = { feature: feature.id, hash: feature.specHash, title: title.trim(), description }
+  return { ...request, ...(epic.changed && { epic: epic.id }), ...marks }
 }

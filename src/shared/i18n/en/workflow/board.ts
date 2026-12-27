@@ -42,6 +42,35 @@ export const board: Pick<
     stone: 'Stone'
   },
   features: {
+    workPackage: {
+      show: 'Open work context',
+      open: 'Work package',
+      new: 'New work package',
+      name: 'Work package name',
+      create: 'Create work package',
+      add: 'Add tickets',
+      back: 'Back to backlog',
+      clear: 'Clear selection',
+      hint: 'Select open tickets. Later backlog changes will not expand the package.',
+      withPr: 'Minimap creates a work context, worktree, branch and unpublished PR.',
+      showPr: 'Open PR',
+      createPr: 'Create local PR',
+      prFailure:
+        'Tickets linked. The PR could not be saved. Check the branch and reconcile any differing ticket versions in the worktree.',
+      automatic: 'Minimap creates a dedicated worktree and a work context.',
+      empty: 'No more open tickets available.',
+      saving: 'Saving…',
+      saved: 'Work package saved',
+      retry: 'Retry',
+      failure: 'Could not save. Check the Git repository and work contexts.',
+      incomplete: 'The worktree is incomplete. Check it in Work contexts.',
+      selected: 'Selected tickets',
+      capacity: 'Available links',
+      loose: 'Other features',
+      target: 'Destination',
+      assigned: 'Active work packages',
+      loadFailed: 'Could not load links.'
+    },
     title: 'Feature Backlog',
     open: 'Feature Backlog',
     openHint: 'Features and tickets in this folder',
@@ -72,10 +101,10 @@ export const board: Pick<
     searchShortcut: (shortcut) => `Search: ${shortcut}`,
     showSunset: (count) => `Show sunsetted (${count})`,
     sunsetBadge: 'Sunsetted',
+    fastlane: 'Fastlane',
     allSunset: 'All features in this folder have been sunset.',
     epics: {
       sectionTitle: 'Epics',
-      sectionNote: 'Features that belong together. A click opens the epic with all its features.',
       looseTitle: 'Other features',
       toggle: (title, open) => `${open ? 'Collapse' : 'Expand'} ${title}`,
       count: (count) => (count === 1 ? '1 epic' : `${count} epics`),
@@ -91,6 +120,7 @@ export const board: Pick<
       needsYou: 'needs you:',
       running: 'running:',
       more: (count) => `+${count}`,
+      autopilotShare: (on, of) => `${on}/${of}`,
       inEpic: 'in',
       searchAll: 'Search features and epics',
       searchEpic: 'Search features in this epic',
@@ -124,8 +154,23 @@ export const board: Pick<
       startSession: 'New session in this feature',
       edit: 'Edit feature …',
       epic: 'Epic …',
+      setFastlane: 'Mark as Fastlane',
+      removeFastlane: 'Remove Fastlane',
       removeFromEpic: 'Remove from epic',
       sunset: 'This feature has been sunset.'
+    },
+    priority: {
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      local: 'saved locally',
+      position: (title, at, of) => `${title}: position ${at} of ${of}`,
+      refused: {
+        'not-ready': 'Order not saved: the configuration is still loading.',
+        unlisted: 'Order not saved: the epic is not listed in workflow.json.',
+        changed: 'Order not saved: the configuration changed in the meantime.',
+        invalid: 'Order not saved: the configuration is invalid.',
+        failed: 'Order not saved: writing failed.'
+      }
     }
   },
   counts: {
@@ -138,14 +183,31 @@ export const board: Pick<
     label: 'Tickets by state'
   },
   board: {
-    back: 'Feature Backlog',
-    backTitle: 'Back to the Feature Backlog',
-    backToEpic: (title) => `Back to epic "${title}"`,
+    assignmentFailed: 'Original assignment not saved',
     newTicket: 'New ticket',
     newBug: 'New bug',
+    reviewDecision: {
+      current: 'current',
+      stale: 'outdated',
+      missing: 'no evidence',
+      unknown: 'unknown',
+      verified: 'Verified',
+      reported: 'Reported',
+      attention: 'Needs clarification',
+      empty: 'No acceptance criteria'
+    },
     search: 'Search tickets',
     openOnly: 'Open only',
     layout: 'View',
+    reviewNoteStatus: {
+      draft: 'Draft',
+      open: 'Open',
+      handedOff: 'Handed over',
+      inProgress: 'In progress',
+      ready: 'Ready for review',
+      done: 'Done',
+      stale: 'outdated'
+    },
     layoutBoard: 'Board',
     layoutList: 'List',
     listLabel: 'Tickets as a list',

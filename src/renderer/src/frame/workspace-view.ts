@@ -16,12 +16,48 @@ export function isFullscreen(state: { layout: unknown; newSessionShown: boolean 
 }
 
 /**
+ * Was den Hauptbereich füllt (infrastructure/27, aus `use-main-area.ts`): Raster oder Archiv, eine
+ * Anordnung, eine Seite oder ein Vollbild. Der Dialog „Neue Session“ (`dialogKind`) liegt über dem
+ * Raster. Hervorgehoben ist die Session des aktiven Feldes: das Terminal, sonst die gelesene.
+ */
+export function mainArea<Id>(
+  view: {
+    layout: unknown
+    newSessionShown: boolean
+    page: unknown
+    arrangement: unknown
+    activeTerminal: Id | undefined
+    activeReading: Id | undefined
+  },
+  dialogKind: string | undefined
+) {
+  const fullscreen = isFullscreen(view)
+  return {
+    newSessionOpen: dialogKind === 'new-session',
+    fullscreen,
+    overviewHidden: fullscreen || !!view.page,
+    showLayout: !!(view.arrangement || view.layout),
+    activeContextSessionId: view.activeTerminal ?? view.activeReading
+  }
+}
+
+/**
  * „Gehe zu → Features“ zeigt die Features erst, wenn nach dem Zurück nichts
  * mehr den Hauptbereich füllt. Fragt eine Datei mit Änderungen noch, bleibt
  * es beim Vollbild und die Features bleiben aus.
  */
 export function showsFeaturesAfterBack(state: Parameters<typeof isFullscreen>[0]): boolean {
   return !isFullscreen(state)
+}
+
+/**
+ * Wohin die Tastatur nach der Schublade geht (infrastructure/27): im Vollbild ins Terminal oder die
+ * Vorschau des aktiven Feldes, mit einem Feld allein im losen oder festen Tab ersatzweise ins Feld selbst;
+ * die Liste nennt `inside` für `paneElement` in dieser Reihenfolge. Leer: zurück ins Raster.
+ */
+export function workspaceFocusTarget(state: { fullscreen: boolean; alone: boolean }): readonly boolean[] {
+  if (!state.fullscreen) return []
+  return state.alone ? [true, false] : [true]
 }
 
 /** Der Aufbau, solange er läuft oder scheiterte. Danach ist das Terminal zu sehen. */

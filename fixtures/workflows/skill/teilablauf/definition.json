@@ -1,0 +1,144 @@
+{
+  "id": "wf-teilablauf",
+  "name": "Feature bauen",
+  "version": "3",
+  "nodes": [
+    {
+      "id": "s",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "sub",
+      "kind": "subprocess",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Umsetzen"
+    },
+    {
+      "id": "s2",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "parentId": "sub"
+    },
+    {
+      "id": "code",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Code schreiben",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Schreib den Code."
+      },
+      "parentId": "sub"
+    },
+    {
+      "id": "test",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Test schreiben",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Schreib den Test."
+      },
+      "parentId": "sub"
+    },
+    {
+      "id": "e2",
+      "kind": "end",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "parentId": "sub"
+    },
+    {
+      "id": "doku",
+      "kind": "call",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Doku aktualisieren",
+      "settings": {
+        "completion": "result"
+      },
+      "calledWorkflowId": "wf-doku",
+      "calledVersion": "2"
+    },
+    {
+      "id": "weiter",
+      "kind": "call",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Release",
+      "settings": {
+        "completion": "result"
+      },
+      "calledWorkflowId": "wf-unbekannt",
+      "calledVersion": "1"
+    },
+    {
+      "id": "e",
+      "kind": "end",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    }
+  ],
+  "lanes": [],
+  "flows": [
+    {
+      "id": "f0",
+      "sourceId": "s",
+      "targetId": "sub"
+    },
+    {
+      "id": "f1",
+      "sourceId": "s2",
+      "targetId": "code"
+    },
+    {
+      "id": "f2",
+      "sourceId": "code",
+      "targetId": "test"
+    },
+    {
+      "id": "f3",
+      "sourceId": "test",
+      "targetId": "e2"
+    },
+    {
+      "id": "f4",
+      "sourceId": "sub",
+      "targetId": "doku"
+    },
+    {
+      "id": "f5",
+      "sourceId": "doku",
+      "targetId": "weiter"
+    },
+    {
+      "id": "f6",
+      "sourceId": "weiter",
+      "targetId": "e"
+    }
+  ]
+}

@@ -4,7 +4,6 @@ import type { GitActionReason, OpenOperation } from '../../../shared/git/git-act
 import type { WorkingState } from '../../../shared/git/working-changes'
 import { m } from '../composables/use-i18n'
 import { abortConfirmBody, canContinueOperation, claudeConflictRequest, conflictPaths } from '../git-bar/conflict-rules'
-import { sessionGuardBody } from '../git-bar/sync-rules'
 import { useDialogsStore } from './dialogs'
 import { useGitActionsStore } from './git-actions'
 import { useGitCheckoutStore } from './git-checkout'
@@ -79,13 +78,12 @@ export const useGitConflictsStore = defineStore('git-conflicts', () => {
 
   /**
    * Nahtstelle für `useGitSyncStore().setDivergedHandler`: fragt nach „Mergen“,
-   * „Rebasen“ oder „Abbrechen“ und ruft `pullMode(mode, true)` auf (ohne zweite
-   * Session-Rückfrage, weil `sync.pull()` schon gefragt hat, I4, I8).
+   * „Rebasen“ oder „Abbrechen“. Auch der neue Versuch prüft die Belegung.
    */
   async function handleDiverged(): Promise<boolean> {
     const choice = await askDiverged()
     if (!choice) return false
-    const result = await sync.pullMode(choice, true)
+    const result = await sync.pullMode(choice)
     if (result.ok) return true
     // Konflikt übernimmt die Konflikt-Ansicht direkt; Abbruch braucht keinen Fehler.
     if (result.reason !== 'conflict' && result.reason !== 'cancelled') {
@@ -99,7 +97,8 @@ export const useGitConflictsStore = defineStore('git-conflicts', () => {
     if (busy.value) return false
     failure.value = undefined
     const action = { kind: 'abort', operation } as const
-    const sessions = actions.needsGuard(action) ? await actions.sessionsInFolder() : []
+    const sessions = await actions.preflight(action)
+    if (!sessions) return false
     const texts = m().gitConflicts.abortConfirm
     const confirmed = await dialogs.confirm({
       title: texts.title(operation),
@@ -124,25 +123,13 @@ export const useGitConflictsStore = defineStore('git-conflicts', () => {
     if (!canContinueOperation(openConflicts, busy.value)) return false
     failure.value = undefined
     const action = { kind: 'continue', operation } as const
-    if (actions.needsGuard(action)) {
-      const sessions = await actions.sessionsInFolder()
-      if (sessions.length > 0) {
-        const texts = m().gitConflicts.continueSessions
-        const confirmed = await dialogs.confirm({
-          title: texts.title(operation),
-          body: sessionGuardBody(sessions),
-          action: texts.action,
-          name: 'git-continue-sessions'
-        })
-        if (!confirmed) return false
-      }
-    }
+    if (!(await actions.preflight(action))) return false
     const result = await actions.run(action)
     void working.load()
     void history.load()
     void sync.loadSyncInfo()
     if (!result.ok) {
-      if (result.reason !== 'conflict') {
+      if (result.reason !== 'conflict' && result.reason !== 'cancelled') {
         failure.value = { step: 'continue', reason: result.reason, gitMessage: result.gitMessage }
       }
       return false

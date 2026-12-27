@@ -1,9 +1,13 @@
 import * as v from 'valibot'
-import { offerRequest, providerOffer, providerTarget } from '../sessions/provider-offer'
+import { providerQuota, quotaRequest } from '../provider-quota'
+import { offerRequest, providerOffer } from '../sessions/provider-offer'
+import { instanceId, providerTarget } from '../sessions/provider-target'
 import { none, request } from './define'
 import { preferencesReply, savePreferences, executableAction, executableReply } from '../provider-settings'
 
 export const providers = {
+  quotaIds: request('providers.quota-ids', { in: none, out: v.array(instanceId), reads: true }),
+  quota: request('providers.quota', { in: quotaRequest, out: providerQuota, reads: true }),
   preferences: request('providers.preferences', { in: none, out: preferencesReply, reads: true }),
   savePreferences: request('providers.save-preferences', { in: savePreferences, out: preferencesReply }),
   remember: request('providers.remember', { in: providerTarget, out: preferencesReply }),

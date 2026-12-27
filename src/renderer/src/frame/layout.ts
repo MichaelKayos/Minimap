@@ -6,11 +6,12 @@
  *
  * Reine Logik ohne Vue. Jede Funktion liefert eine neue Anordnung; gibt es
  * nichts zu tun, dieselbe (dasselbe Objekt). IDs neuer Felder vergibt der
- * Aufrufer (`stores/view.ts`), nie dieses Modul.
+ * Aufrufer (`stores/view-frame.ts`), nie dieses Modul.
  */
 import type { PaneId } from '../../../shared/pane'
 import type { SessionId } from '../../../shared/brands'
 import type { GitDiffTarget } from '../../../shared/git/git-bar'
+import type { WorktreeDiffTarget } from '../../../shared/git/worktree-diff'
 
 /**
  * Was ein Feld zeigt. `reading`: eine Session als Leseansicht statt als Terminal.
@@ -27,6 +28,8 @@ import type { GitDiffTarget } from '../../../shared/git/git-bar'
  * `gitDiff`: der Diff einer Datei aus der Git-Leiste (git/06), aus einem Commit
  * oder dem Arbeitsordner, nur zum Lesen. Gemerkt wird er nicht: Nach einem
  * Neustart wäre der Arbeitsordner ein anderer.
+ * `worktreeDiff`: der Diff einer Datei aus der Ansicht eines Worktrees
+ * (worktree-management/30), nur zum Lesen und nie gemerkt.
  * `gitRemoteBranches`: die Tabelle der Remote-Branches auf `origin`
  * (git-integration/11, I18). Gemerkt wird sie nicht.
  */
@@ -36,8 +39,9 @@ export type Content =
   | { kind: 'shell'; shell: string }
   | { kind: 'workflowRun'; runId: string; title: string }
   | { kind: 'ticketCopy'; path: string; worktree: string }
-  | { kind: 'worktreeFile'; path: string; worktree: string }
+  | { kind: 'worktreeFile'; path: string; worktree: string; review?: 'committed' | 'open' }
   | { kind: 'gitDiff'; target: GitDiffTarget }
+  | { kind: 'worktreeDiff'; target: WorktreeDiffTarget }
   | { kind: 'gitRemoteBranches' }
 
 /** Ein Feld. Ohne `content` ist es leer. */
@@ -541,7 +545,7 @@ export function structureKey(layout: Layout): string {
 }
 
 /** Dasselbe in einem Feld: dieselbe Datei, Shell oder Session, diese als Terminal oder Leseansicht. */
-function sameThing(a: Content, b: Content): boolean {
+export function sameThing(a: Content, b: Content): boolean {
   if (a.kind === 'session') return b.kind === 'session' && a.id === b.id
   return sameContent(a, b)
 }

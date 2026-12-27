@@ -6,7 +6,7 @@ import { appPageMatcher } from '@src/main/adapters/electron/app-page'
 const page = 'app://minimap/index.html'
 
 describe('Seite der App (A12)', () => {
-  it('erkennt die index.html über das Schema app://, auch mit Anker (technik/181)', () => {
+  it('erkennt die index.html über das Schema app://, auch mit Anker (security/06)', () => {
     const isAppPage = appPageMatcher(undefined)
     expect(isAppPage(page)).toBe(true)
     expect(isAppPage(`${page}#/start`)).toBe(true)

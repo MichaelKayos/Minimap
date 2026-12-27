@@ -17,7 +17,7 @@ watch(unresolved, (items) => {
 <template>
   <button
     v-if="unresolved.length"
-    class="button quiet review-anchors"
+    class="button quiet review-anchors small"
     type="button"
     aria-haspopup="dialog"
     @click="open = true"

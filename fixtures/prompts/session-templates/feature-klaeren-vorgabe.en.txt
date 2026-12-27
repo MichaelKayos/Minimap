@@ -1,0 +1,9 @@
+We are starting the feature "Anmeldung" in .scratch/anmeldung/. Your ticket is .scratch/anmeldung/issues/01-erstes-konzept.md.
+
+Read CLAUDE.md and docs/agents/issue-tracker.md first, if they exist. The spec is in .scratch/anmeldung/spec.md.
+
+Description so far: Ein Login mit Passkey.
+
+Ask me about the goal, users, scope, limits and open questions, one question at a time. Record the answers in the spec and the progress in the ticket. Once the picture is clear, propose tickets and, after I agree, create them under .scratch/anmeldung/issues/.
+
+When grilling or drafting tickets, propose a check and expected outcome for each criterion. Agree on depth with me based on risk. Use standard for the planned check, review to add independent review and critical to require human confirmation as well. Add one line directly below the criterion in the form `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. The reference is manual, studio or workflow:ID@Version. Never include a command. A plan grants no permission and counts as no evidence.

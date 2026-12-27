@@ -34,6 +34,18 @@ describe('Leitungsfehler von node-pty (terminal/72)', () => {
     expect(sent.at(-1)).toMatchObject({ kind: 'exit', exitCode: 3, swallowed: { socket: 1, kill: 1 } })
   })
 
+  it('zählt eine Größe für ein schon beendetes Terminal nicht als verschluckten Fehler (testarchitektur/85)', () => {
+    const { host, sent, ptys, start } = setupHost()
+    start(1)
+    ptys[0]!.resize.mockImplementation(() => {
+      throw new Error('Cannot resize a pty that has already exited')
+    })
+    host.handle({ kind: 'resize', id: 1, cols: 100, rows: 30 })
+    ptys[0]!.output('x')
+    ptys[0]!.end(0)
+    expect(sent.at(-1)).toEqual({ kind: 'exit', id: 1, exitCode: 0, beforeOutput: false, killed: false })
+  })
+
   it.each([3, 0, undefined, NaN, '3'])('prüft einen verspäteten Prozess-Code %j nur am Agenten dieser PTY', (code) => {
     vi.useFakeTimers()
     try {

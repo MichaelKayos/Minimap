@@ -59,7 +59,8 @@ function setup(
       branch?: string
     } = {}
   ) => again.run(ENV, WORKTREE, activity, { phase: (phase) => phases.push(phase), ...extra })
-  return { run, prepare, markPrepared, phases }
+  const held = () => again.held(ENV, WORKTREE, activity)
+  return { run, held, prepare, markPrepared, phases }
 }
 
 describe('„Vorbereiten“ an einem nicht vorbereiteten Worktree (worktree-management/20)', () => {
@@ -158,6 +159,13 @@ describe('„Vorbereiten“ an einem nicht vorbereiteten Worktree (worktree-mana
     const shell = setup({ shells: [`${WORKTREE}/src`] })
     expect(await shell.run()).toEqual({ ok: false, reason: 'held' })
     expect(free.prepare).not.toHaveBeenCalled()
+  })
+
+  it('sagt auch für einen vorbereiteten Worktree, ob ihn jemand hält', async () => {
+    const free: Listed = { id: sid('b'), worktree: WORKTREE, location: 'background', status: 'free' }
+    expect(await setup({ prepared: true, sessions: [free] }).held()).toBe(true)
+    expect(await setup({ prepared: true, shells: [WORKTREE] }).held()).toBe(true)
+    expect(await setup({ prepared: true }).held()).toBe(false)
   })
 
   it('läuft für den Worktree schon eine, `busy`', async () => {

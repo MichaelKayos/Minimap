@@ -17,3 +17,7 @@ Das Anbieterregister bindet jede Instanz einmal ein. Startdialog, Vorlagen und E
 Die native Schicht definiert mit `permittedNativeProfiles` die belegten Zugriffsprofile. Anbieterangebot, Dialog und erneute Prüfung vor einem Auftrag verwenden diese Funktion. Die Ordnerregel kann die Auswahl weiter einschränken. Eine ausdrücklich gesperrte Shell erlaubt einem Anbieter, reine Dateifreigaben anzubieten. Ein fehlender oder ungeklärter Nachweis reicht dafür nicht.
 
 Codex-Chat und direkte CLI teilen die Anbieterkennung. Aus einer PTY oder einem gefundenen Verlauf folgt weder eine bestätigte Chat-Identität noch ein Nachweis über die Abrechnung. Die Prüfung des Kontos und die Reservierung des Schreibzugriffs bleiben getrennt.
+
+## Nachtrag vom 23. Dezember 2026: Was nach SQLite wechselt
+
+Der Nutzer hat entschieden: Die Sessions bleiben in JSON. Ist das Persistenz-Review (architecture/166) abgenommen, wechseln nur die Verläufe zu SQLite; Zuordnungen und Index der Sessions bleiben in JSON. Das schränkt den Satz zu SQLite oben ein. Die Bedingungen dort gelten weiter: Qualifikation im Paket und rücksetzbare Migration vor der Umschaltung. Das Register der Arbeitskontexte (`work-contexts.sqlite`) ist nicht betroffen.

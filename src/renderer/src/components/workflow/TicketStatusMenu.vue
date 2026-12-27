@@ -91,7 +91,7 @@ watch(
       <AppIcon name="right" class="chevron" />
     </button>
     <!-- Der Hinweis steht unter dem Menü, nicht darin: Ein Menü enthält nur Einträge. -->
-    <div v-if="open" ref="menu" class="menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
+    <div v-if="open" ref="menu" class="menu popup-menu" :style="`position-anchor: ${anchor}`" @keydown="onMenuKey">
       <div
         :id="menuId"
         class="menu-items"
@@ -187,16 +187,6 @@ watch(
     flip-block,
     flip-block flip-inline;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
-  width: max-content;
-  min-width: 220px;
-  max-width: min(320px, calc(100vw - 24px));
-  padding: 4px;
-  box-sizing: border-box;
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
 }
 
 .menu-items {

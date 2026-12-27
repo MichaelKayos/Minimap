@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import { useViewStore } from '../../../stores/view'
 import { useMessages } from '../../../composables/use-i18n'
+import { useLaneUntil } from '../../../composables/use-lane-until'
+import { haltOf } from '../../../../../shared/workflows/halt'
+import { runWord } from '../../../workflows/run-report'
 import type { WorkflowCheckpoint, WorkflowRun } from '../../../../../shared/workflows/journal'
 const props = defineProps<{
   run: WorkflowRun | undefined
@@ -12,20 +15,24 @@ const props = defineProps<{
 }>()
 defineEmits<{ close: []; live: []; open: [] }>()
 const view = useViewStore()
+const until = useLaneUntil()
 const t = useMessages()
 const l = computed(() => t.value.workflows.monitor)
 const state = computed(() => props.point?.state.status)
 const word = computed(() => {
-  const status = state.value
-  if (!status) return ''
-  const text = t.value.workflows.canvas.simulation.states[status]
+  const { run, point } = props
+  if (!run || !point) return ''
+  const word = runWord(run, point, t.value.workflows)
+  const waits = !props.snapshot && haltOf(run) && until.value
+  const text = waits ? word + ' · ' + waits : word
   if (props.snapshot) return l.value.snapshot + ' ' + props.snapshot + ' · ' + text
-  return status === 'running' ? l.value.live + ' · ' + text : text
+  return state.value === 'running' ? l.value.live + ' · ' + text : text
 })
 </script>
 <template>
   <div class="bar">
-    <button class="button quiet" type="button" @click="$emit('close')">{{ embedded ? l.close : l.return }}</button>
+    <!-- Auf der Seite Workflows geht es über die Kopfzeile der Seitenleiste zurück (app-rahmen/66); im Feld bleibt „Schließen“. -->
+    <button v-if="embedded" class="button quiet" type="button" @click="$emit('close')">{{ l.close }}</button>
     <template v-if="run && point">
       <strong>{{ run.definition.name }} · {{ l.source }} {{ run.definition.version }}</strong>
       <span class="status" role="status" :data-state="state">{{ word }}</span>

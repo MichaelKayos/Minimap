@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useInboxSearchKey } from '../../composables/use-inbox-search-key'
-import { useMessages } from '../../composables/use-i18n'
+import { useInboxProfileMessages } from '../../composables/use-inbox-profile-messages'
 import { useInboxStore } from '../../stores/inbox'
 import { useInboxDelivery } from '../../stores/inbox-delivery'
 import { useInboxAccess } from '../../stores/inbox-access'
-import { displayState } from '../../agent-inbox/profiles'
+import { displayState, providerName } from '../../agent-inbox/profiles'
+import { isOpenDelivery } from '../../agent-inbox/delivery-state'
 import type { InboxGrant } from '../../../../shared/agent-inbox/access'
-import type { AgentProfile } from '../../../../shared/agent-inbox/model'
+import type { AgentProfile } from '../../../../shared/agent-profiles/model'
 import InboxTeamDialog from './InboxTeamDialog.vue'
 import InboxDataTable from './InboxDataTable.vue'
 import InboxAgentMark from './InboxAgentMark.vue'
-import ModalDialog from '../ui/ModalDialog.vue'
-import AppIcon from '../ui/AppIcon.vue'
+import InboxAgentDetail from './InboxAgentDetail.vue'
 
 const emit = defineEmits<{
   edit: [id: string]
@@ -24,7 +24,7 @@ const emit = defineEmits<{
 const store = useInboxStore()
 const delivery = useInboxDelivery()
 const access = useInboxAccess()
-const t = useMessages()
+const t = useInboxProfileMessages()
 const words = computed(() => t.value.inboxProfile)
 const query = ref('')
 const searchField = useTemplateRef('searchField')
@@ -40,9 +40,7 @@ function entry(agent: AgentProfile) {
   const actor = 'agent:' + agent.id
   const grant = access.snapshot?.grants.find((g) => g.requested.actor === actor && g.state === 'approved')
   const temporary = store.snapshot.profiles.some((p) => p.id === agent.id) ? undefined : grant
-  const pending = delivery.snapshot.deliveries.filter(
-    (d) => d.recipient === agent.id && d.status !== 'completed' && d.status !== 'canceled'
-  )
+  const pending = delivery.snapshot.deliveries.filter((d) => d.recipient === agent.id && isOpenDelivery(d))
   const busy = pending.some((d) => d.status === 'running' || d.reason === 'claimed')
   const mailbox = agent.provider === 'mailbox'
   const status = displayState(
@@ -57,7 +55,7 @@ function entry(agent: AgentProfile) {
     status,
     mailbox,
     count: pending.length,
-    provider: temporary?.requested.provider ?? (mailbox ? words.value.external : words.value.claude)
+    provider: temporary?.requested.provider ?? providerName(agent.provider, t.value)
   }
 }
 const rows = computed(() => store.recipients.map(entry))
@@ -107,7 +105,7 @@ function write() {
       </select>
       <button class="button" @click="dialog = 'team'">{{ words.newTeam }}</button>
       <button class="button" @click="dialog = 'matrix'">{{ words.matrix }}</button>
-      <button class="button" @click="emit('rights')">{{ t.inbox.view.sections.rights }}</button>
+      <button class="button" @click="emit('rights')">{{ t.settingsPage.sections['inbox-communication'] }}</button>
       <button class="button quiet" @click="emit('manage')">{{ t.inbox.view.openProfiles }}</button>
     </div>
     <InboxTeamDialog v-if="dialog" :mode="dialog" @close="dialog = undefined" />
@@ -138,42 +136,7 @@ function write() {
       </tbody>
     </InboxDataTable>
     <p v-if="!visible.length">{{ t.inbox.noMatches }}</p>
-    <ModalDialog
-      v-if="details"
-      class="modal-dialog agent-detail"
-      aria-labelledby="agent-title"
-      return-focus
-      @close="selected = ''"
-    >
-      <header class="dialog-heading">
-        <h1 id="agent-title">
-          <InboxAgentMark :id="details.agent.id" :mailbox="details.mailbox" />{{ details.agent.name }}
-        </h1>
-        <button class="button quiet" :aria-label="words.close" @click="selected = ''"><AppIcon name="close" /></button>
-      </header>
-      <section>
-        <p class="meta">@{{ details.agent.id }} · {{ details.provider }}</p>
-        <p>{{ details.agent.description }}</p>
-        <dl>
-          <dt>{{ words.status }}</dt>
-          <dd>{{ words.availability[details.status] }}</dd>
-          <dt>{{ words.capability }}</dt>
-          <dd>{{ words.capabilities[details.agent.capabilityProfile] }}</dd>
-          <dt>{{ words.abilities }}</dt>
-          <dd>{{ details.agent.capabilities?.join(', ') || '–' }}</dd>
-          <dt>{{ words.targets }}</dt>
-          <dd>{{ details.agent.allowedTargets.join(', ') || '–' }}</dd>
-          <dt>{{ words.work }}</dt>
-          <dd>{{ details.count }}</dd>
-        </dl>
-      </section>
-      <footer class="control-row">
-        <button class="button" @click="edit">{{ details.temporary ? words.promote : words.edit }}</button>
-        <button class="button primary" :disabled="details.status === 'disabled'" @click="write">
-          {{ t.inbox.newChat }}
-        </button>
-      </footer>
-    </ModalDialog>
+    <InboxAgentDetail v-if="details" :row="details" @close="selected = ''" @edit="edit" @write="write" />
   </div>
 </template>
 <style scoped>
@@ -229,39 +192,6 @@ input[type='search'] {
 }
 .state[data-state='offline'] {
   color: var(--red);
-}
-.agent-detail {
-  width: min(480px, calc(100vw - 24px));
-  padding: 0;
-  overflow-wrap: anywhere;
-}
-h1 {
-  font-size: var(--text-l);
-  margin: 0;
-}
-header,
-footer {
-  padding: 14px 20px;
-}
-footer {
-  justify-content: flex-end;
-  border-top: 1px solid var(--line);
-}
-section {
-  padding: 16px 20px;
-  background: var(--base);
-}
-.meta,
-dt {
-  color: var(--muted);
-}
-dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 10px 20px;
-}
-dd {
-  margin: 0;
 }
 @container inbox (max-width:560px) {
   .agent-directory {

@@ -1,33 +1,24 @@
 import * as v from 'valibot'
-import { profileIdSchema } from '../../../shared/agent-inbox/model'
+import { profileIdSchema } from '../../../shared/agent-profiles/model'
 import { workflowAssistant } from '../../../shared/contract/workflow-assistant'
 import { messages } from '../../../shared/i18n/current'
 import { relativePath } from '../../../shared/workflow/paths'
 import type { AbsolutePath } from '../../../shared/brands'
-import { readEditableInboxProfile } from '../../agent-inbox'
-import type { AgentProvider } from '../../ports/agent-provider'
+import { readAgentProfile } from '../../agent-profiles'
+import { whileOpen } from '../../page/connection-scope'
 import type { EnvironmentFiles } from '../../ports/environment-files'
-import type { DialogHost } from '../../ports/host-dialog'
-import type { WindowRegistry } from '../../ports/window-registry'
-import type { Terminals } from '../../terminal'
-import type { ScopeOf } from '../../page/window-scope'
 import { askWorkflowAssistant } from '../../workflows'
 import type { AppRouter } from '../sender'
+import type { Assistants } from './assistants'
 import { environmentPathIn } from './window'
 
-interface Parts {
-  provider: AgentProvider | undefined
-  registry: Pick<WindowRegistry, 'environmentOf'>
-  files: EnvironmentFiles
-  dialog: Pick<DialogHost, 'message'>
-  scopeOf: ScopeOf
-  lease: Terminals['withBackgroundLease']
-}
+/** Der Dienst `assistants` des Kerns (erweiterungen/31), geteilt mit den Assistenten des Studios. */
+type Parts = Assistants
 async function known(files: EnvironmentFiles, root: AbsolutePath, kind: 'agent' | 'skill', name: string) {
   if (kind === 'agent') {
     const id = name.slice('agent:'.length)
     if (!name.startsWith('agent:') || !v.is(profileIdSchema, id)) return false
-    const result = await readEditableInboxProfile(files, root, id)
+    const result = await readAgentProfile(files, root, id)
     return 'profile' in result && !!result.profile
   }
   if (!/^[a-zA-Z0-9_-]+$/u.test(name)) return false
@@ -40,14 +31,13 @@ export function routeWorkflowAssistant(router: AppRouter, parts: Parts) {
     async ask(input, page) {
       const scope = parts.scopeOf(page)
       const root = path(page)
-      const stop = new AbortController()
-      const cancel = scope.own({ dispose: () => stop.abort() })
       const labels = messages().workflows.canvas.assistant
-      try {
-        return await askWorkflowAssistant(
+      return whileOpen(scope, (signal) =>
+        askWorkflowAssistant(
           {
             provider: parts.provider,
             lease: parts.lease,
+            promptText: parts.promptText,
             known: (kind, name) => known(parts.files, root, kind, name),
             async allow() {
               const decision = await parts.dialog.message(page, {
@@ -63,11 +53,9 @@ export function routeWorkflowAssistant(router: AppRouter, parts: Parts) {
           },
           root,
           input,
-          stop.signal
+          signal
         )
-      } finally {
-        scope.disown(cancel)
-      }
+      )
     }
   })
 }

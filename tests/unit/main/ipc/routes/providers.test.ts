@@ -1,19 +1,22 @@
+import { jsonProviderProfile } from '@src/main/adapters/app-data/provider-profile'
+import { memoryAppData } from '@tests/fakes/app-data'
 import { describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { providers } from '@src/shared/contract/providers'
 import { createProviderRegistry, createProviderPreferences } from '@src/main/providers'
 import { targets } from '@src/shared/provider-settings'
 import { routeProviders } from '@src/main/ipc/routes/providers'
-import { createWindowScopes } from '@src/main/page/window-scope'
-import type { Page } from '@src/main/ports/page'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { routeHarness } from '@tests/support/route-harness'
+import { fakePage } from '@tests/fakes/connection'
 
 const target = { instanceId: 'test', kind: 'native' } as const
 const options = { model: 'm', effort: 'low', profile: 'read-only' } as const
 function setup() {
-  const page = { id: 1, isDestroyed: () => false, isLoading: () => false, isCrashed: () => false, send: vi.fn() }
-  const scopes = createWindowScopes(vi.fn())
+  const page = { ...fakePage(1), isClosed: () => false, isLoading: () => false, isCrashed: () => false, send: vi.fn() }
+  const scopes = createConnectionScopes(vi.fn())
   const environmentOf = vi.fn(() => ({ path: absolutePath('/a'), name: 'A' }))
   const native = fakeNativeProvider()
   const capabilities = vi.spyOn(native, 'capabilities').mockResolvedValue({
@@ -31,6 +34,12 @@ function setup() {
 }
 
 describe('Angebote am Router', () => {
+  it('nennt weitere Konten noch nicht als Ziel, sie kommen mit der Kontowahl (mehrere-konten/04, 08)', async () => {
+    const { call, page, registry, native } = setup()
+    registry.register({ instanceId: 'claude:8d5f3b8e-6a3c-4f43-9d0b-0f6f8f5a1c11', native })
+    expect(await call(providers.targets, undefined, page)).toEqual([target])
+  })
+
   it('bietet Dateifreigaben bei gesperrter Shell an und sperrt sie bei ungeklärter Befehlsfreigabe', async () => {
     const { call, page, capabilities } = setup()
     const input = { ...target, options: { ...options, profile: 'approval' as const } }
@@ -84,21 +93,15 @@ describe('Angebote am Router', () => {
 
   it('meldet nur gespeicherte Änderungen und lässt einen veralteten zweiten Entwurf nicht zu', async () => {
     const changed = vi.fn()
-    const folders = new Map<string, Record<string, unknown>>()
     const preferences = createProviderPreferences(
-      {
-        readChecked: (file) => ({ ok: true, value: folders.get(file) }),
-        setKey(file, key, value) {
-          folders.set(file, { ...folders.get(file), [key]: value })
-        }
-      },
+      jsonProviderProfile(memoryAppData().appData, 'posix'),
       () => targets.background,
       () => Object.values(targets)
     )
     const { page, registry, environmentOf } = setup()
-    const scope = createWindowScopes(vi.fn())
+    const scope = createConnectionScopes(vi.fn())
     const { call } = routeHarness<Page>((router) =>
-      routeProviders(router, registry, { environmentOf }, scope.scopeOf, undefined, preferences, undefined, changed)
+      routeProviders(router, registry, { environmentOf }, scope.scopeOf, undefined, preferences, changed)
     )
     const initial = await call(providers.preferences, undefined, page)
     if ('reason' in initial) throw Error(initial.reason)
@@ -106,8 +109,10 @@ describe('Angebote am Router', () => {
     const input = { ...expected, expected, remember: true, confirm: false }
     expect(await call(providers.savePreferences, input, page)).toMatchObject({ value: { remember: true } })
     expect(await call(providers.remember, targets.chat, page)).toMatchObject({ value: { last: targets.chat } })
-    expect(await call(providers.savePreferences, input, { ...page, id: 2 })).toEqual({ reason: 'stale' })
-    expect(await call(providers.savePreferences, input, { ...page, isDestroyed: () => true })).toEqual({
+    expect(await call(providers.savePreferences, input, { ...page, id: windowConnectionId(2), pageId: 2 })).toEqual({
+      reason: 'stale'
+    })
+    expect(await call(providers.savePreferences, input, { ...page, isClosed: () => true })).toEqual({
       reason: 'unavailable'
     })
     expect(changed).toHaveBeenCalledOnce()
@@ -121,7 +126,6 @@ describe('Angebote am Router', () => {
       folder: null,
       policy: null,
       remember: false,
-      direct: false,
       disabled: []
     }
     expect(await call(providers.savePreferences, { ...fields, expected: fields, confirm: false }, page)).toEqual({
@@ -171,7 +175,7 @@ describe('Angebote am Router', () => {
     const pending = call(providers.offer, target, page)
     environmentOf.mockReturnValue({ path: absolutePath('/b'), name: 'B' })
     expect(await pending).toEqual({ reason: 'missing-environment' })
-    const closed = { ...page, isDestroyed: () => true }
+    const closed = { ...page, isClosed: () => true }
     expect(await call(providers.targets, undefined, closed)).toEqual([])
     expect(await call(providers.offer, target, closed)).toEqual({ reason: 'missing-environment' })
   })

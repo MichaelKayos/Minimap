@@ -57,7 +57,7 @@ describe('saveFile bei einem Abbruch (dateien/25)', () => {
     expect(await readFile(join(environment, 'a.txt'), 'utf8')).toBe('alter Inhalt\n')
   })
 
-  // Aus den Gründen des Datei-Ports (technik/111): voll, nur lesbar, ohne Rechte, sonst eine Meldung aus dem Katalog.
+  // Aus den Gründen des Datei-Ports (architecture/54): voll, nur lesbar, ohne Rechte, sonst eine Meldung aus dem Katalog.
   it.each([
     ['ENOSPC', 'Es ist kein Speicherplatz mehr frei.'],
     ['EROFS', 'Die Datei oder das Laufwerk ist schreibgeschützt.'],

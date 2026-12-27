@@ -1,0 +1,54 @@
+---
+stage: build
+---
+
+# 55: Abschluss der Migration der E2E-Suite
+
+**Früher:** `technik/219`
+
+**What to build:** `tests/e2e/fake/` entfällt, Strategie, Rezepte und `electron-testing.md` beschreiben den Ist-Zustand, Mindestzahl und Budget stehen fest.
+
+**Type:** task
+
+**Blocked by:** 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54
+
+**Status:** ready-for-agent
+
+Strategie: `docs/e2e-teststrategie.md`. Rezept: `docs/howto/e2e-journey.md`. Plan: `.scratch/testing/specs/e2e-journeys.md`. Abschnitt „Fertig, wenn“ der Strategie.
+
+## Abnahmekriterien
+
+- [x] `tests/e2e/fake/` existiert nicht mehr. `tests/e2e/playwright.config.mjs` kennt nur noch `jobs/` und `eigenschaften/` für die Stufe `fake`.
+- [x] `minimumPassed.fake` ist die Zahl der Journeys und Eigenschaften, abgerundet auf 90 % als Puffer für plattformabhängig übersprungene Fälle.
+- [ ] Die Stufe `fake` liegt in CI unter Windows und macOS je Shard höchstens 10 % über dem Grundwert aus 41; die Messwerte stehen unter `## Comments`.
+- [x] `docs/howto/e2e-fall.md` ist gelöscht und aus `docs/howto/README.md` und `AGENTS.md` entfernt; `AGENTS.md` verweist nur noch auf die Strategie.
+- [x] `docs/e2e-teststrategie.md` beschreibt den Ist-Zustand (kein „Zielbild“ mehr, keine Spalte „heute“).
+- [x] Der Abschnitt „Was die Suite prüft“ in `docs/electron-testing.md` ist durch einen Verweis auf die `job.md` der Jobs ersetzt.
+- [x] Der Skill `.claude/skills/testing/` nennt keine Übergangsregel mehr.
+- [x] `npm run check` und `npm run test:e2e` laufen grün.
+
+## Comments
+
+- 2026-12-14, Writer 55 (Branch `feature/e2e-journeys-219`, Commits 3edff1dbd bis zum Ticket-Commit):
+  - **Specs:** `tests/e2e/fake/` gab es schon nicht mehr (54), `playwright.config.mjs` fand für `fake` schon nur `jobs/` und `eigenschaften/`. Nachgezogen: die Lint-Proben in `tests/lint/e2e-selektoren.test.ts`, `e2e-fixme.test.ts` und `aliase-der-tests.test.ts` nehmen `tests/e2e/eigenschaften/probe.e2e.mjs` statt `fake/probe` (die Selektor-Regel prüft Eigenschaften nicht, wie vorher `fake/`); Herkunftskommentare in Specs, `job.md`, Unit-Tests, `tests/fakes/platform.ts` und `src/main/adapters/electron/diagnostics-prune.ts` (Kopie jetzt in `eigenschaften/nach-einem-absturz.e2e.mjs`) ohne Pfad unter `fake/`; Zeitgrenze „alter Fall“ heißt jetzt „Eigenschaft“ (45 s). `scripts/` und `scripts/lib/eslint-e2e.mjs` kannten `fake/` nicht mehr.
+  - **Mindestzahl:** `npx playwright test --config tests/e2e/playwright.config.mjs --list` (mit `MINIMAP_E2E_ROOT`, `MINIMAP_E2E_STAGE=fake`): 131 Fälle in 79 Dateien. `minimumPassed.fake` = ⌊0,9 · 131⌋ = 117 (vorher 118), je CI-Teil ⌊117/3⌋ = 39. Plattformabhängig übersprungen: 4 nur unter Windows (Job 03: 3, Job 05: 1), 1 nur unter Linux. Teile nach `--shard=<i>/3 --list`: 46 / 42 / 43 Fälle, ohne die übersprungenen unter macOS 42 / 41 / 43, unter Windows 45 / 42 / 43; alle über 39. Achtung: `node tests/e2e/run.mjs --stage=fake --list` listet nicht, sondern fährt die Stufe (`--list` gilt nur mit `--affected`).
+  - **Doku:** `docs/howto/e2e-fall.md` gelöscht, aus `docs/howto/README.md` und `AGENTS.md` entfernt; `AGENTS.md` verweist auf Strategie und Rezept, `--files=07,raster` mit der neuen Syntax. `docs/e2e-teststrategie.md` ohne „Zielbild“, Spalte „heute“, Migrationsregeln und „Fertig, wenn“; Katalog mit Use Cases und Link auf die `job.md`, „Mechanik“ als Ist-Zustand, kurze „Herkunft“ mit ADR 0022. `docs/electron-testing.md`: „Was die Suite prüft“ verweist auf die `job.md` und die Köpfe der Eigenschaften, Kopf und Stufentabelle ohne Zielbild. `docs/howto/e2e-journey.md` ohne Verweis auf E2E-Fall, mit `terminal-text.mjs` unter „Werkzeuge“; `docs/howto/dialog.md` nennt `jobs/03-…/session-umbenennen.e2e.mjs`; Skill `testing` ohne Übergangsregel; `GLOSSARY.md` („E2E-Fall“ als frühere Bezeichnung). ADR 0022 nennt `tests/e2e/fake/` als Geschichte und bleibt.
+  - **Gemeinsame Hilfen:** neu `tests/e2e/support/terminal-text.mjs` (`writeTerminal`, `joinedBuffer`, `anchorState`, `selectWrappedLine`, `textCenter`, je mit Selektor). Ersetzt die gleichen Kopien von `writeOutput`, `scrollState`, `selectLongLine` (Job 03 `ausgabe-lesen-und-kopieren`, Job 11 `ausgabe-der-shell-nutzen`), `centerOf` (Job 03 `links-aus-der-ausgabe-oeffnen`, Job 11) und `bufferText` (Job 05 `pfad-an-eine-shell-geben`, Job 11 `ausgangslage.mjs`); die Specs behalten einzeilige Hüllen, Aufrufe und Schritte bleiben. `backgroundSessions(count, block, prefix)` in `support/shared.mjs` ersetzt die gleiche Hilfe beider `raster-*`-Eigenschaften. Nicht zusammengezogen: `seedTicket` gibt es nur einmal (Job 02); `background(id, attachId, status)` aus Job 02 und die übrigen Einträge in `agents.json` haben andere Formen. `quality:change` prüft Duplikate unter `tests/` nicht.
+  - **Läufe** (Windows, Bildschirm gesperrt, über die Sperre): `--files=03,05,11,raster` vor dem Umzug der Hilfen 30 bestanden, 1 übersprungen (Linux), 5 gescheitert: 4 an der Zwischenablage (`ausgabe-lesen-und-kopieren`, `session-oeffnen-und-tippen:117`, `aus-der-zwischenablage-einfuegen`, `ausgabe-der-shell-nutzen`), 1 unter Last (`raster-zwanzig-kacheln:147`, `mainMaxDelayMs` < 500). Danach 30 / 1 / 5: dieselben vier an der Zwischenablage, an denselben Schritten, Raster grün, dazu `session-oeffnen-und-tippen:46` (Zeitüberschreitung beim Poll auf die Mitschrift `weiter bitte\r`; Erwartet und Erhalten sehen in der Ausgabe gleich aus, die Ursache ist nicht geklärt). Läufe mit ganz Job 03 nach dem Umzug: drei (der eben genannte und zweimal `--files=03`), :46 zweimal rot, einmal grün; mit den alten Fassungen der beiden Specs (Stand 167b0f366) zweimal grün (Ausgangslauf und einmal `--files=03`). :46 allein und nach `ausgabe…` oder `links…` allein grün. Die Spec von :46 und ihre `ausgangslage.mjs` sind unverändert und rufen keine der umgezogenen Hilfen; ich halte :46 darum für wacklig, nicht für eine Folge des Umzugs. Der Lauf des Orchestrators mit offenem Bildschirm sollte das bestätigen. Alle umgezogenen Hilfen liefen: in Job 03 und 11 vor dem Schritt mit der Zwischenablage, `writeOutput` und `centerOf` der Shell im grünen Fall `ausgabe-der-shell-nutzen.e2e.mjs:122`, die Link-Journey von Job 03 und `pfad-an-eine-shell-geben` grün.
+  - **Lauf außerhalb der Sperre:** Etwa 19:22 bis 19:24 lief bei mir `node tests/e2e/run.mjs --stage=fake --list` ohne Sperre an, weil ich annahm, es liste nur; abgebrochen. `out-e2e/` fehlte da noch, eine App kam wohl nicht hoch; zur selben Zeit lief ein Lauf aus `e2e-journeys` (Profil `minimap-e2e-fake-0gLu4T`). Mein Testordner `%TEMP%\minimap-e2e-fake-vKQGDg` liegt noch.
+  - **Checks:** `npm run format`, `npx eslint tests/e2e`, `npx vitest run --project lint` (334 grün), `npx vitest run tests/unit/scripts` (137 grün, 1 übersprungen), `npm run check:fast -- 8bbc82a23` grün. `npm run quality:change -- --base 5c84227d1`: 19 ungenutzte Exporte und 2 Befunde „Diff risk“, genau wie vor meinen Änderungen (aus testing/41–54), keiner neu.
+  - **Offen:** Budget-Kriterium: die CI-Messung je Shard unter Windows und macOS kann erst nach einem Push laufen (Grundwert in `docs/e2e-teststrategie.md`). `npm run check` und `npm run test:e2e` voll nicht gelaufen (Orchestrator), `tests/e2e/timings.json` nicht angefasst (trägt noch alte Namen). Die 19 ungenutzten Exporte lassen `quality:change` scheitern. Status und Kriterien unverändert.
+
+- 2026-12-14, Orchestrator: gebaut in Welle 5, Prüfung am Ende. Commits 3edff1dbd bis 42e19d385. minimumPassed.fake 117 (90 % von 131). Offen: CI-Messung je Shard (nach Push), timings.json neu messen, 19 ungenutzte Exporte aus 205–218.
+
+- 2026-12-14, Orchestrator, Gesamtprüfung: `npm run check` auf da3a35991 grün (885 Testdateien, 9766 Tests bestanden, 36 übersprungen; Build, Budget und fallow ohne Befund). `npm run quality:change -- --base 5c84227d1` ohne neuen Befund.
+  - Voller Fake-Lauf (Windows, Bildschirm gesperrt): 123 bestanden, 1 übersprungen, 8 gescheitert, 16,9 min, Untergrenze 117 erfüllt. 7 Fehler sind die Journeys mit Zwischenablage (01 nachinstallieren, 02 beendete-nachlesen, 03 ausgabe-lesen und Strg+V, 04 datei-ansehen, 05 Zwischenablage, 11 ausgabe-der-shell): bei gesperrtem Bildschirm ist die Zwischenablage für alle Prozesse unerreichbar. 1 Fehler `04/dateien-loeschen:76` (Entf erreichte den Explorer nicht), im Lauf von Job 04 allein grün (12 bestanden, nur datei-ansehen an der Zwischenablage gescheitert): wackelig, beobachten.
+  - Fehlt: ein voller Lauf bei entsperrtem Bildschirm, am besten `npm run test:e2e:parallel`; deshalb bleiben die Kriterien mit grünem `test:e2e`/GREP-Lauf offen. Zusätzlich fehlt die CI-Messung je Shard (Windows, macOS) nach dem Push.
+  - Produktbefund aus dem Review: Endet `claude attach` mit Grund vor dem ersten Bild und kommt der Exit später als 150 ms (`SETTLE_QUIET_MS`), zeigt die Kachel „„claude attach“ wurde beendet (Code 2).“ statt „Verbinden gescheitert“ (`TerminalPane.vue` `failWithScreen`). Die Fixture ist angepasst, das Produkt nicht.
+  - Review-Fixes (Commits seit 764b3a852): Selektor-Regel auf `querySelector`/`locator`/`closest` erweitert, `isFixme` getestet, Ticket-Regex verschärft, Zeitrennen der Fixture, Zwischenablage-Sperre über parallele Teile (`scripts/lib/file-lock.mjs`, `tests/e2e/support/clipboard.mjs`), Ausgangsstand aus der Quelle (`tests/e2e/support/start-state.mjs`), Rasterfilter-Journey in Job 02, englische Bezeichner (`useStartState`), Doku. Gemeinsame Dateien geändert: `harness.mjs` (`atTestEnd`), `shared.mjs` (`copyContents`), `fixtures.mjs` (`seededAgents`).
+
+- 2026-12-14, Orchestrator, Lauf bei entsperrtem Bildschirm auf 2ea36d91e: `npm run test:e2e:parallel` grün (fake in 4 Teilen: 130 bestanden, 1 übersprungen; real 4, sprache 1, englisch 1 grün; 267 s). Unter Last einmal gescheitert, einzeln grün: `jobs/03-…/session-oeffnen-und-tippen.e2e.mjs:48` „Getipptes kommt in der Session an …“ (wackelt, beobachten). Alle Journeys mit Zwischenablage grün; rot gesehen mit zurückgenommenem `api.clipboard.writeText` (TerminalPane.vue, ShellTerminal.vue) und `readPaste` (TerminalPane.vue): 03 Ausgabe kopieren (:82), 03 Strg+V (:154), 11 Ausgabe der Shell (:118) scheitern am erwarteten Schritt. `npm run check` grün (s. o.).
+
+- 2026-12-14, Orchestrator: Offen bleibt nur die CI-Messung je Shard unter Windows und macOS; sie braucht einen Push. Darum bleibt das Ticket in der Bauspalte.
+
+- 2026-12-15, Orchestrator, Stand 24ac7fdac (main gemergt, testing/56–58 gemergt): `npm run test:e2e:parallel` grün ohne Wiederholung (fake 139 bestanden, 1 übersprungen; real 31, sprache 1, englisch 1; 466 s). `quality:change -- --base origin/main` ohne Befund. `npm run check`: Tests grün (13423), scheitert nur in `fallow health` an `src/renderer/src/components/frame/EnvironmentView.vue:224` (Template, kognitiv 16), Datei gegenüber origin/main unverändert, also aus main. Darum bleibt das Kriterium mit `npm run check` offen.

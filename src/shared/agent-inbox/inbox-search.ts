@@ -6,6 +6,8 @@ export const deferralsSchema = v.record(inboxIdSchema, timestamp)
 export const deferCommand = v.strictObject({
   threadId: inboxIdSchema,
   messageId: inboxIdSchema,
+  /** Vertagt die Zustellung zur Nachricht statt der Frage in ihr. */
+  deliveryId: v.optional(inboxIdSchema),
   until: v.nullable(timestamp)
 })
 export const deferralSnapshot = v.object({

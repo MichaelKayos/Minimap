@@ -6,9 +6,8 @@
  * Scheiterte der letzte Lauf, steht der Grund als Wort mit ✕.
  */
 import { computed } from 'vue'
-import { isVisibleAction } from '../../../../shared/git/git-actions'
 import { useMessages } from '../../composables/use-i18n'
-import { actionCommandText, actionTitle } from '../../git-bar/sync-rules'
+import { actionTitle, runLabel } from '../../git-bar/sync-rules'
 import { useGitActionsStore } from '../../stores/git-actions'
 import { useGitSyncStore } from '../../stores/git-sync'
 import AppIcon from '../ui/AppIcon.vue'
@@ -20,7 +19,9 @@ const sync = useGitSyncStore()
 
 const running = computed(() => {
   const now = actions.running
-  return now && isVisibleAction(now.action) ? { ...now, action: now.action } : undefined
+  if (!now) return undefined
+  const label = runLabel(now.action)
+  return label ? { ...now, ...label } : undefined
 })
 
 const failure = computed(() => sync.failure)
@@ -35,9 +36,7 @@ const failureText = computed(() => {
 <template>
   <template v-if="running">
     <div class="run-line" role="status">
-      <span class="what" :title="actionCommandText(running.action)">
-        <strong>{{ actionTitle(running.action) }}</strong> {{ actionCommandText(running.action) }}
-      </span>
+      <span class="what" :title="running.command"> <strong>{{ running.title }}</strong> {{ running.command }} </span>
       <button type="button" class="button quiet small" data-action="cancel" @click="actions.cancel()">
         {{ t.gitSync.cancel }}
       </button>
@@ -88,6 +87,11 @@ const failureText = computed(() => {
 
 .run-line.failed {
   border-color: var(--red);
+}
+
+.run-line.failed .what {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .run-line.failed .what strong {

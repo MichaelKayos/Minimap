@@ -1,0 +1,20 @@
+{
+  "probe": {
+    "files": [
+      "src/shared/plugins/probe/**",
+      "src/main/ipc/plugins/probe/**",
+      "src/renderer/src/plugins/probe/**",
+      "tests/unit/probe.test.ts"
+    ],
+    "except": [
+      { "pattern": "tests/unit/inbox-fake.test.ts", "why": "fremder Test mit den Daten der Probe", "followUp": "39" }
+    ]
+  },
+  "verflochten": {
+    "files": ["src/shared/plugins/verflochten/**", "src/main/ipc/plugins/verflochten/**", "src/renderer/src/plugins/verflochten/**"],
+    "except": [{ "pattern": "src/shared/plugins/verflochten/kern.ts", "why": "gehört dem Kern" }]
+  },
+  "nutzer": {
+    "files": ["src/shared/plugins/nutzer/**", "src/main/ipc/plugins/nutzer/**", "src/renderer/src/plugins/nutzer/**"]
+  }
+}

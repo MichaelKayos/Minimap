@@ -5,7 +5,6 @@ import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../..
 import { splitHead } from '../../shared/frontmatter'
 import { isRecord } from '../../shared/util/as-object'
 import {
-  reviewReference,
   reviewNote,
   reviewChange,
   type ReviewNote,
@@ -14,45 +13,26 @@ import {
   type SavedReview,
   type ReviewList
 } from '../../shared/review-notes'
-import { APP_FILES, type AppData } from '../ports/app-data'
+import type { EditorProfile } from '../ports/editor-profile'
 import type { EnvironmentFiles } from '../ports/environment-files'
 
 interface ReviewStorage {
   files: EnvironmentFiles
-  appData: AppData
+  editor: EditorProfile
 }
 
-const completions = APP_FILES.reviewCompletions
-const keyOf = (root: AbsolutePath, id: string) => JSON.stringify([root, id])
-
-/** Das Projekt darf eine Prüfung anfordern. Den Abschluss kennt nur dieses lokale Profil. */
-function confirmedNotes(data: AppData, root: AbsolutePath, notes: SavedReview[]) {
-  const local = data.inspect(completions)
+/** Nur dieses Profil kann einen Abschluss für genau diese Version bestätigen. */
+function confirmedNotes(editor: EditorProfile, root: AbsolutePath, notes: SavedReview[]) {
+  const confirmed = editor.confirmations(root)
   for (const entry of notes) {
-    if (entry.note.status !== 'done') continue
-    const id = entry.note.id
-    const raw = local.kind === 'read' ? local.value[keyOf(root, id)] : undefined
-    const proof = v.safeParse(reviewReference, raw)
-    if (!proof.success || proof.output.id !== id || proof.output.version !== entry.version) entry.note.status = 'review'
+    if (entry.note.status === 'done' && !confirmed?.(entry.note.id, entry.version)) entry.note.status = 'review'
   }
   return notes
 }
 
-/** Nur nach erfolgreichem Versionsvergleich schreiben. Wiederöffnen widerruft auch für eine spätere Rückkopie. */
-function recordStatus(data: AppData, root: AbsolutePath, note: ReviewNote, version: string): ReviewSaved {
-  const id = note.id
-  const key = keyOf(root, id)
-  const proof = note.status === 'done' ? { id, version } : undefined
-  const current = data.inspect(completions)
-  if (current.kind === 'unavailable') return { reason: 'failed' }
-  if (proof || (current.kind === 'read' && current.value[key] !== undefined)) {
-    try {
-      data.setKey(completions, key, proof)
-    } catch {
-      return { reason: 'failed' }
-    }
-  }
-  return { note, version }
+function recordStatus(editor: EditorProfile, root: AbsolutePath, note: ReviewNote, version: string): ReviewSaved {
+  const proof = note.status === 'done' ? version : undefined
+  return editor.confirm(root, note.id, proof) ? { note, version } : { reason: 'failed' }
 }
 
 const base = childEntry(ROOT_ENTRY, '.minimap')
@@ -97,7 +77,7 @@ function decode(source: string, name: string): ReviewNote | undefined {
 }
 
 export async function readReviewNotes(
-  { files, appData }: ReviewStorage,
+  { files, editor }: ReviewStorage,
   root: AbsolutePath,
   path: string
 ): Promise<ReviewList> {
@@ -120,7 +100,7 @@ export async function readReviewNotes(
     if (!note) bad++
     else if (note.path === path) notes.push({ note, version: read.version })
   }
-  return { notes: confirmedNotes(appData, root, notes), invalid: bad }
+  return { notes: confirmedNotes(editor, root, notes), invalid: bad }
 }
 
 async function createNote(
@@ -137,7 +117,7 @@ async function createNote(
 }
 
 async function changeNote(
-  { files, appData }: ReviewStorage,
+  { files, editor }: ReviewStorage,
   root: AbsolutePath,
   entry: EntryPath,
   change: Exclude<ReviewChange, { action: 'create' }>
@@ -145,7 +125,7 @@ async function changeNote(
   const kind = await files.kind(root, entry, { follow: false })
   if (typeof kind !== 'string') return kind
   if (kind !== 'file') return outside
-  if (appData.inspect(completions).kind === 'unavailable') return { reason: 'failed' }
+  if (!editor.confirmations(root)) return { reason: 'failed' }
   let note: ReviewNote | undefined
   const saved = await files.update(
     root,
@@ -164,7 +144,7 @@ async function changeNote(
     { expect: { version: change.version } }
   )
   if ('reason' in saved) return saved
-  return note ? recordStatus(appData, root, note, saved.version) : invalid
+  return note ? recordStatus(editor, root, note, saved.version) : invalid
 }
 
 /** Die Rolle kommt vom Aufrufer im Hauptprozess, nie aus der Rückmeldung. */

@@ -1,3 +1,4 @@
+import { jsonProviderRules } from '@src/main/adapters/app-data/provider-profile'
 import { describe, expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
 import { createProviderPolicy, createProviderRegistry } from '@src/main/providers'
@@ -18,9 +19,61 @@ const input = parse(turnInputSchema, {
   deadline: 100
 })
 const rules = (value: Record<string, unknown>) =>
-  createProviderPolicy({ readChecked: () => ({ ok: true, value }) }, 'posix', 'test')
+  createProviderPolicy(jsonProviderRules({ read: () => ({ ok: true, value }) }), 'posix', 'test')
 const target = { instanceId: 'test', kind: 'terminal' } as const
 describe('Lokale Grenzen', () => {
+  it('meldet erst einen bestätigten Turn und bei ausbleibendem Abschluss einen unbekannten Ausgang', async () => {
+    const finish = vi.fn()
+    const start = vi.fn(() => finish)
+    const policy = createProviderPolicy(
+      jsonProviderRules({ read: () => ({ ok: true, value: {} }) }),
+      'posix',
+      'test',
+      undefined,
+      undefined,
+      start
+    )
+    const provider = policy.turns(
+      {
+        async *startTurn() {
+          yield { kind: 'started' }
+          yield { kind: 'failure', reason: 'permission-required' }
+        }
+      },
+      'gemini'
+    )
+    const signal = new AbortController().signal
+    const stream = provider.startTurn(input, signal)[Symbol.asyncIterator]()
+    expect(start).not.toHaveBeenCalled()
+    await stream.next()
+    expect(start).toHaveBeenCalledWith(input.runId, root, 'gemini')
+    await stream.return?.()
+    expect(finish).toHaveBeenCalledWith('unknown', undefined)
+    const received = []
+    for await (const event of provider.startTurn(input, signal)) received.push(event.kind)
+    expect(received).toEqual(['started', 'failure'])
+    expect(finish).toHaveBeenLastCalledWith('ended', undefined)
+  })
+
+  it('fehlendes Git sperrt neue Arbeit und Automatik, ohne eine laufende Sitzung abzutrennen', () => {
+    let ready = false
+    const policy = createProviderPolicy(
+      jsonProviderRules({ read: () => ({ ok: true, value: {} }) }),
+      'posix',
+      'test',
+      undefined,
+      () => ready
+    )
+    expect(policy.terminal(root)).toBe(false)
+    expect(policy.automation(root)).toBe(false)
+    expect(policy.setup(root)).toBe(false)
+    expect(policy.allows(root, { instanceId: 'test', kind: 'native' })).toBe(false)
+    expect(policy.attach(root, root)).toBe(true)
+    ready = true
+    expect(policy.terminal(root)).toBe(true)
+    expect(policy.automation(root)).toBe(true)
+    expect(policy.setup(root)).toBe(true)
+  })
   it('schränkt Angebote vor der Probe und bei einer geänderten Regel erneut ein', async () => {
     const config = { trusted: true, models: ['m'], readOnly: true }
     const policy = rules({ '/a': config })
@@ -53,13 +106,17 @@ describe('Lokale Grenzen', () => {
     expect(policy.setup('/a')).toBe(false)
     expect(rules({ '/a': { trusted: true, program: 'fremd' } }).terminal(root)).toBe(false)
     expect(
-      createProviderPolicy({ readChecked: () => ({ ok: true, value: undefined }) }, 'posix', 'test').terminal(root)
+      createProviderPolicy(
+        jsonProviderRules({ read: () => ({ ok: true, value: undefined }) }),
+        'posix',
+        'test'
+      ).terminal(root)
     ).toBe(true)
   })
   it.each(['io', 'corrupt', 'unsupported-version'] as const)(
     'sperrt bei %s Start, Vorbereitung und Anhängen',
     (reason) => {
-      const policy = createProviderPolicy({ readChecked: () => ({ ok: false, reason }) }, 'posix', 'test')
+      const policy = createProviderPolicy(jsonProviderRules({ read: () => ({ ok: false, reason }) }), 'posix', 'test')
       expect(policy.terminal(root)).toBe(false)
       expect(policy.setup(root)).toBe(false)
       expect(policy.attach(root)).toBe(false)
@@ -108,4 +165,16 @@ describe('Lokale Grenzen', () => {
     expect(await offer({ model: 'm', effort: 'low' })).toMatchObject({ value: { state: 'ready' } })
     expect(await offer({ model: 'm', effort: 'high' })).toEqual({ reason: 'invalid-options' })
   })
+})
+
+it('prüft Start, Übernahme und automatische Turns gegen die konkrete Instanz', () => {
+  const policy = rules({ '/a': { trusted: true, instances: ['gemini'], kinds: ['terminal', 'turn'] } })
+  expect(policy.terminal(root)).toBe(false)
+  expect(policy.terminal(root, root, undefined, 'gemini')).toBe(true)
+  expect(policy.attach(root, root, undefined, 'gemini')).toBe(true)
+  expect(policy.automation(root, root, undefined, 'gemini')).toBe(true)
+  const restricted = rules({ '/a': { trusted: true, instances: ['claude'] } })
+  expect(restricted.terminal(root, root, undefined, 'gemini')).toBe(false)
+  expect(restricted.attach(root, root, undefined, 'gemini')).toBe(false)
+  expect(restricted.automation(root, root, undefined, 'gemini')).toBe(false)
 })

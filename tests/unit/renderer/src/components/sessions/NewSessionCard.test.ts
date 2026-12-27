@@ -1,16 +1,18 @@
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountWithApp } from '@tests/unit/mount'
 import type { ClaudeStatus } from '@src/shared/claude-check'
 import { de } from '@src/shared/i18n/de'
+import { useNewSessionStore } from '@src/renderer/src/stores/new-session'
+import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useShellsStore } from '@src/renderer/src/stores/shells'
 import { useStartupStore } from '@src/renderer/src/stores/startup'
 import { useViewStore } from '@src/renderer/src/stores/view'
-import { useDialogsStore } from '@src/renderer/src/stores/dialogs'
 import { useWorkflowStateStore } from '@src/renderer/src/stores/workflow-state'
 import { useWorktreesStore } from '@src/renderer/src/stores/worktrees'
 import NewSessionCard from '@src/renderer/src/components/sessions/NewSessionCard.vue'
 import { sid } from '@tests/fakes/session-id'
+import { template } from '../workflow/workflow-fixture'
 import { targets } from '@src/shared/provider-settings'
 
 const failed: ClaudeStatus = { state: 'failed', missing: 'fehlt', fix: { kind: 'install', command: 'x' }, details: '' }
@@ -31,7 +33,6 @@ describe('NewSessionCard ohne Claude Code (app-rahmen/32)', () => {
       primary: targets.background,
       folder: targets.direct,
       last: null,
-      direct: true,
       remember: false,
       disabled: [],
       file: null,
@@ -185,5 +186,68 @@ describe('NewSessionCard: Schalter „Worktree“ (worktree-management/05)', () 
     expect(api.newSession.start).toHaveBeenCalledWith(
       expect.objectContaining({ request: expect.not.objectContaining({ worktree: expect.anything() }) })
     )
+  })
+})
+
+describe('NewSessionCard: Vorlage und Optionen (session-templates/07)', () => {
+  const TemplateSplitButton = { name: 'TemplateSplitButton', emits: ['start'], template: '<span />' }
+  const mountReady = () =>
+    mountWithApp(NewSessionCard, {
+      stubs: { TemplateSplitButton },
+      api: {
+        app: { claudeStatus: () => Promise.resolve({ state: 'ok' }) },
+        newSession: { choices: () => Promise.resolve({ folder: '' }) }
+      }
+    })
+
+  it('„Weiter“ in der Auswahl öffnet „Neue Session“ mit dem geänderten Prompt und startet nichts', async () => {
+    const { wrapper, api } = mountReady()
+    await flushPromises()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => undefined)
+    const worktree = template('worktree', { name: 'Worktree vorbereiten', prompt: 'Bereite vor.' })
+    wrapper
+      .getComponent(TemplateSplitButton)
+      .vm.$emit('start', { template: worktree, text: 'Bereite vor, dann warte.' })
+    expect(openDialog).toHaveBeenCalledWith({ name: '', prompt: 'Bereite vor, dann warte.', worktree: undefined })
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+
+  it('„Mit Optionen“ öffnet „Neue Session“ ohne Prompt', async () => {
+    const { wrapper } = mountReady()
+    await flushPromises()
+    const openDialog = vi.spyOn(useNewSessionStore(), 'openDialog').mockImplementation(() => undefined)
+    await wrapper.get('.new-actions > button.new-options').trigger('click')
+    expect(openDialog).toHaveBeenCalledWith()
+  })
+})
+
+describe('NewSessionCard: „Neue Session“ mit Alt (testing/46)', () => {
+  it('öffnet mit gedrückter Alt-Taste den Dialog „Neue Session“, statt gleich zu starten', async () => {
+    const { wrapper, api } = mountCard({ state: 'ok' })
+    useStartupStore().follow()
+    await flushPromises()
+    await wrapper.get('button.new-session').trigger('click', { altKey: true })
+    await flushPromises()
+    expect(useDialogsStore().open?.kind).toBe('new-session')
+    expect(api.newSession.start).not.toHaveBeenCalled()
+  })
+})
+
+describe('NewSessionCard: gemerkte Wahl (Feinschliff 16, U10)', () => {
+  it('zeigt die gemerkte Wahl kurz unter „Neue Session“ und nimmt sie weg, sobald sie vergessen ist', async () => {
+    const { wrapper, api } = mountWithApp(NewSessionCard, {
+      stubs: { TemplateSplitButton: true },
+      api: {
+        app: { claudeStatus: () => Promise.resolve({ state: 'ok' }) },
+        newSession: { choices: () => Promise.resolve({ folder: '', model: 'opus', profile: 'read-only' }) }
+      }
+    })
+    useStartupStore().follow()
+    await flushPromises()
+    expect(wrapper.get('button.new-session .quick-choices').text()).toBe('opus · read-only')
+    // „Zurücksetzen“ im Dialog vergisst die Wahl; der Hauptprozess meldet den neuen Stand.
+    api.emit('newSession.choicesChanged', { folder: '' })
+    await flushPromises()
+    expect(wrapper.find('.quick-choices').exists()).toBe(false)
   })
 })

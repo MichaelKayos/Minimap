@@ -40,7 +40,9 @@ const unavailable = computed(() => {
     <header class="bar" :class="{ 'active-pane': active }" v-bind="handle">
       <div class="identity">
         <h1 class="title truncate">{{ t.environment.pane.empty }}</h1>
-        <p v-if="!unavailable" class="facts truncate">{{ t.environment.pane.emptyFacts }}</p>
+        <p v-if="!unavailable" class="facts inline-facts">
+          <span class="fact">{{ t.environment.pane.emptyFacts }}</span>
+        </p>
       </div>
       <PaneActions :pane="pane" />
     </header>

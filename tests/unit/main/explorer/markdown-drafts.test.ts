@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { createAppData } from '@src/main/adapters/app-data'
 import { APP_FILES } from '@src/main/ports/app-data'
-import { readMarkdownDraft, writeMarkdownDraft } from '@src/main/explorer/markdown-drafts'
+import { readMarkdownDraft, writeMarkdownDraft } from '@src/main/adapters/app-data/markdown-drafts'
 
 const folder = absolutePath('/projekt')
 const path = 'Plan.md'
@@ -61,9 +61,7 @@ describe('Lokale Markdown-Entwürfe', () => {
     const failed = data()
     const first = writeMarkdownDraft(failed, folder, { path, draft, expected: null })
     if ('reason' in first) throw new Error('Sichern fehlgeschlagen')
-    vi.spyOn(failed, 'setKey').mockImplementation(() => {
-      throw new Error('ENOSPC')
-    })
+    vi.spyOn(failed, 'setKey').mockReturnValue({ ok: false, reason: 'io' })
     expect(writeMarkdownDraft(failed, folder, { path, draft: null, expected: first.revision })).toEqual({
       reason: 'unavailable'
     })

@@ -22,7 +22,8 @@ it('nennt Kontowechsel, fehlenden Ordner und Laufzeitfehler und sendet nichts er
   })
   expect(wrapper.find('[role=alert]').exists()).toBe(false)
   for (const [reason, expected] of [
-    ['wrong-account', t.accountChanged],
+    ['wrong-account', t.loginChanged],
+    ['account-off', labels.failures.refusals['account-off']],
     ['signed-out', t.accountChanged],
     ['missing-folder', t.folderMissing],
     ['wrong-session', t.threadMissing],
@@ -36,6 +37,12 @@ it('nennt Kontowechsel, fehlenden Ordner und Laufzeitfehler und sendet nichts er
     await wrapper.setProps({ refused: true, reason })
     expect(wrapper.get('[role=alert]').text()).toContain(expected)
   }
+  await wrapper.setProps({ reason: 'signed-out' })
+  expect(wrapper.text()).not.toContain(t.acceptLogin)
+  await wrapper.setProps({ reason: 'wrong-account' })
+  await wrapper.get('button').trigger('click')
+  expect(wrapper.emitted('accept-login')).toHaveLength(1)
+  expect(wrapper.emitted('retry')).toBeUndefined()
   await wrapper.setProps({ disconnected: true })
   expect(wrapper.text()).toContain(t.error)
   await wrapper.get('button').trigger('click')

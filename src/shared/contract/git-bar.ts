@@ -3,29 +3,32 @@
  * sich ändert, meldet schon `git.checkout`; die Leiste fragt dann neu.
  */
 import * as v from 'valibot'
+import { historyScope, inspection, comparison } from '../git/explore'
 import type { BranchesInfo, LocalBranch, RemoteBranchInfo } from '../git/branches'
 import type { CommitDetails } from '../git/commit-details'
 import { GIT_BAR_REASONS, WORKING_DIFF_KINDS, type GitDiffTarget } from '../git/git-bar'
 import { HISTORY_PAGE, MAX_HISTORY_COMMITS, type History, type HistoryCommit } from '../git/history'
 import type { Stash, StashFiles } from '../git/stashes'
+import { commitReview } from './git-actions'
 import type { WorkingState } from '../git/working-changes'
 import type { GitSyncInfo } from '../git/remotes'
 import { FILE_CHANGES, STAGINGS, UNCOMMITTED_CHANGES } from '../git/worktree-details'
-import { filledPath } from './values'
+import { filledPath, fullHash as hash } from './values'
 import { none, request, schemaOf } from './define'
 
 const count = v.pipe(v.number(), v.integer(), v.minValue(0))
 const lines = v.nullable(count)
 const time = v.pipe(v.number(), v.minValue(0))
 const lineCount = v.nullable(v.object({ added: lines, deleted: lines }))
-/** Ein voller Hash, wie `git log` ihn nennt (SHA-1 oder SHA-256). */
-const hash = v.pipe(v.string(), v.regex(/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/))
 const from = v.nullable(filledPath)
 
 const failed = v.object({ ok: v.literal(false), reason: v.picklist(GIT_BAR_REASONS) })
 
 const workingState = schemaOf<WorkingState>()(
   v.object({
+    mergeSubject: v.exactOptional(v.string()),
+    rebasePause: v.exactOptional(v.object({ split: v.boolean(), stamp: v.string() })),
+    review: v.exactOptional(commitReview),
     head: v.nullable(v.string()),
     branch: v.nullable(v.string()),
     upstream: v.nullable(v.string()),
@@ -86,9 +89,11 @@ const commitDetails = schemaOf<CommitDetails>()(
   })
 )
 
+const proof = v.exactOptional(v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/)))
 const stash = schemaOf<Stash>()(
   v.object({
     index: count,
+    proof,
     hash,
     untracked: v.nullable(hash),
     branch: v.nullable(v.string()),
@@ -118,6 +123,8 @@ const localBranch = schemaOf<LocalBranch>()(
 
 const remoteBranch = schemaOf<RemoteBranchInfo>()(
   v.object({
+    proof,
+    tip: v.exactOptional(hash),
     name: v.string(),
     time,
     author: v.string(),
@@ -129,12 +136,13 @@ const branchesInfo = schemaOf<BranchesInfo>()(
   v.object({
     local: v.array(localBranch),
     remote: v.array(remoteBranch),
+    manager: v.exactOptional(v.object({ host: v.string(), url: v.string() })),
     defaultRemote: v.nullable(v.string())
   })
 )
 
 /** Welcher Diff: eine Datei eines Commits, im Arbeitsordner oder in einem Stash. */
-const diffTarget = schemaOf<GitDiffTarget>()(
+export const gitDiffTarget = schemaOf<GitDiffTarget>()(
   v.variant('kind', [
     v.object({ kind: v.literal('commit'), hash, path: filledPath, from }),
     v.object({ kind: v.picklist(WORKING_DIFF_KINDS), path: filledPath, from }),
@@ -143,6 +151,30 @@ const diffTarget = schemaOf<GitDiffTarget>()(
 )
 
 export const gitBar = {
+  compare: request('git-bar.compare', {
+    in: comparison,
+    out: v.variant('ok', [
+      v.object({
+        ok: v.literal(true),
+        base: hash,
+        tip: hash,
+        files: commitDetails.entries.files,
+        fileCount: count,
+        patch: v.string(),
+        truncated: v.boolean()
+      }),
+      failed
+    ]),
+    reads: true
+  }),
+  inspect: request('git-bar.inspect', {
+    in: inspection,
+    out: v.variant('ok', [
+      v.object({ ok: v.literal(true), text: v.string(), truncated: v.boolean(), entry: v.exactOptional(filledPath) }),
+      failed
+    ]),
+    reads: true
+  }),
   /** Branch, Upstream und die Dateien im Arbeitsordner („Änderungen“). */
   workingState: request('git-bar.working-state', {
     in: none,
@@ -155,6 +187,7 @@ export const gitBar = {
    */
   history: request('git-bar.history', {
     in: v.object({
+      scope: v.exactOptional(historyScope),
       count: v.optional(v.pipe(count, v.minValue(1), v.maxValue(MAX_HISTORY_COMMITS)), HISTORY_PAGE)
     }),
     out: v.variant('ok', [v.object({ ok: v.literal(true), ...history.entries }), failed]),
@@ -168,7 +201,7 @@ export const gitBar = {
   }),
   /** Der Text des Diffs einer Datei; `truncated`, wenn er gekürzt ist. */
   diff: request('git-bar.diff', {
-    in: diffTarget,
+    in: gitDiffTarget,
     out: v.variant('ok', [v.object({ ok: v.literal(true), patch: v.string(), truncated: v.boolean() }), failed]),
     reads: true
   }),
@@ -190,7 +223,13 @@ export const gitBar = {
     out: v.variant('ok', [
       v.object({
         ok: v.literal(true),
-        ...schemaOf<GitSyncInfo>()(v.object({ fetchedAt: v.nullable(time), remotes: v.array(v.string()) })).entries
+        ...schemaOf<GitSyncInfo>()(
+          v.object({
+            fetchedAt: v.nullable(time),
+            remotes: v.array(v.string()),
+            shallow: v.exactOptional(v.literal(true))
+          })
+        ).entries
       }),
       failed
     ]),

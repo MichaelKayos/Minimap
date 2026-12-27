@@ -3,17 +3,23 @@ import * as v from 'valibot'
 import { FILE_REASONS } from '../file-problem'
 import type { Language } from '../i18n'
 import { setupTemplateIds, type SetupPlan, type SetupResult, type SetupStatus } from '../setup/model'
+import { SKILL_WRITE_REASONS } from '../workflows/skill'
 import { event, message, none, request, schemaOf } from './define'
 import { path } from './values'
 
 /**
  * Was der Dialog wählt: den Ticket-Ordner (ohne ihn gilt `.scratch` oder der
- * aus `.minimap/workflow.json`) und die Sprache der Dateien (ohne sie die der
- * Oberfläche; setup-onboarding/05).
+ * aus `.minimap/workflow.json`), die Sprache der Dateien (ohne sie die der
+ * Oberfläche; setup-onboarding/05) und den Standard-Skill `minimap-tickets`
+ * (ohne Haken nichts unter `.claude/` und `.agents/`; setup-onboarding/07).
  */
 // Nur der Typ aus `../i18n`: Der Wert zöge die Kataloge in den Preload.
 const languages = ['de', 'en'] as const satisfies readonly Language[]
-const choice = v.object({ root: v.optional(path), language: v.optional(v.picklist(languages)) })
+const choice = v.object({
+  root: v.optional(path),
+  language: v.optional(v.picklist(languages)),
+  ticketsSkill: v.optional(v.boolean())
+})
 
 const rootProblem = v.picklist(['invalid', 'outside', 'unsupported', 'not-folder', 'unreadable'])
 const source = v.picklist(['builtin', 'user'])
@@ -32,7 +38,7 @@ const setupPlan = schemaOf<SetupPlan>()(
       items: v.array(
         v.object({
           path: v.string(),
-          kind: v.picklist(['content', 'folder', 'workflow', 'template', 'record']),
+          kind: v.picklist(['content', 'folder', 'workflow', 'template', 'record', 'skill']),
           action: v.picklist(['create', 'section', 'skip', 'done']),
           template: v.exactOptional(v.picklist(setupTemplateIds)),
           source: v.exactOptional(source)
@@ -59,6 +65,7 @@ const setupResult = schemaOf<SetupResult>()(
       path: v.string(),
       reason: v.picklist(['outside', 'changed', 'exists', 'error']),
       fileReason: v.optional(v.picklist(FILE_REASONS)),
+      skill: v.optional(v.picklist(SKILL_WRITE_REASONS)),
       message: v.optional(v.string()),
       created: v.array(v.string())
     })
@@ -77,5 +84,5 @@ export const setup = {
   /** Der Dialog wurde für diesen Ordner von selbst geöffnet; er öffnet sich dort nicht noch einmal (setup-onboarding/02). */
   markOffered: message('setup.mark-offered', { in: none }),
   /** Der Stand hat sich geändert, etwa nach dem Einrichten in einem anderen Fenster. */
-  statusChanged: event('setup.status-changed', setupStatus)
+  statusChanged: event('setup.status-changed', setupStatus, { role: 'state' })
 }

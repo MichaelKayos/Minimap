@@ -15,6 +15,21 @@ Das Workflow-Board in Minimap liest und schreibt diese Dateien. Halte dich an di
 
 ## Dateiformate
 
+### Produktideen
+
+Lege je Nummer eine Idee in einer Datei wie `{{tickets}}/ideen/03-suche.md` ab. Verwende mindestens zwei Ziffern. Der Ordner `ideen/` zählt nie als Feature.
+
+```markdown
+---
+title: "Projekt durchsuchen"
+description: "Ein Ticket an seinem Wortlaut finden."
+---
+
+**Status:** offen
+```
+
+Trage im Frontmatter der `spec.md` jedes Features seine Ideen einmal ein, etwa `ideas: ["ideen/03", "ideen/12"]`. Behalte beim Umbenennen die Nummer bei. Liste in der Idee keine Features auf. Unbekannte Nummern bleiben als Verweise erhalten. Schreibe nur `offen` oder `verworfen`. Die Karte zeigt `verfolgt`, sobald ein Feature die Idee nennt, und `umgesetzt`, wenn alle diese Features geschlossen sind. Ein von Hand gesetztes `verworfen` hat Vorrang.
+
 ### Feature: `spec.md`
 
 Jeder Feature-Ordner hat eine `spec.md`, die mit Frontmatter beginnt:
@@ -82,6 +97,25 @@ Das Board ergänzt diese Felder im Frontmatter eines Tickets. Lass sie, wie sie 
 
 Wegen dieses Vorrangs verschiebt das Board ein Ticket mit `needs-triage` oder `needs-info` nicht in eine andere Spalte: Eine Triage (oder der von Hand gesetzte Status) verschiebt es, indem sie den Status ändert. Neue Tickets beginnen als `needs-triage` ohne `stage`.
 
+### Prüfplan je Kriterium
+
+Schlage beim Grilling und beim Anlegen von Tickets für jedes Kriterium eine Prüfung mit erwartetem Ergebnis vor. Stimme die Prüftiefe mit mir nach Risiko ab. Nutze standard für die vereinbarte Prüfung, review zusätzlich für eine unabhängige Review und critical zusätzlich für eine menschliche Bestätigung. Schreibe direkt unter das Kriterium eine eigene Zeile `  - Prüfung: <Art> · <Erwartung> · <Referenz>`. Referenz ist manual, studio oder workflow:ID@Version. Keine Befehle, keine Freigabe und kein Beleg. Rücke die Zeile mit zwei Leerzeichen ein. Bei Texten reicht oft ein Vergleich, bei Oberflächen prüfe auch die Bedienung, bei Migrationen die Wiederherstellung. Passe die Prüftiefe auf Wunsch an.
+
+```md
+- [ ] Dialog öffnet sich
+  - Prüfung: standard · Fokus liegt im ersten Feld · studio
+```
+
+### Belege zu Abnahmekriterien
+
+Schreibe direkt unter jedes abgehakte Kriterium eine oder mehrere Zeilen der Form `  - Beleg: <art> · <text> · <commit>`. Rücke jede Zeile mit zwei Leerzeichen ein. Die Arten sind `test`, `befehl`, `screenshot`, `commit` und `manuell`. Nenne kurz Befehl und Ergebnis. Lange Logs bleiben außerhalb des Tickets. Gib den vollständigen oder gekürzten Hash des geprüften Commits an. Nur bei `manuell` dürfen der letzte Trenner und der Hash entfallen. Für Screenshots gelten die Bildregeln unten. Jede Zeile gilt als Meldung der umsetzenden Session. Eine unabhängige Bestätigung lässt sich daraus nicht ableiten.
+
+```md
+- [x] Dialog öffnet sich
+  - Beleg: test · npm test bestanden · 123abcd
+  - Beleg: screenshot · ![Dialog](assets/03-dialog-1.png) · 123abcd
+```
+
 ### Bilder: `issues/assets/`
 
 Screenshots und andere Bilder eines Tickets liegen im Ordner `issues/assets/` des Features, benannt nach dem Ticket als `<NN>-<slug>-<i>.<ext>` (`03-knopf-fehlt-1.png`), und werden mit einem Pfad relativ zum Ticket verlinkt: `![Screenshot 1](assets/03-knopf-fehlt-1.png)`. So schreibt das Board sie, wenn ein Bug mit eingefügten oder hineingezogenen Bildern angelegt wird (PNG, JPEG, WebP oder GIF, je höchstens 10 MB, höchstens 5). Verwende nie eine Nummer, die in `assets/` schon Bilder hat.
@@ -99,7 +133,7 @@ Spalten, Status-Zuordnung und Basisordner des Boards werden mit dem Team in `.mi
 
 ### Session-Vorlagen: `.minimap/templates/`
 
-Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (eine Session im Epic), `session` (eine Session ohne Feature), `worktree` („Zusammenführen …“ an einem Worktree) sowie `auto-ticket` und `auto-bug-ticket` (der Autopilot startet sie ohne Klick an einem Ticket vom Typ `task` oder `bug`). Startet die Session in einem Worktree, setzt Minimap `{{worktree}}` (Name), `{{branch}}` und `{{base}}` ein; sonst bleiben sie leer. Skills stehen im Text des Prompts (`/grilling …`).
+Eine Session-Vorlage ist die erste Nachricht für eine Session, die aus dem Board gestartet wird, zusammen mit den Stellen, an denen sie angeboten wird. Jede Vorlage ist eine Datei `<id>.md` mit Frontmatter (`name`, `description`, `entries`, `default`, `target`) und dem Prompt darunter. Geteilte Vorlagen liegen in `.minimap/templates/`, persönliche in `templates/` im Benutzerdaten-Ordner von Minimap. Eine persönliche Vorlage mit derselben ID ersetzt die geteilte für diesen Nutzer. Die ID ist der Dateiname: Kleinbuchstaben und Ziffern in Gruppen, verbunden durch einzelne `-` (`bug-diagnose`). `entries` sagt, wo die Vorlage angeboten wird: `ticket`, `bug-ticket`, `new-ticket`, `new-bug`, `new-feature`, `feature-session`, `epic-session` (eine Session im Epic), `session` (eine Session ohne Feature), `worktree` („Zusammenführen …“ an einem Worktree) sowie `auto-ticket` und `auto-bug-ticket` (der Autopilot startet sie ohne Klick an einem Ticket vom Typ `task` oder `bug`). Welche Variablen eine Vorlage nehmen kann (etwa `{{datei}}`, `{{branch}}`, `{{ticket-titel}}`), wo sie gelten und was sie in diesem Ordner ergeben, steht in Minimap unter Einstellungen › Workflow › Vorlagen › Variablen; eine Variable, die an einem Ort nicht gilt, bleibt dort als Text stehen. Skills stehen im Text des Prompts (`/grilling …`).
 
 ### Vorbereitung eines Worktrees: `.worktreeinclude` und `.minimap/worktree.json`
 
@@ -111,7 +145,7 @@ Minimap schreibt diese Datei am Ende von „Projekt einrichten …“. Solange e
 
 ## Tickets abschließen
 
-Ein Ticket umzusetzen, auch über `/implement`, endet im Nachprüfen, nicht im Schließen. Eine Review-Session oder der Nutzer schließt es nach der Prüfung. Aktualisiere die Ticket-Datei im selben Commit wie die Arbeit oder in einem Folge-Commit.
+Ein Ticket umzusetzen, auch über `/implement`, endet im Nachprüfen, nicht im Schließen. Eine Review-Session gibt ein Urteil ab. Nur der Nutzer schließt das Ticket. Aktualisiere die Ticket-Datei im selben Commit wie die Arbeit oder in einem Folge-Commit.
 
 Beim Umsetzen:
 
@@ -120,13 +154,12 @@ Beim Umsetzen:
 - Sonst behalte Status und Spalte und notiere unter `## Comments`, was fehlt und warum.
 - Notiere Abweichungen, bekannte Grenzen und alles Ungeprüfte unter `## Comments`. Ein abgehaktes Kriterium verdeckt sie nicht.
 
-Beim Nachprüfen (ein Ticket in der Spalte zum Nachprüfen):
+Beim Nachprüfen prüfst du den Commit und jedes abgehakte Kriterium anhand seines Belegs selbst. Lass das Ticket in der Prüfspalte. Ändere weder Code noch Ticket, Haken, Status oder `stage`. Gib für `## Comments` eine Zeile mit heutigem Datum (JJJJ-MM-TT) und Begründung zurück.
 
-- Prüfe den Commit zum Ticket und jedes abgehakte Kriterium selbst, statt dem Haken zu vertrauen.
-- Alles stimmt: Setze `**Status:** resolved`.
-- Sonst nimm die Haken der Kriterien zurück, die nicht stimmen, notiere unter `## Comments`, was fehlt, und schick das Ticket zum Bauen zurück, indem du `stage` auf die ID der Bau-Spalte setzt.
+- `- <Datum>, Review: abnehmen — <Begründung>`
+- `- <Datum>, Review: zurückgeben — <Begründung>`
 
-Hat die Konfiguration des Boards keine Spalte zum Nachprüfen, schließt die umsetzende Session das Ticket selbst: alle Kriterien abgehakt, `**Status:** resolved` gesetzt.
+Die unabhängige Review bleibt schreibgeschützt. Der Nutzer kann die Zeile ohne zusätzliche Schreibrechte für die Session in `## Comments` übernehmen. Die letzte gültige Zeile zählt. Nur der Nutzer entscheidet, ob er abnimmt oder zurückgibt. Auch ohne Prüfspalte bleibt das Ticket bis zur Entscheidung offen.
 
 `resolved` ist der einzige Status für „fertig“; verwende nicht `done`. Wegfindungs-Tickets (`research`, `prototype`, `grilling`) schließen sich weiterhin selbst, siehe „Wegfindung“.
 

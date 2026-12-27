@@ -33,7 +33,7 @@ function setup() {
   }
   const writeText = vi.fn().mockResolvedValue({ ok: true })
   const { wrapper } = mountWithApp(NativeTranscript, {
-    props: { rows: [], texts: new Map(), ready: true },
+    props: { rows: [], ready: true },
     api: { clipboard: { writeText } }
   })
   const refresh = () => wrapper.setProps({ rows: [...rows] })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRunsStore } from '@src/main/autopilot/runs-store'
+import { createRunsStore } from '@src/main/adapters/app-data/runs-store'
 import { MAX_RUNS, type AutopilotRun } from '@src/shared/autopilot/runs'
 import { failingAppData, memoryAppData } from '@tests/fakes/app-data'
 import { sid } from '@tests/fakes/session-id'
@@ -41,15 +41,15 @@ describe('Verlauf der Läufe im Benutzerdatenordner', () => {
     const log = { error: vi.fn() }
     const broken = memoryAppData({ 'autopilot-runs.json': { '/repo': 'kaputt' } })
     expect(createRunsStore(broken.appData, log, 'posix').runs('/repo')).toEqual([])
-    const unreadable = failingAppData({ read: new Error('EACCES') })
+    const unreadable = failingAppData({ read: 'io' })
     expect(createRunsStore(unreadable, log, 'posix').runs('/repo')).toEqual([])
-    expect(log.error).toHaveBeenCalledWith('autopilot.runs.read', expect.any(Error))
+    expect(log.error).toHaveBeenCalledWith('autopilot.runs.read', 'io')
   })
 
   it('hält ein gescheitertes Schreiben im Protokoll fest, statt zu werfen', () => {
     const log = { error: vi.fn() }
-    const failing = failingAppData({ write: new Error('ENOSPC') })
+    const failing = failingAppData({ write: 'io' })
     expect(() => createRunsStore(failing, log, 'posix').update('/repo', () => [run(1)])).not.toThrow()
-    expect(log.error).toHaveBeenCalledWith('autopilot.runs.write', expect.any(Error))
+    expect(log.error).toHaveBeenCalledWith('autopilot.runs.write', 'io')
   })
 })

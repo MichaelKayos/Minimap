@@ -1,0 +1,117 @@
+{
+  "id": "wf-rueckfrage",
+  "name": "Entwurf abstimmen",
+  "version": "3",
+  "nodes": [
+    {
+      "id": "s",
+      "kind": "start",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    },
+    {
+      "id": "draft",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Entwurf schreiben",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Schreib einen Entwurf."
+      }
+    },
+    {
+      "id": "ask",
+      "kind": "human",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Entwurf freigeben",
+      "settings": {
+        "completion": "result",
+        "outputs": [
+          {
+            "name": "ok",
+            "type": "boolean",
+            "required": true
+          }
+        ],
+        "humanFields": [
+          {
+            "name": "hinweis",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "x",
+      "kind": "exclusive",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Freigegeben?"
+    },
+    {
+      "id": "publish",
+      "kind": "prompt",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60,
+      "name": "Veröffentlichen",
+      "settings": {
+        "completion": "confirmation",
+        "prompt": "Veröffentliche den Entwurf."
+      }
+    },
+    {
+      "id": "e",
+      "kind": "end",
+      "x": 0,
+      "y": 0,
+      "width": 100,
+      "height": 60
+    }
+  ],
+  "lanes": [],
+  "flows": [
+    {
+      "id": "f0",
+      "sourceId": "s",
+      "targetId": "draft"
+    },
+    {
+      "id": "f1",
+      "sourceId": "draft",
+      "targetId": "ask"
+    },
+    {
+      "id": "f2",
+      "sourceId": "ask",
+      "targetId": "x"
+    },
+    {
+      "id": "f3",
+      "sourceId": "x",
+      "targetId": "publish",
+      "condition": "ask.ok == true"
+    },
+    {
+      "id": "f4",
+      "sourceId": "x",
+      "targetId": "draft"
+    },
+    {
+      "id": "f5",
+      "sourceId": "publish",
+      "targetId": "e"
+    }
+  ]
+}

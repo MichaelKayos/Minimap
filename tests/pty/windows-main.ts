@@ -41,7 +41,10 @@ async function adapter() {
   const ready = new Promise<Record<string, unknown>>((resolve) => {
     markReady = resolve
   })
-  current = windowsPty({ info: (_, details) => markReady(details), error: console.error }, addon)
+  current = windowsPty(
+    { info: (_, details) => markReady(details), error: console.error, warn: () => {}, debug: () => {} },
+    addon
+  )
   current.warmUp()
   const limit = setTimeout(() => markReady({ error: 'Kein hello des Helfers' }), 20_000)
   const info = await ready

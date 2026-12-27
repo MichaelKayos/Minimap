@@ -6,14 +6,14 @@
 import { terminal } from '../../shared/contract/terminal'
 import type { TerminalScreen, TerminalScreenRequest } from '../../shared/terminal'
 import { publish } from '../page/publish'
-import type { Page } from '../ports/page'
+import type { WindowConnection } from '../ports/connection'
 import type { SessionId } from '../../shared/brands'
 
 /** So lange darf ein Fenster brauchen, um zu sagen, was ein Terminal zeigt. */
 const SCREEN_TIMEOUT_MS = 1_000
 
 interface ScreenRequest {
-  owner: Page
+  owner: WindowConnection
   answer(screen: TerminalScreen): void
 }
 
@@ -24,8 +24,8 @@ export function createScreenRequests() {
 
   return {
     /** Fragt `owner`, was das Terminal der Session zeigt; ohne Antwort `undefined`. */
-    ask(owner: Page, sessionId: SessionId, connection?: string): Promise<TerminalScreen | undefined> {
-      if (owner.isDestroyed()) return Promise.resolve(undefined)
+    ask(owner: WindowConnection, sessionId: SessionId, connection?: string): Promise<TerminalScreen | undefined> {
+      if (owner.isClosed()) return Promise.resolve(undefined)
       const requestId = ++lastId
       return new Promise((resolve) => {
         const done = (screen?: TerminalScreen): void => {
@@ -40,7 +40,7 @@ export function createScreenRequests() {
       })
     },
     /** Nur das Fenster, das gefragt wurde, darf antworten. */
-    received(requestId: number, screen: TerminalScreen, from: Page): void {
+    received(requestId: number, screen: TerminalScreen, from: WindowConnection): void {
       const request = requests.get(requestId)
       if (request?.owner.id === from.id) request.answer(screen)
     }

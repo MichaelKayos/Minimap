@@ -14,8 +14,8 @@ import { suggestedSession } from '../../studio/studio-rows'
 import { useSessionsStore } from '../../stores/sessions'
 import { useStudioStore } from '../../stores/studio'
 import { useWorkflowStateStore } from '../../stores/workflow-state'
-import AppIcon from '../ui/AppIcon.vue'
 import ModalDialog from '../ui/ModalDialog.vue'
+import StudioDialogHeading from './StudioDialogHeading.vue'
 import './studio-dialog.css'
 
 const props = defineProps<{ prototypeId: string }>()
@@ -57,15 +57,9 @@ function cancel(): void {
     :busy="pending"
     @close="cancel"
   >
-    <header class="dialog-heading">
-      <div class="heading-text">
-        <h1 id="studio-assign-title">{{ t.studio.assign.title }}</h1>
-        <p v-if="entry?.name" class="subtitle">{{ entry.name }}</p>
-      </div>
-      <button type="button" class="button quiet close" :aria-label="t.sessionDialogs.closeDialog" @click="cancel">
-        <AppIcon name="close" />
-      </button>
-    </header>
+    <StudioDialogHeading title-id="studio-assign-title" :title="t.studio.assign.title" @close="cancel">
+      <p v-if="entry?.name" class="subtitle">{{ entry.name }}</p>
+    </StudioDialogHeading>
     <form @submit.prevent="submit">
       <div class="fields">
         <p v-if="!sessions.length" class="empty">{{ t.studio.assign.none }}</p>

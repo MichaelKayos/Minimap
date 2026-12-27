@@ -6,6 +6,7 @@
  * Fassung steht mit „Mit neuerer Version gespeichert“ statt der Quelle.
  */
 import { useMessages } from '../../composables/use-i18n'
+import { rowMenuEvents } from '../../menus/row-menu-keys'
 import { statusClass } from '../../sessions/status'
 import type { StudioRow } from '../../studio/studio-rows'
 import AppIcon from '../ui/AppIcon.vue'
@@ -14,27 +15,7 @@ defineProps<{ row: StudioRow; current: boolean }>()
 const emit = defineEmits<{ open: []; menu: [x: number, y: number, opener: HTMLElement] }>()
 const t = useMessages()
 
-function menuAt(event: MouseEvent): void {
-  emit('menu', event.clientX, event.clientY, event.currentTarget as HTMLElement)
-}
-
-function menuFromButton(event: MouseEvent): void {
-  const button = event.currentTarget as HTMLElement
-  const box = button.getBoundingClientRect()
-  emit('menu', box.left, box.bottom + 4, button)
-}
-
-function keydown(event: KeyboardEvent): void {
-  const item = event.currentTarget as HTMLElement
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    emit('open')
-  } else if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
-    event.preventDefault()
-    const box = item.getBoundingClientRect()
-    emit('menu', box.left + 24, box.bottom, item)
-  }
-}
+const { menuAt, menuFromButton, keydown } = rowMenuEvents(emit)
 </script>
 
 <template>
@@ -61,11 +42,13 @@ function keydown(event: KeyboardEvent): void {
       <AppIcon name="more" />
     </button>
     <span class="line source" :title="row.source">{{ row.source }}</span>
+    <span v-if="row.origin" class="line origin" data-test="prototype-origin">{{ row.origin }}</span>
     <span class="line session" :class="statusClass(row.status)" :title="row.statusWord">
       <span v-if="row.hasSession" class="status-dot" aria-hidden="true"></span>
       <span class="session-title">{{ row.session }}</span>
       <span v-if="row.statusWord" class="status-word">{{ row.statusWord }}</span>
-      <span v-if="row.openNotes" class="open">{{ row.openNotes }}</span>
+      <span v-if="row.designWord" class="open design-word" data-design-state>{{ row.designWord }}</span>
+      <span v-else-if="row.openNotes" class="open">{{ row.openNotes }}</span>
     </span>
   </li>
 </template>

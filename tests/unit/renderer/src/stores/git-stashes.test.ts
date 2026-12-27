@@ -90,59 +90,59 @@ describe('Stashes-Store der Git-Leiste (git-integration/10)', () => {
     expect(store.outcome).toEqual({ reason: 'conflict', gitMessage: 'CONFLICT in a.ts' })
     expect(api.gitActions.run).toHaveBeenCalledWith({
       requestId: 1,
-      action: { kind: 'stash-apply', index: 1 }
+      action: { kind: 'stash-apply', index: 1, hash: HASH_A }
     })
     await flushPromises()
     expect(api.gitBar.workingState).toHaveBeenCalledTimes(1)
   })
 
-  it('fragt vor Anwenden und Pop nach, wenn Sessions im Ordner arbeiten (I4)', async () => {
+  it('überlässt die Rückfrage beim Anwenden dem Hauptprozess (I4)', async () => {
     api.gitActions.sessionsInFolder.mockResolvedValue([{ id: sid('s1'), title: 'Leiste bauen', status: 'running' }])
     const store = useGitStashesStore()
     const dialogs = useDialogsStore()
 
-    // Abbrechen führt keine Aktion aus und setzt keinen Fehler.
-    const cancelled = store.pop(stash({ index: 0 }))
+    api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'cancelled' })
+    const cancelled = store.apply(stash({ index: 0 }))
     await flushPromises()
-    expect(dialogs.question?.title).toBe('Stash 0 anwenden und entfernen?')
-    expect(dialogs.question?.body).toContain('1 Session arbeitet in diesem Ordner: Leiste bauen')
-    dialogs.answer(false)
+    expect(dialogs.question).toBeUndefined()
     expect(await cancelled).toEqual({ ok: false, reason: 'cancelled' })
-    expect(api.gitActions.run).not.toHaveBeenCalled()
+    expect(api.gitActions.run).toHaveBeenCalledOnce()
     expect(store.outcome).toBeUndefined()
-
-    // Bestätigen führt stash-pop aus.
-    const confirmed = store.pop(stash({ index: 0 }))
-    await flushPromises()
-    dialogs.answer(true)
-    expect(await confirmed).toEqual({ ok: true })
-    expect(api.gitActions.run).toHaveBeenCalledWith({
-      requestId: 1,
-      action: { kind: 'stash-pop', index: 0 }
+    expect(await store.apply(stash({ index: 0 }))).toEqual({ ok: true })
+    expect(api.gitActions.sessionsInFolder).toHaveBeenCalledTimes(2)
+    expect(api.gitActions.run).toHaveBeenCalledTimes(2)
+    expect(api.gitActions.run).toHaveBeenLastCalledWith({
+      requestId: 2,
+      action: { kind: 'stash-apply', index: 0, hash: HASH_A }
     })
   })
 
-  it('fragt vor Löschen immer destruktiv nach und löscht erst nach Bestätigung (I15)', async () => {
+  it('weist die alte Auswahl zurück und liest danach die Liste neu', async () => {
     const store = useGitStashesStore()
-    const dialogs = useDialogsStore()
-    const entry = stash({ index: 2, message: 'Alt' })
+    api.gitBar.stashFiles.mockResolvedValue({ ok: true, files: [], fileCount: 0 })
+    await store.toggleStash(stash())
+    api.gitActions.run.mockResolvedValueOnce({ ok: false, reason: 'refused' })
+    await store.apply(stash())
+    expect(store.selected).toBeUndefined()
+    expect(api.gitBar.stashes).toHaveBeenCalledOnce()
+  })
 
-    const cancelled = store.drop(entry)
-    await flushPromises()
-    expect(dialogs.question?.destructive).toBe(true)
-    expect(dialogs.question?.title).toBe('Stash 2 löschen?')
-    expect(dialogs.question?.body).toContain('Alt')
-    dialogs.answer(false)
-    expect(await cancelled).toEqual({ ok: false, reason: 'cancelled' })
-    expect(api.gitActions.run).not.toHaveBeenCalled()
-
-    const confirmed = store.drop(entry)
-    await flushPromises()
-    dialogs.answer(true)
-    expect(await confirmed).toEqual({ ok: true })
-    expect(api.gitActions.run).toHaveBeenCalledWith({
-      requestId: 1,
-      action: { kind: 'stash-drop', index: 2 }
-    })
+  it('eine verspätete Dateiliste öffnet einen verschobenen Eintrag nicht wieder', async () => {
+    const store = useGitStashesStore()
+    let resolve!: (value: { ok: true; files: []; fileCount: number }) => void
+    api.gitBar.stashFiles.mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done
+      })
+    )
+    const pending = store.toggleStash(stash())
+    api.gitBar.stashes.mockResolvedValueOnce({ ok: true, stashes: [stash({ hash: HASH_B }), stash({ index: 1 })] })
+    await store.load()
+    resolve({ ok: true, files: [], fileCount: 0 })
+    await pending
+    expect(store.selected).toBeUndefined()
+    api.gitBar.stashFiles.mockResolvedValue({ ok: true, files: [], fileCount: 0 })
+    await store.toggleStash(stash())
+    expect(store.isSelected(stash({ index: 1 }))).toBe(false)
   })
 })

@@ -3,7 +3,8 @@ import * as v from 'valibot'
 import { createProviderRegistry } from '@src/main/providers'
 import type { ProviderInstance } from '@src/main/ports/provider-instance'
 import { absolutePath } from '@src/shared/brands'
-import { instanceId, providerOffer } from '@src/shared/sessions/provider-offer'
+import { providerOffer } from '@src/shared/sessions/provider-offer'
+import { instanceId } from '@src/shared/sessions/provider-target'
 
 type Factory = (terminalAvailable: boolean) => ProviderInstance
 
@@ -116,9 +117,11 @@ function nativeConformance(name: string, create: Factory) {
       assert('value' in reply)
       expect(reply.value.options.models).toEqual(models)
       for (const profile of profiles) {
+        // Ohne Shell (Ollama, ollama-integration/06) braucht die Einzelfreigabe keine Befehlsfreigabe.
+        const commands = features['command-approval']
         const allowed =
           profile === 'read-only' ||
-          (features['command-approval'] === 'confirmed' && features['file-approval'] === 'confirmed')
+          ((commands === 'confirmed' || commands === 'unsupported') && features['file-approval'] === 'confirmed')
         expect(reply.value.options.profiles.includes(profile)).toBe(allowed)
         for (const { id: model, efforts } of models) {
           for (const effort of [null, ...efforts, 'fremd']) {
