@@ -81,7 +81,7 @@ Dieser Pull Request sammelt die Arbeit. Erst mergen, wenn die Pakete gebaut sind
 <details>
 <summary>Checks auf dem letzten Commit</summary>
 
-- [ ] `npm run check:push`
+- [x] `npm run check:push`: bestanden, oxlint lokal übersprungen
 - [ ] `Entwurf grün` auf dem letzten Commit
 
 </details>
