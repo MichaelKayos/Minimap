@@ -1,6 +1,9 @@
-/** Womit der nächste Lauf eines nativen Chats vom Handy beginnt: wie der letzte, nur nie unbeaufsichtigt. */
+/**
+ * Womit der nächste Lauf eines nativen Chats vom Handy beginnt: wie der letzte, nur nie unbeaufsichtigt und nie mit mehr
+ * Zugriff, als am Rechner im Chatfeld gewählt ist (remote-control/545).
+ */
 import { askingProfile } from '../../shared/sessions/native-provider'
-import { isUnattended } from '../../shared/sessions/native-values'
+import { isUnattended, narrowerAccess } from '../../shared/sessions/native-values'
 import { ownerOptions, type NativeSessions } from '../sessions'
 import type { NativeItem } from './sources'
 
@@ -14,7 +17,8 @@ export async function optionsFor(item: NativeItem, sessions: NativeSessions) {
       return { model: config.model, effort: config.effort, profile: 'read-only' as const }
     }
     const { model, effort, profile, shell } = config
-    return { model, effort, profile, ...(shell && { shell }) }
+    const chosen = state.phase === 'active' ? undefined : item.entry.draft?.options
+    return { model, effort, ...narrowerAccess({ profile, shell }, chosen ?? { profile, shell }) }
   }
   return initialOptions(item, sessions)
 }

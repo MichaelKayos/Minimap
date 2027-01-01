@@ -29,6 +29,18 @@ export const renameStoredProfiles = (value: unknown): unknown => renameStored(va
 export function isUnattended(item: NativeProfile): item is 'workspace' | 'full' {
   return item === 'workspace' || item === 'full'
 }
+const PROFILES_BY_REACH: readonly NativeProfile[] = ['read-only', 'approval', 'workspace', 'full']
+/** Der engere von zwei Zugriffen (remote-control/545); Befehle darf er nur, wenn beide sie erlauben. */
+export function narrowerAccess(
+  one: { profile: NativeProfile; shell?: true | undefined },
+  other: { profile: NativeProfile; shell?: true | undefined }
+): { profile: NativeProfile; shell?: true } {
+  const reach = Math.min(PROFILES_BY_REACH.indexOf(one.profile), PROFILES_BY_REACH.indexOf(other.profile))
+  const profile = PROFILES_BY_REACH[reach]!
+  // `workspace` und `full` kennen die eigene Wahl für Befehle nicht: Dort zählt die des anderen.
+  const allows = (item: typeof one) => item.shell === true || isUnattended(item.profile)
+  return { profile, ...(profile === 'approval' && allows(one) && allows(other) && { shell: true as const }) }
+}
 // Die Shell bleibt eine eigene Wahl innerhalb der Einzelfreigabe.
 export const options = v.strictObject({
   model: identifier,

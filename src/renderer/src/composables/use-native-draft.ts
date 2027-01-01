@@ -16,13 +16,13 @@ import { replaceAttempt } from '../sessions/native-queue'
 import { directEdit, editedId, includeReplaced, manualStart, savingEdits } from '../sessions/native-queue-edits'
 import {
   currentAttempts,
-  draftContent,
   localOrder,
   mergeWaiting,
   separateRecovery,
   restoreDraft,
   restoreComposer,
   restorePlan,
+  savedContent,
   snapshotDraft,
   type QueueNotice
 } from '../sessions/native-draft'
@@ -42,10 +42,10 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
   const readingConflict = ref(false)
   const editing = useEditingStore()
   let discarded: string | undefined
-  const content = () => draftContent(snapshotDraft(draft))
+  const content = () => savedContent(snapshotDraft(draft))
   // Ein aus Markdown vorbereiteter Auftrag liegt bereits vor dem Mounten im Store,
   // ist aber erst nach der ersten bestätigten Sicherung dauerhaft.
-  let saved = draft.review ? undefined : draftContent(snapshotDraft(draft))
+  let saved = draft.review ? undefined : content()
   let ready = false
   let dirty = false
   let rejected = false
@@ -129,7 +129,7 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     clearTimeout(timer)
     dirty = false
     const data = { ...snapshotDraft(draft), revision: crypto.randomUUID() }
-    writing = draftContent(data)
+    writing = savedContent(data)
     const visible = data.items.slice(draft.queue.unconfirmed?.length ?? 0)
     const changes = savingEdits(draft.queue.items, previous, visible)
     try {
@@ -150,8 +150,9 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
       if ((draft.queue.confirmed?.revision ?? null) === revision) rememberQueue(data)
       revision = data.revision
       previous = data.items
-      saved = draftContent(data)
+      saved = savedContent(data)
       writing = saved
+      draft.isUnsaved = content() !== saved
       for (const { item, old, id } of changes) {
         if (item.id !== old) continue
         replaceAttempt(draft.queue, old, id)
@@ -230,7 +231,9 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     // „Verwerfen“ gewählt wurde und gerade diese Entfernung noch zu sichern ist.
     const { items, recovery, unconfirmed } = separateRecovery(draft.queue, data.items, sent.value, turns)
     const remaining = items.filter((item) => !sent.value.has(item.id))
-    saved = draftContent({ ...data, items: [...unconfirmed, ...remaining, ...recovery] })
+    // Ohne gespeicherte Auswahl ist die hiesige nur eine Vorgabe.
+    const options = data.options ?? snapshotDraft(draft).options
+    saved = savedContent({ ...data, ...(options && { options }), items: [...unconfirmed, ...remaining, ...recovery] })
   }
   function restore(data: SavedDraft | undefined, current: Conversation) {
     if (ready || disposed) return
@@ -306,13 +309,21 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
 
   onScopeDispose(editing.onStay(() => (discarded = undefined)))
 
+  /** Vorgaben des Anbieters sind keine Wahl des Nutzers: Sie allein ergeben keine neue Fassung. */
+  function preset(options: NonNullable<typeof draft.options>) {
+    const isSaved = content() === saved
+    draft.options = options
+    if (isSaved) saved = content()
+  }
   function schedule() {
     discarded = undefined
     // Auch nach der Lesefrist darf eine späte Startantwort die abgewiesene
     // Revision nicht erneut schreiben und damit die Bedienung wieder sperren.
     if (rejected) return
     // Zwei Schließversuche während derselben Sicherung schreiben diese nur einmal.
-    dirty = content() !== (writing ?? saved)
+    const now = content()
+    dirty = now !== (writing ?? saved)
+    draft.isUnsaved = now !== saved
     if (!dirty && !saving && !conflict.value) unsaved.value = false
     clearTimeout(timer)
     if (dirty && ready && !conflict.value) timer = setTimeout(() => void flush(), 180)
@@ -347,6 +358,7 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
   }
   return {
     restore,
+    preset,
     refused,
     prepareStart,
     remember,

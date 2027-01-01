@@ -1,5 +1,5 @@
 import type { SavedDraft } from '../../../shared/sessions/native-draft'
-import { isUnattended } from '../../../shared/sessions/native-values'
+import { isUnattended, narrowerAccess } from '../../../shared/sessions/native-values'
 import type { Draft } from './native-queue'
 import { pendingPlanStart } from './native-plan'
 import { editedId, includeReplaced, manualStart, queueKeys } from './native-queue-edits'
@@ -261,7 +261,7 @@ export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
   }
 }
 
-// Die nachgeladene Modellauswahl allein macht den Entwurf nicht zu einer neuen Fassung.
+/** Der Entwurf ohne seine Auswahl: Nur sie macht aus zwei Entwürfen noch keinen Konflikt (`differs`). */
 export function draftContent({
   text,
   quote,
@@ -283,6 +283,21 @@ export function draftContent({
     mail
   ])
 }
+/** Was vom Entwurf zu sichern ist, samt der Auswahl (remote-control/545). */
+export const savedContent = (draft: Omit<SavedDraft, 'revision'>) =>
+  JSON.stringify([draftContent(draft), draft.options && optionValues(draft.options)])
+
+/**
+ * Die Auswahl beim Öffnen: die gespeicherte. Ist der hiesige Entwurf noch nicht gesichert, ist offen, welche galt; dann
+ * gilt der engere Zugriff.
+ */
+function restoreChoice(draft: Draft, { options: stored }: SavedDraft) {
+  const { options: own, isUnsaved } = draft
+  if (!stored) return
+  if (own && isUnsaved) draft.options = { model: own.model, effort: own.effort, ...narrowerAccess(own, stored) }
+  else draft.options = { ...stored }
+}
+
 export function restoreComposer(
   draft: Draft,
   data: SavedDraft,
@@ -300,10 +315,7 @@ export function restoreComposer(
   draft.references = data.references
   draft.attachments = []
   draft.collisions = []
-  if (mode === 'resume') {
-    if (data.options) draft.options = { ...data.options }
-    return
-  }
+  if (mode === 'resume') return
   const options = data.options ?? draft.options
   if (options) draft.options = { model: options.model, effort: options.effort, profile: 'read-only' }
 }
@@ -346,5 +358,6 @@ export function restoreDraft(
   if (differs(draft, data)) return true
   restorePlan(draft, data)
   if (emptyComposer(draft) && !draft.review) restoreComposer(draft, data, accepted)
+  restoreChoice(draft, data)
   return false
 }
