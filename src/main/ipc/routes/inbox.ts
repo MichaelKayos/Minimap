@@ -10,6 +10,7 @@ import {
   diagnoseInbox,
   archiveInactive,
   answerInboxQuestion,
+  startUnheard,
   createInboxThreadWriter,
   emptyDeliverySnapshot,
   emptyInboxSnapshot,
@@ -267,7 +268,8 @@ export function routeInbox(
     },
     controlDelivery: async (command, sender) => {
       const root = await (command.action === 'stop' ? stopRoot : followDelivery)(sender)
-      return root && delivery ? delivery.control(root, command) : unavailable
+      if (!root || !delivery) return unavailable
+      return startUnheard(delivery, root, model.current(root), command) ?? delivery.control(root, command)
     },
     configureDelivery: async ({ settings }, sender) => {
       const root = await followDelivery(sender)
