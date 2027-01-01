@@ -9,6 +9,7 @@ import { memoryFiles } from '@tests/fakes/memory-files'
 const root = absolutePath(join(tmpdir(), 'inbox-gesucht'))
 const chat = 'ce5e6404-bd3a-49fd-ae35-140fc9919d6c'
 const sent = '93ea6465-8ee8-498d-a40b-826fcd958a01'
+const MAIN = 'ref: refs/heads/main'
 const base = {
   [entryPath('.minimap', 'chats', chat, 'thread.md')]: `---
 schema_version: 1
@@ -41,7 +42,7 @@ describe('Inbox-Leser: eine geschriebene Nachricht, die der Wächter verpasst', 
   function silent() {
     let files = memoryFiles(base)
     let lists = 0
-    const hooks: { list?: (() => Promise<void>) | undefined } = {}
+    const hooks: { list?: (() => Promise<void>) | undefined; branches?: (string | undefined)[] } = {}
     const model = createInboxReadModel({
       files: {
         kind: (...args) => files.kind(...args),
@@ -60,7 +61,7 @@ describe('Inbox-Leser: eine geschriebene Nachricht, die der Wächter verpasst', 
           return { close() {} }
         }
       },
-      branchOf: async () => null,
+      branchOf: async () => (hooks.branches?.length ? hooks.branches.shift() : MAIN),
       log: { error: vi.fn() }
     })
     const listener = vi.fn()
@@ -68,6 +69,10 @@ describe('Inbox-Leser: eine geschriebene Nachricht, die der Wächter verpasst', 
     const ids = () => model.current(root)?.threads.flatMap(({ messages }) => messages.map(({ id }) => id))
     return {
       ...{ model, inbox, hooks, ids },
+      fresh: () =>
+        model
+          .current(root)
+          ?.threads.flatMap(({ messages }) => messages.filter(({ isNew }) => isNew).map(({ id }) => id)),
       lists: () => lists,
       write: () =>
         void (files = memoryFiles({ ...base, [entryPath('.minimap', 'chats', chat, sent + '.md')]: message }))
@@ -114,6 +119,19 @@ describe('Inbox-Leser: eine geschriebene Nachricht, die der Wächter verpasst', 
     hooks.list = undefined
     await vi.advanceTimersByTimeAsync(1_100)
     expect(ids()).toEqual([sent])
+    model.dispose()
+  })
+
+  it('auch wenn Git den Ordner gerade dann kurz sperrt: Sie bleibt neu und damit zuzustellen', async () => {
+    const { model, inbox, hooks, fresh, write } = silent()
+    await inbox.read()
+    write()
+    // Je Lesen zweimal gefragt, davor und danach: Die Sperre kommt währenddessen und geht beim nächsten wieder.
+    hooks.branches = [MAIN, undefined, undefined, MAIN]
+    await inbox.read(sent)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(model.current(root)?.checkout).toBe(MAIN)
+    expect(fresh()).toEqual([sent])
     model.dispose()
   })
 

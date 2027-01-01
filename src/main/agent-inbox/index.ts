@@ -70,11 +70,12 @@ class Baseline {
     this.pending = true
   }
 
-  apply(scan: InboxScan, watchReady: boolean): Omit<InboxSnapshot, 'revision'> {
+  /** `awaited`: Gerade Geschriebenes ist nie Bestand, auch wenn der Anfang neu gesetzt wird, etwa nach einer Sperre von Git. */
+  apply(scan: InboxScan, watchReady: boolean, awaited: ReadonlySet<string>): Omit<InboxSnapshot, 'revision'> {
     if (this.pending && watchReady && scan.complete) {
       this.pending = false
       this.epoch++
-      this.history = scan.seenMessageIds
+      this.history = new Set([...scan.seenMessageIds].filter((id) => !awaited.has(id)))
       this.fingerprints.clear()
       this.archivedHistory.clear()
       this.archivedThreads.clear()
@@ -137,6 +138,8 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
   const rests: Rests = () => [...listeners.values()].every((calm) => calm())
   /** Der Vollabgleich fiel aus, weil alle ruhten; das nächste Lesen holt ihn nach. */
   let overdue = false
+  /** Geschriebene Nachrichten, die noch in keinem gültigen Stand stehen. Der Wächter kann ihr Ereignis verpassen. */
+  const awaited = new Set<string>()
   const baseline = new Baseline()
   const scanInbox = createInboxScanner(parts.files, root)
   let snapshot = emptyInboxSnapshot
@@ -217,7 +220,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
           overdue = false
           reconcileLater()
         }
-        const resultSnapshot = baseline.apply(result.scan, result.ready)
+        const resultSnapshot = baseline.apply(result.scan, result.ready, awaited)
         if ('checkout' in result && result.ready && result.scan.complete) resultSnapshot.checkout = result.checkout
         setSnapshot(resultSnapshot, result.scan)
       }
@@ -280,8 +283,6 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     for (let attempt = 0; attempt < 3 && answered < question; attempt++) await follower.now()
   }
 
-  /** Geschriebene Nachrichten, die noch in keinem gültigen Stand stehen. Der Wächter kann ihr Ereignis verpassen. */
-  const awaited = new Set<string>()
   const search = createRetry(() => void find(), searches)
   async function find(): Promise<void> {
     // Auch ein Lesen, das gerade läuft, gilt damit nicht mehr: Es begann vielleicht vor der Nachricht.
