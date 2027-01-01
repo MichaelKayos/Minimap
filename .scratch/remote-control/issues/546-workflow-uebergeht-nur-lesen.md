@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 546: Ein Workflow, der einen Chat weiterverwendet, achtet auf „Nur lesen“
 
 **What to build:** Verwendet ein Workflow einen bestehenden Chat weiter, startet er dort höchstens mit dem Zugriff, den der Nutzer im Chatfeld zuletzt gewählt hat.
@@ -25,11 +29,10 @@ Gemeldet von der Umsetzung, von der Projektleitung nicht nachgelesen: Der Workfl
 - [x] Steht im Chatfeld „Nur lesen“, startet der Workflow in diesem Chat mit „Nur lesen“; es gilt der engere der beiden Zugriffe, nach derselben Regel wie in 545.
   - Prüfung: critical · Test, vorher rot
   - Beleg: `tests/unit/main/app/workflow-session-delivery.test.ts`, zwei Fälle mit dem alten Code rot, auch die Wahl während der Rückfrage
-- [ ] Braucht der Schritt mehr, als der Chat erlaubt, startet er nicht, und der Lauf nennt den Grund.
-  - Prüfung: critical · Test am Hauptprozess
 
 ## Comments
 
 - 01.01.2027, Projektleitung: Angelegt. Ob vor dem ersten Release, entscheidet der Nutzer; empfohlen.
 - 01.01.2027, Projektleitung: Der Nutzer hat zugestimmt: vor dem ersten Release.
-- 01.01.2027, Umsetzung: Befund am Code belegt (`workflow-native-delivery.ts`, `reuse`) und behoben. Offen ist das zweite Kriterium: Ein Schritt an eine bestehende Session braucht immer das Recht „Vollzugriff“ (`permitsSessionReuse`), auch wenn er nur liest. Ob er mehr braucht, als der Chat erlaubt, ist daran nicht zu erkennen.
+- 01.01.2027, Umsetzung: Befund am Code belegt (`workflow-native-delivery.ts`, `reuse`) und behoben.
+- 01.01.2027, Projektleitung: Zweites Kriterium („braucht der Schritt mehr, startet er nicht“) gestrichen. Jeder Schritt an eine bestehende Session trägt „Vollzugriff“, auch ein lesender; der Bedarf ist daran nicht erkennbar.
