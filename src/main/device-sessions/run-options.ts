@@ -17,11 +17,18 @@ export async function optionsFor(item: NativeItem, sessions: NativeSessions) {
       return { model: config.model, effort: config.effort, profile: 'read-only' as const }
     }
     const { model, effort, profile, shell } = config
-    const chosen = state.phase === 'active' ? undefined : item.entry.draft?.options
-    return { model, effort, ...narrowerAccess({ profile, shell }, chosen ?? { profile, shell }) }
+    return {
+      model,
+      effort,
+      ...(state.phase === 'active' ? { profile, ...(shell && { shell }) } : chosenAccess(item, config))
+    }
   }
   return initialOptions(item, sessions)
 }
+/** Der Zugriff, höchstens so weit, wie er am Rechner im Chatfeld gewählt ist. */
+const chosenAccess = ({ entry }: NativeItem, access: Parameters<typeof narrowerAccess>[0]) =>
+  narrowerAccess(access, entry.draft?.options ?? access)
+
 async function initialOptions(item: NativeItem, sessions: NativeSessions) {
   const state = item.snapshot
   const root = item.entry.environment
@@ -32,5 +39,5 @@ async function initialOptions(item: NativeItem, sessions: NativeSessions) {
   const permitted = sessions.permittedOptions(root, state.providerId, reply.value)
   const model = permitted.models[0]
   if (!model || !permitted.profiles.includes('read-only')) return
-  return { model: model.id, effort: null, ...askingProfile(permitted) }
+  return { model: model.id, effort: null, ...chosenAccess(item, askingProfile(permitted)) }
 }

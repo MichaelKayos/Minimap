@@ -16,6 +16,7 @@ import { replaceAttempt } from '../sessions/native-queue'
 import { directEdit, editedId, includeReplaced, manualStart, savingEdits } from '../sessions/native-queue-edits'
 import {
   currentAttempts,
+  keepNarrower,
   localOrder,
   mergeWaiting,
   separateRecovery,
@@ -45,7 +46,8 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
   const content = () => savedContent(snapshotDraft(draft))
   // Ein aus Markdown vorbereiteter Auftrag liegt bereits vor dem Mounten im Store,
   // ist aber erst nach der ersten bestätigten Sicherung dauerhaft.
-  let saved = draft.review ? undefined : content()
+  // Ebenso, was beim letzten Mal nicht auf die Platte kam (remote-control/545).
+  let saved = draft.review || draft.isUnsaved ? undefined : content()
   let ready = false
   let dirty = false
   let rejected = false
@@ -232,7 +234,7 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     const { items, recovery, unconfirmed } = separateRecovery(draft.queue, data.items, sent.value, turns)
     const remaining = items.filter((item) => !sent.value.has(item.id))
     // Ohne gespeicherte Auswahl ist die hiesige nur eine Vorgabe.
-    const options = data.options ?? snapshotDraft(draft).options
+    const options = data.options ?? (draft.isUnsaved ? undefined : snapshotDraft(draft).options)
     saved = savedContent({ ...data, ...(options && { options }), items: [...unconfirmed, ...remaining, ...recovery] })
   }
   function restore(data: SavedDraft | undefined, current: Conversation) {
@@ -270,7 +272,7 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     if (useStored) {
       delete draft.review
       restoreComposer(draft, stored, accepted, 'conflict')
-    }
+    } else keepNarrower(draft, stored.options)
     if (useStored || (stored.plan && !draft.plan && !draft.planning && !draft.review && !draft.mail)) {
       restorePlan(draft, stored)
       resetPlan(planHistory)

@@ -80,7 +80,7 @@ function computer(draft: SavedDraft | undefined) {
       wrapper.getComponent(NativeOptions).vm.$emit('update:modelValue', options)
       await settle()
     }
-    return { wrapper, shown, choose, pinia, draft: useNativeChatStore(pinia).draftFor(sessionId) }
+    return { wrapper, shown, choose, settle, api, pinia, draft: useNativeChatStore(pinia).draftFor(sessionId) }
   }
   return {
     start,
@@ -173,4 +173,47 @@ it('eine anderswo gesicherte Wahl gilt auch hier, wenn hier nichts offen war', a
   replace({ ...stored(files), revision: 'r2' })
   expect((await start(before.pinia)).shown()).toEqual(files)
   expect(writes).toEqual([])
+})
+
+it.each([
+  ['ohne gespeicherten Entwurf', undefined],
+  ['mit einem Entwurf ohne Wahl', stored(undefined, '')]
+])('ließ sich die Wahl nicht sichern, holt das nächste Öffnen es nach: %s', async (_, draft) => {
+  const { start, breaks, saved } = computer(draft)
+  const before = await start()
+  breaks(true)
+  await before.choose(reading)
+  before.wrapper.unmount()
+  breaks(false)
+  await start(before.pinia)
+  expect(saved()?.options).toEqual(reading)
+})
+
+it('ein Schließen noch vor dem ersten Stand vergisst die ungesicherte Wahl nicht', async () => {
+  const { start, breaks } = computer(stored(files))
+  const before = await start()
+  breaks(true)
+  await before.choose(reading)
+  before.wrapper.unmount()
+  const { wrapper } = mountWithApp(NativeChat, {
+    pinia: before.pinia,
+    api: before.api,
+    props: { sessionId, title: 'Wahl' }
+  })
+  wrapper.unmount()
+  breaks(false)
+  expect((await start(before.pinia)).shown()).toEqual(reading)
+})
+
+it('wer bei zwei Fassungen den eigenen Text behält, bekommt damit nicht mehr Zugriff', async () => {
+  const { start, replace, saved } = computer(stored(files))
+  const before = await start()
+  before.wrapper.unmount()
+  replace({ ...stored(reading, 'Anderer Text'), revision: 'r2' })
+  const after = await start(before.pinia)
+  await after.wrapper.get('.queue .local').trigger('click')
+  await after.settle()
+  expect(after.draft.text).toBe('Bitte')
+  expect(after.shown()).toEqual(reading)
+  expect(saved()?.options).toEqual(reading)
 })

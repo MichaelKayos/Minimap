@@ -294,8 +294,13 @@ export const savedContent = (draft: Omit<SavedDraft, 'revision'>) =>
 function restoreChoice(draft: Draft, { options: stored }: SavedDraft) {
   const { options: own, isUnsaved } = draft
   if (!stored) return
-  if (own && isUnsaved) draft.options = { model: own.model, effort: own.effort, ...narrowerAccess(own, stored) }
+  if (own && isUnsaved) keepNarrower(draft, stored)
   else draft.options = { ...stored }
+}
+/** Modell und Aufwand bleiben die hiesigen, der Zugriff ist der engere: Nach ihm fragt kein Dialog. */
+export function keepNarrower(draft: Draft, stored: SavedDraft['options']) {
+  const { options: own } = draft
+  if (own && stored) draft.options = { model: own.model, effort: own.effort, ...narrowerAccess(own, stored) }
 }
 
 export function restoreComposer(

@@ -83,6 +83,29 @@ it('wählt der Besitzer danach wieder mehr und sendet, gilt das auch am Handy (5
   ])
 })
 
+it('vor dem ersten Auftrag am Rechner „Nur lesen“ gewählt: So beginnt der erste vom Handy (545)', async () => {
+  const { phone, start, item } = await chat()
+  item.entry.draft = draftWith({ ...files, profile: 'read-only' })
+  expect(await phone.send('Hallo', (await phone.read())!.sequence)).toEqual({ value: true })
+  expect(start.mock.calls[0]![0].config).not.toHaveProperty('shell')
+  expect(start.mock.calls[0]![0].config.profile).toBe('read-only')
+})
+
+it('„Nur lesen“ gewählt, während die Nachricht vom Handy schon unterwegs ist, zählt noch (545)', async () => {
+  const world = await chat()
+  const { start, finish, item, draft } = world
+  await withCommands(world)
+  finish()
+  const input = { ...draft, commandId: crypto.randomUUID(), options: { ...files, shell: true as const } }
+  item.entry.draft = draftWith({ ...files, profile: 'read-only' })
+  await startNative(
+    item,
+    { ...input, expectedSequence: item.snapshot.sequence },
+    { current: () => true, profileSource: 'device' }
+  )
+  expect(start.mock.calls[1]![0].config.profile).toBe('read-only')
+})
+
 it('mehr Zugriff nur gewählt und noch nicht gesendet weitet am Handy nichts (545)', async () => {
   const { phone, start, begin, finish, item } = await chat()
   await begin('read-only')

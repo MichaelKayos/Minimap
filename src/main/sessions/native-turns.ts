@@ -45,6 +45,7 @@ function turnOptions(
 
 /** Ein Gerät darf das Profil des Besitzers nur einengen: Unbeaufsichtigtes liest nur, sonst gilt der engere Zugriff. */
 function deliveryDraft(
+  { draft: composer }: Pick<NativeEntry, 'draft'>,
   draft: FramedDraft,
   { model, effort, profile, shell }: NativeDraft['options'],
   source?: 'device' | 'preserve'
@@ -53,7 +54,9 @@ function deliveryDraft(
   const access = isUnattended(profile)
     ? { profile: 'read-only' as const }
     : narrowerAccess({ profile, shell }, draft.options)
-  return { ...draft, options: { model, effort, ...access } }
+  // Was der Besitzer im Chatfeld wählte, zählt noch hier: Bis zum Start kann er enger gewählt haben (remote-control/545).
+  const chosen = narrowerAccess(access, composer?.options ?? access)
+  return { ...draft, options: { model, effort, ...chosen } }
 }
 
 interface Parts extends ReturnType<typeof conversationAccess> {
@@ -150,7 +153,7 @@ export function nativeTurns({
       if (repeated) return repeated
       if (!ready()) return { reason: 'busy' }
       const owner = turnOptions(entry, draft, by, profileSource)
-      const delivery = deliveryDraft(draft, owner, profileSource)
+      const delivery = deliveryDraft(entry, draft, owner, profileSource)
       return await dispatch(
         delivery,
         { fence: turn.fence, owner },
