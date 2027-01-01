@@ -156,7 +156,9 @@ export function routeInbox(
     const root = await rootOf(sender)
     if (!context || !root || !writer) return { reason: 'unavailable' } as const
     const live = () => !sender.isClosed() && registry.environmentOf(sender)?.path === context
-    return postFromInbox({ context, snapshot: model.current(root), writer, coordinator, live, inboxProfile }, input)
+    const posted = (id: string) => delivery?.written(root, id)
+    const snapshot = model.current(root)
+    return postFromInbox({ context, snapshot, writer, coordinator, live, inboxProfile, posted }, input)
   }
   const views = inboxViewRoutes(rootOf, registry, inboxProfile)
   // Dieselbe Umsetzung, die die Inbox dem Workflow anbietet (erweiterungen/27).
@@ -325,12 +327,14 @@ export function routeInbox(
       const snapshot = await subscription.read()
       // Auch bei V1 kann das Fenster während des letzten Lesens gewechselt haben.
       if (!(await sameEnvironment(sender, root)) || !live()) return { reason: 'unavailable' as const }
-      return answerInboxQuestion(writer, root, snapshot, input, autopilot, {
+      const answered = await answerInboxQuestion(writer, root, snapshot, input, autopilot, {
         coordinator,
         context,
         deliveries: status?.deliveries ?? [],
         live
       })
+      if ('ok' in answered) delivery?.written(root, answered.id)
+      return answered
     },
     saveChatDraft: async ({ threadId, draft }, sender) => {
       const root = await rootOf(sender)

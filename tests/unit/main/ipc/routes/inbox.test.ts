@@ -241,6 +241,18 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     expect(emergency).toHaveBeenCalledTimes(4)
   })
 
+  it('meldet der Zustellung, was im Fenster geschrieben wurde, damit es nicht als Bestand gilt', async () => {
+    const { routes, sender, delivery } = fx
+    const written = vi.spyOn(delivery, 'written')
+    const sent = await routes.call(inbox.sendMessage, { ...chat, threadId: question.threadId, kind: 'message' }, sender)
+    expect(sent).toMatchObject({ ok: true })
+    expect(await routes.call(inbox.answerQuestion, answer, sender)).toMatchObject({ ok: true })
+    expect(written.mock.calls).toEqual([
+      [root, uid(8)],
+      [root, uid(8)]
+    ])
+  })
+
   it.each([
     { name: '„Stoppen“', entry: inbox.controlDelivery, command: { id: uid(6), action: 'stop' as const } },
     { name: 'das Ende einer Kette', entry: inbox.manageChain, command: { action: 'end' as const, correlationId: id } }

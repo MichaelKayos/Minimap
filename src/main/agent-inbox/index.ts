@@ -61,6 +61,7 @@ interface InboxSubscription extends Disposable {
 class Baseline {
   private pending = true
   private history = new Set<string>()
+  private readonly written = new Set<string>()
   private readonly archivedHistory = new Set<string>()
   private archivedThreads = new Set<string>()
   private readonly fingerprints = new Map<string, string>()
@@ -70,12 +71,19 @@ class Baseline {
     this.pending = true
   }
 
-  /** `awaited`: Gerade Geschriebenes ist nie Bestand, auch wenn der Anfang neu gesetzt wird, etwa nach einer Sperre von Git. */
-  apply(scan: InboxScan, watchReady: boolean, awaited: ReadonlySet<string>): Omit<InboxSnapshot, 'revision'> {
+  /**
+   * Der Nutzer schrieb diese Nachricht gerade: Sie ist nie Bestand, auch wenn der Anfang neu gesetzt wird, etwa
+   * nach einer Sperre von Git. Zweimal beginnt sie nicht, denn das Journal kennt ihren Auftrag.
+   */
+  wrote(id: string): void {
+    this.written.add(id)
+  }
+
+  apply(scan: InboxScan, watchReady: boolean): Omit<InboxSnapshot, 'revision'> {
     if (this.pending && watchReady && scan.complete) {
       this.pending = false
       this.epoch++
-      this.history = new Set([...scan.seenMessageIds].filter((id) => !awaited.has(id)))
+      this.history = scan.seenMessageIds
       this.fingerprints.clear()
       this.archivedHistory.clear()
       this.archivedThreads.clear()
@@ -100,7 +108,7 @@ class Baseline {
         const archived = thread.lifecycle === 'archived' || this.archivedHistory.has(message.id)
         return {
           ...message,
-          isNew: canDeliver && !changed && !this.history.has(message.id),
+          isNew: canDeliver && !changed && (this.written.has(message.id) || !this.history.has(message.id)),
           ...(archived ? { archivedHistory: true } : {})
         }
       })
@@ -220,7 +228,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
           overdue = false
           reconcileLater()
         }
-        const resultSnapshot = baseline.apply(result.scan, result.ready, awaited)
+        const resultSnapshot = baseline.apply(result.scan, result.ready)
         if ('checkout' in result && result.ready && result.scan.complete) resultSnapshot.checkout = result.checkout
         setSnapshot(resultSnapshot, result.scan)
       }
@@ -306,6 +314,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     async read(message?: string): Promise<InboxSnapshot> {
       if (message === undefined) await fresh()
       else {
+        baseline.wrote(message)
         awaited.add(message)
         search.reset()
         await find()

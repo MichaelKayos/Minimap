@@ -2,7 +2,7 @@
  * Was die Inbox eines offenen Projekts am Server in Ruhe liest (remote-control/504, 538): über echtem Git und echten
  * Dateien, mit angehaltener Uhr. Gezählt sind die Aufrufe der Ports für Dateien, Git-Dateien und Git.
  */
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentProject, countedCalls, minimapOver } from './serve-inbox.testutil'
@@ -120,6 +120,33 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     await pass(260)
     expect((await minute()).total).toBeLessThanOrEqual(20)
     expect(server.turns).toHaveLength(3)
+  })
+
+  it('im alten Format beginnt Gesendetes genau einmal, auch wenn Git den Ordner danach sperrt und der Branch wechselt', async () => {
+    const { project, server } = await answered()
+    const chat = crypto.randomUUID()
+    const folder = join(project.root, '.minimap', 'chats', chat)
+    await mkdir(folder)
+    const head = `schema_version: 1\nid: ${chat}\ntitle: Alt\ncreated_at: 2026-12-11T10:00:00Z\ncreated_by: human:owner`
+    await writeFile(join(folder, 'thread.md'), `---\n${head}\nparticipants: [human:owner, ${PROJECT}]\n---\n`)
+    // Nur ein Profil im alten Format bekommt hier Aufträge.
+    const agent = join(project.root, '.minimap', 'agents', 'pruefer.md')
+    await writeFile(agent, (await readFile(agent, 'utf8')).replace('schema_version: 2', 'schema_version: 1'))
+    server.seen()
+    await pass(5)
+    const move = { kind: 'send', chat, to: PROJECT, body: 'Und jetzt?' } as const
+    const sent = await server.chats.act({ root: project.root, key: 'a'.repeat(36), move })
+    const lock = join(project.root, '.git', 'index.lock')
+    await writeFile(lock, '')
+    expect(sent).toEqual({ value: { chat } })
+    await pass(1)
+    await rm(lock)
+    await server.started(2)
+    server.turns[1]!.end()
+    await server.shows(chat, [])
+    await project.inRepo('checkout', '-b', 'anderer')
+    await pass(130)
+    expect(server.turns).toHaveLength(2)
   })
 
   it('Gesendetes beginnt auch kurz nach einem Wechsel des Branchs, den in der Ruhe noch niemand bemerkte', async () => {

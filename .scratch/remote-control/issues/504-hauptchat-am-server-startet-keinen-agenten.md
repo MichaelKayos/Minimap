@@ -75,6 +75,12 @@ Der Nutzer am 31.12.2026 (über die Projektleitung): Am Server starten nur seine
   - Prüfung: standard · review
   - Beleg: review · E312 in `zielarchitektur.md`, Kommentar in workflow-board/77, `cli-server.md` Abschnitt zum Leerlauf; dazu `docs/architecture.md` und `docs/remote-control.md`
 
+Nachtrag vom 01.01.2027, gebaut mit 545 und 546:
+
+- [x] In einer Unterhaltung im alten Format 1 beginnt eine gesendete Nachricht genau einmal, auch wenn Git den Ordner beim Einlesen kurz sperrt oder danach der Branch wechselt. Das gilt am Handy und im Fenster der App.
+  - Prüfung: critical · genau ein Lauf, nie keiner und nie zwei · `read-model-awaited.test.ts`, `serve-inbox-idle.real-git.test.ts`
+  - Beleg: critical · „auch wenn Git den Ordner gerade dann kurz sperrt …“ und „auch wenn die Sperre schon kam, bevor jemand die Nachricht meldete …“ in `read-model-awaited.test.ts`, „im alten Format beginnt Gesendetes genau einmal …“ in `serve-inbox-idle.real-git.test.ts`, Fenster in `tests/unit/main/ipc/routes/inbox.test.ts`
+
 ## Comments
 
 - 31.12.2026, Feedback: Das Profil des angesprochenen Agenten ist `read-only`. Auch nach der Behebung könnte er Aufgaben einer Session lesen und planen, aber nicht umsetzen. „Aufgaben der Session übergeben“ berührt 535, das ordnet eine Session aber nur zu.
@@ -103,3 +109,6 @@ Der Nutzer am 31.12.2026 (über die Projektleitung): Am Server starten nur seine
   - **Verwerfen:** Bei „Ordner zu“ bietet das Handy jetzt „Verwerfen“ an, sobald ein Gedanke wartet. Danach beginnt die nächste Nachricht des Chats.
 - 31.12.2026, offen, nicht gebaut: `src/main/device-sessions/ways.ts` verlangt für `inbox.act` nur das Recht `start`, auch beim Fortsetzen. Dass Fortsetzen zusätzlich das Recht für Freigaben braucht, prüft allein `mayLift` in `src/main/adapters/remote-control/orders.ts`.
 - 31.12.2026, 18:53 Uhr, Nutzer („accepted“): Die Probe mit echtem Modell ist seine eigene erste Nachricht nach Merge und Server-Update. Kein eigener Lauf vorher. Den Merge entscheidet er gesondert, mit Bildern.
+- 01.01.2027, Nachtrag: Sperrte Git den Ordner genau beim Einlesen, setzte das Lesemodell seinen Anfangsstand neu, und eine eben gesendete Nachricht galt als alter Bestand. Der Agent begann dann nie. Betroffen war nur das alte Format 1; im Format 2 verzögert eine Sperre den Start nur. Behoben in `src/main/agent-inbox/index.ts`.
+  - Was schon liegt, beginnt weiter nicht von selbst. „Starten“ dafür am Handy und am Rechner kommt als eigener PR (Projektleitung, 23:30 Uhr).
+  - Der Ausfall von `serve-inbox-idle.real-git.test.ts` in der CI betraf Format 2, also nicht diesen Fehler. Der Test zählte zu früh und wartet jetzt auf den Start.

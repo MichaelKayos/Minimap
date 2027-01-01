@@ -135,6 +135,22 @@ describe('Inbox-Leser: eine geschriebene Nachricht, die der Wächter verpasst', 
     model.dispose()
   })
 
+  it('auch wenn die Sperre schon kam, bevor jemand die Nachricht meldete, und auch nach der nächsten', async () => {
+    const { model, inbox, hooks, fresh, write } = silent()
+    await inbox.read()
+    write()
+    hooks.branches = [MAIN, undefined]
+    await inbox.read()
+    expect(fresh()).toEqual([])
+    await inbox.read(sent)
+    expect(fresh()).toEqual([sent])
+    hooks.branches = [MAIN, undefined]
+    await inbox.read()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(fresh()).toEqual([sent])
+    model.dispose()
+  })
+
   it('gibt nach zehn Versuchen auf, und ein geschlossener Leser sucht nicht weiter', async () => {
     const { model, inbox, lists } = silent()
     await inbox.read(sent)
