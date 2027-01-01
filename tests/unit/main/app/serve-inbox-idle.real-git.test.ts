@@ -114,8 +114,8 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     const move = { kind: 'send', chat, to, body: 'Und jetzt?' } as const
     const act = () => server.chats.act({ root: project.root, key: 'a'.repeat(36), move })
     expect(await act()).toEqual({ value: { chat } })
-    await pass(10)
-    expect(server.turns).toHaveLength(3)
+    // Auf den Start warten statt auf die Uhr: Auf langsamer Platte schreibt das Journal noch, wenn sie schon weiter ist.
+    await server.started(3)
     server.turns[2]!.end()
     await pass(260)
     expect((await minute()).total).toBeLessThanOrEqual(20)
