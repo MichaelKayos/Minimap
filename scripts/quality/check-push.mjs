@@ -1,6 +1,6 @@
 // `npm run check:push` (infrastructure/31, testarchitektur/102): vor dem Push, was sonst erst die CI meldet und wenig Speicher
 // braucht: Format und oxlint über alles, ESLint für die Dateien, die der Zweig seit der Merge-Basis zu main geändert hat,
-// auch nicht committete, und die Regeltests, die oft brechen. `-- --voll` ergänzt Typen, toten Code und Grenzen
+// auch nicht committete, die Regeltests, die oft brechen, und ob die Vorlage des Projekt-Kits aktuell ist. `-- --voll` ergänzt Typen, toten Code und Grenzen
 // (`quality:static`, dasselbe wie im ersten Tor der CI) und das Einstiegsbudget, wenn die Änderung den Einstieg trifft. Was
 // wann läuft, steht in scripts/lib/check-push.mjs. Jede Prüfung läuft, auch wenn eine andere scheitert; am Ende stehen die
 // gescheiterten. `-- --basis=<ref>` misst die Änderung gegen einen schon geprüften Stand statt gegen main: Ein Paket eines

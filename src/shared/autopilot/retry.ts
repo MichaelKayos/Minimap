@@ -9,7 +9,7 @@ import { folderKey, type PathPlatform } from '../path-containment'
 import type { Session } from '../session'
 import { isLiveSession } from '../workflow/board'
 import { ticketLocation } from '../workflow/markdown'
-import { CLAIM_REASONS } from '../workflow/ticket-claim'
+import { CLAIM_REASONS, goesOnIn } from '../workflow/ticket-claim'
 import { isWorkingSession } from './queue'
 import { UNATTENDED_START_REASONS, type UnattendedStartReason } from './unattended-start'
 import type { HeldStart, WatchFacts } from './watch'
@@ -55,10 +55,13 @@ export function retryRefusal(
     settling,
     worktrees,
     sessions,
+    awaited = [],
     platform
   }: Pick<WatchFacts, 'starting' | 'settling'> & {
     worktrees: readonly Pick<WorktreeView, 'path' | 'owner' | 'state' | 'since'>[] | undefined
     sessions: readonly (Parameters<typeof isWorkingSession>[0] & Pick<Session, 'worktree'>)[] | undefined
+    /** Wer auch beendet weitermacht (`awaitedSessions`). */
+    awaited?: readonly string[]
     platform: PathPlatform
   }
 ): RetryRefusal | undefined {
@@ -73,5 +76,5 @@ export function retryRefusal(
     (session) => session.worktree !== undefined && folderKey(session.worktree, platform) === key
   )
   if (inside.some((session) => isLiveSession(session) && session.status === undefined)) return 'unknown'
-  return inside.some(isWorkingSession) ? 'working' : undefined
+  return inside.some((one) => isWorkingSession(one) || goesOnIn(one, awaited)) ? 'working' : undefined
 }

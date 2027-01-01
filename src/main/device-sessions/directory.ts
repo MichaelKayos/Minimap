@@ -170,7 +170,9 @@ export function directory(
   const named = chatReferences({ references, links, sessions, sources })
   const carded = decoratedHistory({ chatAt, knownId, pages, named, text: sources.promptText })
   const pullSessions = pullSessionAccess({
-    ...{ sources, sessions, remote },
+    sources,
+    sessions,
+    remote,
     targetOf: pulls.targetOf,
     at: pulls.at,
     handedIn: pulls.handedIn,
@@ -411,10 +413,7 @@ export function directory(
     known: list,
     answerHold: holdsAnswer({ sessions, remote, isHeld: pullSessions.isHeld, current }),
     dispose() {
-      projectsChanged.dispose()
-      waiting.dispose()
-      wakes.dispose()
-      finder.dispose()
+      for (const part of [projectsChanged, waiting, wakes, finder]) part.dispose()
     }
   }
 }

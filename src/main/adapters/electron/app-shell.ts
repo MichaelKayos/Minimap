@@ -130,7 +130,8 @@ const asPageEvent = (event: IpcMainEvent | IpcMainInvokeEvent): PageIpcEvent => 
 function pageIpc(): RouterIpc<PageIpcEvent> {
   const listeners = new Map<string, WeakMap<IpcListener, (event: IpcMainEvent, ...args: unknown[]) => void>>()
   return {
-    handle: (channel, listener) => ipcMain.handle(channel, (event, ...args) => listener(asPageEvent(event), ...args)),
+    handle: (channel, listener) =>
+      ipcMain.handle(channel, (event, ...args: unknown[]) => listener(asPageEvent(event), ...args)),
     removeHandler: (channel) => ipcMain.removeHandler(channel),
     on(channel, listener) {
       const wrapped = (event: IpcMainEvent, ...args: unknown[]): void => void listener(asPageEvent(event), ...args)

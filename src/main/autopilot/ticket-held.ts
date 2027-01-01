@@ -9,14 +9,17 @@ import type { Session } from '../../shared/session'
 import { isLiveSession, sessionLookup, workingIds } from '../../shared/workflow/board'
 import { ticketLocation } from '../../shared/workflow/markdown'
 import type { WorkflowSnapshot } from '../../shared/workflow/model'
-import { ticketClaim, ticketKey } from '../../shared/workflow/ticket-claim'
+import { goesOnIn, ticketClaim, ticketKey } from '../../shared/workflow/ticket-claim'
 import { foreignStarts } from './foreign-starts'
+import { awaitedSessions } from './start-selection'
 import type { AutopilotDependencies } from './watcher-dependencies'
+import { waitsOf } from './watcher-read'
 
 type HeldParts = Pick<
   AutopilotDependencies,
   'store' | 'runs' | 'workflowConfigOf' | 'boardOf' | 'worktreesOf' | 'sessionsOf' | 'chatsOf' | 'now' | 'platform'
->
+> &
+  Parameters<typeof waitsOf>[0]
 
 /** Die Sessions, die der Autopilot für das Ticket startete: aus offenen Läufen und Fehlstarts, deren Session läuft. */
 function startedSessions({ store, runs }: HeldParts, root: AbsolutePath, same: (ticket: string) => boolean) {
@@ -59,14 +62,20 @@ async function heldHere(
   const worktree = worktreeOf(deps, root, ticket)
   if (!linked.length && !started.length && !worktree) return { state: 'free' }
   const listed = await deps.sessionsOf(root, true)
+  // Nach der Liste: Was sie beendet nennt, kann sich kurz davor angemeldet haben.
+  const awaited = awaitedSessions(await waitsOf(deps, root))
   const sessions = listed ?? ((await withoutClaude()) ? deps.chatsOf(root) : undefined)
   if (!sessions) return { state: 'unknown' }
   const find = sessionLookup(sessions)
   const own = started.filter(({ sessionId, at }) => find(sessionId) || now < at + SETTLE_MS)
-  if (ticketClaim({ sessions: [...linked, ...own.map(({ sessionId }) => sessionId)] }, find)) return { state: 'held' }
+  const all = { sessions: [...linked, ...own.map(({ sessionId }) => sessionId)] }
+  if (ticketClaim(all, find, awaited)) return { state: 'held' }
   const inside = worktree && folderKey(worktree.path, deps.platform)
   const alive = sessions.some(
-    (session) => isLiveSession(session) && !!session.worktree && folderKey(session.worktree, deps.platform) === inside
+    (session) =>
+      (isLiveSession(session) || goesOnIn(session, awaited)) &&
+      !!session.worktree &&
+      folderKey(session.worktree, deps.platform) === inside
   )
   return { state: alive ? 'held' : 'free', sessions }
 }

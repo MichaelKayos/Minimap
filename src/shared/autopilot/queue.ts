@@ -31,7 +31,7 @@ import {
 } from '../workflow/board'
 import { priorityOrder } from '../workflow/priority'
 import type { Feature, Ticket, WorkflowConfig } from '../workflow/model'
-import { ticketClaim } from '../workflow/ticket-claim'
+import { goesOnIn, ticketClaim } from '../workflow/ticket-claim'
 import { triggerColumn, type AutopilotConfig, type TriggerColumn } from './config'
 import { autopilotEntryOf } from './unattended-start'
 
@@ -77,6 +77,8 @@ export interface QueueInput {
    * Nutzer antwortet. Sie zählen als arbeitend, ihr Ticket ist nicht hängengeblieben.
    */
   deciding?: readonly string[] | undefined
+  /** Chats, die auch beendet von selbst weitermachen (remote-control/543): Sie halten ihr Ticket. */
+  waking?: readonly string[] | undefined
 }
 
 /**
@@ -239,9 +241,11 @@ function stateOf(ticket: Ticket, facts: Facts): TicketState {
 function ticketState(ticket: Ticket, input: QueueInput, column: string | undefined, find: FindSession): TicketState {
   const worktree = ticketWorktreeAmong(input.worktrees, ticket)
   const inside = worktree ? input.sessions.filter((session) => session.worktree === worktree.path) : []
-  const claim = ticketClaim(ticket, find)?.reason ?? (inside.some(isLiveSession) ? 'live' : undefined)
   const deciding = input.deciding ?? []
-  const holds = (session: QueueSession) => isWorkingSession(session) || deciding.includes(session.id)
+  const awaited = [...deciding, ...(input.waking ?? [])]
+  const stays = (session: QueueSession) => isLiveSession(session) || goesOnIn(session, awaited)
+  const claim = ticketClaim(ticket, find, awaited)?.reason ?? (inside.some(stays) ? 'live' : undefined)
+  const holds = (session: QueueSession) => isWorkingSession(session) || goesOnIn(session, awaited)
   const working = inside.some(holds) || sessionsAtWork(ticket, find).some(holds)
   return stateOf(ticket, { input, column, worktree, claim, working })
 }

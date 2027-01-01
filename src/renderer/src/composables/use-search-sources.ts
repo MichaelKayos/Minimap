@@ -140,7 +140,7 @@ export function useSearchSources(): SearchSources {
     () => environments.environment?.path,
     (id) => {
       const found = environmentSources.find((source) => source.id === id)?.search('', new AbortController().signal)
-      return Array.isArray(found) ? found : []
+      return !found || found instanceof Promise ? [] : found
     }
   )
   // Hängt nur an `inEnvironment`: Die Quellen lesen ihren Stand selbst beim Suchen (suche/02).

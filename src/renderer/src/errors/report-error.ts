@@ -52,8 +52,9 @@ export function reportError(operation: string, error: unknown, send: Send | unde
 /** Was sonst niemand fängt. */
 export function reportUncaught(target: EventTarget, send: Send | undefined = sink): void {
   target.addEventListener('error', (event) => {
-    const { error, message } = event as ErrorEvent
-    reportError('Nicht abgefangener Fehler', error ?? message, send)
+    const failure = event as ErrorEvent
+    const error: unknown = failure.error
+    reportError('Nicht abgefangener Fehler', error ?? failure.message, send)
   })
   target.addEventListener('unhandledrejection', (event) => {
     reportError('Unbehandelte Ablehnung', (event as PromiseRejectionEvent).reason, send)

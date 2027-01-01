@@ -47,6 +47,9 @@ interface ChecksCore {
 
 type Context = CoreContext<ChecksCore>
 
+/** Ausdrücklich genannt: Der Linter leitet den Dienst hier sonst als `any` ab, anders als die Typprüfung. */
+type Standing = { readonly provided: { readonly standing: ReturnType<typeof projectStanding> } }
+
 /** Der Commit und ob noch etwas anderes im Ordner steht, bevor ein Check darin läuft; auch ohne Fenster. */
 async function originIn({ git }: ChecksCore, environment: AbsolutePath) {
   const read = await git.checkout.state(environment, undefined).catch(() => undefined)
@@ -92,7 +95,7 @@ export const checksMain = defineMainPlugin(checksWithContract, {
       })
     }
   },
-  capabilities: { 'project-checks': ({ provided: { standing } }) => standing },
+  capabilities: { 'project-checks': ({ provided }: Standing) => provided.standing },
   routes: (router, { core }) => ({
     checks: router.area(checks, {
       metrics: askGate({ gate: core.agentGate, registry: core.registry, scopeOf: core.scopes.scopeOf }, checks.metrics)

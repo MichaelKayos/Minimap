@@ -67,7 +67,7 @@ function foldersIn(readings: ReadonlyMap<AbsolutePath, SettingReading> | { reaso
 }
 
 const serverFolders = ({ lists, unreadable }: ServerLists): Folders => ({
-  own: Object.fromEntries([...lists].map(([folder, list]) => [folder, list])),
+  own: Object.fromEntries([...lists].map(([folder, list]) => [String(folder), list])),
   unreadable: unreadable === 'all' ? 'all' : unreadable.filter((folder) => folder !== null)
 })
 

@@ -34,6 +34,8 @@
     // an index.html hängt. Das Beispiel ist ein solcher Einstieg; die Clickdummys unter .scratch/ liest fallow nicht.
     // Code-Dokumentation: build.mjs gibt TypeDoc die CSS-Datei als Pfad (customCss).
     "scripts/code-doku/theme.css",
+    // Startet über scripts/quality/schwer.mjs als Argument; das erkennt fallow nicht als Nutzung.
+    "scripts/lint-liste/befehl.ts",
     "scripts/clickdummy/serve.mjs",
     "scripts/clickdummy/build.mjs",
     "scripts/clickdummy/vite.config.ts",

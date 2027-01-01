@@ -21,29 +21,34 @@ async function readPlan(deps: AutopilotDependencies, root: AbsolutePath, tickets
 
 /** Wer wartet, was nicht hinausging und welche Rückfragen gestellt sind (Q94, cli-aufrufe/53, agent-inbox/13). */
 export async function waitsOf(
-  deps: Pick<AutopilotDependencies, 'decidingSessions' | 'unsentDecisions' | 'askedQuestions' | 'resumedSessions'>,
+  deps: Pick<
+    AutopilotDependencies,
+    'decidingSessions' | 'unsentDecisions' | 'askedQuestions' | 'resumedSessions' | 'wakingSessions'
+  >,
   root: AbsolutePath
 ) {
-  const [deciding = [], unsent = [], asked = [], resumed = []] = await Promise.all([
+  const [deciding = [], unsent = [], asked = [], resumed = [], waking = []] = await Promise.all([
     deps.decidingSessions?.(root),
     deps.unsentDecisions?.(root),
     deps.askedQuestions?.(root),
-    deps.resumedSessions?.(root)
+    deps.resumedSessions?.(root),
+    deps.wakingSessions?.(root)
   ])
-  return { deciding, unsent, asked, resumed }
+  return { deciding, unsent, asked, resumed, waking }
 }
 
 /** Der Fingerabdruck einer Lesung: die Sessions und worauf ihre Läufe warten (Q94, I9). */
 export const printOf = (
   sessions: Parameters<typeof sessionPrint>[0],
-  { deciding, unsent, asked, resumed }: Awaited<ReturnType<typeof waitsOf>>
+  { deciding, unsent, asked, resumed, waking }: Awaited<ReturnType<typeof waitsOf>>
 ): string =>
   [
     sessionPrint(sessions),
     deciding.join(','),
     unsent.map(({ id }) => id).join(','),
     asked.map(({ messageId, state }) => `${messageId}:${state}`).join(','),
-    resumed.map(({ sessionId, until }) => `${sessionId}:${until}`).join(',')
+    resumed.map(({ sessionId, until }) => `${sessionId}:${until}`).join(','),
+    waking.join(',')
   ].join('|')
 
 /**

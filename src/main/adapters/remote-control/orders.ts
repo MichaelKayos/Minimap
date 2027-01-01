@@ -19,6 +19,7 @@ import { remoteInboxOrder, type RemoteInboxOrder } from '../../../shared/remote/
 import { remotePageOrder } from '../../../shared/remote/pages'
 import { remoteProjectOpen } from '../../../shared/remote/projects'
 import { remotePublish } from '../../../shared/remote/publish'
+import { bytesOf } from '../../../shared/util/async-iterable'
 import type { StartStep } from '../../../shared/remote/start-steps'
 import { remoteWorkOrder } from '../../../shared/remote/work'
 import { remotePullCheckOrder } from '../../../shared/remote/pull-checks'
@@ -49,8 +50,8 @@ async function body(request: IncomingMessage) {
   const most = mostFor(request.url)
   const size = Number(request.headers['content-length'])
   if (!Number.isInteger(size) || size <= 0 || size > most) return
-  const chunks: Buffer[] = []
-  for await (const chunk of request) chunks.push(chunk)
+  const chunks: Uint8Array[] = []
+  for await (const chunk of bytesOf(request)) chunks.push(chunk)
   const parsed = v.safeParse(v.pipe(v.string(), v.parseJson()), Buffer.concat(chunks).toString())
   return parsed.success ? parsed.output : undefined
 }

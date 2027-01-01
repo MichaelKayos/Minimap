@@ -115,7 +115,7 @@ function countPanes(root: unknown): number {
       continue
     }
     if (kind !== 'split' || !Array.isArray(children) || children.length < 2 || children.length > MAX_CHILDREN) return 0
-    pending.push(...children)
+    for (const child of children) pending.push(child)
   }
   return pending.length ? 0 : panes
 }

@@ -203,7 +203,10 @@ export function sources(db: DatabaseSync, { projectId, session }: Op<'sources'>)
       'SELECT session,contextId,revision,sections,commandId,outcome,at FROM source_uses WHERE owner=? AND session=? ORDER BY at,rowid'
     )
     .all(projectId, session)
-    .map((row) => rowOf(sourceUseSchema, { ...row, sections: JSON.parse(String(row['sections'])) }))
+    .map((row) => {
+      const sections: unknown = JSON.parse(String(row['sections']))
+      return rowOf(sourceUseSchema, { ...row, sections })
+    })
   return {
     sources: sourcesOf(db, projectId, session),
     uses: [...uses, ...deletedUses(db, projectId, session)],

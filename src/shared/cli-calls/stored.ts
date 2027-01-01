@@ -84,10 +84,12 @@ function readEnv(pathId: string, stored: unknown, invalid: Invalid): readonly Ex
   if (stored === undefined) return undefined
   if (!Array.isArray(stored)) return void invalid.push({ path: pathId, part: 'env', reason: 'shape' })
   const kept: ExtraVariable[] = []
-  for (const item of stored) {
-    const problem = v.is(variable, item) ? storedVariableProblem(item) : 'shape'
+  const entries: readonly unknown[] = stored
+  for (const item of entries) {
+    const known = v.is(variable, item) ? item : undefined
+    const problem = known ? storedVariableProblem(known) : 'shape'
     if (problem) invalid.push({ path: pathId, part: 'env', reason: problem })
-    else kept.push(item)
+    else if (known) kept.push(known)
   }
   return kept.length ? kept : undefined
 }

@@ -108,7 +108,10 @@ function headerOf(
     (found[3] ?? '')
       .trim()
       .split(' ')
-      .map((pair) => pair.split('='))
+      .map((pair): [string, string | undefined] => {
+        const [name = '', value] = pair.split('=')
+        return [name, value]
+      })
   )
   const format = Number(fields['format'])
   const revision = Number(fields['revision'])

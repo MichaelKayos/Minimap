@@ -262,7 +262,8 @@ export async function openStream<Refused extends { reason: string; detail?: Refu
       check()
       if (state.end) {
         state.told = true
-        return yield state.end
+        yield state.end
+        return
       }
       if (element) yield element
     }

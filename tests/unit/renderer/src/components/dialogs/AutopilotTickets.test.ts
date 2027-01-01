@@ -231,6 +231,17 @@ describe('Reiter „Tickets“: die übrigen Abschnitte', () => {
     await rows[1]!.get('.open').trigger('click')
     expect(wrapper.emitted('open')?.[0]?.[0]).toMatchObject({ id: 'b', kind: 'native' })
   })
+
+  it('führt auch zur beendeten Session, die noch geweckt wird und ihr Ticket darum hält (remote-control/543)', async () => {
+    const { wrapper } = await mountTickets(view({ held: [{ ticket: path('02'), reason: 'live' }] }))
+    const board = useWorkflowStateStore()
+    board.snapshot = { ...board.snapshot!, tickets: [ticket({ path: path('02'), sessions: ['a'] })] }
+    useSessionsStore().sessions = [session({ id: 'a', kind: 'native', status: 'ended', location: 'nowhere' })]
+    await flushPromises()
+    await wrapper.get('.working .open').trigger('click')
+    expect(wrapper.emitted('open')?.[0]?.[0]).toMatchObject({ id: 'a' })
+  })
+
   it('ohne Hängengebliebene kein Abschnitt dafür; In Arbeit und Letzte Läufe sagen „Keine.“', async () => {
     const { wrapper } = await mountTickets(view())
     expect(wrapper.find('[aria-labelledby="autopilot-stuck"]').exists()).toBe(false)

@@ -123,6 +123,6 @@ export function compareReports(earlier: ReportState, later: ReportState): Report
     later: { version: later.version, revision: later.report.revision },
     findings: [...present, ...gone],
     scope,
-    sameScope: Object.values(scope).every((list) => list.length === 0)
+    sameScope: Object.values<readonly unknown[]>({ ...scope }).every((list) => list.length === 0)
   }
 }

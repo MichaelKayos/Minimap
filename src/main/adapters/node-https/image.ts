@@ -4,6 +4,7 @@ import type { IncomingMessage } from 'node:http'
 import { BlockList, isIPv4, isIPv6 } from 'node:net'
 import { publicIPv4 } from './public-ipv4'
 import { imageAddress } from '../../../shared/external-image'
+import { bytesOf } from '../../../shared/util/async-iterable'
 import type { ImageNetwork } from '../../ports/image-network'
 
 type Reply = Awaited<ReturnType<ImageNetwork>>
@@ -41,9 +42,9 @@ async function readResponse(response: IncomingMessage, limit: number): Promise<R
   if (headers.location && [301, 302, 303, 307, 308].includes(statusCode ?? 0)) return { redirect: headers.location }
   if (statusCode !== 200 || (headers['content-encoding'] && headers['content-encoding'] !== 'identity')) return failed
   if (Number(headers['content-length']) > limit) return { reason: 'too-large' }
-  const chunks: Buffer[] = []
+  const chunks: Uint8Array[] = []
   let size = 0
-  for await (const chunk of response) {
+  for await (const chunk of bytesOf(response)) {
     size += chunk.length
     if (size > limit) return { reason: 'too-large' }
     chunks.push(chunk)
