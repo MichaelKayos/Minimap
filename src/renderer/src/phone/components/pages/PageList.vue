@@ -31,7 +31,7 @@ const rows = computed(() =>
 const projects = computed(() =>
   (list.value?.projects ?? []).filter(({ name }) => !chosen.value || name === chosen.value)
 )
-const locked = computed(() => saving.value || !online.value || !fresh.value)
+const locked = computed(() => saving.value || !online.value || !fresh.value || failed.value)
 const problemOf = (project: string) => (problem.value?.project === project ? problem.value.reason : undefined)
 </script>
 

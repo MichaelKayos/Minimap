@@ -80,3 +80,16 @@ it('verwirft, was beim Entzug gerade gelesen wird (398)', async () => {
   rows.resolve([{ id: ID, title: 'davor' }] as never)
   expect(await asked).toMatchObject({ status: 202, data: '' })
 })
+
+it('gibt nach dem Schließen eines Projekts nichts schon Fertiges daraus heraus (398)', async () => {
+  const chat = fakeRemoteChat()
+  let projects = [{ id: ID, name: 'minimap' }]
+  chat.projects.list = () => projects as never
+  const before = deferred<never>()
+  chat.list = vi.fn<typeof chat.list>(async () => []).mockImplementationOnce(() => before.promise)
+  const phone = await pairedDevice(chat, cleanups, {}, 20)
+  expect((await phone.call('/sessions')).status).toBe(202)
+  before.resolve([{ id: ID, title: 'davor' }] as never)
+  projects = []
+  expect(await phone.call('/sessions')).toEqual({ status: 200, data: '[]' })
+})
