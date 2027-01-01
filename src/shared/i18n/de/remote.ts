@@ -165,6 +165,15 @@ export const remote = {
   refused: 'Versand unbestätigt. Vor erneutem Senden den Chat prüfen.',
   inputRefused: remoteRefused,
   working: 'Arbeitet',
+  /** Wo deine Nachricht gerade ist (remote-control/358); danach „Arbeitet“. */
+  steps: {
+    sending: 'Wird gesendet …',
+    offline: 'Keine Verbindung, wird erneut versucht …',
+    starting: 'Angekommen, Agent startet …',
+    thinking: 'Agent denkt nach …'
+  },
+  /** Dasselbe für Vorleser. */
+  received: 'Angekommen',
   sending: 'Wird gesendet',
   images: remoteImages,
   waits: remoteLoading,
@@ -180,6 +189,8 @@ export const remote = {
   owners: remoteOwners,
   /** Unten kam etwas dazu, während man weiter oben liest. */
   newBelow: 'Neue Nachricht',
+  /** Darunter steht, was seit dem letzten Blick dazukam. */
+  news: 'Neu',
   copyAnswer: 'Antwort kopieren',
   copyText: 'Text kopieren',
   ending: remoteEnding,

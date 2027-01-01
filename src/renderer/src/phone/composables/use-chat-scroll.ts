@@ -9,7 +9,9 @@ import type { RemoteHistory, RemoteView } from '../../../../shared/remote'
 import { isAtEnd } from '../../sessions/reading'
 import { endOf } from '../sessions/session-history'
 import { heldLine } from './held-line'
+import { fadeIn, glideTo } from './glide-to'
 import { useFinger } from './use-finger'
+import type { News } from './use-news'
 
 /** Abstand der Anfrage zum oberen Rand. */
 const MARGIN = 12
@@ -19,6 +21,8 @@ interface Shown {
   atEnd: Ref<boolean>
   view: Readonly<Ref<RemoteView | undefined>>
   history: Readonly<Ref<RemoteHistory | undefined>>
+  /** Was dazukam, während niemand hinsah. */
+  news: Readonly<Ref<News | undefined>>
   /** Welche Anfrage offen ist; leer ohne. */
   requestKey: Readonly<Ref<string>>
   /** Welche Frage eines Agenten offen ist; sie steht als Karte mit `data-open` im Verlauf (431). Eine Anfrage geht vor. */
@@ -37,7 +41,7 @@ function lastOf(history: RemoteHistory | undefined): string {
 }
 
 /** Braucht in der Ansicht die Referenzen `scroller` und `card`. */
-export function useChatScroll({ atEnd, view, history, requestKey, questionKey, sending, showsDraft }: Shown) {
+export function useChatScroll({ atEnd, view, history, news, requestKey, questionKey, sending, showsDraft }: Shown) {
   const content = useTemplateRef<{ $el: HTMLElement }>('scroller')
   const scroller = computed(() => content.value?.$el)
   const card = useTemplateRef<{ $el: HTMLElement }>('card')
@@ -59,6 +63,8 @@ export function useChatScroll({ atEnd, view, history, requestKey, questionKey, s
   /** Die Höhe des Inhalts und die Stelle darin, zu denen es gehört. */
   let inside = 0
   let top = 0
+  /** Der Verlauf gleitet gerade zum Neuen; so lange rollt ihn hier nichts anderes. */
+  let gliding: { stop(): void } | undefined
   const line = heldLine()
   const finger = useFinger(keep)
 
@@ -80,12 +86,15 @@ export function useChatScroll({ atEnd, view, history, requestKey, questionKey, s
     const box = scroller.value
     if (!box) return
     finger.moved()
+    if (gliding) return
     if (height && height !== box.clientHeight) return
     // Am Ende wuchs der Inhalt, und die Seite rollt gleich nach: Niemand ist nach oben gerollt.
     const grew = atEnd.value && inside > 0 && inside < box.scrollHeight && box.scrollTop >= top
     if (!grew) look()
   }
   function toEnd(): void {
+    gliding?.stop()
+    gliding = undefined
     pinned = undefined
     if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
     look()
@@ -96,6 +105,8 @@ export function useChatScroll({ atEnd, view, history, requestKey, questionKey, s
     // Eine Freigabe steht am unteren Rand: Dann zählt das Ende des Verlaufs.
     if (!element) return toEnd()
     if (!box) return
+    gliding?.stop()
+    gliding = undefined
     box.scrollTop += element.getBoundingClientRect().top - box.getBoundingClientRect().top - MARGIN
     pinned = box.scrollTop
     look()
@@ -109,7 +120,7 @@ export function useChatScroll({ atEnd, view, history, requestKey, questionKey, s
   }
   /** Inhalt, Tastatur, Drehen oder ein höherer unterer Rand: Was man las, bleibt im Bild. */
   function keep(): void {
-    if (finger.rolls()) return
+    if (gliding || finger.rolls()) return
     if (pinned !== undefined && pinned === scroller.value?.scrollTop) toRequest()
     else if (atEnd.value) toEnd()
     else hold()
@@ -139,8 +150,38 @@ export function useChatScroll({ atEnd, view, history, requestKey, questionKey, s
   onMounted(() => attach(scroller.value))
   watch(scroller, attach)
   onBeforeUnmount(() => {
+    gliding?.stop()
     attach(undefined, scroller.value)
     sizes.disconnect()
+  })
+
+  /** So weit, dass das erste Neue oben steht, oder bis ans Ende, wenn alles ins Bild passt. Wuchs nur etwas, bleibt die Stelle. */
+  function toNews(box: HTMLElement): void {
+    const end = (): number => box.scrollHeight - box.clientHeight
+    const mark = news.value?.from === undefined ? undefined : box.querySelector('[data-news]')
+    if (mark) fadeIn(mark)
+    const above = (): number =>
+      mark ? box.scrollTop + mark.getBoundingClientRect().top - box.getBoundingClientRect().top : end()
+    // Kam das Neue noch vor dem ersten Bild, beginnt es am Ende des Früheren.
+    if (!inside) box.scrollTop = above() - box.clientHeight
+    const stays = inside ? box.scrollTop : end()
+    const target = (): number => Math.max(0, Math.min(mark ? above() - MARGIN : stays, end()))
+    const rested = (): void => {
+      gliding = undefined
+      look()
+      if (!atEnd.value) unseen.value = true
+    }
+    const glide = glideTo({ box, target, held: finger.rolls, rested })
+    if (gliding) gliding = glide
+  }
+  // Vor `view` und `history`: Wer am Ende stand, gleitet zum Anfang des Neuen, statt an dessen Schluss zu springen.
+  watch(news, async (now) => {
+    if (!now || !atEnd.value || askedKey.value || finger.rolls()) return
+    gliding ??= { stop: () => {} }
+    await nextTick()
+    const box = scroller.value
+    if (box && !askedKey.value) return toNews(box)
+    gliding = undefined
   })
 
   /** Die Anfrage, zu der zuletzt gerollt wurde; wechselt sie, bestimmt sie allein, wohin es geht. */
@@ -150,7 +191,7 @@ export function useChatScroll({ atEnd, view, history, requestKey, questionKey, s
     const follows = !before || atEnd.value
     await nextTick()
     if (now?.terminal) return
-    if (finger.rolls()) return
+    if (gliding || finger.rolls()) return
     if (follows) toEnd()
     else hold()
   })

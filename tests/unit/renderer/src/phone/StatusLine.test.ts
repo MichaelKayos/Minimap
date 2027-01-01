@@ -1,8 +1,9 @@
-/** Vom Senden bis zur Antwort steht eine Statuszeile da; nur ihr Wort wechselt (remote-control/217). */
+/** Vom Senden bis zur Antwort steht eine Statuszeile da; nur ihr Wort wechselt (remote-control/217, 358). */
 import { enableAutoUnmount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { HistoryEntry } from '@src/shared/session'
 import type { RemoteView } from '@src/shared/remote'
+import { BRIEF_MS } from '@src/renderer/src/phone/composables/use-step'
 import { fakeComputer, holdOrders } from './fake-computer'
 import { click, narrow, open, pairedPage, settle } from './phone-page'
 
@@ -60,17 +61,18 @@ const before = (page: VueWrapper, first: string, second: string): boolean =>
 it('bleibt dieselbe Zeile, vom Senden über das Ankommen bis zum Beginn', async () => {
   const { page, report, answer } = await sent()
   const place = page.get('.activity').element
-  expect(line(page)).toEqual(['Wird gesendet'])
+  expect(line(page)).toEqual(['Wird gesendet …'])
   expect(page.get('.activity .status-dot').classes()).toContain('underway')
-  expect(said(page)).toContain('Wird gesendet')
   await report({}, user('Los'), user('Weiter'))
-  expect(line(page)).toEqual(['Arbeitet'])
-  expect(page.get('.activity .status-dot').classes()).toContain('status-running')
-  expect(said(page)).not.toContain('Wird gesendet')
+  await settle(BRIEF_MS)
+  expect(line(page)).toEqual(['Angekommen, Agent startet …'])
   await report({ status: 'running', runId: 'r', runMs: 1000 })
-  expect(line(page)).toEqual(['Arbeitet0:01'])
+  await settle(BRIEF_MS)
+  expect(line(page)).toEqual(['Agent denkt nach …'])
+  expect(page.get('.activity .status-dot').classes()).toContain('status-running')
   await answer()
-  expect(line(page)).toEqual(['Arbeitet0:01'])
+  await report({ runMs: 2000 }, user('Los'), user('Weiter'), { kind: 'message', role: 'assistant', text: 'Gern' })
+  expect(line(page)).toEqual(['Arbeitet0:02'])
   expect(page.get('.activity').element).toBe(place)
 })
 
@@ -78,7 +80,8 @@ it('verschwindet, wenn der Agent nicht beginnt, und sagt, was der Rechner meldet
   computer.state.refuse = 'busy'
   const { page, report, answer } = await sent()
   await report({}, user('Los'), user('Weiter'))
-  expect(line(page)).toEqual(['Arbeitet'])
+  await settle(BRIEF_MS)
+  expect(line(page)).toEqual(['Angekommen, Agent startet …'])
   await answer()
   expect(line(page)).toEqual([])
   expect(page.get('textarea').element.value).toBe('Weiter')
@@ -95,24 +98,82 @@ it('verschwindet auch, wenn der Lauf gleich scheitert', async () => {
 
 it('sagt beim Nachreichen die ganze Zeit, was der Agent tut', async () => {
   const { page, report, answer } = await sent({ status: 'running', runId: 'r' }, command)
-  expect(line(page)).toEqual(['Befehlnpm testWird gesendet'])
+  expect(line(page)).toEqual(['Befehlnpm testWird gesendet …'])
   expect(before(page, 'Weiter', 'Wird gesendet')).toBe(true)
   await report({}, command, user('Weiter'))
   await answer()
-  expect(line(page)).toEqual(['Arbeitet'])
-  expect(before(page, 'Weiter', 'Arbeitet')).toBe(true)
+  await settle(BRIEF_MS)
+  expect(line(page)).toEqual(['Agent denkt nach …'])
+  expect(before(page, 'Weiter', 'Agent denkt nach')).toBe(true)
 })
 
 it('zeigt eine wartende Nachricht gleich unter der Zeile', async () => {
   const { page, report, answer } = await sent({ status: 'running', runId: 'r', queues: true })
-  expect(line(page)).toEqual(['Arbeitet'])
-  expect(before(page, 'Arbeitet', 'Weiter')).toBe(true)
+  expect(line(page)).toEqual(['Agent denkt nach …'])
+  expect(before(page, 'Agent denkt nach', 'Weiter')).toBe(true)
   const waiting = () => page.get('section[aria-label="Wartende Nachrichten"]')
   expect(waiting().text()).toContain('Wird gesendet')
   await report({ waiting: { messages: [{ id: REQUEST, text: 'Weiter' }] } })
   await answer()
-  expect(line(page)).toEqual(['Arbeitet'])
-  expect(before(page, 'Arbeitet', 'Weiter')).toBe(true)
+  expect(line(page)).toEqual(['Agent denkt nach …'])
+  expect(before(page, 'Agent denkt nach', 'Weiter')).toBe(true)
   expect(waiting().findAll('.under')).toHaveLength(1)
   expect(waiting().text()).not.toContain('Wird gesendet')
+})
+
+/** Der Rechner nimmt die Nachricht an und arbeitet daran, bis `done` kommt. */
+async function received() {
+  computer.add({ id: 'chat', status: 'free' }, { writable: true })
+  computer.histories.set('chat', [user('Los')])
+  const page = await pairedPage()
+  await open(page)
+  let done = (_status: number): void => undefined
+  const ended = new Promise<number>((resolve) => (done = resolve))
+  const posts: string[] = []
+  let cut = false
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (cut) throw new TypeError('Failed to fetch')
+    if (init?.method !== 'POST') return computer.fetch(path, init)
+    posts.push(path)
+    if (path === '/prompt') return new Response(null, { status: 202 })
+    const status = await ended
+    return new Response(status === 409 ? '{"reason":"busy"}' : null, { status })
+  })
+  await page.get('textarea').setValue('Weiter')
+  await click(page, 'Senden')
+  await settle(BRIEF_MS)
+  return { page, posts, done: (status: number) => (done(status), settle()), sever: (on: boolean) => (cut = on) }
+}
+
+it('sagt „Angekommen“, sobald der Rechner sie hat, auch Vorlesern, und schickt sie nicht noch einmal (358)', async () => {
+  const { page, posts, done } = await received()
+  expect(line(page)).toEqual(['Angekommen, Agent startet …'])
+  expect(said(page)).toContain('Angekommen')
+  await done(204)
+  expect(posts).toEqual(['/prompt', '/outcome'])
+})
+
+it('nennt nach fünf Sekunden, wie lange ein Schritt schon dauert (358)', async () => {
+  const { page } = await received()
+  await settle(4_000)
+  expect(line(page)).toEqual(['Angekommen, Agent startet …'])
+  await settle(2_000)
+  expect(line(page)[0]).toMatch(/^Angekommen, Agent startet …0:0[56]$/)
+})
+
+it('holt den Text zurück und nennt den Grund, wenn der Rechner sie nach dem Eingang ablehnt (358)', async () => {
+  const { page, done } = await received()
+  await done(409)
+  expect(line(page)).toEqual([])
+  expect(page.get('textarea').element.value).toBe('Weiter')
+  expect(page.find('[role="alert"]').exists()).toBe(true)
+})
+
+it('sagt, dass die Verbindung fehlt und es weitergeht (358)', async () => {
+  const { page } = await sent()
+  vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Failed to fetch')))
+  computer.changed()
+  await settle(3_500)
+  await settle(BRIEF_MS)
+  expect(line(page)[0]).toMatch(/^Keine Verbindung, wird erneut versucht …/)
 })

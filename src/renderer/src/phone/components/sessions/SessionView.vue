@@ -16,6 +16,7 @@ import { useBranches } from '../../composables/use-branches'
 import { useChatSeen } from '../../composables/use-chat-seen'
 import { useChatScroll } from '../../composables/use-chat-scroll'
 import { useIdeaDraft } from '../../composables/use-idea-draft'
+import { useOpenProjects } from '../../composables/use-projects'
 import { useRefusal } from '../../composables/use-refusal'
 import { useSession } from '../../composables/use-session'
 import { useSessionWords } from '../../composables/use-session-words'
@@ -25,6 +26,7 @@ import ChatSheet from './ChatSheet.vue'
 import SessionDock from './SessionDock.vue'
 import type { StartProblem } from '../../api/starts'
 import type { Continuation, MenuStep } from '../../route'
+import { chatWait } from '../../sessions/chat-wait'
 import { takesVerdict } from '../../sessions/session-dock'
 import DraftView from './DraftView.vue'
 import IdeaBars from './IdeaBars.vue'
@@ -93,6 +95,9 @@ const {
   busy,
   refused,
   sending,
+  received,
+  news,
+  swaps,
   awaited,
   handing,
   decided,
@@ -104,6 +109,13 @@ const {
   () => atEnd.value
 )
 
+const projects = useOpenProjects()
+const wait = computed(() =>
+  chatWait({
+    ...{ fresh: fresh.value, known: !!view.value, online: online.value, failed: failed.value },
+    opening: projects?.opening.value === props.session.project
+  })
+)
 const tree = useBranches(props, view)
 const status = computed(() => view.value?.status ?? props.session.status)
 const { sending: addressing } = provideAgentPlace(props.session.id)
@@ -138,7 +150,7 @@ const unwritten = computed(() => !draft.value.trim())
 const occupied = computed(() => status.value === 'running' || !!request.value)
 const problem = useRefusal(refused)
 
-const scroll = useChatScroll({ atEnd, view, history, sending, showsDraft, ...asking })
+const scroll = useChatScroll({ atEnd, view, history, news, sending, showsDraft, ...asking })
 const { unseen, requestBelow, below, offersEnd, onScroll, toLast, toRequest } = scroll
 watch(requestKey, (_now, before) => {
   choice.value = ''
@@ -175,6 +187,7 @@ useChatSeen(props, { view, fresh, status, atEnd, over: [showsDraft, about, menu]
         ref="scroller"
         class="log"
         :chat="!view?.terminal"
+        :fresh="swaps"
         role="log"
         aria-live="off"
         tabindex="0"
@@ -190,7 +203,9 @@ useChatSeen(props, { view, fresh, status, atEnd, over: [showsDraft, about, menu]
           :asked="request"
           :sending="sending"
           :awaited="awaited"
-          :failed="failed"
+          :received="received"
+          :wait="wait"
+          :new-from="news?.from"
           @retry="refresh"
           :tree="tree"
           :locked="locked"

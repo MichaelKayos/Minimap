@@ -27,6 +27,8 @@ interface Followed {
   tries?: number
   /** Erfährt die Schritte eines Starts, wenn der Rechner sie nennt. */
   onProgress?: ((progress: StartProgress) => void) | undefined
+  /** Der Rechner hat den Auftrag und arbeitet daran; das kann er mehrmals sagen. */
+  onReceived?: (() => void) | undefined
   /** Schickt den ganzen Auftrag noch einmal, wenn der Rechner die Kennung nicht kennt. */
   resend?: () => Promise<Answer>
 }
@@ -43,7 +45,7 @@ async function follow(
   send: Send,
   request: string,
   first: Answer,
-  { tries: left = 0, onProgress, resend }: Followed
+  { tries: left = 0, onProgress, onReceived, resend }: Followed
 ): Promise<Answer> {
   let seen: StartProgress['running'] | undefined
   let answer = first
@@ -54,7 +56,10 @@ async function follow(
       left -= 1
       if (again) await pause()
       again = true
-    } else seen = told(answer.text, onProgress)
+    } else {
+      onReceived?.()
+      seen = told(answer.text, onProgress)
+    }
     // Mit dem gezeigten Schritt antwortet der Rechner, sobald der nächste beginnt.
     answer = await send(remotePaths.outcome, { request, ...(seen && { seen }) })
     if (resend && 'status' in answer && answer.status === 404) answer = await resend()

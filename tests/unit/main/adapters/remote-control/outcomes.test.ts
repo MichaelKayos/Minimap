@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { outcomes } from '@src/main/adapters/remote-control/outcomes'
 import type { RemoteChat } from '@src/main/ports/remote-control'
+import { deferred } from '@tests/support/deferred'
 import { fakeRemoteChat } from '@tests/fakes/remote-chat'
 import { pairedDevice } from './paired-device'
 
@@ -21,6 +22,22 @@ it('gibt eine Nachricht nur einmal weiter, auch wenn sie nach einem Abriss noch 
   expect(await call('/prompt', order)).toEqual(refused)
   expect(await call('/outcome', { request })).toEqual(refused)
   expect((await call('/outcome', { request: 'x' })).status).toBe(400)
+  expect(send).toHaveBeenCalledOnce()
+})
+
+it('meldet den Eingang, bevor der Agent startet; der Auftrag läuft ohne das Handy weiter und gilt einmal (358)', async () => {
+  const { promise: started, resolve: start } = deferred<Awaited<ReturnType<RemoteChat['send']>>>()
+  const send = vi.fn<RemoteChat['send']>(() => started)
+  // Die Geduld sonst ist lang: Den Eingang meldet der Rechner viel früher.
+  const { call } = await pairedDevice(fakeRemoteChat({ send }), cleanups, {})
+  const began = performance.now()
+  expect(await call('/prompt', order)).toMatchObject({ status: 202 })
+  expect(performance.now() - began).toBeLessThan(2_000)
+  const ended = call('/outcome', { request })
+  start({ value: true })
+  expect((await ended).status).toBe(204)
+  // Auch eine Seite der vorigen Fassung, die den ganzen Auftrag noch einmal schickt, startet nichts Zweites.
+  expect((await call('/prompt', order)).status).toBe(204)
   expect(send).toHaveBeenCalledOnce()
 })
 
