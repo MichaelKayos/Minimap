@@ -262,16 +262,7 @@ export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
 }
 
 /** Der Entwurf ohne seine Auswahl: Nur sie macht aus zwei Entwürfen noch keinen Konflikt (`differs`). */
-export function draftContent({
-  text,
-  quote,
-  references,
-  items,
-  plan,
-  planning,
-  review,
-  mail
-}: Omit<SavedDraft, 'revision'>) {
+function draftContent({ text, quote, references, items, plan, planning, review, mail }: Omit<SavedDraft, 'revision'>) {
   return JSON.stringify([
     text,
     quote,
@@ -283,18 +274,21 @@ export function draftContent({
     mail
   ])
 }
+/** Die Auswahl allein, zum Vergleichen. */
+export const savedChoice = ({ options }: Pick<SavedDraft, 'options'>) =>
+  options && JSON.stringify(optionValues(options))
 /** Was vom Entwurf zu sichern ist, samt der Auswahl (remote-control/545). */
 export const savedContent = (draft: Omit<SavedDraft, 'revision'>) =>
-  JSON.stringify([draftContent(draft), draft.options && optionValues(draft.options)])
+  JSON.stringify([draftContent(draft), savedChoice(draft)])
 
 /**
- * Die Auswahl beim Öffnen: die gespeicherte. Ist der hiesige Entwurf noch nicht gesichert, ist offen, welche galt; dann
+ * Die Auswahl beim Öffnen: die gespeicherte. Ist die hiesige noch nicht gesichert, ist offen, welche galt; dann
  * gilt der engere Zugriff.
  */
 function restoreChoice(draft: Draft, { options: stored }: SavedDraft) {
-  const { options: own, isUnsaved } = draft
+  const { options: own, isChoiceUnsaved } = draft
   if (!stored) return
-  if (own && isUnsaved) keepNarrower(draft, stored)
+  if (own && isChoiceUnsaved) keepNarrower(draft, stored)
   else draft.options = { ...stored }
 }
 /** Modell und Aufwand bleiben die hiesigen, der Zugriff ist der engere: Nach ihm fragt kein Dialog. */

@@ -67,8 +67,8 @@ export interface Draft extends Omit<Message, 'options'> {
   mail?: SavedDraft['mail']
   review?: PendingReview
   options?: NativeDraft['options']
-  /** So steht der Entwurf noch nicht auf der Platte (remote-control/545). */
-  isUnsaved?: boolean
+  /** Diese Auswahl steht noch nicht auf der Platte (remote-control/545). */
+  isChoiceUnsaved?: boolean
   planning?: boolean
   plan?: NativePlan | undefined
   collisions: File[]
