@@ -11,7 +11,7 @@ import { providerId, type NativeProfile } from '../../shared/sessions/native-val
 import { permittedNativeProfiles } from '../../shared/sessions/native-provider'
 import type { InstanceId } from '../../shared/sessions/provider-target'
 import { sameFolder, type PathPlatform } from '../../shared/path-containment'
-import { ownerOptions, type NativeSessions } from '../sessions'
+import { chosenAccess, ownerOptions, type NativeSessions } from '../sessions'
 import type { PromptRequest } from '../workflows'
 
 type Conversation = Extract<ReturnType<NativeSessions['find']>, { value: unknown }>['value']
@@ -120,7 +120,10 @@ export function nativePrompts(sessions: Sessions, platform: PathPlatform) {
     return result
   }
 
-  /** Eine bestehende Session arbeitet mit den Rechten des Besitzers weiter; der Workflow vergibt keine neuen. */
+  /**
+   * Eine bestehende Session arbeitet mit den Rechten des Besitzers weiter; der Workflow vergibt keine neuen. Steht im
+   * Chatfeld inzwischen weniger, etwa „Nur lesen“, gilt das (remote-control/546).
+   */
   async function reuse(
     item: Conversation,
     request: PromptRequest,
@@ -136,7 +139,11 @@ export function nativePrompts(sessions: Sessions, platform: PathPlatform) {
     if (!options || !(await confirm(session)) || !(await request.stillAllowed())) return failed
     if (item.running() || JSON.stringify(shown(item)) !== JSON.stringify(session)) return failed
     if (item.snapshot.phase === 'ended' && 'reason' in (await item.resume())) return failed
-    return send(item, request, prompt, options, alive)
+    // Erst jetzt: Während der Rückfrage und des Fortsetzens kann der Nutzer neu wählen. Wird es danach noch enger, geht nichts hinaus.
+    const { model, effort } = options
+    const access = chosenAccess(item.entry, options)
+    const unchanged = () => JSON.stringify(chosenAccess(item.entry, options)) === JSON.stringify(access)
+    return send(item, request, prompt, { model, effort, ...access }, () => alive() && unchanged())
   }
   return { find, start, reuse }
 }

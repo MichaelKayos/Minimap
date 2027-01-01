@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type * as v from 'valibot'
 import type { NativeDraft } from '../../shared/contract/native'
 import { applyNativeEvent, type NativeSnapshot, type NativeEvent } from '../../shared/sessions/native-session'
+import { narrowerAccess } from '../../shared/sessions/native-values'
 import type { parentLink } from '../../shared/sessions/native-team'
 import type { NativeEntry } from '../ports/native-history'
 export type { NativeEntry } from '../ports/native-history'
@@ -13,6 +14,13 @@ export function ownerOptions(entry: NativeEntry): NativeEntry['ownerOptions'] {
   const { model, effort, profile, shell } = last
   return { model, effort, profile, ...(shell && { shell }) }
 }
+
+/**
+ * Ein Zugriff, höchstens so weit, wie der Besitzer ihn im Chatfeld gewählt hat: Kein Gerät und kein Workflow geht darüber
+ * hinaus (remote-control/545, 546).
+ */
+export const chosenAccess = ({ draft }: Pick<NativeEntry, 'draft'>, access: Parameters<typeof narrowerAccess>[0]) =>
+  narrowerAccess(access, draft?.options ?? access)
 
 /** Das normale Journal behält alle Nachrichten. Nur die zusätzlichen Zeitreihen rollen aus.
  * Eine einmal aufbewahrte Messung bleibt bis zum Löschen der Session erhalten. */

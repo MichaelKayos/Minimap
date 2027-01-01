@@ -17,7 +17,7 @@ import {
   type FramedDraft
 } from './native-commands'
 import type { createReview } from './native-review'
-import { ownerOptions, type NativeEntry } from './native-store'
+import { chosenAccess, ownerOptions, type NativeEntry } from './native-store'
 import type { nativeWriter } from './native-writer'
 import type { nativeFirstMessage } from './native-first-message'
 import type { conversationAccess } from './native-access'
@@ -45,7 +45,7 @@ function turnOptions(
 
 /** Ein Gerät darf das Profil des Besitzers nur einengen: Unbeaufsichtigtes liest nur, sonst gilt der engere Zugriff. */
 function deliveryDraft(
-  { draft: composer }: Pick<NativeEntry, 'draft'>,
+  entry: Pick<NativeEntry, 'draft'>,
   draft: FramedDraft,
   { model, effort, profile, shell }: NativeDraft['options'],
   source?: 'device' | 'preserve'
@@ -55,8 +55,7 @@ function deliveryDraft(
     ? { profile: 'read-only' as const }
     : narrowerAccess({ profile, shell }, draft.options)
   // Was der Besitzer im Chatfeld wählte, zählt noch hier: Bis zum Start kann er enger gewählt haben (remote-control/545).
-  const chosen = narrowerAccess(access, composer?.options ?? access)
-  return { ...draft, options: { model, effort, ...chosen } }
+  return { ...draft, options: { model, effort, ...chosenAccess(entry, access) } }
 }
 
 interface Parts extends ReturnType<typeof conversationAccess> {

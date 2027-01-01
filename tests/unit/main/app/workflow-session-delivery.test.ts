@@ -354,13 +354,8 @@ it('prüft vor der Wiederverwendung das Modell des Besitzers, auch nach einem fr
   expect(start).toHaveBeenCalledOnce()
 })
 
-it('übernimmt für den bestätigten Workflow die Wahl am Rechner auch nach der Begrenzung am Gerät', async () => {
-  const { begin, finish, registry, item, start, phone, sessionId } = await chat()
-  await begin('workspace')
-  finish()
-  expect(await phone.send('Lies', (await phone.read())!.sequence)).toEqual({ value: true })
-  expect(start.mock.calls[1]![0].config.profile).toBe('read-only')
-  finish()
+/** Ein Workflow verwendet diesen Chat weiter; `confirm`: die Rückfrage beim Nutzer. */
+function reuseChat({ item, registry, sessionId }: Awaited<ReturnType<typeof chat>>, confirm = async () => true) {
   const request = {
     environment: item.entry.environment,
     page: fakePage(1),
@@ -370,15 +365,69 @@ it('übernimmt für den bestätigten Workflow die Wahl am Rechner auch nach der 
     reuse: { level: 'full' as const, nodeId: 'task', runId: 'run', invocationId: 1 },
     stillAllowed: async () => true
   }
-  const workflow = nativePrompts(registry, 'posix')
-  expect(
-    await workflow.reuse(
-      item,
-      request,
-      request.prompt,
-      () => true,
-      async () => true
-    )
-  ).toEqual({ sessionId })
+  return nativePrompts(registry, 'posix').reuse(item, request, request.prompt, () => true, confirm)
+}
+
+it('übernimmt für den bestätigten Workflow die Wahl am Rechner auch nach der Begrenzung am Gerät', async () => {
+  const world = await chat()
+  const { begin, finish, start, phone, sessionId } = world
+  await begin('workspace')
+  finish()
+  expect(await phone.send('Lies', (await phone.read())!.sequence)).toEqual({ value: true })
+  expect(start.mock.calls[1]![0].config.profile).toBe('read-only')
+  finish()
+  expect(await reuseChat(world)).toEqual({ sessionId })
   expect(start.mock.calls[2]![0].config.profile).toBe('workspace')
+})
+
+describe('achtet im weiterverwendeten Chat auf die Wahl im Chatfeld (remote-control/546)', () => {
+  const wide = { model: 'm', effort: null, profile: 'workspace' as const }
+  const reading = { model: 'm', effort: null, profile: 'read-only' as const }
+  const draftOf = (options: typeof wide | typeof reading) =>
+    ({ revision: 'r', text: '', references: [], attachments: [], options }) as never
+  /** Der letzte Lauf durfte den Ordner bearbeiten. */
+  async function worked() {
+    const world = await chat()
+    await world.begin('workspace')
+    world.finish()
+    return world
+  }
+
+  it.each([
+    ['„Nur lesen“', reading, 'read-only'],
+    ['dasselbe', wide, 'workspace']
+  ])('dort steht %s', async (_, options, profile) => {
+    const world = await worked()
+    world.item.entry.draft = draftOf(options)
+    expect(await reuseChat(world)).toEqual({ sessionId: world.sessionId })
+    expect(world.start.mock.calls[1]![0].config.profile).toBe(profile)
+  })
+
+  it('ein weiterer Zugriff, nur gewählt und nie gesendet, weitet nichts', async () => {
+    const world = await chat()
+    await world.begin('read-only')
+    world.finish()
+    world.item.entry.draft = draftOf(wide)
+    await reuseChat(world)
+    expect(world.start.mock.calls[1]![0].config.profile).toBe('read-only')
+  })
+
+  it('auch wenn der Nutzer erst während der Rückfrage „Nur lesen“ wählt', async () => {
+    const world = await worked()
+    await reuseChat(world, async () => {
+      world.item.entry.draft = draftOf(reading)
+      return true
+    })
+    expect(world.start.mock.calls[1]![0].config.profile).toBe('read-only')
+  })
+
+  it('der Nutzer behält seine Wahl: Danach gilt wieder, was er selbst sendet', async () => {
+    const world = await worked()
+    world.item.entry.draft = draftOf(reading)
+    await reuseChat(world)
+    world.finish()
+    world.item.entry.draft = draftOf(wide)
+    await reuseChat(world)
+    expect(world.start.mock.calls[2]![0].config.profile).toBe('workspace')
+  })
 })

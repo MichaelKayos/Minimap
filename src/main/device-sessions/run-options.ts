@@ -3,8 +3,8 @@
  * Zugriff, als am Rechner im Chatfeld gewählt ist (remote-control/545).
  */
 import { askingProfile } from '../../shared/sessions/native-provider'
-import { isUnattended, narrowerAccess } from '../../shared/sessions/native-values'
-import { ownerOptions, type NativeSessions } from '../sessions'
+import { isUnattended } from '../../shared/sessions/native-values'
+import { chosenAccess, ownerOptions, type NativeSessions } from '../sessions'
 import type { NativeItem } from './sources'
 
 /** Im Lauf ohne Freigaben des Anbieters gibt es keine: Daran lässt sich vom Handy nichts anschließen. */
@@ -20,15 +20,11 @@ export async function optionsFor(item: NativeItem, sessions: NativeSessions) {
     return {
       model,
       effort,
-      ...(state.phase === 'active' ? { profile, ...(shell && { shell }) } : chosenAccess(item, config))
+      ...(state.phase === 'active' ? { profile, ...(shell && { shell }) } : chosenAccess(item.entry, config))
     }
   }
   return initialOptions(item, sessions)
 }
-/** Der Zugriff, höchstens so weit, wie er am Rechner im Chatfeld gewählt ist. */
-const chosenAccess = ({ entry }: NativeItem, access: Parameters<typeof narrowerAccess>[0]) =>
-  narrowerAccess(access, entry.draft?.options ?? access)
-
 async function initialOptions(item: NativeItem, sessions: NativeSessions) {
   const state = item.snapshot
   const root = item.entry.environment
@@ -39,5 +35,5 @@ async function initialOptions(item: NativeItem, sessions: NativeSessions) {
   const permitted = sessions.permittedOptions(root, state.providerId, reply.value)
   const model = permitted.models[0]
   if (!model || !permitted.profiles.includes('read-only')) return
-  return { model: model.id, effort: null, ...chosenAccess(item, askingProfile(permitted)) }
+  return { model: model.id, effort: null, ...chosenAccess(item.entry, askingProfile(permitted)) }
 }
