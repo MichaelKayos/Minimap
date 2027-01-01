@@ -178,7 +178,7 @@ Unten wechselst du zwischen **Projekte**, **Chats**, **Backlog**, **Inbox** und 
 
 **Abzweigen** beginnt aus einem Chat einen neuen, der das Gespräch bis dahin kennt; der Chat selbst bleibt, wie er ist. Das geht an jeder fertigen Antwort: Dann zweigt die nächste Nachricht dort ab, und das Kreuz über dem Eingabefeld führt zurück ans Ende. Ein Zweig arbeitet im selben Arbeitsordner und beginnt mit den Vorgaben des Geräts. **Alles erlauben** erbt er nicht.
 
-Nach dem Senden nennt die Zeile unter deiner Nachricht, wo sie ist: **Wird gesendet**, **Angekommen, Agent startet**, **Agent denkt nach**, dann **Arbeitet** mit Werkzeug und Laufzeit. Ab **Angekommen** geht sie nicht mehr verloren, auch wenn du das Handy sperrst. Ohne Verbindung steht dort, dass es erneut versucht wird.
+Nach dem Senden nennt die Zeile unter deiner Nachricht, wo sie ist: **Wird gesendet**, **Angekommen, Agent startet**, **Agent denkt nach**, dann **Arbeitet** mit Werkzeug und Laufzeit. Ab **Angekommen** macht der Rechner ohne das Handy weiter, auch wenn du es sperrst. Ohne Verbindung steht dort, dass es erneut versucht wird.
 
 Öffnest du einen Chat, steht am Ende, was gerade geladen wird. Kam seit deinem letzten Blick etwas dazu, beginnt es unter der Marke **Neu**, und der Verlauf gleitet an ihren Anfang. Das gilt auch, wenn das Handy gesperrt war.
 

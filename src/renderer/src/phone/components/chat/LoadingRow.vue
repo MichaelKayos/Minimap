@@ -5,46 +5,43 @@
  */
 import UButton from '@nuxt/ui/components/Button.vue'
 import { LoaderCircle } from '@lucide/vue'
+import { computed } from 'vue'
+import { runTime } from '../../chat/chat-rows'
+import { LONG_MS, useElapsed } from '../../composables/use-elapsed'
+import { useLate } from '../../composables/use-late'
 import { useRemoteText } from '../../composables/use-remote-text'
 import { comes, type ChatWait } from '../../sessions/chat-wait'
 import ActivityLine from './ActivityLine.vue'
 
-defineProps<{ wait: ChatWait }>()
+/** Was schneller da ist, soll nicht aufblitzen, auch für Vorleser nicht. */
+const SOON_MS = 250
+
+const props = defineProps<{ wait: ChatWait }>()
 defineEmits<{ retry: [] }>()
 const t = useRemoteText()
+const lasts = useLate(SOON_MS)
+const turns = computed(() => comes(props.wait) && lasts.value)
+const words = computed(() => {
+  if (props.wait === 'offline') return t.value.disconnected
+  if (props.wait === 'failed') return t.value.notLoaded
+  return lasts.value ? t.value.waits.chat[props.wait] : ''
+})
+const mounted = performance.now()
+const elapsed = useElapsed(() => (comes(props.wait) ? mounted : undefined))
+const time = computed(() => ((elapsed.value ?? 0) >= LONG_MS ? runTime(elapsed.value ?? 0) : undefined))
 </script>
 
 <template>
-  <ActivityLine :class="{ comes: comes(wait) }">
+  <ActivityLine>
     <template #mark>
-      <LoaderCircle v-if="comes(wait)" class="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
+      <LoaderCircle v-if="turns" class="size-4 shrink-0 motion-safe:animate-spin" aria-hidden="true" />
     </template>
-    <span role="status">{{
-      wait === 'offline' ? t.disconnected : wait === 'failed' ? t.notLoaded : t.waits.chat[wait]
-    }}</span>
+    <span role="status">{{ words }}</span>
     <template #end>
+      <span v-if="time" class="ml-auto tabular-nums">{{ time }}</span>
       <UButton v-if="wait === 'failed'" color="neutral" variant="outline" @click="$emit('retry')">{{
         t.retry
       }}</UButton>
     </template>
   </ActivityLine>
 </template>
-
-<style scoped>
-/* Erst nach einem Augenblick: Was gleich da ist, soll nicht aufblitzen. */
-.comes {
-  animation: appear 0.2s 0.25s both;
-}
-
-@keyframes appear {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .comes {
-    animation-duration: 0.01ms;
-  }
-}
-</style>

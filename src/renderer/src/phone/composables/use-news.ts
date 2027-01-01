@@ -7,9 +7,10 @@ import type { RemoteHistory } from '../../../../shared/remote'
 import { useDomEvent } from '../../composables/use-dom-event'
 import { endOf } from '../sessions/session-history'
 
-/** `from`: Ab diesem Eintrag ist alles neu; ohne ihn wuchs nur der letzte weiter. */
+/** `from`: Ab diesem Eintrag ist alles neu. `grown`: Diesmal wuchs nur die letzte Antwort weiter. */
 export interface News {
-  from?: number
+  from?: number | undefined
+  grown?: true
 }
 
 interface Left {
@@ -24,9 +25,19 @@ const textOf = (history: RemoteHistory): number => {
 const leftAt = (history: RemoteHistory | undefined): Left | undefined =>
   history && { end: endOf(history), length: textOf(history) }
 
-function newsIn({ end, length }: Left, now: RemoteHistory): News | undefined {
-  if (endOf(now) > end) return { from: end }
-  return textOf(now) > length ? {} : undefined
+/** Die eigene Nachricht ist nichts Neues; gesucht ist die erste Antwort danach. */
+function firstNew(history: RemoteHistory, end: number): number | undefined {
+  const index = history.entries.findIndex(
+    (entry, at) => history.from + at >= end && !(entry.kind === 'message' && entry.role === 'user')
+  )
+  return index < 0 ? undefined : history.from + index
+}
+
+function newsIn({ end, length }: Left, now: RemoteHistory, known: News | undefined): News | undefined {
+  const from = firstNew(now, end)
+  if (from !== undefined) return { from }
+  // Die Marke von vorhin bleibt, bis man den Chat verlässt.
+  return endOf(now) === end && textOf(now) > length ? { from: known?.from, grown: true } : known
 }
 
 /** `history`: was gerade dasteht. */
@@ -45,9 +56,9 @@ export function useNews(history: () => RemoteHistory | undefined) {
      * Zu Beginn eines Lesens; was es zurückgibt, gilt, kurz bevor das Gelesene dasteht. Ein Lesen, das noch von vor dem Sperren stammt,
      * zählt nicht.
      */
-    reading(): (now: RemoteHistory, own: boolean) => void {
+    reading(): (now: RemoteHistory) => void {
       const before = document.hidden ? undefined : left
-      return (now, own) => {
+      return (now) => {
         if (!before) return
         left = undefined
         if (now.from > before.end || endOf(now) < before.end) {
@@ -55,8 +66,7 @@ export function useNews(history: () => RemoteHistory | undefined) {
           swaps.value++
           return
         }
-        // Die eigene Nachricht, die gerade hinausgeht, führt schon ans Ende.
-        news.value = (own ? undefined : newsIn(before, now)) ?? news.value
+        news.value = newsIn(before, now, news.value)
       }
     }
   }

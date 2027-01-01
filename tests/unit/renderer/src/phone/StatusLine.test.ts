@@ -153,6 +153,18 @@ it('sagt „Angekommen“, sobald der Rechner sie hat, auch Vorlesern, und schic
   expect(posts).toEqual(['/prompt', '/outcome'])
 })
 
+it('schickt sie nach einem Abriss hinter dem Eingang nicht noch einmal (358)', async () => {
+  const { page, posts, done, sever } = await received()
+  sever(true)
+  computer.changed()
+  await settle(3_000)
+  sever(false)
+  await settle(3_000)
+  await done(204)
+  expect(posts.filter((path) => path === '/prompt')).toHaveLength(1)
+  expect(page.find('[role="alert"]').exists()).toBe(false)
+})
+
 it('nennt nach fünf Sekunden, wie lange ein Schritt schon dauert (358)', async () => {
   const { page } = await received()
   await settle(4_000)

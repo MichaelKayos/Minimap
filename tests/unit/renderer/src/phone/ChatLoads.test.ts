@@ -53,6 +53,9 @@ it('zeigt beim ersten Öffnen unten, dass der Verlauf lädt', async () => {
   const page = await pairedPage()
   const release = hold()
   await open(page)
+  expect(activity(page)).toEqual([''])
+  expect(page.find('.activity svg').exists()).toBe(false)
+  await settle(250)
   expect(activity(page)).toEqual(['Verlauf wird geladen …'])
   expect(page.get('.activity [role=status]').text()).toBe('Verlauf wird geladen …')
   await release()
@@ -66,6 +69,7 @@ it('zeigt unter dem früheren Verlauf, dass Neues lädt, und nicht zugleich, das
   const release = hold()
   await open(page)
   expect(shown(page)).toContain('Eins')
+  await settle(250)
   expect(activity(page)).toEqual(['Neue Nachrichten werden geladen …'])
   await release()
   expect(activity(page)).toEqual(['Arbeitet'])
@@ -120,14 +124,53 @@ it('setzt keine Marke, wenn nur die letzte Antwort weiterwuchs oder jemand zusah
   expect(page.find('[data-news]').exists()).toBe(false)
 })
 
-it('kennzeichnet auch, was kam, während das Handy gesperrt war', async () => {
-  const page = await pairedPage()
-  await open(page)
+/** Sperrt das Handy, der Verlauf wird `entries`, und es geht wieder an. */
+async function pause(...entries: HistoryEntry[]) {
   const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
   document.dispatchEvent(new Event('visibilitychange'))
-  computer.histories.set('chat', [said('Eins'), said('Zwei')])
+  computer.histories.set('chat', entries)
   hidden.mockReturnValue(false)
   document.dispatchEvent(new Event('visibilitychange'))
   await settle()
+}
+
+it('kennzeichnet auch, was kam, während das Handy gesperrt war', async () => {
+  const page = await pairedPage()
+  await open(page)
+  await pause(said('Eins'), said('Zwei'))
   expect(shown(page)).toMatch(/Eins[^]*Neu[^]*Zwei/)
+})
+
+it('behält die Marke, wenn nach dem nächsten Sperren nur die letzte Antwort länger ist', async () => {
+  const page = await pairedPage()
+  await open(page)
+  await pause(said('Eins'), said('Zwei'))
+  await pause(said('Eins'), said('Zwei und mehr'))
+  expect(shown(page)).toMatch(/Eins[^]*Neu[^]*Zwei und mehr/)
+})
+
+it('setzt die Marke vor die Antwort, nicht vor die eigene Nachricht, auch wenn sie gerade erst hinausging', async () => {
+  const page = await pairedPage()
+  await open(page)
+  const mine: HistoryEntry = { kind: 'message', role: 'user', text: 'Meine Frage' }
+  await pause(said('Eins'), mine)
+  expect(page.find('[data-news]').exists()).toBe(false)
+  await pause(said('Eins'), mine, said('Zwei'))
+  expect(shown(page)).toMatch(/Meine Frage[^]*Neu[^]*Zwei/)
+})
+
+it('blendet weich über, wenn zwischen altem und neuem Stand etwas fehlt', async () => {
+  const page = await pairedPage()
+  await open(page)
+  const faded: string[] = []
+  vi.spyOn(Element.prototype, 'animate').mockImplementation(function (this: Element) {
+    faded.push(this.textContent ?? '')
+    return { cancel: () => undefined } as Animation
+  })
+  await pause()
+  expect(faded).toHaveLength(1)
+  expect(faded[0]).toContain('Eins')
+  await settle(1_000)
+  expect(shown(page)).not.toContain('Eins')
+  expect(page.find('[data-news]').exists()).toBe(false)
 })

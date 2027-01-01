@@ -12,7 +12,13 @@ import { useRemoteText } from '../../composables/use-remote-text'
 import type { Message } from '../../api/sessions'
 import ChatMessage from './ChatMessage.vue'
 
-const props = defineProps<{ waiting: RemoteQueued | undefined; sending: Message | undefined; locked: boolean }>()
+const props = defineProps<{
+  waiting: RemoteQueued | undefined
+  sending: Message | undefined
+  /** Die eigene, die noch unterwegs ist, hat der Rechner schon. */
+  received: boolean
+  locked: boolean
+}>()
 defineEmits<{ withdraw: [message: RemoteQueued['messages'][number]] }>()
 const t = useRemoteText()
 const { online } = useConnection()
@@ -57,7 +63,9 @@ const state = computed(() => {
         pending
         waits
         ><template #state
-          ><span class="px-2 text-xs text-muted">{{ online ? t.steps.sending : t.steps.offline }}</span></template
+          ><span class="px-2 text-xs text-muted">{{
+            received ? t.steps.received : online ? t.steps.sending : t.steps.offline
+          }}</span></template
         ></ChatMessage
       >
     </div>

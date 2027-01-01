@@ -4,22 +4,19 @@
  * der Agent zuletzt arbeitet und wie lange schon (remote-control/217, 358).
  */
 import { computed, ref, watch } from 'vue'
-import { useInterval } from '../../../composables/use-dom-event'
 import { toolLabel } from '../../../sessions/reading'
 import type { HistoryEntry } from '../../../../../shared/session'
 import { runTime } from '../../chat/chat-rows'
+import { LONG_MS, useElapsed } from '../../composables/use-elapsed'
 import { useRemoteText } from '../../composables/use-remote-text'
 import { useStep } from '../../composables/use-step'
 import ActivityLine from './ActivityLine.vue'
 
-/** Ab dann steht dabei, wie lange ein Schritt schon dauert. */
-const LONG_MS = 5_000
-
 const props = defineProps<{
   /** `working`: Der Agent arbeitet, und es gibt etwas von ihm zu sehen. */
   step: 'sending' | 'offline' | 'starting' | 'thinking' | 'working'
-  /** Deine Nachricht ist unterwegs, auch neben einem laufenden Auftrag. */
-  sending: boolean
+  /** Wo deine Nachricht ist, solange sie noch nicht im Verlauf steht, auch neben einem laufenden Auftrag. */
+  sending: 'sending' | 'offline' | 'starting' | undefined
   /** Der letzte Eintrag des Verlaufs; ein Werkzeug steht hier mit seinem Ziel. */
   last: HistoryEntry | undefined
   /** So lange lief der Auftrag beim letzten Stand; fehlt, wenn sein Beginn unbekannt ist. */
@@ -37,26 +34,28 @@ const words = computed(() => {
   if (tool.value) return toolLabel(tool.value.name)
   return step.value === 'working' ? t.value.working : t.value.steps[step.value]
 })
-const now = ref(performance.now())
+const mounted = performance.now()
+/** Wann der Auftrag begann. */
 const began = ref<number>()
 watch(
   () => props.runMs,
-  (ms) => {
-    now.value = performance.now()
-    began.value = ms === undefined ? undefined : now.value - ms
-  },
+  (ms) => (began.value = ms === undefined ? undefined : performance.now() - ms),
   { immediate: true }
 )
-useInterval(
-  () => (now.value = performance.now()),
-  1000,
-  () => began.value !== undefined || !works.value
-)
+/** Die Arbeit zählt ab dem Beginn des Auftrags, jeder Schritt davor für sich. */
+const elapsed = useElapsed(() => {
+  if (works.value) return began.value
+  return since.value ?? (step.value === 'thinking' ? began.value : undefined) ?? mounted
+})
 const time = computed(() => {
-  const from = runs.value ? (began.value ?? (works.value ? undefined : since.value)) : since.value
-  if (from === undefined) return undefined
-  const ms = now.value - from
-  return works.value || ms >= LONG_MS ? runTime(ms) : undefined
+  const ms = elapsed.value
+  return ms !== undefined && (works.value || ms >= LONG_MS) ? runTime(ms) : undefined
+})
+/** Neben der Arbeit, wo deine nächste Nachricht ist. */
+const beside = computed(() => {
+  if (!runs.value || !props.sending) return undefined
+  const words = { sending: t.value.steps.sending, offline: t.value.disconnected, starting: t.value.steps.received }
+  return words[props.sending]
 })
 </script>
 
@@ -67,7 +66,7 @@ const time = computed(() => {
     </template>
     <span class="doing">{{ words }}<code v-if="tool?.target">{{ tool.target }}</code></span>
     <template #end>
-      <span v-if="runs && sending" class="beside">{{ t.steps.sending }}</span>
+      <span v-if="beside" class="beside">{{ beside }}</span>
       <span v-if="time" class="time">{{ time }}</span>
     </template>
   </ActivityLine>

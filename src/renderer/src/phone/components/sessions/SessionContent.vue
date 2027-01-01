@@ -97,4 +97,10 @@ defineEmits<{
     opacity: 0;
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .comes {
+    animation-duration: 0.01ms;
+  }
+}
 </style>

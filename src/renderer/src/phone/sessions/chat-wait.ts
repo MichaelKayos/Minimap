@@ -15,7 +15,8 @@ interface Now {
 }
 
 export function chatWait({ fresh, known, online, failed, opening }: Now): ChatWait | undefined {
-  if (fresh) return undefined
+  // Sein Projekt kann noch aufgehen, wenn der Verlauf schon da ist.
+  if (fresh) return online && opening ? 'project' : undefined
   if (!online) return 'offline'
   if (failed) return 'failed'
   if (opening) return 'project'

@@ -240,13 +240,13 @@ async function allowPages(input: unknown, scope: RequestScope) {
   reply(scope, await scope.chat.pages.allow(order.output, authorized))
 }
 
-/** Eine Nachricht an eine Session. */
 /**
  * So lange wartet die Antwort auf eine Nachricht; danach meldet sie mit 202 den Eingang (remote-control/358): Ab da führt
  * der Rechner den Auftrag aus, auch wenn das Handy verschwindet, und wie er ausgeht, erfragt es mit der Kennung.
  */
 const RECEIPT_MS = 150
 
+/** Eine Nachricht an eine Session. */
 async function sendPrompt(input: unknown, scope: RequestScope) {
   const { chat, allowed, finish, token, outcomes: kept } = scope
   const parsed = v.safeParse(remoteCommand, input)

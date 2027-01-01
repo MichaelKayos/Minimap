@@ -110,3 +110,22 @@ it('öffnet mit einer langen offenen Frage an ihrem Anfang und führt mit „Anf
   expect(box.scrollTop).toBe(start)
   vi.restoreAllMocks()
 })
+
+it('springt nach dem Loslassen nicht ans Ende, wenn unter dem Finger Neues kam (357)', async () => {
+  const { box, enlarge, touch } = await log()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  document.dispatchEvent(new Event('visibilitychange'))
+  const said = (text: string) => ({ kind: 'message' as const, role: 'assistant' as const, text })
+  computer.histories.set('chat', [said('Fertig'), said('Noch eine lange Antwort')])
+  const before = box.scrollTop
+  touch('touchstart', 1)
+  hidden.mockReturnValue(false)
+  document.dispatchEvent(new Event('visibilitychange'))
+  await settle()
+  enlarge()
+  resize()
+  touch('touchend', 0)
+  await settle(COAST_MS * 2)
+  expect(box.scrollTop).toBe(before)
+  hidden.mockRestore()
+})

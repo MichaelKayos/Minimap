@@ -22,21 +22,19 @@ import type { Message } from '../../api/sessions'
 import { chatRows } from '../../chat/chat-rows'
 import { branchesIn, turnAt } from '../../chat/chat-tree'
 import { marksIn, pagesIn } from '../../chat/chat-pages'
-import { comes, type ChatWait } from '../../sessions/chat-wait'
+import type { ChatWait } from '../../sessions/chat-wait'
 import type { ChatPlace, Spot } from '../../composables/use-branches'
 import { provideReferences } from '../../composables/use-references'
-import { useConnection } from '../../composables/use-connection'
 import { useRemoteText } from '../../composables/use-remote-text'
 import BranchRows from './BranchRows.vue'
-import ChatActivity from './ChatActivity.vue'
 import ChatMessage from './ChatMessage.vue'
+import ChatProgress from './ChatProgress.vue'
 import ChatOrigins from './ChatOrigins.vue'
 import EarlierRows from './EarlierRows.vue'
 import ViewEmpty from '../ui/ViewEmpty.vue'
 import HistoryEnding from './HistoryEnding.vue'
 import HistoryRow from './HistoryRow.vue'
 import LapsedMessages from './LapsedMessages.vue'
-import LoadingRow from './LoadingRow.vue'
 import WaitingMessages from './WaitingMessages.vue'
 import RowTail from './RowTail.vue'
 
@@ -78,7 +76,6 @@ defineEmits<{
 }>()
 const t = useRemoteText()
 const messages = useMessages()
-const { online } = useConnection()
 provideReferences(computed(() => props.history?.links ?? {}))
 const author = computed(() => providerShortName(props.provider, messages.value.providerSettings) || t.value.agent)
 const entries = computed(() => props.history?.entries ?? [])
@@ -89,15 +86,10 @@ const queued = computed(() => (props.view.queues ? props.sending : undefined))
 const joins = computed(() => (queued.value ? undefined : props.sending))
 /** Eine, die gerade noch einmal hinausgeht, steht schon an ihrem neuen Platz. */
 const lapsed = computed(() => (props.view.lapsed ?? []).filter(({ id }) => id !== props.sending?.request))
-/** Steht an der Stelle der Statuszeile das Laden, oder ohne sie im Rand darunter: So verschiebt es nichts. */
-const beneath = computed(() => comes(props.wait) && !running.value)
-/** Ob der Agent noch arbeitet, sagt der alte Stand nicht. */
-const active = computed(() => !props.wait && (running.value || props.awaited || !!joins.value))
-const step = computed(() => {
-  const last = entries.value.at(-1)
-  if (running.value) return last && !(last.kind === 'message' && last.role === 'user') ? 'working' : 'thinking'
-  if (!online.value) return 'offline'
-  return props.received || props.awaited ? 'starting' : 'sending'
+/** Unter der Zeile am Ende steht nichts mehr. */
+const last = computed(() => {
+  const { waiting, questions } = props.view
+  return !(request.value || props.asked || lapsed.value.length || waiting || queued.value || questions?.length)
 })
 const rows = computed(() => {
   const { from, waits = [] } = props.history ?? {}
@@ -195,10 +187,17 @@ const newAt = computed(() => {
     />
     <BranchRows v-if="placed.rest.length" :rows="placed.rest" @open="$emit('open', $event)" />
     <HistoryEnding v-if="settled" :view="view" />
-    <LoadingRow v-if="wait" :class="{ beneath }" :wait="wait" @retry="$emit('retry')" />
-    <ChatActivity v-if="active" :step="step" :sending="!!joins" :last="entries.at(-1)" :run-ms="view.runMs" />
-    <!-- „Arbeitet“ sagt schon der Kopf des Chats an. -->
-    <span class="visually-hidden" role="status">{{ sending && received ? t.received : '' }}</span>
+    <ChatProgress
+      :view="view"
+      :history="history"
+      :wait="wait"
+      :sending="!!sending"
+      :joins="!!joins"
+      :awaited="awaited"
+      :received="received"
+      :last="last"
+      @retry="$emit('retry')"
+    />
     <WaitingCard v-if="request" :request="request" />
     <LapsedMessages
       v-if="lapsed.length"
@@ -211,6 +210,7 @@ const newAt = computed(() => {
       v-if="view.waiting || queued"
       :waiting="view.waiting"
       :sending="queued"
+      :received="received"
       :locked="locked"
       @withdraw="$emit('withdraw', $event)"
     />
@@ -222,12 +222,6 @@ const newAt = computed(() => {
   --reading-gutter: 0px;
 
   container-type: inline-size;
-}
-
-/* So hoch wie der untere Rand des Verlaufs (`ScreenContent.vue`), ohne eigenen Platz. */
-.history > .beneath {
-  min-height: 24px;
-  margin: 0 0 -24px;
 }
 
 /* Eine ruhige Trennung mit Wort; sie gehört zu dem, was darunter steht. */

@@ -80,8 +80,8 @@ const TIMERS: Record<string, string> = {
   'src/renderer/src/components/sessions/StartSteps.vue': 'Uhr für „dauert länger“ beim Aufbau einer Session.',
   'src/renderer/src/components/sessions/NativePreview.vue':
     'Bild der Vorschau einer nativen Session, solange sie offen ist und nachsehen darf.',
-  'src/renderer/src/phone/components/chat/ChatActivity.vue':
-    'Uhr am Handy, wie lange der laufende Auftrag schon dauert; sie zählt nur und fragt nichts ab.',
+  'src/renderer/src/phone/composables/use-elapsed.ts':
+    'Uhr am Handy, wie lange der laufende Auftrag oder das Laden schon dauert; sie zählt nur und fragt nichts ab.',
   'src/renderer/src/phone/composables/use-sight.ts':
     'Meldet alle 20 s, welche Session das Handy zeigt, solange die Seite zu sehen ist; bleibt es still, verfällt es am Rechner (remote-control/252).',
   'src/renderer/src/composables/use-git-bar-refresh.ts':

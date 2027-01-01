@@ -39,6 +39,10 @@ export function glideTo({ box, target, held, rested }: Glide): { stop(): void } 
   return { stop: () => cancelAnimationFrame(frame) }
 }
 
+/** Wo im Inhalt von `box` ein Teil beginnt. */
+export const startIn = (box: HTMLElement, part: Element): number =>
+  box.scrollTop + part.getBoundingClientRect().top - box.getBoundingClientRect().top
+
 const FADE_MS = 250
 /** Blendet ein, was ab `first` steht. */
 export function fadeIn(first: Element): void {

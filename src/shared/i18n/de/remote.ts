@@ -170,10 +170,10 @@ export const remote = {
     sending: 'Wird gesendet …',
     offline: 'Keine Verbindung, wird erneut versucht …',
     starting: 'Angekommen, Agent startet …',
-    thinking: 'Agent denkt nach …'
+    thinking: 'Agent denkt nach …',
+    /** Ohne den Agenten: für Vorleser und neben einem laufenden Auftrag. */
+    received: 'Angekommen'
   },
-  /** Dasselbe für Vorleser. */
-  received: 'Angekommen',
   sending: 'Wird gesendet',
   images: remoteImages,
   waits: remoteLoading,

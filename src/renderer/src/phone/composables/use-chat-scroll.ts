@@ -9,7 +9,7 @@ import type { RemoteHistory, RemoteView } from '../../../../shared/remote'
 import { isAtEnd } from '../../sessions/reading'
 import { endOf } from '../sessions/session-history'
 import { heldLine } from './held-line'
-import { fadeIn, glideTo } from './glide-to'
+import { fadeIn, glideTo, startIn } from './glide-to'
 import { useFinger } from './use-finger'
 import type { News } from './use-news'
 
@@ -155,13 +155,18 @@ export function useChatScroll({ atEnd, view, history, news, requestKey, question
     sizes.disconnect()
   })
 
+  /** Der Agent schreibt noch, und den Anfang seiner Antwort sah man schon nicht mehr: Wer ihm zusieht, folgt weiter. */
+  function streams(box: HTMLElement): boolean {
+    const last = [...box.querySelectorAll('.message')].at(-1)
+    return view.value?.status === 'running' && !!last && startIn(box, last) < box.scrollTop
+  }
   /** So weit, dass das erste Neue oben steht, oder bis ans Ende, wenn alles ins Bild passt. Wuchs nur etwas, bleibt die Stelle. */
   function toNews(box: HTMLElement): void {
     const end = (): number => box.scrollHeight - box.clientHeight
-    const mark = news.value?.from === undefined ? undefined : box.querySelector('[data-news]')
+    if (news.value?.grown && streams(box)) return toEnd()
+    const mark = news.value?.grown ? undefined : (box.querySelector('[data-news]') ?? undefined)
     if (mark) fadeIn(mark)
-    const above = (): number =>
-      mark ? box.scrollTop + mark.getBoundingClientRect().top - box.getBoundingClientRect().top : end()
+    const above = (): number => (mark ? startIn(box, mark) : end())
     // Kam das Neue noch vor dem ersten Bild, beginnt es am Ende des Früheren.
     if (!inside) box.scrollTop = above() - box.clientHeight
     const stays = inside ? box.scrollTop : end()
@@ -176,7 +181,13 @@ export function useChatScroll({ atEnd, view, history, news, requestKey, question
   }
   // Vor `view` und `history`: Wer am Ende stand, gleitet zum Anfang des Neuen, statt an dessen Schluss zu springen.
   watch(news, async (now) => {
-    if (!now || !atEnd.value || askedKey.value || finger.rolls()) return
+    if (!now || !atEnd.value || askedKey.value) return
+    if (finger.rolls()) {
+      // Unter dem Finger bleibt die Stelle, auch nach dem Loslassen.
+      atEnd.value = false
+      unseen.value = true
+      return
+    }
     gliding ??= { stop: () => {} }
     await nextTick()
     const box = scroller.value

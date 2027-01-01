@@ -2,16 +2,16 @@
  * Der Schritt, der dasteht (remote-control/358): Was gleich wieder vorbei ist, blitzt nicht auf; dafür bleibt so lange das
  * vorige Wort stehen.
  */
-import { onScopeDispose, readonly, ref, watch } from 'vue'
+import { computed, onScopeDispose, readonly, ref, shallowRef, watch } from 'vue'
 
 /** Kürzer läuft ein Schritt unerwähnt. */
 export const BRIEF_MS = 300
 
 /** `atOnce`: Dieser Schritt wartet nicht. */
 export function useStep<T extends string>(now: () => T, atOnce: (step: T) => boolean) {
-  const step = ref<string>(now())
-  /** Seit wann er läuft. */
-  const since = ref(performance.now())
+  const step = shallowRef<T>(now())
+  /** Seit wann er läuft; fehlt beim ersten, denn der kann schon vorher begonnen haben. */
+  const since = ref<number>()
   let timer: ReturnType<typeof setTimeout> | undefined
   watch(now, (next) => {
     clearTimeout(timer)
@@ -25,5 +25,5 @@ export function useStep<T extends string>(now: () => T, atOnce: (step: T) => boo
     else timer = setTimeout(show, BRIEF_MS)
   })
   onScopeDispose(() => clearTimeout(timer))
-  return { step: readonly(step) as Readonly<{ value: T }>, since: readonly(since) }
+  return { step: computed((): T => step.value), since: readonly(since) }
 }

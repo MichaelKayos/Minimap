@@ -160,9 +160,9 @@ export const remote = {
     sending: 'Sending …',
     offline: 'No connection, retrying …',
     starting: 'Received, starting agent …',
-    thinking: 'Agent is thinking …'
+    thinking: 'Agent is thinking …',
+    received: 'Received'
   },
-  received: 'Received',
   sending: 'Sending',
   images: remoteImages,
   waits: remoteLoading,

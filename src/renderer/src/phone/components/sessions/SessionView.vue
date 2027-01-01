@@ -13,10 +13,10 @@ import { provideAgentPlace } from '../../composables/use-agent-draft'
 import { useAsked } from '../../composables/use-asked'
 import { useChatMenu } from '../../composables/use-chat-menu'
 import { useBranches } from '../../composables/use-branches'
+import { useChatWait } from '../../composables/use-chat-wait'
 import { useChatSeen } from '../../composables/use-chat-seen'
 import { useChatScroll } from '../../composables/use-chat-scroll'
 import { useIdeaDraft } from '../../composables/use-idea-draft'
-import { useOpenProjects } from '../../composables/use-projects'
 import { useRefusal } from '../../composables/use-refusal'
 import { useSession } from '../../composables/use-session'
 import { useSessionWords } from '../../composables/use-session-words'
@@ -26,7 +26,6 @@ import ChatSheet from './ChatSheet.vue'
 import SessionDock from './SessionDock.vue'
 import type { StartProblem } from '../../api/starts'
 import type { Continuation, MenuStep } from '../../route'
-import { chatWait } from '../../sessions/chat-wait'
 import { takesVerdict } from '../../sessions/session-dock'
 import DraftView from './DraftView.vue'
 import IdeaBars from './IdeaBars.vue'
@@ -91,9 +90,7 @@ const {
   refresh,
   history,
   loading,
-  loadEarlier,
   busy,
-  refused,
   sending,
   received,
   news,
@@ -109,13 +106,7 @@ const {
   () => atEnd.value
 )
 
-const projects = useOpenProjects()
-const wait = computed(() =>
-  chatWait({
-    ...{ fresh: fresh.value, known: !!view.value, online: online.value, failed: failed.value },
-    opening: projects?.opening.value === props.session.project
-  })
-)
+const wait = useChatWait(() => props.session.project, { view, fresh, failed })
 const tree = useBranches(props, view)
 const status = computed(() => view.value?.status ?? props.session.status)
 const { sending: addressing } = provideAgentPlace(props.session.id)
@@ -148,7 +139,7 @@ const judges = computed(() => !!view.value && settled.value && takesVerdict(prop
 /** Steht noch keine Nachricht da, ist der nächste Schritt der Leiste der eigentliche. */
 const unwritten = computed(() => !draft.value.trim())
 const occupied = computed(() => status.value === 'running' || !!request.value)
-const problem = useRefusal(refused)
+const problem = useRefusal(orders.refused)
 
 const scroll = useChatScroll({ atEnd, view, history, news, sending, showsDraft, ...asking })
 const { unseen, requestBelow, below, offersEnd, onScroll, toLast, toRequest } = scroll
@@ -206,14 +197,14 @@ useChatSeen(props, { view, fresh, status, atEnd, over: [showsDraft, about, menu]
           :received="received"
           :wait="wait"
           :new-from="news?.from"
-          @retry="refresh"
+          @retry="orders.retry"
           :tree="tree"
           :locked="locked"
           :judges="judges"
           @judge="orders.judge"
           @withdraw="withdraw"
           @resend="orders.resend"
-          @earlier="loadEarlier"
+          @earlier="orders.loadEarlier"
           @open="$emit('open', $event)"
           @spot="tree.spot = $event"
         />
@@ -240,7 +231,7 @@ useChatSeen(props, { view, fresh, status, atEnd, over: [showsDraft, about, menu]
       :problem="problem"
       @retry="$emit('retry')"
       @understood="$emit('understood')"
-      @read="refused = undefined"
+      @read="orders.refused.value = undefined"
     />
     <template #footer>
       <IdeaBars :idea="idea" :main="unwritten" :busy="occupied" @device="$emit('device')" />

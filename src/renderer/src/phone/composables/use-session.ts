@@ -87,7 +87,7 @@ export function useSession(id: string, gone: () => void, following: () => boolea
     }
     found()
     readings++
-    if (read.history) await receive(read.history, (next) => caughtUp(next, !!underway.value))
+    if (read.history) await receive(read.history, caughtUp)
     view.value = read
     compare(read)
     if (settles) underway.value = undefined
@@ -99,6 +99,12 @@ export function useSession(id: string, gone: () => void, following: () => boolea
 
   // Geht sein Projekt gerade auf, ist er danach ohne Zutun bedienbar.
   useOpenProjects()?.follow(refresh)
+
+  /** Auf Wunsch noch einmal: So lange lädt es wieder. */
+  function retry(): Promise<void> {
+    failed.value = false
+    return refresh()
+  }
 
   /** Auch das Ältere steht beim Wiederkommen noch da, sonst passte die Leseposition nicht mehr. */
   async function earlier(): Promise<void> {
@@ -141,6 +147,8 @@ export function useSession(id: string, gone: () => void, following: () => boolea
     const sent = await deliver(async (target) => {
       const result = await sendPrompt(send, target, message, { lost, received: () => (received.value = true) })
       handed = result === 'done'
+      // Die schnelle Zusage kommt ohne Quittung davor.
+      received.value ||= handed
       return result
     })
     if (!sent) underway.value = undefined
@@ -235,6 +243,7 @@ export function useSession(id: string, gone: () => void, following: () => boolea
     fresh,
     failed,
     refresh,
+    retry,
     archive,
     history,
     loading,

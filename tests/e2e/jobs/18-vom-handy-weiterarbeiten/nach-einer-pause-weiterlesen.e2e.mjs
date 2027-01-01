@@ -28,15 +28,27 @@ nordlicht(({ restartAndOpenProject }) => {
       const { page } = await chatWithAgent(restartAndOpenProject)
       /** Was nach dem Früheren im Verlauf steht. */
       let after = /** @type {ReturnType<typeof said>[]} */ ([])
-      let delay = 0
-      await page.route(/\/chat\/[^/]+$/, async (route) => {
-        const response = await route.fetch()
-        const view = await response.json().catch(() => undefined)
-        if (!view?.history) return route.fulfill({ response })
-        if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
-        view.history.entries.push(before, ...after)
-        await route.fulfill({ response, json: view })
+      // In der Seite statt mit `page.route`: Das nähme das selbstsignierte Zertifikat des Rechners nicht an.
+      await page.evaluate(() => {
+        const original = window.fetch
+        window.fetch = async (...args) => {
+          const response = await original(...args)
+          const { entries, delay } = Reflect.get(window, 'added') ?? { entries: [], delay: 0 }
+          if (!/\/chat\/[^/]+$/.test(String(args[0])) || response.status !== 200) return response
+          const view = await response.json()
+          view.history?.entries.push(...entries)
+          if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+          return new Response(JSON.stringify(view), { status: 200, headers: response.headers })
+        }
       })
+      /** Was der Rechner ab jetzt zusätzlich liefert, und wie lange er dafür braucht. */
+      const deliver = (/** @type {typeof after} */ entries, delay = 0) => {
+        after = entries
+        return page.evaluate((added) => Object.assign(window, { added }) && undefined, {
+          entries: [before, ...entries],
+          delay
+        })
+      }
       const log = page.getByRole('log', { name: order })
       const news = log.getByText('Neu', { exact: true })
       const loads = log.getByText('Neue Nachrichten werden geladen …')
@@ -71,30 +83,32 @@ nordlicht(({ restartAndOpenProject }) => {
         }, text)
         return () => page.evaluate(() => Object.assign(Reflect.get(window, 'watched'), { on: false }).places)
       }
-      /** Sperrt das Handy, ändert den Verlauf und entsperrt es. @param {() => void} change */
-      const pause = async (change) => {
+      /** Sperrt das Handy, der Verlauf ändert sich, und es geht wieder an. */
+      const pause = async (/** @type {typeof after} */ entries) => {
         const set = (/** @type {boolean} */ hidden) =>
           page.evaluate((value) => {
             Object.defineProperty(document, 'hidden', { configurable: true, get: () => value })
             document.dispatchEvent(new Event('visibilitychange'))
           }, hidden)
         await set(true)
-        change()
+        await deliver(entries)
         await set(false)
       }
       const last = 'Früher, Absatz 20'
 
       await test.step('Öffnen, bis zum Ende lesen und zurück', async () => {
         await leave()
+        await deliver([])
         await open()
-        await expect(log.getByText(last)).toBeVisible()
+        // Auch das Lange kam gerade erst dazu: Der Chat beginnt bei seinem Anfang.
+        await expect(news).toBeInViewport()
+        await log.evaluate((box) => (box.scrollTop = box.scrollHeight))
         await expect.poll(distanceToEnd).toBeLessThan(2)
         await leave()
       })
 
       await test.step('Eine lange Antwort kam: Erst lädt es unter dem Früheren, dann steht „Neu“ oben im Bild', async () => {
-        after = [said(paragraphs('Lang', 20).join('\n\n'))]
-        delay = 1_500
+        await deliver([said(paragraphs('Lang', 20).join('\n\n'))], 1_500)
         await open()
         const stop = await watch(last)
         await expect(loads).toBeVisible()
@@ -122,7 +136,7 @@ nordlicht(({ restartAndOpenProject }) => {
       })
 
       await test.step('Eine kurze Antwort: Sie passt ins Bild, und das Ende steht da', async () => {
-        after = [...after, said('Kurz und fertig.')]
+        await deliver([...after, said('Kurz und fertig.')], 1_500)
         await open()
         await expect(log.getByText('Kurz und fertig.')).toBeInViewport()
         await expect(news).toBeInViewport()
@@ -130,11 +144,10 @@ nordlicht(({ restartAndOpenProject }) => {
       })
 
       await test.step('Weiter oben gelesen, gesperrt und entsperrt: Die Stelle bleibt', async () => {
-        delay = 0
         await log.evaluate((box) => (box.scrollTop -= 600))
         await expect.poll(distanceToEnd).toBeGreaterThan(500)
         const place = await topOf('Lang, Absatz 15:')
-        await pause(() => (after = [...after, said('Noch eine.')]))
+        await pause([...after, said('Noch eine.')])
         await expect(log.getByText('Noch eine.')).toBeAttached()
         await page.waitForTimeout(500)
         expect(await topOf('Lang, Absatz 15:')).toBe(place)
@@ -145,7 +158,7 @@ nordlicht(({ restartAndOpenProject }) => {
       await test.step('Die letzte Antwort wuchs, während das Handy gesperrt war: Ihr Anfang bleibt, wo er war', async () => {
         const place = await topOf('Noch eine.')
         const more = paragraphs('Weiter', 20).join('\n\n')
-        await pause(() => (after = [...after.slice(0, -1), said(`Noch eine.\n\n${more}`)]))
+        await pause([...after.slice(0, -1), said(`Noch eine.\n\n${more}`)])
         await expect(log.getByText('Weiter, Absatz 20:')).toBeAttached()
         await page.waitForTimeout(500)
         expect(await topOf('Noch eine.')).toBe(place)

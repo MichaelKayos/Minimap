@@ -14,7 +14,7 @@ export function useHistory(id: string, following: () => boolean, last?: RemoteHi
   const history = shallowRef<RemoteHistory | undefined>(last)
   const loading = ref(false)
 
-  /** `before` erfährt den neuen Verlauf, kurz bevor er dasteht. Nimmt das neue Ende auf. Wer weiter oben liest, behält alles, was er sieht, auch nach einer langen Pause. */
+  /** Nimmt das neue Ende auf; `before` erfährt, was gleich dasteht. Wer weiter oben liest, behält alles, was er sieht, auch nach einer langen Pause. */
   async function receive(latest: RemoteHistory, before: (next: RemoteHistory) => void = () => {}): Promise<void> {
     let end = latest
     for (let page = 0; page < MISSED_PAGES; page++) {
