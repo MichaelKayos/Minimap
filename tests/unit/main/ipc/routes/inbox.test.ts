@@ -241,16 +241,17 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     expect(emergency).toHaveBeenCalledTimes(4)
   })
 
-  it('meldet der Zustellung, was im Fenster geschrieben wurde, damit es nicht als Bestand gilt', async () => {
-    const { routes, sender, delivery } = fx
-    const written = vi.spyOn(delivery, 'written')
-    const sent = await routes.call(inbox.sendMessage, { ...chat, threadId: question.threadId, kind: 'message' }, sender)
-    expect(sent).toMatchObject({ ok: true })
-    expect(await routes.call(inbox.answerQuestion, answer, sender)).toMatchObject({ ok: true })
-    expect(written.mock.calls).toEqual([
-      [root, uid(8)],
-      [root, uid(8)]
-    ])
+  it.each([
+    { format: 1, did: 'eine Nachricht', entry: inbox.sendMessage },
+    { format: 2, did: 'eine Nachricht', entry: inbox.sendMessage },
+    { format: 2, did: 'eine Antwort', entry: inbox.answerQuestion }
+  ])('sucht im Format $format $did aus dem Fenster selbst, damit sie nicht als Bestand gilt', async (given) => {
+    const { routes, sender, read, snapshotData } = fx
+    if (given.format === 1) delete snapshotData.threads[0]!.schemaVersion
+    const input = given.entry === inbox.sendMessage ? { ...chat, threadId: question.threadId } : answer
+    const done = await routes.call(given.entry as typeof inbox.sendMessage, input as never, sender)
+    expect(done).toMatchObject({ ok: true })
+    expect(read).toHaveBeenLastCalledWith('id' in done ? done.id : undefined)
   })
 
   it.each([

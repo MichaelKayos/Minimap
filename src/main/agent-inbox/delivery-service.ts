@@ -213,11 +213,6 @@ class EnvironmentDelivery {
   sent(messageId: string): void {
     this.starts.send(messageId)
     this.startsChanged()
-    this.written(messageId)
-  }
-
-  /** Diese Nachricht des Nutzers liegt auf der Platte: Das Lesemodell sucht sie und hält sie nie für Bestand. */
-  written(messageId: string): void {
     const failed = (error: unknown) => this.parts.log.error('Gesendetes lesen', error)
     void this.watch?.read(messageId).catch(failed)
   }
@@ -425,10 +420,6 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
      */
     send(root: AbsolutePath, messageId: string, context: AbsolutePath): void {
       if (!send(root, messageId)) follows.send(context, root, messageId)
-    },
-    /** Der Nutzer schrieb diese Nachricht im Fenster: Sie geht auch dann nicht verloren, wenn der Wächter sie verpasst. */
-    written(root: AbsolutePath, messageId: string): void {
-      opened(root)?.written(messageId)
     },
     /** Der Nutzer startet diese liegende Nachricht an den mitgelieferten Agenten; `false` in einem Ordner, der zu ist. */
     begin(root: AbsolutePath, messageId: string): boolean {
