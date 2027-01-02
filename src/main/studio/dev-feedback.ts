@@ -46,7 +46,7 @@ export function createDevFeedback(parts: DevFeedbackParts) {
       const key = versionKey(grant.id, binding.prototypeId)
       const sent = sentNoteIds(parts.journal.of(grant.environment), grant.session, binding.prototypeId)
       const notes = sent.length ? await parts.notes(grant.environment) : []
-      const numbered = byBinding.get(key) ?? { last: 0, items: new Map() }
+      const numbered = byBinding.get(key) ?? { last: 0, items: new Map<string, DevFeedbackItem>() }
       byBinding.set(key, numbered)
       for (const id of sent) {
         if (numbered.items.has(id)) continue

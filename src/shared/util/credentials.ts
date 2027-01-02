@@ -118,9 +118,10 @@ export function masked(text: string, { sign, secretKey, secretField }: Masking):
       if (/^key/i.test(name) && !secretKey(all.slice(Math.max(0, at - 16), at))) return found
       return `${name}${double}${single}${sign}`
     })
-    .replace(fields, (found, name: string, quoted, escaped, double, inDouble, single, inSingle, plain) => {
+    .replace(fields, (found, name: string, ...rest: (string | undefined)[]) => {
+      const [quoted, escaped, double, inDouble, single, inSingle, plain] = rest
       if (plain && plainLiteral(plain, !!quoted)) return found
-      if (!quoted && !escaped && !secretField(inDouble ?? inSingle ?? plain)) return found
+      if (!quoted && !escaped && !secretField(inDouble ?? inSingle ?? plain ?? '')) return found
       return `${name}${escaped ?? double ?? single ?? ''}${sign}`
     })
 }

@@ -47,7 +47,7 @@ function addMissing(name: AppFile, old: Record<string, unknown>, now: unknown) {
     const links = { ...asObject(epics), ...asObject(current[root]) }
     for (const [key, ids] of Object.entries(asObject(epics)))
       if (Array.isArray(ids) && (links[key] === ids || Array.isArray(links[key])))
-        links[key] = each([...ids, ...listIn(links[key])])
+        links[key] = each([...listIn(ids), ...listIn(links[key])])
     merged[root] = links
   }
   return merged

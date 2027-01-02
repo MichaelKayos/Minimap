@@ -382,7 +382,7 @@ export function createInboxScanner(files: ReadFiles, root: AbsolutePath) {
       const raw = remember.get(thread.id)?.threads[0]
       if (raw && raw.messages.length !== thread.messages.length) remember.delete(thread.id)
     }
-    safeChats = result.complete ? remember : new Map()
+    safeChats = result.complete ? remember : new Map<string, InboxScan>()
     return result
   }
 }

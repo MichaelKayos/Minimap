@@ -86,7 +86,8 @@ export function useGitCenter() {
     }
     const file = target.value
     if (!file || file.kind === 'commit' || file.kind === 'stash') return
-    const files = Object.values(changeGroups(state.changes)).flat()
+    const { conflicts, staged, unstaged } = changeGroups(state.changes)
+    const files = [...conflicts, ...staged, ...unstaged]
     target.value = files.find((row) => isShownDiff(file, row.target))?.target
   })
   async function loadGraph() {

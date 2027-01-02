@@ -57,7 +57,7 @@ export function useDocumentReviews(doc: { path: string; source: string | undefin
   // Knöpfe daneben rutschen unter dem Zeiger weg (testarchitektur/67).
   watch([notes, () => doc.source], ([items, source], [previous, before], cleanup) => {
     const empty = !items.length || source === undefined
-    locations.value = empty || source !== before ? new Map() : kept(items, previous ?? [])
+    locations.value = empty || source !== before ? new Map<string, ReviewLocation>() : kept(items, previous ?? [])
     if (empty) return
     let stale = false
     const locate = async (): Promise<void> => {

@@ -311,7 +311,7 @@ export const noStoredTabs = (): StoredBrowserTabs => ({ tabs: [], active: 0, dra
  */
 export function readStoredBrowserTabs(value: unknown): StoredBrowserTabs {
   if (!isRecord(value)) return noStoredTabs()
-  const raw = Array.isArray(value['tabs']) ? value['tabs'] : []
+  const raw: readonly unknown[] = Array.isArray(value['tabs']) ? value['tabs'] : []
   const tabs = raw.flatMap((tab) => {
     const parsed = v.safeParse(storedTabSchema, tab)
     return parsed.success ? [parsed.output] : []

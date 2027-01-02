@@ -61,11 +61,11 @@ const lines = (text: string) => text.split('\n').filter((line) => line.trim() !=
 
 /** Die Variablen je Zeile; eine Zeile ohne `=` macht den Entwurf ungültig, wenn keine gespeicherte so heißt. */
 function variablesOf({ env: text, kept }: ServerDraft): Record<string, string | SecretRef> | undefined {
-  const pairs = lines(text).map((line) => {
+  const pairs = lines(text).map((line): readonly [string, string | SecretRef] | undefined => {
     const at = line.indexOf('=')
     const name = line.trim()
-    if (at < 0) return Object.hasOwn(kept, name) ? ([name, kept[name] as SecretRef] as const) : undefined
-    return at > 0 ? ([line.slice(0, at).trim(), line.slice(at + 1)] as const) : undefined
+    if (at < 0) return Object.hasOwn(kept, name) ? [name, kept[name] as SecretRef] : undefined
+    return at > 0 ? [line.slice(0, at).trim(), line.slice(at + 1)] : undefined
   })
   return pairs.every((pair) => pair !== undefined) ? Object.fromEntries(pairs) : undefined
 }

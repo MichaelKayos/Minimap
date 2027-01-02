@@ -158,6 +158,6 @@ export function withoutBoard(
 
 /** Der Text des Projektindex, mit der Fassung dieser App, stabil formatiert. */
 export function indexText(raw: Record<string, unknown>): string {
-  const sections = Object.entries(raw).map(([key, value]) => [key, isRecord(value) ? sorted(value) : value])
+  const sections = Object.entries(raw).map(([key, value]) => [key, isRecord(value) ? sorted(value) : value] as const)
   return `${JSON.stringify(sorted({ ...Object.fromEntries(sections), version: INDEX_VERSION }), null, 2)}\n`
 }

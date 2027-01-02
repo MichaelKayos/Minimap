@@ -79,8 +79,9 @@ export function createNativeSessions(
   /** Nimmt schon aus dem Register genommene Chats auch aus dem Speicher, alle zusammen oder keinen. */
   function remove(items: readonly NativeConversation[]): NativeReply<true> {
     if (disposed) return { reason: 'storage' }
-    const threads = items.map(({ snapshot: { sessionId: id, providerId, threadId } }) => [id, { providerId, threadId }])
-    const ids = items.map(({ snapshot }) => snapshot.sessionId)
+    const gone = items.map(({ snapshot }) => snapshot)
+    const threads = gone.map(({ sessionId: id, providerId, threadId }) => [id, { providerId, threadId }] as const)
+    const ids = gone.map(({ sessionId }) => sessionId)
     const removed = store.remove(ids, Object.fromEntries(threads))
     if ('reason' in removed) return removed
     for (const { entry } of items) discard(entry)

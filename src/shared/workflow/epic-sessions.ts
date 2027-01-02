@@ -111,10 +111,11 @@ function written(
   // Eine Liste in unbekannter Form gehört einer anderen Fassung: lieber ohne Verknüpfung als überschrieben.
   if ([first, ...others].some((key) => !Array.isArray(asObject(all[key])[epic] ?? []))) return undefined
   const rest = Object.fromEntries(Object.entries(all).filter(([key]) => !others.includes(key)))
-  const foreign: Record<string, unknown> = Object.assign({}, ...[...others, first].map((key) => foreignIn(all[key])))
-  const next = Object.entries(own).map(([name, ids]) => {
-    const old = foreign[name]
-    return [name, Array.isArray(old) ? [...old, ...ids] : ids]
+  const foreign = Object.fromEntries([...others, first].flatMap((key) => Object.entries(foreignIn(all[key]))))
+  const next = Object.entries(own).map(([name, ids]): [string, readonly unknown[]] => {
+    const old: unknown = foreign[name]
+    const kept: readonly unknown[] = Array.isArray(old) ? old : []
+    return [name, [...kept, ...ids]]
   })
   return { ...rest, [first]: { ...foreign, ...Object.fromEntries(next) } }
 }

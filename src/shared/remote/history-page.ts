@@ -33,7 +33,7 @@ const lastPart = (path: string): string =>
  * Anführungszeichen endet, ist nicht sicher; dann verschwindet eher zu viel.
  */
 export const withoutFullPaths = (target: string): string =>
-  target.replace(quotedOrPath, (found: string, quote?: string, inner = '', end = '') =>
+  target.replace(quotedOrPath, (found: string, quote?: string, inner: string = '', end: string = '') =>
     quote ? quote + inner.replace(pathToEnd, lastPart) + end : lastPart(found)
   )
 

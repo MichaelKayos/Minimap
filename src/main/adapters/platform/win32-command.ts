@@ -118,8 +118,12 @@ function run(
   })
 }
 
+/** Den Auftrag gibt der Hauptprozess; ein anderer Worker, der diese Datei lädt, hat eine andere Art. */
+const isCommand = (data: unknown): data is WindowsCommand =>
+  typeof data === 'object' && data !== null && 'kind' in data && data.kind === 'minimap.windows-command'
+
 const port = parentPort
-if (port && workerData?.kind === 'minimap.windows-command') {
+if (port && isCommand(workerData)) {
   const timings: TimedOperation[] = []
   void run(workerData, timings).then(
     (result) => port.postMessage({ result, timings } satisfies WindowsCommandResult),

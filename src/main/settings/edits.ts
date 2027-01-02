@@ -118,7 +118,8 @@ export function createEdits(idOf: (folder: string) => string) {
   /** Der Wert aus seinen Teilen. */
   function valueOf(key: SettingKey, leaves: Leaves): unknown {
     const all = [...leaves.values()]
-    const names = (inside: readonly Leaf[]) => Object.fromEntries(inside.map(({ name, value }) => [name, value]))
+    const names = (inside: readonly Leaf[]) =>
+      Object.fromEntries(inside.map(({ name, value }) => [String(name), value]))
     if (TABLES[key] === 'names') return names(all)
     const entries = all.filter(isEntry).map(({ folder }) => folder as string)
     const inside = (folder: string) => all.filter((one) => !isEntry(one) && idOf(one.folder as string) === idOf(folder))

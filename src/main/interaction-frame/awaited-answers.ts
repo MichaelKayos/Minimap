@@ -15,10 +15,10 @@ interface Changes {
 
 export function createAwaitedAnswers(changes: Changes) {
   /** Je Art von Läufen und Umgebung: Workflows und Autopilot melden getrennt, keiner löscht den Stand des anderen. */
-  const reported = { workflow: new Map<string, readonly AwaitedAnswer[]>(), autopilot: new Map() } satisfies Record<
-    AwaitingRuns,
-    Map<string, readonly AwaitedAnswer[]>
-  >
+  const reported = {
+    workflow: new Map<string, readonly AwaitedAnswer[]>(),
+    autopilot: new Map<string, readonly AwaitedAnswer[]>()
+  } satisfies Record<AwaitingRuns, Map<string, readonly AwaitedAnswer[]>>
   const by = (kind: AwaitingRuns, environmentId: string): readonly AwaitedAnswer[] =>
     reported[kind].get(environmentId) ?? []
   const of = (environmentId: string) => [...by('workflow', environmentId), ...by('autopilot', environmentId)]

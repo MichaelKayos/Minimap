@@ -168,7 +168,10 @@ export function createWorktreeRemoval(
         ...(await cleanUpOrRetry(environmentPath, path, guard))
       }
       if (keptBranch)
-        kept.set(environmentPath, (kept.get(environmentPath) ?? new Map()).set(keptBranch.branch, keptBranch))
+        kept.set(
+          environmentPath,
+          (kept.get(environmentPath) ?? new Map<string, BranchPlan>()).set(keptBranch.branch, keptBranch)
+        )
       if (result.ok || result.reason === 'branch-kept' || result.reason === 'timeout') changed(environmentPath)
       return result
     },

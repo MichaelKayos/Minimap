@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
 import { lstat, realpath, mkdir, mkdtemp, open, rename, unlink, link } from 'node:fs/promises'
 import { isSafeRepoPath } from '../../../shared/git/repo-path'
+import { bytesOf } from '../../../shared/util/async-iterable'
 
 async function direct(root: string, path: string) {
   if (!isSafeRepoPath(path) || path.split('/').some((part) => /^\.git$/i.test(part) || /[:]|[. ]$/.test(part)))
@@ -27,7 +28,7 @@ async function stamp(path: string) {
     const info = await file.stat({ bigint: true })
     if (info.ino !== before.ino || info.dev !== before.dev) return
     const hash = createHash('sha256')
-    for await (const chunk of file.createReadStream({ autoClose: false })) hash.update(chunk)
+    for await (const chunk of bytesOf(file.createReadStream({ autoClose: false }))) hash.update(chunk)
     return [info.dev, info.ino, info.size, info.mtimeNs, info.mode, hash.digest('hex')].join('/')
   } finally {
     await file.close()

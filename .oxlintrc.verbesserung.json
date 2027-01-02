@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true
+  },
+  "plugins": ["typescript", "vue"],
+  "categories": {
+    "correctness": "off"
+  },
+  "rules": {
+    "typescript/no-unsafe-type-assertion": "warn",
+    "typescript/use-unknown-in-catch-callback-variable": "warn",
+    "typescript/await-thenable": "warn",
+    "typescript/return-await": "warn",
+    "typescript/prefer-promise-reject-errors": "warn",
+    "typescript/no-base-to-string": "warn",
+    "typescript/restrict-plus-operands": "warn",
+    "typescript/restrict-template-expressions": "warn",
+    "typescript/require-array-sort-compare": "warn",
+    "typescript/no-deprecated": "warn",
+    "typescript/no-unnecessary-condition": "warn",
+    "typescript/no-unnecessary-type-assertion": "warn",
+    "typescript/no-unnecessary-boolean-literal-compare": "warn",
+    "typescript/no-unnecessary-type-arguments": "warn",
+    "typescript/no-redundant-type-constituents": "warn",
+    "typescript/no-duplicate-type-constituents": "warn",
+    "typescript/prefer-optional-chain": "warn",
+    "typescript/prefer-nullish-coalescing": "warn",
+    "typescript/prefer-readonly": "warn",
+    "typescript/no-non-null-assertion": "warn",
+    "typescript/no-invalid-void-type": "warn",
+    "array-callback-return": "warn",
+    "default-param-last": "warn",
+    "no-else-return": "warn",
+    "no-param-reassign": "warn",
+    "no-return-assign": "warn",
+    "no-sequences": "warn",
+    "no-shadow": "warn",
+    "no-useless-return": "warn",
+    "radix": "warn"
+  }
+}
