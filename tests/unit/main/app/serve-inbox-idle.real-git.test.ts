@@ -168,7 +168,8 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     await server.shows(chat, [{ state: 'blocked', why: 'rights' }])
     await pass(130)
     // Je Takt, alle 30 s: gemessen 91 Aufrufe, mit Vollabgleich und schnellem Blick auf HEAD 152. In vier Minuten sind es
-    // acht Takte und auf einem langsamen Rechner, wo die Uhr nebenher weiterläuft, auch neun.
+    // acht Takte und auf einem langsamen Rechner, wo die Uhr nebenher weiterläuft, auch neun. Die Grenze von 100 je Takt
+    // sind bei acht Takten in vier Minuten 200 je Minute.
     const { total, calls } = await minute()
     const beats = calls['git.trackedInbox'] ?? 0
     expect(beats).toBeGreaterThanOrEqual(7)
