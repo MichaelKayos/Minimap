@@ -1,6 +1,6 @@
 # Skills des Wertstroms
 
-59 Skills unter `.claude/skills/`: 39 kamen nicht aus dem Wertstrom, 20 sind neu. Neue entstanden nur, wo kein vorhandener die Fähigkeit abdeckte.
+63 Skills unter `.claude/skills/`: 40 kamen nicht aus dem Wertstrom, 23 sind neu. Neue entstanden nur, wo kein vorhandener die Fähigkeit abdeckte.
 
 ## Vertrag
 

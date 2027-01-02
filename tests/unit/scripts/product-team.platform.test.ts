@@ -83,7 +83,15 @@ describe('einrichten', () => {
     expect(team('pruefen', '--team', file)).toMatchObject({ code: 0, err: '' })
     expect(heads()).toEqual(['main'])
     expect(team('einrichten', '--team', file)).toMatchObject({ code: 0, err: '' })
-    const made = ['arbeit/kasse/codex-1', 'arbeit/kasse/umsetzung', 'arbeit/kasse/ux', BRANCH, 'main', 'stand/kasse']
+    const made = [
+      'arbeit/kasse/architekt',
+      'arbeit/kasse/codex-1',
+      'arbeit/kasse/umsetzung',
+      'arbeit/kasse/ux',
+      BRANCH,
+      'main',
+      'stand/kasse'
+    ]
     expect(heads()).toEqual(made)
     expect(git('ls-remote', repo, 'stand/kasse').split('\t')[0]).toBe(git('rev-parse', 'HEAD'))
     expect(git('status', '--porcelain')).toBe('')
@@ -145,6 +153,8 @@ describe('starten', () => {
     expect(worker.out).toContain('was `delivery-manager` dir als Auftrag schickt')
     expect(worker.out).toContain('verteilt nur die Rolle „Delivery Manager“')
     expect(worker.out).not.toContain('{{')
+    const [, current] = /^version: "(.+)"$/m.exec(readFileSync('.minimap/delivery-system.md', 'utf8')) ?? []
+    expect(worker.out).toContain(`Das Team arbeitet mit dem Delivery System, Version ${current}. Aufträge verteilt nur`)
     expect(enter('produkt').out).toContain('Code und Tickets änderst du nicht.')
   })
 
@@ -209,6 +219,70 @@ it('ein kleines Team ohne Product Manager schickt Wünsche an die Leitung', () =
   git('fetch', '-q', repo, BRANCH)
   const brief = git('show', 'FETCH_HEAD:kanal/auftraege/inbox.md')
   expect(brief).toContain('Ein neuer Wunsch geht an `delivery-manager`')
+})
+
+it('nur mit einem Product Owner für das Delivery System nennen die Aufträge ihn', () => {
+  const brief = (role: string) => {
+    git('fetch', '-q', repo, BRANCH)
+    return git('show', `FETCH_HEAD:kanal/auftraege/${role}.md`)
+  }
+  expect(team('einrichten', '--team', teamFile())).toMatchObject({ code: 0, err: '' })
+  for (const role of ['coach', 'delivery-manager']) expect(brief(role)).not.toContain('`delivery-system`')
+  expect(brief('coach')).toContain('geht als belegter Vorschlag an `delivery-manager`')
+
+  // Genau der Eintrag, den der Skill zum Ergänzen nennt.
+  const skill = readFileSync(join(SKILLS, 'product-team', 'SKILL.md'), 'utf8')
+  const owner = JSON.parse(/\{ "id": "delivery-system".*\}/.exec(skill)?.[0] ?? '{}') as Role
+  expect(
+    team(
+      'erneuern',
+      '--team',
+      teamFile((file) => file.rollen.push(owner))
+    )
+  ).toMatchObject({ code: 0, err: '' })
+  expect(brief('coach')).toContain('geht als belegter Vorschlag an `delivery-system`')
+  expect(brief('delivery-system')).toContain('Dein direkter Kunde ist `delivery-manager`')
+  expect(heads()).toContain('arbeit/kasse/delivery-system')
+})
+
+it('der Integration Manager kommt mit seiner Akte dazu; ohne ihn bleibt der Stapel bei der Leitung', () => {
+  const brief = (role: string) => {
+    git('fetch', '-q', repo, BRANCH)
+    return git('show', `FETCH_HEAD:kanal/auftraege/${role}.md`)
+  }
+  expect(team('einrichten', '--team', teamFile())).toMatchObject({ code: 0, err: '' })
+  expect(brief('delivery-manager')).toContain('hält `delivery-manager` sie von unten nach oben aktuell')
+  const architect = brief('architekt')
+  expect(architect).toContain('Du verantwortest das Architekturdokument')
+  expect(architect).toContain('einmal in der Woche')
+  expect(architect).toContain('keinen Code')
+  expect(architect).toContain('Pushen darfst du auf `arbeit/kasse/architekt`')
+  expect(brief('delivery-manager')).toContain('braucht ein eigenes Ja des Nutzers in der Session, die pusht')
+
+  // Genau die Einträge, die der Skill zum Ergänzen nennt.
+  const skill = readFileSync(join(SKILLS, 'product-team', 'SKILL.md'), 'utf8')
+  const role = JSON.parse(/\{ "id": "integration".*\}/.exec(skill)?.[0] ?? '{}') as Role
+  const record: unknown = JSON.parse(/\{ "name": "INTEGRATION.md".*\}/.exec(skill)?.[0] ?? '{}')
+  const bare = teamFile((one) => one.rollen.push(role))
+  expect(team('pruefen', '--team', bare)).toMatchObject({ code: 2, err: expect.stringContaining('INTEGRATION.md') })
+  const file = teamFile((one) => {
+    one.rollen.push(role)
+    one['dokumente'] = [...(one['dokumente'] as unknown[]), record]
+  })
+  expect(team('erneuern', '--team', file)).toMatchObject({ code: 0, err: '' })
+  expect(brief('delivery-manager')).toContain('hält `integration` sie von unten nach oben aktuell')
+  expect(brief('integration')).toContain('`INTEGRATION.md` (integration)')
+  expect(brief('integration')).toContain('Aufträge verteilt nur `delivery-manager`')
+  expect(brief('integration')).toContain('pushst du nur nach einem eigenen Ja des Nutzers in deiner Session')
+  expect(heads()).not.toContain('arbeit/kasse/integration')
+})
+
+it('eine ältere Teamdatei mit nur lesendem Architekten gilt weiter', () => {
+  const file = teamFile((one) => one.rollen.forEach((role) => role.id === 'architekt' && delete role.schreibt))
+  expect(team('einrichten', '--team', file)).toMatchObject({ code: 0, err: '' })
+  git('fetch', '-q', repo, BRANCH)
+  expect(git('show', 'FETCH_HEAD:kanal/auftraege/architekt.md')).toContain('Code und Tickets änderst du nicht.')
+  expect(heads()).not.toContain('arbeit/kasse/architekt')
 })
 
 it('erneuern nimmt aus der laufenden Teamdatei eine weitere Rolle auf', () => {

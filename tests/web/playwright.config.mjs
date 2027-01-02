@@ -12,6 +12,11 @@ const port = process.env.MINIMAP_WEB_PORT ?? '5174'
 if (!/^\d{2,5}$/.test(port)) throw new Error(`MINIMAP_WEB_PORT muss eine Portnummer sein, nicht „${port}“.`)
 const url = `http://127.0.0.1:${port}`
 
+// `MINIMAP_WEB_CHROMIUM`: ein vorhandenes Chromium statt der Fassung, die Playwright verlangt. Cloud-Sessions bringen eines mit,
+// das nicht zur Fassung im Projekt passt, und können keines laden.
+const executablePath = process.env.MINIMAP_WEB_CHROMIUM
+const launchOptions = executablePath ? { executablePath } : {}
+
 export default defineConfig({
   testDir: import.meta.dirname,
   testMatch: /[\\/]web[\\/][^\\/]+\.web\.mjs$/,
@@ -25,7 +30,7 @@ export default defineConfig({
   outputDir: join(import.meta.dirname, '../../artifacts/web'),
   use: { baseURL: url },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } }
   ],
   webServer: { command: `npm run dev:web -- --port ${port}`, url, reuseExistingServer: true, timeout: 60_000 }

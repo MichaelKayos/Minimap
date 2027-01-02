@@ -26,7 +26,7 @@ node "$K" stand --rolle <deine-rolle> --text "…"
 
 - `node "$K" lesen --rolle <deine-rolle>`: vor jeder neuen Aufgabe, nach jeder Lieferung und bevor du aufhörst.
 - `node "$K" senden --rolle <deine-rolle> --an <rolle> --art frage --betreff "…" --text "…"`: Arten sind `info`, `frage`, `antwort` und `lieferung`; Antworten mit `--zu <id>`. Längeres mit `--datei <pfad>`.
-- `node "$K" warten --rolle <deine-rolle>`: wenn du nichts zu tun hast. Es endet, sobald etwas für dich kommt; dann lies, handle und warte wieder. Lass es im Hintergrund laufen, wenn du das kannst.
+- `node "$K" warten --rolle <deine-rolle>`: wenn du nichts zu tun hast. Es endet, sobald du etwas tun musst, nicht bei einer Info; dann lies, handle und warte wieder. Lass es im Hintergrund laufen, wenn du das kannst.
 
 `K` gilt nur in derselben Shell; setze es sonst neu.
 
