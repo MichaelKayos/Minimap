@@ -43,6 +43,8 @@ Plan: [<Titel>](../specs/<plan>.md) · Entscheidungen 1, 3
 
 Criteria describe observable behaviour, one per line, each followed by `  - Prüfung: <standard|review|critical> · <Erwartung> · <Referenz>`. Use `critical` for lost data, rights, migrations and publishing.
 
+A ticket that replaces an existing way gets one criterion for what the old way could do: the new way can do it too, or the plan names the decision to drop it.
+
 Done when: each ticket has What to build, Type, Status `needs-triage`, criteria with checks, and its requirements.
 
 ## 3. Order

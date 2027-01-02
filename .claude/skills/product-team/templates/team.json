@@ -26,12 +26,13 @@
       "name": "Inbox",
       "aufgabe": "Anlaufstelle des Nutzers: gibt seine Anliegen an die richtige Rolle, holt Antworten und seine Entscheidungen ein. Baut und entscheidet nichts.",
       "vorlage": "inbox",
-      "start": "hier"
+      "start": "hier",
+      "anlaufstelle": true
     },
     {
       "id": "delivery-manager",
       "name": "Delivery Manager",
-      "aufgabe": "Verantwortet System, Prozess und Delivery Team: plant die Umsetzung, verteilt Aufträge, lässt Lieferungen prüfen und führt sie zusammen.",
+      "aufgabe": "Führt die laufende Arbeit mit der aktuellen Version des Delivery Systems: plant die Umsetzung, verteilt Aufträge, lässt Lieferungen prüfen und führt sie zusammen.",
       "leitung": true,
       "vorlage": "delivery-manager",
       "start": "cloud",
@@ -48,9 +49,10 @@
     {
       "id": "architekt",
       "name": "Solution Architekt",
-      "aufgabe": "Berät zu Aufbau, Risiken und Reihenfolge und zeichnet Soll und Ist. Ändert keinen Code.",
+      "aufgabe": "Verantwortet das Architekturdokument, prüft den Code regelmäßig dagegen, plant die Schritte dorthin und berät. Ändert keinen Code.",
       "vorlage": "architekt",
-      "start": "cloud"
+      "start": "cloud",
+      "schreibt": true
     },
     {
       "id": "ux",
@@ -63,7 +65,7 @@
     {
       "id": "coach",
       "name": "Agile Coach",
-      "aufgabe": "Verantwortet die laufende Verbesserung: sammelt, belegt und ordnet Vorschläge, führt das Improvement Backlog und prüft, ob sie helfen. Ändert keinen Code und keine Tickets.",
+      "aufgabe": "Verbessert mit dem Delivery Manager den laufenden Betrieb: sammelt, belegt und ordnet Vorschläge, führt das Improvement Backlog und prüft, ob sie helfen. Ändert keinen Code und keine Tickets.",
       "vorlage": "coach",
       "start": "cloud"
     },

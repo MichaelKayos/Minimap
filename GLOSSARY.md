@@ -16,6 +16,10 @@ _English_: Environment (im Code). _Not_: Workspace, Project
 Die Fläche neben dem Chat einer Agenten-Session, mit den Reitern Vorschau, Änderungen, Team, Umgebung und, wenn es einen Plan gibt, Plan. Die Wahl des Reiters merkt sich Minimap je Session. Unter 820 px Breite liegt sie über dem Chat. Im Code `Companion` (`src/renderer/src/composables/use-native-desk.ts`).
 _Avoid_: Seitenleiste (das ist die linke Leiste des Fensters), Panel
 
+**Delivery System** (_English_: delivery system):
+Regeln, Skills, Rollen und Vorlagen, mit denen Menschen und Agenten eine Idee bis zur abgenommenen Lieferung bringen, als Dateien im Projekt und mit einer gemeinsamen Version. Inhalt und Version stehen in `.minimap/delivery-system.md`. Der *Wertstrom* ist der Weg darin.
+_Avoid_: Prozess, Framework
+
 **Wertstrom** (_English_: value stream):
 Der Weg eines Gegenstands (Plan oder Ticket) von der Idee bis zur bewerteten Wirkung beim Nutzer, in Phasen mit Gates. Die Reihenfolge ist eine Empfehlung, Rückwege gehören dazu. Als Workflows und Skills in `docs/wertstrom.md`.
 _Avoid_: Prozess, Pipeline

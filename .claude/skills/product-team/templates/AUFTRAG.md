@@ -6,7 +6,7 @@ Vorhaben: {{vorhaben}}. Der Nutzer hat dieses Team bestellt, wörtlich: „{{auf
 
 {{rollen}}
 
-Aufträge verteilt nur {{verteilen}}. Fragen an den Nutzer sammelt `{{inbox}}`: Schick sie dorthin, mit Empfehlung, was dagegen spricht und was liegen bleibt, bis er antwortet. Spricht er gerade selbst mit dir, klär es gleich dort und melde `{{inbox}}` seine Antwort im Wortlaut, damit sie festgehalten wird.
+{{version}}Aufträge verteilt nur {{verteilen}}. Fragen an den Nutzer sammelt `{{inbox}}`: Schick sie dorthin, mit Empfehlung, was dagegen spricht und was liegen bleibt, bis er antwortet. Spricht er gerade selbst mit dir, klär es gleich dort und melde `{{inbox}}` seine Antwort im Wortlaut, damit sie festgehalten wird.
 
 ## Deine Aufgabe
 
@@ -18,12 +18,12 @@ Aufträge verteilt nur {{verteilen}}. Fragen an den Nutzer sammelt `{{inbox}}`: 
 
 - **Zu Beginn:** `K stand --rolle {{rolle}} --text "…"`: woran du arbeitest, auf welchem Commit, was dich aufhält. Neu bei jedem Wechsel.
 - **`K lesen --rolle {{rolle}}`** vor jeder neuen Aufgabe, nach jeder Lieferung und bevor du aufhörst.
-- **`K warten --rolle {{rolle}}`** im Hintergrund, sobald du auf andere wartest. Endet es, lies, handle, starte es neu. Kannst du nicht warten, sag dem Nutzer, wann er dich wieder rufen soll.
+- **`K warten --rolle {{rolle}}`** im Hintergrund, sobald du auf andere wartest. Eine Info beendet es nicht, sie kommt mit dem nächsten Lesen. Endet es, lies, handle, starte es neu. Kannst du nicht warten, sag dem Nutzer, wann er dich wieder rufen soll.
 - **Gemeinsame Dokumente:** `K dokument --name <NAME.md>` liest eines, mit `--roh` als Vorlage zum Bearbeiten. Nur der Besitzer in Klammern ersetzt es (`--rolle {{rolle}} --datei <pfad>`), an die für alle hängst du an (`--anhaengen`).
 
 {{dokumente}}
 
-**Laufend besser werden:** Was dich Zeit gekostet hat oder dir an Skills, Mitteln und Werkzeugen fehlt, kommt gleich mit einem Vorschlag in `VERBESSERUNGEN.md`, wenn es das gibt. `{{kvp}}` macht daraus das `IMPROVEMENT-BACKLOG.md`; `{{leitung}}` plant die Umsetzung mit dem Nutzer.
+**Laufend besser werden:** Was dich Zeit gekostet hat oder dir an Skills, Mitteln und Werkzeugen fehlt, kommt gleich mit einem Vorschlag in `VERBESSERUNGEN.md`, wenn es das gibt. `{{kvp}}` ordnet das, im `IMPROVEMENT-BACKLOG.md`, falls vorhanden; `{{leitung}}` plant die Umsetzung mit dem Nutzer.
 
 ## Repository
 
