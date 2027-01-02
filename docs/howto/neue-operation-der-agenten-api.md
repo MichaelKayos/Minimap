@@ -198,18 +198,22 @@ An der lokalen Tür läuft er als Aufruf mit `id`, `{ cancel: <id> }` bestellt i
 
 Der Server `minimap` nennt nach den Operationen mit `mcpTool` immer `search-catalog` und `call-operation` (`src/shared/agent-api/fixed-tools.ts`, für Endpunkt und stdio). Für eine neue Operation ist dort nichts zu tun:
 
-- `search-catalog` sucht mit einem oder mehreren Wörtern in Kennung und Beschreibung dessen, was der Aufrufer sieht. Bis zu zehn Treffer kommen mit Schemas wie bei `catalog.describe`, die übrigen stehen mit Kennung in `more`. Es fragt nie nach dem Zugriff. Kann Minimap nicht sagen, was der Aufrufer sieht, kommt derselbe Grund wie bei jedem anderen Aufruf (`server-disabled`, `app-not-running`), nie eine leere Liste. Damit ein Agent die Operation findet, gehören die Wörter, nach denen er sucht, in `description`.
+- `search-catalog` sucht mit einem oder mehreren Wörtern in Kennung und Beschreibung dessen, was der Aufrufer sieht (`src/shared/agent-api/catalog-search.ts`, knapp seit agent-experience/03). Je Treffer stehen Kennung, der erste Satz der Beschreibung und das nötige Recht da, die besten zuerst, zehn je Antwort; `total` zählt alle, `skip` holt die nächsten. Schemas und Gründe gibt nur `catalog.describe` (über `call-operation`), das sagt `next`, auch für einen Client ohne Stufe: `catalog.describe` fragt nie nach „Ansicht“, `events.list` schon. Ohne Treffer nennt `near` ähnliche Wörter aus dem, was der Aufrufer sieht. Es fragt nie nach dem Zugriff. Kann Minimap nicht sagen, was der Aufrufer sieht, kommt derselbe Grund wie bei jedem anderen Aufruf (`server-disabled`, `app-not-running`), nie eine leere Liste. Damit ein Agent die Operation findet, gehören die Wörter, nach denen er sucht, in `description`, und ihr erster Satz sagt für sich allein, was sie tut; nach 200 Zeichen ist er gekürzt.
 - `call-operation` ruft mit `operation` und `input` durch dasselbe Tor; `input` geht roh dorthin, kein Feld fällt vorher weg: Gründe, Einzelheit, Bilder, `longestWaitMs` und Abbruch sind wie beim eigenen Werkzeug. Eine Ausnahme: Beim eigenen Werkzeug lässt das MCP-SDK ein Feld `__proto__` auf oberster Ebene fallen, bevor Minimap es sieht; über `call-operation` lehnt ein strenges Schema es ab. Einen Strom weist es mit `unknown-operation` ab. Weil es jede Operation rufen kann, trägt es `destructiveHint`, nie `readOnlyHint`.
 
 In den Aktivitäten von Claude, im Verlauf und in Einstellungen › MCP-Server steht statt `call-operation` die gerufene Operation (`shownTool`).
 
 **Regeln in fremden Clients:** Sperrt oder erlaubt jemand dort ein einzelnes Werkzeug, etwa `ecs_edit`, gilt das nicht für dieselbe Operation über `call-operation`. Wer `call-operation` dauerhaft erlaubt, wird im Client für keine Operation mehr gefragt. Was ein Client darf, begrenzt man darum in Minimap mit seiner Stufe; sie gilt auf beiden Wegen.
 
+## Ereignisse nachschlagen (agenten-zugriff/79)
+
+`events.list` und `events.describe` (`src/shared/agent-api/operations/look-up-events.ts`, Stufe Ansicht) sind für Ereignisse, was `catalog.list` und `catalog.describe` für Operationen sind: jedes Ereignis des Kerns, der laufenden Kern-Erweiterungen und der Nutzer-Erweiterungen, die in der Umgebung des Aufrufers laufen, nach Gruppe, Bereich und Name. Die Antwort entsteht in `src/shared/contract/events/catalog.ts` aus den Definitionen; für ein neues Ereignis ist hier nichts zu tun. `use` sagt, was dieser Aufrufer damit tun kann: `subscribe` (`events.subscribe`), `wake` (`chat.subscribe`, nur für eigene Läufe), `autopilot` (`autopilots.propose`). Gibt es eine dieser Operationen für ihn nicht (`gate.available`), fehlt die Verwendung. `requires` nennt je Verwendung die Felder, von denen der Filter eines nennen muss (`requiredFields` in `src/shared/workflows/required-filter.ts`). Ändert sich eine dieser drei Prüfungen, gehört `usesOf` dazu; `tests/unit/main/app/event-uses.test.ts` vergleicht jedes Ereignis mit den echten.
+
 ## Ereignisse abonnieren (agenten-zugriff/42)
 
 `events.subscribe` (`src/shared/agent-api/operations/follow-what-happens.ts`, Stufe Sehen) ist der Strom der Ereignisse des Ordners des Aufrufers: `minimap events subscribe --names '["ticket.moved"]'`, `names` ist eine Liste und an der CLI darum JSON. Der Stand nennt in `cursor` die Kennung, ab der er zählt. Mit `--after <kennung>` stehen in `snapshot.events` die verpassten Ereignisse aus dem Journal, höchstens eine Seite (`JOURNAL_PAGE`). Waren es mehr, oder kennt das Journal die Kennung nicht mehr, trägt der Stand `missed` und keine Ereignisse: Der Aufrufer liest dann neu. Dasselbe `missed` sagt auch, dass er zurückfiel.
 
-Welche Arten er bekommt, sagt der Ereigniskatalog: Ein neues Ereignis ist zu, bis seine Liste in `forCallers` steht (`src/shared/contract/events/define.ts`). Es muss `environment` in der Nutzlast tragen, sonst kommt es nie an; das betrifft heute `session.ended` und `terminal.ended`. Hat eine Operation einen Stand, den Aufrufer verfolgen, bekommt sie einen eigenen Strom; das Ereignis sagt nur, dass etwas geschah.
+Welche Arten er bekommt, sagt der Ereigniskatalog: Ein neues Ereignis ist zu, bis seine Liste in `forCallers` steht (`src/shared/contract/events/define.ts`). Es muss `environment` in der Nutzlast tragen, sonst kommt es nie an; das betrifft heute `session.ended` und `terminal.ended`. Für `session.ended`, das freigegeben ist und trotzdem nie ankommt, sagt es `note` in `events.describe` ([agenten-zugriff/84](../../.scratch/agenten-zugriff/issues/84-session-ended-kommt-bei-abonnenten-nie-an.md)). Hat eine Operation einen Stand, den Aufrufer verfolgen, bekommt sie einen eigenen Strom; das Ereignis sagt nur, dass etwas geschah.
 
 ## Ohne Fenster
 
@@ -218,7 +222,7 @@ Der Kern läuft auch ohne Fenster (`minimap serve`), und dieselben Operationen s
 | Operation | Ohne Fenster |
 | --- | --- |
 | `core.status` | immer ein Wert, mit `window: "none"` |
-| `catalog.list`, `catalog.describe` | dasselbe wie mit Fenster |
+| `catalog.list`, `catalog.describe`, `events.list`, `events.describe` | dasselbe wie mit Fenster |
 | die übrigen `board.*`, `workflows.*` | dasselbe wie mit Fenster |
 | `view.windows` | leere Liste |
 | `view.show`, `view.capture`, `view.highlight`, `open.view`, `open.file`, `open.session`, `open.ticket`, `go.back`, `board.show-ticket-copy`, `git.show-worktree-file` | `no-window` (Exitcode 4) |
@@ -231,7 +235,7 @@ Ein Aufrufer ohne die Stufe bekommt in jedem Fall den Grund des Registers, etwa 
 
 ## Der Katalog nennt sie von selbst
 
-`catalog.list` und `catalog.describe` (agenten-zugriff/39, `src/main/agent-api/catalog/handlers.ts`, Stufe Ansicht) lesen eine neue Operation aus ihrem Eintrag; zu tun ist nichts. `catalog.list` nennt Kennung, Beschreibung, Art, Wirkung, verlangte Stufe und die vier Merkmale, `catalog.describe --operation <kennung>` dazu die Schemas wie in `tools/list` und jeden Grund mit seiner Klasse. Welche Operationen es für den Aufrufer gibt, entscheidet nur `gate.available`; seine Stufe filtert nicht. Eine Kennung, die es für ihn nicht gibt, ist `not-found`, gleich ob sie unbekannt ist, nur eigenen Läufen gehört oder ihre Erweiterung aus ist.
+`catalog.list` und `catalog.describe` (agenten-zugriff/39, `src/main/agent-api/catalog/handlers.ts`, Stufe Ansicht) lesen eine neue Operation aus ihrem Eintrag; zu tun ist nichts. `catalog.list` nennt Kennung, Beschreibung, Art, Wirkung, verlangte Stufe und die vier Merkmale, `catalog.describe --operation <kennung>` dazu das Schema der Eingabe wie in `tools/list` und jeden Grund mit seiner Klasse, mit `--output` auch das der Antwort (agent-experience/03). Welche Operationen es für den Aufrufer gibt, entscheidet nur `gate.available`; seine Stufe filtert nicht. Eine Kennung, die es für ihn nicht gibt, ist `not-found`, gleich ob sie unbekannt ist, nur eigenen Läufen gehört oder ihre Erweiterung aus ist.
 
 ## Tests
 

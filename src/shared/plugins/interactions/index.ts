@@ -7,6 +7,7 @@
  * übrigen Dateien bleiben, wo sie waren.
  */
 import * as v from 'valibot'
+import { inGroup } from '../../contract/events/define'
 import { defineEvents } from '../../contract/events/define-events'
 import { PAGE_RETENTIONS } from '../../interactions/retention'
 import { catalogType, definePlugin } from '../define'
@@ -17,16 +18,19 @@ export const interactionsPlugin = definePlugin({
   title: (m) => m.interactions.heading,
   // Was sich änderte, ohne Inhalt und ohne Umgebung (kein Fenster erfährt, welche andere Umgebung sich änderte):
   // Jedes Fenster liest seinen Stand selbst neu (architecture/135, statt der Kanäle `*.changed`).
-  events: defineEvents('interactions', {
-    changed: { summary: 'Interaction pages of some environment changed; each window reads its own again.' },
-    'access-changed': {
-      summary:
-        'The choice whether runs get the interaction operations of the minimap server changed for some environment.'
-    },
-    'library-changed': { summary: 'Own templates or components of the interaction pages changed.' },
-    'links-changed': { summary: 'A manual link of an interaction page with a feature or ticket changed.' },
-    'pins-changed': { summary: 'An interaction page was pinned, made a tool or unpinned.' }
-  }),
+  events: inGroup(
+    'pages',
+    defineEvents('interactions', {
+      changed: { summary: 'Interaction pages of some environment changed; each window reads its own again.' },
+      'access-changed': {
+        summary:
+          'The choice whether runs get the interaction operations of the minimap server changed for some environment.'
+      },
+      'library-changed': { summary: 'Own templates or components of the interaction pages changed.' },
+      'links-changed': { summary: 'A manual link of an interaction page with a feature or ticket changed.' },
+      'pins-changed': { summary: 'An interaction page was pinned, made a tool or unpinned.' }
+    })
+  ),
   capabilities: ['agent-pages', 'agent-questions'],
   catalog: catalogType<typeof interactionsMessages>(),
   // Die Operationen dazu stehen in `./operations.ts` und kommen erst in `./contract.ts` dazu.

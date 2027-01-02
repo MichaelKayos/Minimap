@@ -123,8 +123,10 @@ function setup(running: OperationCatalog = RUNNING) {
     if ('reason' in answer) throw new Error(answer.reason)
     return v.parse(catalogList.output, answer.value).operations
   }
-  const describeOne = (operation: string, caller: Caller = codex) => ask(caller, 'catalog.describe', { operation })
-  return { access, ask, clock, gate, grant, list, describeOne, probeOff: () => probe.dispose() }
+  const describeOne = (operation: string, caller: Caller = codex) =>
+    ask(caller, 'catalog.describe', { operation, output: true })
+  const describeShort = (operation: string) => ask(codex, 'catalog.describe', { operation })
+  return { access, ask, clock, gate, grant, list, describeOne, describeShort, probeOff: () => probe.dispose() }
 }
 
 describe('catalog.list (agenten-zugriff/39)', () => {
@@ -270,6 +272,21 @@ describe('catalog.describe (agenten-zugriff/39)', () => {
     expect(Object.keys(probe.reasons).sort()).toEqual(['probe-gone', ...AGENT_API_REASONS].sort())
   })
 
+  it('das Schema der Antwort kommt nur auf Verlangen, und die Antwort sagt das (agent-experience/03)', async () => {
+    const { grant, describeOne, describeShort } = setup()
+    grant(codex, 'view')
+    for (const id of ['core.status', 'demo.follow']) {
+      const { value: full } = (await describeOne(id)) as { value: Record<string, unknown> }
+      const { output: _output, snapshot: _snapshot, change: _change, ...rest } = full
+      const short = await describeShort(id)
+      expect(short, id).toMatchObject({ value: { ...rest, next: expect.stringContaining('"output": true') } })
+      expect((short as { text: string }).text, id).toContain('"output": true')
+      for (const field of ['output', 'snapshot', 'change'])
+        expect((short as { value: object }).value, id).not.toHaveProperty(field)
+      expect(full, id).not.toHaveProperty('next')
+    }
+  })
+
   it('die Eingabe ist die aus tools/list, auch mit publishedInput', async () => {
     const { grant, describeOne } = setup()
     grant(codex, 'view')
@@ -353,11 +370,14 @@ describe('minimap catalog (agenten-zugriff/39)', () => {
 
   it('describe nennt Schemas und Gründe als Wort, in der Sprache der App', async () => {
     const cli = program()
-    const german = String((await cli('describe', '--operation', 'demo.follow')).stdout)
+    const german = String((await cli('describe', '--operation', 'demo.follow', '--output')).stdout)
+    const short = String((await cli('describe', '--operation', 'demo.follow')).stdout)
+    expect(short).not.toMatch(/Stand:|Änderung:/)
+    expect(short).toContain('Das Schema der Antwort kommt mit "output": true, an der CLI mit --output.')
     expect(german).toContain('demo.follow · Strom · liest · Sehen\n  Follows a counter.\nEingabe: {"type":"object"')
     expect(german).toMatch(/\nStand: \{.*\nÄnderung: \{.*\nGründe: kein Fenster \(no-window\), Operation unbekannt/)
     useLanguage('en')
-    const english = String((await cli('describe', '--operation', 'demo.follow')).stdout)
+    const english = String((await cli('describe', '--operation', 'demo.follow', '--output')).stdout)
     expect(english).toContain('demo.follow · Stream · reads · See\n  Follows a counter.\nInput: {"type":"object"')
     expect(english).toMatch(/\nSnapshot: \{.*\nChange: \{.*\nReasons: no window \(no-window\)/)
   })

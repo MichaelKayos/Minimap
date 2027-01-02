@@ -354,7 +354,7 @@ export declare const coreEvents: (CoreEventEntry<"session.status-changed", {
     environment: string & v.Brand<"AbsolutePath">;
     checkout: string & v.Brand<"CheckoutId">;
     branch: string & v.Brand<"BranchName">;
-}> | (CoreEventEntry<"interactions.changed", Record<never, never>> | CoreEventEntry<"interactions.access-changed", Record<never, never>> | CoreEventEntry<"interactions.library-changed", Record<never, never>> | CoreEventEntry<"interactions.links-changed", Record<never, never>> | CoreEventEntry<"interactions.pins-changed", Record<never, never>>) | CoreEventEntry<"pull-requests.label-added", {
+}> | CoreEventEntry<"interactions.changed", Record<never, never>> | CoreEventEntry<"interactions.access-changed", Record<never, never>> | CoreEventEntry<"interactions.library-changed", Record<never, never>> | CoreEventEntry<"interactions.links-changed", Record<never, never>> | CoreEventEntry<"interactions.pins-changed", Record<never, never>> | CoreEventEntry<"pull-requests.label-added", {
     label: string & v.Brand<"LabelName">;
     environment: string & v.Brand<"AbsolutePath">;
     number: string & v.Brand<"PullRequestNumber">;

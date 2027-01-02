@@ -6,13 +6,13 @@
 import * as v from 'valibot'
 import { ACCESS_DURATIONS, ACCESS_ENDINGS, GRANT_LEVELS } from '../../agent-api/access'
 import { accessHolderSchema } from '../../agent-api/access-overview'
-import { coreEvent, environment } from './define'
+import { coreEvent, environment, inGroup } from './define'
 
 /** Wer hält: genau ein Agent oder genau ein Client, das Schema lässt nichts anderes zu. */
 const holder = { holder: accessHolderSchema }
 const level = v.picklist(GRANT_LEVELS)
 
-export const accessEvents = [
+export const accessEvents = inGroup('app', [
   coreEvent(
     'access.requested',
     'A caller of the agent API asked for an access level it does not hold yet.',
@@ -50,4 +50,4 @@ export const accessEvents = [
       ending: 'expired'
     }
   )
-] as const
+])

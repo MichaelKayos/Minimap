@@ -7,7 +7,7 @@
 import * as v from 'valibot'
 import { CLI_NAME } from '../../plugins/define'
 import { FAILURE_REASONS } from '../../plugins/failure'
-import { coreEvent, environment } from './define'
+import { coreEvent, environment, inGroup } from './define'
 
 /** Die ID einer Erweiterung, wie im Manifest und in `pluginSwitches`. */
 export const extensionId = v.pipe(v.string(), v.maxLength(64), v.regex(CLI_NAME), v.brand('ExtensionId'))
@@ -18,7 +18,7 @@ const kind = v.picklist(['core', 'user'])
 /** Warum sie aus ist: der Schalter der Liste oder ein Grund der Aufsicht (`FAILURE_REASONS`). */
 export const OFF_REASONS = ['switched-off', ...FAILURE_REASONS] as const
 
-export const extensionSwitchEvents = [
+export const extensionSwitchEvents = inGroup('app', [
   coreEvent(
     'extension.enabled',
     'An extension was switched on in the list of extensions.',
@@ -46,4 +46,4 @@ export const extensionSwitchEvents = [
     { extension: extensionId, kind },
     { extension: 'word-count', kind: 'user' }
   )
-] as const
+])

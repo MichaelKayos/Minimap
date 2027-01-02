@@ -1,6 +1,6 @@
 # Eventkatalog: Ereignisse nachschlagen wie Operationen
 
-Stand: 30. Dezember 2026 · vom Nutzer bestätigt (im Chat), nichts gebaut.
+Stand: 30. Dezember 2026 · vom Nutzer bestätigt (im Chat), 79 gebaut.
 
 ## Problem
 
@@ -21,7 +21,7 @@ Der Kern hat einen Katalog typisierter Ereignisse ([ADR 0027](../../../docs/adr/
 
 ## Entscheidungen
 
-Alle vom Nutzer am 30. Dezember 2026 im Chat bestätigt.
+Alle vom Nutzer am 30. Dezember 2026 im Chat bestätigt. Am 1. Januar 2027 nachgetragen: `routine.completed`, das später dazukam, gehört in die Gruppe `workflows`.
 
 - **K1** · Der Eventkatalog hat zwei Operationen, `events.list` und `events.describe`, und entsteht aus den Definitionen der Ereignisse.
 - **K2** · Er ist in sieben Gruppen gegliedert (siehe „Gliederung“). Kein Ereignis wird dafür umbenannt.
@@ -38,7 +38,7 @@ Drei Ebenen: Gruppe, Bereich, Ereignis. Der Bereich ist der Teil des Namens vor 
 | `sessions` | `session`, `terminal`, `work-context` |
 | `work` | `ticket`, `feature`, `epic`, `inbox`, `canvas` |
 | `code` | `git`, `worktrees`, `files`, `pull-requests` |
-| `workflows` | `workflow` |
+| `workflows` | `workflow`, `routine` |
 | `pages` | `interactions` |
 | `app` | `environment`, `app`, `setting`, `extension`, `access`, `mcp-endpoint`, `system-monitor` |
 | `extensions` | `ext.<id>`, die eigenen Ereignisse der Nutzer-Erweiterungen |
@@ -68,6 +68,7 @@ Die **Verwendung** sagt, was ein Agent mit dem Ereignis tun kann: `subscribe` (S
 - [79](../issues/79-eventkatalog-events-list-und-events-describe.md): Eventkatalog mit `events.list` und `events.describe`
 - [80](../issues/80-autopilots-events-geht-im-eventkatalog-auf.md): `autopilots.events` geht im Eventkatalog auf
 - [81](../issues/81-operationen-und-ereignisse-verknuepfen.md): Operationen und Ereignisse verknüpfen
+- [84](../issues/84-session-ended-kommt-bei-abonnenten-nie-an.md): `session.ended` kommt bei Abonnenten nie an (Fehler, beim Bau von 79 gefunden)
 
 ## Offen
 

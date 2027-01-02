@@ -3,10 +3,10 @@ import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import { AGENT_OPERATIONS } from '@src/shared/agent-api/catalog'
 import { defineOperation, toolNameOf, type OperationCatalog } from '@src/shared/agent-api/define-operation'
-import { answerTool, SEARCH_HITS, servedTools, shownTool } from '@src/shared/agent-api/fixed-tools'
-import { catalogEntryOf, publishedSchemasOf } from '@src/shared/agent-api/mcp-face'
+import { firstSentence, SEARCH_HITS, type searchResult } from '@src/shared/agent-api/catalog-search'
+import { answerTool, servedTools, shownTool } from '@src/shared/agent-api/fixed-tools'
+import { catalogDescriptionOf, catalogEntryOf, publishedSchemasOf } from '@src/shared/agent-api/mcp-face'
 import { isOperationTool, isSessionServerTool, shownToolName } from '@src/shared/agent-api/session-tools'
-import { MCP_REPLY_MAX_BYTES, replyBytes } from '@src/shared/mcp/tool-content'
 import { echo, FIXED_TOOLS, follow, peek } from '@tests/support/agent-api-example'
 
 const fixed = servedTools([])
@@ -33,7 +33,8 @@ async function search(catalog: OperationCatalog, input: unknown) {
   expect(ask).not.toHaveBeenCalled()
   return reply
 }
-type Found = { operations: { id: string }[]; more: string[] }
+type Found = v.InferOutput<typeof searchResult>
+const never = { reason: 'operation-failed' }
 const found = async (catalog: OperationCatalog, query: string) =>
   (await search(catalog, { query })).structured['result'] as Found
 
@@ -87,14 +88,28 @@ describe('Namen und Hinweise', () => {
 describe('Durchsuchen', () => {
   const { mcpTool: _, ...plain } = echo
 
-  it('nennt zu einem Wort die passenden mit Kennung, Beschreibung und den Schemas des Katalogs', async () => {
+  it('nennt zu einem Wort die passenden mit Kennung, Satz und Recht, ohne Schemas, und wo es die gibt', async () => {
     const catalog = [plain, peek, follow]
-    expect(await found(catalog, 'ECHO')).toEqual({
-      operations: [{ ...catalogEntryOf(plain), ...publishedSchemasOf(plain) }],
-      more: []
-    })
-    expect(await found(catalog, 'nichts')).toEqual({ operations: [], more: [] })
+    const { operations, total, next, ...rest } = await found(catalog, 'ECHO')
+    expect(operations).toEqual([{ id: 'demo.echo', description: 'Echoes the text.', access: 'view' }])
+    expect(total).toBe(1)
+    expect(next).toContain('{"operation":"catalog.describe","input":{"operation":"<id>"}}')
+    expect(rest).toEqual({})
     expect((await found(catalog, 'demo_peek')).operations.map(({ id }) => id)).toEqual(['demo.peek'])
+  })
+
+  it('sagt an einem Strom, dass er einer ist: Über MCP läuft er nicht', async () => {
+    const [hit] = (await found([plain, follow], 'follow')).operations
+    expect(hit).toMatchObject({ id: 'demo.follow', kind: 'stream' })
+    expect(fixed[0]!.description).toContain('kind "stream" cannot be called over MCP')
+  })
+
+  it('das Werkzeug sagt selbst, wo die Schemas jetzt stehen (agent-experience/03)', () => {
+    const [searching, calling] = fixed
+    expect(searching!.description).toMatch(
+      /no schemas: get the input schema .*`call-operation` and .*`catalog\.describe`/
+    )
+    expect(calling!.description).toContain('`catalog.describe`')
   })
 
   it('die mit mehr passenden Wörtern zuerst; ein Wort in der Kennung zählt mehr als eins in der Beschreibung', async () => {
@@ -105,19 +120,36 @@ describe('Durchsuchen', () => {
     expect(both[0]).toBe('demo.follow')
   })
 
-  it('höchstens zehn mit Schema, die übrigen nur mit Kennung', async () => {
-    const { operations, more } = await found(many(SEARCH_HITS + 2), 'many')
-    expect(operations).toHaveLength(SEARCH_HITS)
-    expect(more).toEqual(['demo.number10', 'demo.number11'])
+  it('höchstens zehn; die Zahl aller steht da, und wie man die nächsten bekommt', async () => {
+    const catalog = many(SEARCH_HITS + 2)
+    const first = await found(catalog, 'many')
+    expect(first.operations).toHaveLength(SEARCH_HITS)
+    expect(first.total).toBe(12)
+    expect(first.next).toContain('2 more: same query with "skip":10')
+    const second = (await search(catalog, { query: 'many', skip: 10 })).structured['result'] as Found
+    expect(second.operations.map(({ id }) => id)).toEqual(['demo.number10', 'demo.number11'])
+    expect(second.next).not.toContain('more')
+    const past = (await search(catalog, { query: 'many', skip: 20 })).structured['result'] as Found
+    expect(past).toMatchObject({ operations: [], total: 12, next: expect.stringContaining('smaller skip') })
+    expect(past).not.toHaveProperty('near')
   })
 
-  it('bleibt auch mit riesigen Einträgen unter der Obergrenze und nennt sie dann nur mit Kennung', async () => {
+  it('bleibt auch mit riesigen Beschreibungen knapp', async () => {
     const reply = await search(many(6, 'many '.repeat(10_000)), { query: 'many' })
     expect(reply.isError).toBe(false)
-    expect(replyBytes(reply)).toBeLessThan(MCP_REPLY_MAX_BYTES)
-    const { operations, more } = reply.structured['result'] as Found
-    expect(operations).toHaveLength(2)
-    expect(more).toHaveLength(4)
+    expect(reply.text.length).toBeLessThan(2_000)
+  })
+
+  it('ohne Treffer nennt sie nahe Begriffe, nur aus dem, was der Aufrufer sieht; sonst die Bereiche', async () => {
+    const near = async (query: string, available: OperationCatalog = [plain, peek]) => {
+      const face = { operations: [plain, peek, follow], available: () => available, ask: async () => never }
+      return (await answerTool('search-catalog', { query }, face)).structured['result'] as Found
+    }
+    expect(await near('echoo')).toMatchObject({ operations: [], total: 0, near: expect.arrayContaining(['echo']) })
+    expect((await near('echoing')).near).toEqual(expect.arrayContaining(['echo', 'echoes']))
+    expect((await near('folow')).near).toEqual(['demo'])
+    expect((await near('folow', [follow])).near).toContain('follow')
+    expect((await near('xyz')).near).toEqual(['demo'])
   })
 
   it.each([
@@ -126,9 +158,69 @@ describe('Durchsuchen', () => {
     [
       { query: 'x', limit: 3 },
       { path: '/limit', rule: 'unknown_field' }
+    ],
+    [
+      { query: 'x', skip: -1 },
+      { path: '/skip', rule: 'out_of_range' }
     ]
   ])('%j ist invalid-input', async (input, detail) => {
     expect((await search([echo], input)).structured).toMatchObject({ reason: 'invalid-input', detail })
+  })
+})
+
+describe('Durchsuchen im ausgelieferten Katalog (agent-experience/03)', () => {
+  const visible = AGENT_OPERATIONS.filter(({ callers }) => callers !== 'human')
+  /** Womit Agenten suchen: je Bereich das Wort, dazu übliche Paare aus Tätigkeit und Sache. */
+  const QUERIES = [
+    ...['ticket', 'board', 'create ticket', 'move ticket', 'session', 'start session', 'read session', 'chat'],
+    ...['rename chat', 'workflow', 'start workflow', 'autopilot', 'event', 'subscribe', 'pull request', 'git diff'],
+    ...['worktree', 'inbox', 'send message', 'open file', 'view', 'screenshot', 'ecs', 'interactions', 'canvas'],
+    'settings'
+  ]
+  const sizeOf = (value: object) => JSON.stringify(value).length
+  const operationOf = (id: string) => visible.find((operation) => operation.id === id)!
+  /** Die Treffer, wie die Suche sie bis Fassung 1.25 schickte: mit beiden Schemas. */
+  const before = ({ operations }: Found) =>
+    sizeOf(operations.map(({ id }) => ({ ...catalogEntryOf(operationOf(id)), ...publishedSchemasOf(operationOf(id)) })))
+
+  it('antwortet im Mittel mit höchstens einem Fünftel der Zeichen; auch mit Beschreibung samt Ausgabe bleibt jede Suche darunter', async () => {
+    const sizes = await Promise.all(
+      QUERIES.map(async (query) => {
+        const answer = await found(visible, query)
+        const best = operationOf(answer.operations[0]!.id)
+        return {
+          query,
+          before: before(answer),
+          search: sizeOf(answer),
+          described: sizeOf({ ...catalogEntryOf(best), ...publishedSchemasOf(best) })
+        }
+      })
+    )
+    const sum = (field: 'before' | 'search') => sizes.reduce((all, one) => all + one[field], 0)
+    expect(sum('search') * 5).toBeLessThanOrEqual(sum('before'))
+    for (const one of sizes) expect(one.search + one.described, one.query).toBeLessThan(one.before)
+  })
+
+  it('Satz und Recht sind die aus catalog.list, das auch die CLI ausgibt', async () => {
+    const hits = (await Promise.all(QUERIES.map((query) => found(visible, query)))).flatMap((one) => one.operations)
+    for (const { id, description, access } of hits) {
+      expect(access, id).toBe(operationOf(id).access)
+      expect(description, id).toBe(firstSentence(catalogDescriptionOf(AGENT_OPERATIONS, operationOf(id))))
+    }
+  })
+
+  it('ein Satz endet am Satzende, nie mitten in einer Kennung, und ist höchstens 200 Zeichen lang', () => {
+    expect(firstSentence('Runs workflows.list again, e.g. now. Then more.')).toBe(
+      'Runs workflows.list again, e.g. now.'
+    )
+    expect(firstSentence('No end')).toBe('No end')
+    expect(firstSentence(`${'wort '.repeat(60)}ende. Neu.`)).toMatch(/wort …$/)
+    for (const { id, description } of AGENT_OPERATIONS) {
+      const sentence = firstSentence(description)
+      expect(sentence.length, id).toBeGreaterThan(10)
+      expect(sentence.length, id).toBeLessThanOrEqual(202)
+      expect(description.startsWith(sentence.replace(/ …$/, '')), id).toBe(true)
+    }
   })
 })
 

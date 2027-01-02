@@ -11,7 +11,7 @@
  * Ereignis (architecture/127): `canvas.saved`, wenn das Speichern der App die Datei schrieb; nicht je Bewegung auf der
  * Fläche und nicht, wenn die Datei inzwischen anders war. Mit `coreEvent`, weil `environment` eine Marke braucht.
  */
-import { coreEvent, environment, forCallers } from '../../contract/events/define'
+import { coreEvent, environment, forCallers, inGroup } from '../../contract/events/define'
 import { entry } from '../../contract/values'
 import { catalogType, definePlugin } from '../define'
 import type { canvasMessages } from './messages'
@@ -38,13 +38,16 @@ export const canvasPlugin = definePlugin({
       add: { title: (m) => m.whiteboardCreate.openMore, popup: 'dialog' }
     }
   },
-  events: forCallers([
-    coreEvent(
-      'canvas.saved',
-      'The app saved a canvas file of an environment.',
-      { environment, canvas: entry },
-      { environment: '/projects/demo', canvas: 'docs/flow.canvas' }
-    )
-  ]),
+  events: inGroup(
+    'work',
+    forCallers([
+      coreEvent(
+        'canvas.saved',
+        'The app saved a canvas file of an environment.',
+        { environment, canvas: entry },
+        { environment: '/projects/demo', canvas: 'docs/flow.canvas' }
+      )
+    ])
+  ),
   paneKinds: { canvas: { files: ['.canvas'] } }
 })

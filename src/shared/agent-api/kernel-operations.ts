@@ -14,7 +14,7 @@
  * „Sehen, wer Zugriff hat“ mit `access.journal` (agenten-zugriff/45),
  * „Entscheiden, wer Zugriff hat“ mit `access.grant`, `access.pre-grant` und `client-tokens.*` (agenten-zugriff/44),
  * „Gekoppelte Geräte verwalten“ mit `devices.*` (agenten-zugriff/59). Den
- * Ereignissen seines Ordners folgt ein Aufrufer mit `events.subscribe` (agenten-zugriff/42). Den Handler je Operation verlangt das Register im Hauptprozess (`src/main/agent-api/handlers.ts`) beim Übersetzen.
+ * Ereignissen seines Ordners folgt ein Aufrufer mit `events.subscribe` (agenten-zugriff/42), nachschlagen kann er sie mit `events.list` und `events.describe` (agenten-zugriff/79). Den Handler je Operation verlangt das Register im Hauptprozess (`src/main/agent-api/handlers.ts`) beim Übersetzen.
  *
  * „Das Projekt-Kit einrichten“ mit `project-kit.*` (geteilte-domaene/11): Lesen für alle, Schreiben nur der Mensch.
  *
@@ -75,6 +75,7 @@ import { chatRename } from './operations/name-your-own-chat'
 import { chatSchedule, chatScheduled, chatUnschedule } from './operations/schedule-your-own-chat'
 import { chatSubscribe, chatSubscriptions, chatUnsubscribe } from './operations/wake-your-own-chat'
 import { eventsSubscribe } from './operations/follow-what-happens'
+import { EVENT_CATALOG } from './operations/look-up-events'
 import { coreRecording, coreStartRecording, coreStopRecording } from './operations/record-performance'
 import { coreStatus } from './operations/see-how-the-core-is'
 import { viewCapture, viewShow, viewWindows } from './operations/see-what-the-human-sees'
@@ -106,12 +107,7 @@ import {
   boardReviewNotes,
   boardRunbook
 } from './operations/read-the-review'
-import {
-  projectKitPreview,
-  projectKitRemove,
-  projectKitStatus,
-  projectKitWrite
-} from './operations/set-up-the-project-kit'
+import { PROJECT_KIT_OPERATIONS } from './operations/set-up-the-project-kit'
 import {
   boardAddCriterion,
   boardAddReference,
@@ -401,10 +397,8 @@ export const KERNEL_OPERATIONS = [
   devicesActivity,
   ...feedbackOperations,
   eventsSubscribe,
-  projectKitStatus,
-  projectKitPreview,
-  projectKitWrite,
-  projectKitRemove,
+  ...EVENT_CATALOG,
+  ...PROJECT_KIT_OPERATIONS,
   sessionsList,
   sessionsGet,
   sessionsRead,

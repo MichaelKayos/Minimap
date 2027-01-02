@@ -199,6 +199,8 @@ describe('Kernoperationen (agenten-zugriff/14)', () => {
       'feedback.publish',
       'feedback.reconcile',
       'events.subscribe',
+      'events.list',
+      'events.describe',
       'project-kit.status',
       'project-kit.preview',
       'project-kit.write',

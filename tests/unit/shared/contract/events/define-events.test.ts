@@ -4,7 +4,7 @@
  */
 import * as v from 'valibot'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { coreEvent } from '@src/shared/contract/events/define'
+import { coreEvent, inGroup } from '@src/shared/contract/events/define'
 import { defineEvents } from '@src/shared/contract/events/define-events'
 import { manifestEvents } from '@src/shared/extension-api/manifest-events'
 import { readManifest, type ExtensionManifest } from '@src/shared/extension-api/manifest'
@@ -25,7 +25,7 @@ const plugin = definePlugin({
   settings: {},
   menuCommands: {},
   pages: {},
-  events: defineEvents('inbox-probe', specs)
+  events: inGroup('work', defineEvents('inbox-probe', specs))
 })
 
 function manifest(): ExtensionManifest {
@@ -88,7 +88,11 @@ describe('defineEvents', () => {
     const fromPlugin = (plugin.events ?? []).map(shape)
     const fromManifest = manifestEvents(manifest()).map(shape)
     expect(fromManifest).toEqual(
-      fromPlugin.map((entry) => ({ ...entry, name: `ext.${entry.name}`, channel: `ext.${entry.channel}` }))
+      fromPlugin.map((entry) => ({
+        ...entry,
+        name: `ext.${entry.name}`,
+        channel: `ext.${entry.channel}`
+      }))
     )
   })
 

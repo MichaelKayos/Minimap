@@ -2,17 +2,15 @@
 import { expect, it } from 'vitest'
 import { AGENT_OPERATIONS } from '@src/shared/agent-api/catalog'
 import { cliCommands, cliHelp, cliWordsOf } from '@src/shared/agent-api/cli-face'
-import { answerTool } from '@src/shared/agent-api/fixed-tools'
 import { reasonClass, traitsOf } from '@src/shared/agent-api/define-operation'
 import { KERNEL_OPERATIONS } from '@src/shared/agent-api/kernel-operations'
 import { boardCreateTicket, boardMoveTicket, boardShow } from '@src/shared/agent-api/operations/work-with-the-board'
-import { publishedSchemasOf } from '@src/shared/agent-api/mcp-face'
+import { catalogDescriptionOf, publishedSchemasOf } from '@src/shared/agent-api/mcp-face'
 import { reasonWords } from '@src/shared/agent-api/reason-words'
 import { de } from '@src/shared/i18n/de'
 import { en } from '@src/shared/i18n/en'
 
 const operations = [boardShow, boardCreateTicket, boardMoveTicket]
-const never = { reason: 'operation-failed' } as const
 const descriptionOf = (id: string) => operations.find((one) => one.id === id)?.description ?? ''
 
 it('hat genau diese Operationen, Stufen, Wirkungen und Eingaben', () => {
@@ -76,10 +74,9 @@ it('CLI und MCP nennen die Folge mit demselben Text (E275)', async () => {
   for (const id of ['board.create-ticket', 'board.move-ticket']) {
     const command = cliCommands(AGENT_OPERATIONS).find(({ operation }) => operation.id === id)!
     expect(cliHelp(AGENT_OPERATIONS, cliWordsOf('en'), command)).toContain(descriptionOf(id))
-    // Ohne `mcpTool` liest ein Client die Beschreibung mit `search-catalog`.
-    const face = { operations: AGENT_OPERATIONS, available: () => AGENT_OPERATIONS, ask: async () => never }
-    const found = await answerTool('search-catalog', { query: id }, face)
-    expect(JSON.stringify(found.structured)).toContain(JSON.stringify(descriptionOf(id)))
+    // Ohne `mcpTool` liest ein Client die ganze Beschreibung mit `catalog.describe`.
+    const operation = AGENT_OPERATIONS.find((one) => one.id === id)!
+    expect(catalogDescriptionOf(AGENT_OPERATIONS, operation)).toBe(descriptionOf(id))
   }
 })
 

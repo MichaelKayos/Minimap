@@ -337,6 +337,8 @@ const INPUTS: Readonly<Record<string, object>> = {
   'devices.activity': { id: '0b7a1f52-6f0c-4b7e-9a55-3f1d2c4e5a60' },
   ...feedbackExamples,
   'events.subscribe': {},
+  'events.list': {},
+  'events.describe': { name: 'ticket.moved' },
   'project-kit.status': {},
   'project-kit.preview': { action: 'write' },
   'project-kit.write': { token: 'a'.repeat(64), replace: false },

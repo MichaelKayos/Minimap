@@ -33,8 +33,14 @@ export interface PullStanding {
   readonly checks: 'running' | 'passed' | 'failed' | null
 }
 
-/** Ein Eintrag des Katalogs: ein Ereignis des Vertrags mit Name, Satz und Schema der Nutzlast. */
-export interface CoreEventEntry<Name extends string = string, Payload = unknown> extends EventEntry<
+/**
+ * Die Gruppe eines Ereignisses im Eventkatalog (agenten-zugriff/79). Ihre Folge steht in
+ * `src/shared/agent-api/event-groups.ts`; `./catalog.ts` prüft beim Übersetzen, dass beide dasselbe nennen.
+ */
+export type EventGroup = 'sessions' | 'work' | 'code' | 'workflows' | 'pages' | 'app' | 'extensions'
+
+/** Ein Ereignis, wie `coreEvent` es baut: noch ohne Gruppe und darum noch nicht im Katalog. */
+export interface UngroupedEvent<Name extends string = string, Payload = unknown> extends EventEntry<
   CoreEvent<Name, Payload>
 > {
   readonly name: Name
@@ -61,13 +67,31 @@ export interface CoreEventEntry<Name extends string = string, Payload = unknown>
   readonly forCallers?: true
 }
 
+/** Ein Eintrag des Katalogs: ein Ereignis des Vertrags mit Name, Satz, Schema der Nutzlast und Gruppe. */
+export interface CoreEventEntry<Name extends string = string, Payload = unknown> extends UngroupedEvent<Name, Payload> {
+  readonly group: EventGroup
+}
+
+/** Je Ereignis einzeln, auch in einer Vereinigung: So bleibt zu jedem Namen seine Nutzlast. */
+type WithGroup<Entry> = Entry extends UngroupedEvent<infer Name, infer Payload> ? CoreEventEntry<Name, Payload> : never
+type Grouped<Entries extends readonly UngroupedEvent[]> = { -readonly [K in keyof Entries]: WithGroup<Entries[K]> }
+
+/**
+ * Gibt Ereignissen ihre Gruppe im Eventkatalog (`events.list`, `docs/ereignisse.md`). Ohne sie nimmt der Katalog keines
+ * an: Der Typ scheitert.
+ */
+export const inGroup = <const Entries extends readonly UngroupedEvent[]>(
+  group: EventGroup,
+  entries: Entries
+): Grouped<Entries> => entries.map((entry) => ({ ...entry, group })) as unknown as Grouped<Entries>
+
 /**
  * Gibt Ereignisse für Aufrufer des Katalogs frei (agenten-zugriff/42): Agenten, fremde Clients und die CLI abonnieren sie
  * mit `events.subscribe`, jeder nur für seinen Ordner. Voreingestellt ist zu. Nicht hinein gehört, was über andere
  * Aufrufer spricht (`access.*`) oder den Rechner statt eines Ordners meint. Ein Ereignis ohne `environment` in der
  * Nutzlast bekommt auch dann niemand.
  */
-export const forCallers = <const Entries extends readonly CoreEventEntry[]>(entries: Entries): Entries =>
+export const forCallers = <const Entries extends readonly UngroupedEvent[]>(entries: Entries): Entries =>
   entries.map((entry) => ({ ...entry, forCallers: true as const })) as unknown as Entries
 
 /** Ein Name `<bereich>.<was-geschah>`, beide Teile in kebab-case. */
@@ -112,7 +136,7 @@ export function coreEvent<const Name extends string, const Entries extends v.Obj
   entries: Entries,
   example: v.InferInput<v.ObjectSchema<Entries, undefined>>,
   traits: Pick<CoreEventEntry, 'merged' | 'standing'> = {}
-): CoreEventEntry<Name, v.InferOutput<v.ObjectSchema<Entries, undefined>>> {
+): UngroupedEvent<Name, v.InferOutput<v.ObjectSchema<Entries, undefined>>> {
   const payload = v.object(entries)
   const value = v.pipe(
     v.object({ name: v.literal(name), id: eventIdSchema, at: eventTime, payload }),

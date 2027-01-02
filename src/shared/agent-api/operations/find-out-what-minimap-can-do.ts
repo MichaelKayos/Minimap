@@ -49,21 +49,27 @@ export const catalogDescribe = defineOperation({
   asksForAccess: false,
   effect: 'read',
   needsApp: true,
-  input: v.object({ operation: v.pipe(v.string(), v.minLength(1), v.maxLength(128)) }),
+  input: v.object({
+    operation: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
+    /** Auch das Schema der Antwort; es macht im Mittel den größten Teil aus, und die wenigsten brauchen es. */
+    output: v.optional(v.boolean())
+  }),
   output: v.strictObject({
     ...entry,
     input: jsonSchema,
-    /** Bei einem Aufruf; ein Strom nennt statt dessen `snapshot` und `change`. */
+    /** Nur mit `output: true`. Ein Strom nennt statt dessen `snapshot` und `change`. */
     output: v.optional(jsonSchema),
     snapshot: v.optional(jsonSchema),
     change: v.optional(jsonSchema),
     /** Jeder Grund, den sie geben kann, auch die allgemeinen, mit seiner Klasse. */
-    reasons: v.record(v.string(), v.picklist(reasonClasses))
+    reasons: v.record(v.string(), v.picklist(reasonClasses)),
+    /** Ohne `output: true`: wie man das Schema der Antwort bekommt. */
+    next: v.optional(v.string())
   }),
   reasons: { 'not-found': COMMON_REASONS['not-found'] },
   description:
-    'One operation from `catalog.list` in full: its input and output as JSON Schema (a stream has a snapshot and a ' +
-    'change instead of an output) and every reason it can refuse with, each with its class. not-found: no such ' +
-    'operation exists for you.',
+    'One operation from `catalog.list`: its full description, its input as JSON Schema and every reason it can refuse ' +
+    'with, each with its class. "output": true adds the schema of the answer (a stream has a snapshot and a change ' +
+    'instead). not-found: no such operation exists for you.',
   example: { operation: 'view.show' }
 })

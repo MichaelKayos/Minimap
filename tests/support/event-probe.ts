@@ -5,7 +5,7 @@
  * Manifest, im Journal und am Sink ankommen, ohne dass eine Datei des Kerns sie nennt.
  */
 import * as v from 'valibot'
-import { coreEvent, environment } from '@src/shared/contract/events/define'
+import { coreEvent, environment, inGroup } from '@src/shared/contract/events/define'
 import { definePlugin } from '@src/shared/plugins/define'
 
 export const eventProbe = definePlugin({
@@ -15,7 +15,7 @@ export const eventProbe = definePlugin({
   settings: {},
   menuCommands: {},
   pages: {},
-  events: [
+  events: inGroup('app', [
     coreEvent(
       'probe.done',
       'A probe finished its work.',
@@ -25,7 +25,7 @@ export const eventProbe = definePlugin({
       },
       { environment: '/projects/demo', result: 'passed' }
     )
-  ]
+  ])
 })
 
 /** Die Liste der Kern-Erweiterungen mit der Probe: für `vi.mock('@src/shared/plugins', …)`. */

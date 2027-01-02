@@ -5,7 +5,8 @@
  * und `answerTool`. Rein: kein Node, kein Electron.
  *
  * - **`search-catalog`** liest nur, was der Aufrufer sieht (`gate.available`). Es ruft keine Operation und fragt nie
- *   nach dem Zugriff. Sagt Minimap nicht, was er sieht, antwortet es mit dem Grund, nie mit einer leeren Liste.
+ *   nach dem Zugriff. Treffer nennt es knapp, ohne Schemas (`./catalog-search.ts`). Sagt Minimap nicht, was er sieht,
+ *   antwortet es mit dem Grund, nie mit einer leeren Liste.
  * - **`call-operation`** geht mit Kennung und Eingabe durch dasselbe Tor wie das eigene Werkzeug der Operation; hier
  *   zählt nur die Form seiner zwei Felder. Einen Strom gibt es auf diesem Weg nicht (`unknown-operation`).
  *
@@ -14,8 +15,8 @@
  */
 import * as v from 'valibot'
 import { inputBreach } from '../interactions/reasons'
-import { replyBytes } from '../mcp/tool-content'
 import { asObject } from '../util/as-object'
+import { ASK_FOR_VIEW, SEARCH_HITS, searchCatalog, searchResult } from './catalog-search'
 import {
   AGENT_API_REASONS,
   findOperation,
@@ -28,11 +29,9 @@ import {
 import {
   agentApiReply,
   agentApiTools,
-  catalogEntryOf,
   envelopeWith,
   jsonSchema,
   operationOfTool,
-  publishedSchemasOf,
   type AgentApiAnswer,
   type AgentApiReply,
   type AgentApiTool
@@ -41,11 +40,6 @@ import {
 const SEARCH = 'search-catalog'
 const CALL = 'call-operation'
 
-/** So viele Treffer kommen mit Beschreibung und Schemas; die übrigen nennt `more` nur mit Kennung. */
-export const SEARCH_HITS = 10
-/** So groß werden diese Treffer zusammen höchstens; weit unter `MCP_REPLY_MAX_BYTES`, denn ein Modell liest sie. */
-const SEARCH_MAX_BYTES = 128 * 1024
-
 const searchInput = v.strictObject({
   query: v.pipe(
     v.string(),
@@ -53,6 +47,15 @@ const searchInput = v.strictObject({
     v.minLength(1),
     v.maxLength(200),
     v.description('One or more words, matched against id and description. Operations matching more words come first.')
+  ),
+  skip: v.optional(
+    v.pipe(
+      v.number(),
+      v.integer(),
+      v.minValue(0),
+      v.maxValue(10_000),
+      v.description(`Leaves out the first matches, for the next ${SEARCH_HITS}.`)
+    )
   )
 })
 
@@ -73,32 +76,27 @@ const callInput = v.strictObject({
   )
 })
 
-const record = v.record(v.string(), v.unknown())
-
 const FIXED_TOOLS: readonly AgentApiTool[] = [
   {
     name: SEARCH,
     description:
-      'Finds operations of Minimap, also those without a tool of their own, each with its id, description, input and ' +
-      `output schema and the access level it requires. At most ${SEARCH_HITS} matches carry schemas; \`more\` names ` +
-      `further ones. Run one with \`${CALL}\`. kind "stream" cannot be called over MCP, only with the CLI \`minimap\`.`,
+      'Finds operations of Minimap, also those without a tool of their own: id, one sentence and the access level ' +
+      `each requires, best first, ${SEARCH_HITS} at a time. It has no schemas: get the input schema and reasons of the ` +
+      `one you need with \`${CALL}\` and operation \`catalog.describe\`, then run it with \`${CALL}\`. ${ASK_FOR_VIEW} ` +
+      'kind "stream" cannot be called over MCP, only with the CLI `minimap`.',
     inputSchema: jsonSchema(searchInput),
     outputSchema: {
       type: 'object',
-      ...jsonSchema(
-        envelopeWith(
-          v.object({ operations: v.array(record), more: v.array(v.string()) }),
-          v.picklist(AGENT_API_REASONS)
-        )
-      )
+      ...jsonSchema(envelopeWith(searchResult, v.picklist(AGENT_API_REASONS)))
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
   {
     name: CALL,
     description:
-      `Runs any operation of Minimap by its id, as found with \`${SEARCH}\`. Access, input checks, reasons and result ` +
-      'are those of the operation itself. If an operation has a tool of its own, prefer that tool.',
+      `Runs any operation of Minimap by its id, as found with \`${SEARCH}\`; \`catalog.describe\` gives its input ` +
+      'schema. Access, input checks, reasons and result are those of the operation itself. If an operation has a tool of ' +
+      'its own, prefer that tool.',
     inputSchema: jsonSchema(callInput),
     // Gründe als Text: Welche es gibt, hängt an der gerufenen Operation.
     outputSchema: { type: 'object', ...jsonSchema(envelopeWith(v.unknown(), v.string())) },
@@ -112,33 +110,6 @@ export const servedTools = (available: OperationCatalog): AgentApiTool[] => [
   ...agentApiTools(available),
   ...FIXED_TOOLS
 ]
-
-/** Wie gut eine Operation passt: ein Wort in der Kennung (oder im Werkzeugnamen) zählt doppelt; 0 heißt gar nicht. */
-function score({ id, description }: AgentOperation, words: readonly string[]): number {
-  const [names, text] = [`${id} ${toolNameOf(id)}`.toLowerCase(), description.toLowerCase()]
-  return words.reduce((sum, word) => sum + (names.includes(word) ? 2 : 0) + (text.includes(word) ? 1 : 0), 0)
-}
-
-/** Die passenden Operationen, die besten zuerst; bei Gleichstand in der Folge des Katalogs. */
-function search(available: OperationCatalog, query: string) {
-  const words = [...new Set(query.toLowerCase().split(/\s+/))]
-  const found = available
-    .map((operation) => ({ operation, score: score(operation, words) }))
-    .filter((hit) => hit.score > 0)
-    .toSorted((one, other) => other.score - one.score)
-  const operations: object[] = []
-  const more: string[] = []
-  let room = SEARCH_MAX_BYTES
-  for (const { operation } of found) {
-    const hit = { ...catalogEntryOf(operation), ...publishedSchemasOf(operation) }
-    const bytes = replyBytes({ text: '', structured: hit })
-    if (operations.length < SEARCH_HITS && bytes <= room) {
-      operations.push(hit)
-      room -= bytes
-    } else more.push(operation.id)
-  }
-  return { operations, more }
-}
 
 type Seen = OperationCatalog | Extract<AgentApiAnswer, { reason: string }>
 
@@ -168,7 +139,9 @@ async function answerSearch(input: unknown, face: ToolFace): Promise<AgentApiAns
   const read = v.safeParse(searchInput, input)
   if (!read.success) return invalid(read.issues)
   const seen = await face.available()
-  return 'reason' in seen ? seen : { ok: true, value: search(seen, read.output.query) }
+  return 'reason' in seen
+    ? seen
+    : { ok: true, value: searchCatalog({ available: seen, catalog: face.operations }, read.output) }
 }
 
 /** Fragt das Tor; ein Strom ist über MCP eine Operation, die es nicht gibt. */

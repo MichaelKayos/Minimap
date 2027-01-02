@@ -5,6 +5,7 @@
 import { eventFeed } from '../../src/main/app/event-feed'
 import { createEventSink } from '../../src/main/page/event-sink'
 import { localEvents } from '../../src/main/page/local-events'
+import type { RunningManifests } from '../../src/main/ipc/routes/extension-events'
 import type { DataFolder } from '../../src/main/ports/data-folder'
 import { eventOwner } from '../../src/shared/contract/events'
 import type { PathPlatform } from '../../src/shared/path-containment'
@@ -13,8 +14,15 @@ import { memoryJournal } from './event-journal'
 export function sinkWithFeed({
   rule,
   boot = 'b1',
-  platform = 'posix'
-}: { rule?: DataFolder | undefined; boot?: string; platform?: PathPlatform } = {}) {
+  platform = 'posix',
+  manifests = () => []
+}: {
+  rule?: DataFolder | undefined
+  boot?: string
+  platform?: PathPlatform
+  /** Die Nutzer-Erweiterungen je Umgebung. */
+  manifests?: RunningManifests['manifests']
+} = {}) {
   const journal = memoryJournal()
   const local = localEvents((_operation, error) => {
     throw error
@@ -29,6 +37,7 @@ export function sinkWithFeed({
       journal,
       dataFolder: rule,
       running: (id) => !off.has(id),
+      manifests,
       platform
     }),
     publish: (name: string, payload: unknown) =>

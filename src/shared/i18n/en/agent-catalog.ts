@@ -9,5 +9,6 @@ export const agentCatalog: Messages['agentCatalog'] = {
     stable: 'stable',
     destructive: 'deletes for good'
   },
-  fields: { input: 'Input', output: 'Output', snapshot: 'Snapshot', change: 'Change', reasons: 'Reasons' }
+  fields: { input: 'Input', output: 'Output', snapshot: 'Snapshot', change: 'Change', reasons: 'Reasons' },
+  outputOnRequest: 'The schema of the answer comes with "output": true, on the CLI with --output.'
 }

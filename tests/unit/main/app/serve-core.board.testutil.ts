@@ -36,7 +36,15 @@ export interface CliAnswer {
 /** Startet den Kern mit einem Token je Ordner bis zur Stufe `level`; ohne Stufe ist nichts erteilt. */
 export async function serveFolders(
   folders: readonly string[],
-  { level = 'control', over = {} }: { level?: 'view' | 'see' | 'control' | undefined; over?: Partial<AppParts> } = {}
+  {
+    level = 'control',
+    over = {},
+    shell = fakeShell()
+  }: {
+    level?: 'view' | 'see' | 'control' | undefined
+    over?: Partial<AppParts>
+    shell?: ReturnType<typeof fakeShell>
+  } = {}
 ) {
   const clientTokenFile = memoryClientTokenFile()
   const clients = createClientTokens({ file: clientTokenFile, endAllOf: () => {}, now: () => 1_000 })
@@ -57,7 +65,7 @@ export async function serveFolders(
       clientTokenFile: () => clientTokenFile,
       ...over
     },
-    fakeShell().shell,
+    shell.shell,
     { onLine: () => {}, onEnd: () => {}, onSignal: () => {}, say: () => {} }
   )
   onTestFinished(() => app.dispose())

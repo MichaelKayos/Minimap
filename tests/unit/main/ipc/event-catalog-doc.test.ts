@@ -6,8 +6,9 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { listEvents } from '@src/shared/contract/events/catalog'
+import { EVENT_USES } from '@src/shared/agent-api/operations/look-up-events'
 import { coreEvents } from '@src/shared/contract/events'
-import { corePlugins } from '@src/shared/plugins'
 import { CATALOG_END, CATALOG_START, eventCatalog } from '@tests/support/event-catalog'
 import { ORIGINS } from '@tests/support/event-origins'
 
@@ -26,14 +27,19 @@ it('docs/ereignisse.md trägt den Katalog, wie das Manifest ihn beschreibt', () 
   expect(current).toBe(eventCatalog())
 })
 
-it('der Katalog hat je Erweiterung einen Abschnitt, den Kern zuerst, mit Beispiel und Herkunft je Ereignis (architecture/126)', () => {
+it('der Katalog folgt der Gliederung von events.list, mit Besitzer, Verwendung, Beispiel und Herkunft je Ereignis (agenten-zugriff/79)', () => {
   const catalog = eventCatalog()
-  const sections = [...catalog.matchAll(/^### (.+)$/gm)].map(([, title]) => title)
-  expect(sections).toEqual(['Kern (`core`)', ...corePlugins.map(({ id }) => `\`${id}\``)])
-  for (const { name, example } of coreEvents) {
-    const rows = catalog.split('\n').filter((line) => line.startsWith(`| \`${name}\` |`))
-    expect(rows, name).toHaveLength(1)
-    expect(rows[0], name).toContain(`\`${JSON.stringify(example)}\``)
-    expect(rows[0], name).toContain(`\`${ORIGINS[name][1]}\``)
+  const { groups } = listEvents({ accepts: () => true, manifests: [], uses: EVENT_USES })
+  const titles = [...catalog.matchAll(/^#{3,4} `(.+)`$/gm)].map(([, title]) => title)
+  expect(titles).toEqual(groups.flatMap(({ group, areas }) => [group, ...areas.map(({ area }) => area)]))
+  const listed = groups.flatMap(({ areas }) => areas.flatMap(({ events }) => events))
+  const rows = catalog.split('\n').filter((line) => /^\| `[^`]+\.[^`]+` \|/.test(line))
+  expect(rows.map((line) => line.split('`')[1])).toEqual(listed.map(({ name }) => name))
+  for (const [index, { name, use }] of listed.entries()) {
+    const entry = coreEvents.find((one) => one.name === name)!
+    expect(rows[index], name).toContain(`\`${JSON.stringify(entry.example)}\``)
+    const [extension, origin] = ORIGINS[entry.name]
+    expect(rows[index], name).toContain(`\`${origin}\``)
+    expect(rows[index], name).toContain(`| \`${extension}\` | ${use.map((one) => `\`${one}\``).join(', ')} |`)
   }
 })

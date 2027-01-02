@@ -54,6 +54,7 @@ import type { UnattendedAccount } from '../../ports/unattended-account'
 import type { Imports } from '../../outside-file-sync'
 import type { McpAccess, WorkContexts } from '../../work-contexts'
 import type { UserExtensions } from '../plugins/user-extensions'
+import type { RunningManifests } from './extension-events'
 import type { LiveEvents, OwnEventSink } from '../../page/event-sink'
 import type { EventSink } from '../../ports/event-sink'
 import type { LocalEvents } from '../../page/local-events'
@@ -74,6 +75,11 @@ import type { AutopilotProposalDependencies } from './autopilot-proposals'
 import type { ClientTokensDependencies } from './client-tokens'
 import type { AgentDoorDependencies } from './agent-door'
 import type { MinimapAgentsDependencies } from './minimap-agents'
+
+/** Was gerade läuft: die Kern-Erweiterungen nach Kennung, die Nutzer-Erweiterungen je Umgebung mit ihrem Manifest. */
+export interface RunningExtensions extends RunningManifests {
+  running(id: string): boolean
+}
 
 /**
  * Was der Zusammenbau den Routen gibt (`app/compose.ts`); jede Route nimmt sich ihren Teil.
@@ -101,7 +107,15 @@ export interface RouteDependencies
   /** Der Lader der Nutzer-Erweiterungen (erweiterungen/10), mit dem Entwicklermodus (erweiterungen/13). */
   userExtensions: Pick<
     UserExtensions,
-    'list' | 'trust' | 'revokeTrust' | 'keyOf' | 'environmentOf' | 'manifestOf' | 'readyManifests' | 'exemptionChanged'
+    | 'list'
+    | 'trust'
+    | 'revokeTrust'
+    | 'keyOf'
+    | 'environmentOf'
+    | 'manifestOf'
+    | 'readyManifests'
+    | 'shownManifests'
+    | 'exemptionChanged'
   >
   /** Die Aufsicht über den Erweiterungs-Host-Prozess und der Neustart der App (erweiterungen/12). */
   extensionHost: HostRoutes & Parameters<typeof routeExtensionHost>[1]
@@ -282,8 +296,8 @@ export interface RouteDependencies
   agentGate: AgentOperationParts['gate']
   /** Dasselbe Tor für eine Kern-Erweiterung, die ohne Anfrage ruft (agenten-zugriff/48), etwa für eine Fähigkeit. */
   extensionGate: import('../../agent-api').AgentApiGate['forExtension']
-  /** Sagt den Diensten der Umgebung, welche Kern-Erweiterung läuft (workflow-board/71). */
-  connectExtensions?: ((extensions: { running(id: string): boolean }) => void) | undefined
+  /** Sagt den Diensten der Umgebung und dem Eventkatalog, welche Erweiterungen laufen (workflow-board/71, agenten-zugriff/79). */
+  connectExtensions?: ((extensions: RunningExtensions) => void) | undefined
   /** Gibt den Diensten der Umgebung, was für die Prüfung eines Tickets erst mit den Routen entsteht (workflow-board/79). */
   connectReview?: ((sources: ReviewSources) => void) | undefined
   /** Ebenso dem Assistenten der Workflows seinen Anbieter (workflow-board/83). */

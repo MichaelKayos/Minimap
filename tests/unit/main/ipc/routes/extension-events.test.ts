@@ -56,7 +56,8 @@ function setup({ disabled = [], failed = [], safeMode = false }: Setup = {}) {
       userExtensions: {
         keyOf: (id, env) => (id === 'zaehler' ? id : env === folder ? 'team.1' : undefined),
         environmentOf: (key) => (key === 'team.1' ? folder : undefined),
-        manifestOf
+        manifestOf,
+        shownManifests: (env) => (env === folder ? [zaehler, team] : [zaehler])
       },
       extensionHost: {
         parts: async () => [part],
@@ -101,6 +102,18 @@ describe('Für wen eine Erweiterung läuft (erweiterungen/16)', () => {
     expect(await setup({ failed: ['team.1'] }).catalog.publish(window, send('team'))).toEqual({ reason: 'not-running' })
     await catalog.publish(host, send('zaehler'))
     expect(publishOwn).toHaveBeenLastCalledWith('ext.zaehler.gezaehlt', {}, { version: 1, environment: null })
+  })
+
+  it('nennt je Umgebung die laufenden, nie die eines anderen Projekts (agenten-zugriff/79)', () => {
+    const shown = (given: Setup, environment = folder) =>
+      setup(given)
+        .catalog.manifests(environment)
+        .map(({ id }) => id)
+    expect(shown({})).toEqual(['zaehler', 'team'])
+    expect(shown({}, absolutePath('/projekte/b'))).toEqual(['zaehler'])
+    expect(shown({ disabled: ['zaehler'] })).toEqual(['team'])
+    expect(shown({ failed: ['team.1'] })).toEqual(['zaehler'])
+    expect(shown({ safeMode: true })).toEqual([])
   })
 
   it('eine Verbindung ohne Fenster und ohne Host bekommt nie eins', async () => {

@@ -81,7 +81,7 @@ function inputSchemaOf({ input, publishedInput }: AgentOperation): JsonObject {
   return publishedInput ?? jsonSchema(input)
 }
 
-type PublishedSchemas = { readonly input: JsonObject } & Readonly<
+export type PublishedSchemas = { readonly input: JsonObject } & Readonly<
   Partial<Record<'output' | 'snapshot' | 'change', JsonObject>>
 >
 
@@ -105,6 +105,14 @@ export const catalogEntryOf = (operation: AgentOperation) => ({
   access: operation.access,
   ...traitsOf(operation)
 })
+
+/**
+ * Die Beschreibung mit Kennungen statt Namen von MCP-Werkzeugen (`view_show` → `view.show`): Nur eine Kennung nehmen
+ * `catalog.describe` und `call-operation` an. Übersetzt wird nach dem ganzen Katalog, denn der Text steht fest und verrät
+ * keinen Zustand. So lesen MCP und CLI dasselbe, in `catalog.*` und in `search-catalog`.
+ */
+export const catalogDescriptionOf = (catalog: OperationCatalog, { description }: AgentOperation): string =>
+  description.replace(/[a-z]+_[a-z-]+/g, (name) => operationOfTool(catalog, name)?.id ?? name)
 
 function toolOf(operation: AgentCall): AgentApiTool {
   const known = tools.get(operation)

@@ -9,7 +9,7 @@ import { pathPlatformFor } from '../../../shared/path-containment'
 import { disposeAll } from '../../lifecycle'
 import { worksInFolder } from '../../quit'
 import { workflowConfigOf, type ReviewSources } from '../../workflow'
-import type { RouteDependencies } from '../../ipc/routes/all'
+import type { RouteDependencies, RunningExtensions } from '../../ipc/routes/all'
 import type { WindowConnection } from '../../ports/connection'
 import { composeAgentApiWiring } from '../agent-api-wiring'
 import { eventFeed } from '../event-feed'
@@ -24,10 +24,6 @@ import { rememberOpenProjects } from '../open-projects'
 import { closeBehavior } from '../window-lifecycle'
 import type { Base, Start } from './base'
 import type { ProviderPhase } from './providers'
-
-interface RunningExtensions {
-  running(id: string): boolean
-}
 
 export function composeWindowPhase({ parts, shell, headless, serve, late }: Start, base: Base, core: ProviderPhase) {
   const { platform, files } = parts
@@ -44,8 +40,8 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
       scopeOf,
       (root) => late.get('historyGuard').closing(page, root, closing)
     )
-  /** Welche Kern-Erweiterung läuft; das weiß erst, wer sie startet (`connectExtensions`). */
-  let extensions: RunningExtensions = { running: () => false }
+  /** Welche Erweiterungen laufen; das weiß erst, wer sie startet (`connectExtensions`). */
+  let extensions: RunningExtensions = { running: () => false, manifests: () => [] }
   /** Wie viele Aufträge der Workflow-Läufe unterwegs sind; vor den Routen keiner. */
   let workflowJobs = (): number => 0
   /** Unabhängige und laufende Prüfungen, Gespräche und Quellen einer Rückgabe; sie entstehen mit den Routen (`connectReview`). */
@@ -243,6 +239,7 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
         dataFolder: files.dataFolder,
         // Nur eine laufende Erweiterung meldet sich dort an.
         running: (id) => core.contributions.operations.callsOf(id) !== undefined,
+        manifests: (environment) => extensions.manifests(environment),
         platform: pathPlatformFor(platform.id)
       }),
       boardRoot: async (environment) =>

@@ -109,7 +109,7 @@ export function gateOver({ environment, files }: GateWorld, more: Partial<AgentA
           return 'shown'
         }
       },
-      nameOf: () => 'Codex',
+      ...{ nameOf: () => 'Codex', events: sinkWithFeed().feed },
       ecsModel: () => createEcsModel(files, { activeRule: () => undefined, selectRule: () => ({ ok: true }) as never }),
       autopilots: { proposals: () => proposals, nameOf: () => 'Codex' },
       chats: noChats,
@@ -346,7 +346,7 @@ export const KERNEL_ROWS: Readonly<Record<string, OperationRow>> = {
   'client-tokens.revoke': none({ clientId: 'codex-1' }),
   ...FEEDBACK_ROWS,
   ...deviceRows(none),
-  'events.subscribe': followed(),
+  ...{ 'events.subscribe': followed(), 'events.list': none(), 'events.describe': none({ name: 'ticket.moved' }) },
   ...PROJECT_KIT_ROWS
 }
 

@@ -31,3 +31,16 @@ it('ein Client-Token abonniert die Ereignisse seines Ordners: Ein geändertes Ti
   expect(seen).not.toContain(folders[1])
   expect(started.order).not.toContain('fenster.start')
 })
+
+it('events.list und events.describe antworten der CLI nach derselben Gliederung, ohne Fenster (agenten-zugriff/79)', async () => {
+  const folder = project()
+  const { ask } = await serveFolders([folder])
+  const { result } = await ask(folder, ['events', 'list', '--group', 'work', '--use', 'subscribe'])
+  const areas = (result['groups'] as { areas: { area: string }[] }[]).flatMap((one) =>
+    one.areas.map(({ area }) => area)
+  )
+  expect(areas).toEqual(['canvas', 'epic', 'feature', 'inbox', 'ticket'])
+  const moved = await ask(folder, ['events', 'describe', '--name', 'ticket.moved'])
+  expect(moved).toMatchObject({ ok: true, result: { owner: 'core', group: 'work', area: 'ticket' } })
+  expect(await ask(folder, ['events', 'describe', '--name', 'gibt.es-nicht'])).toMatchObject({ reason: 'not-found' })
+})

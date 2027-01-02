@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest'
 import * as v from 'valibot'
 import { kernelEvents } from '@src/shared/contract/events'
-import { CORE_EVENT_NAME, coreEvent } from '@src/shared/contract/events/define'
+import { CORE_EVENT_NAME, coreEvent, inGroup, type CoreEventEntry } from '@src/shared/contract/events/define'
 import { corePlugins } from '@src/shared/plugins'
 import { definePlugin } from '@src/shared/plugins/define'
 
@@ -31,7 +31,7 @@ function problems(plugin: { readonly id: string; readonly events?: readonly { re
 
 const base = { contract: {}, messages: { de: {}, en: {} }, settings: {}, menuCommands: {}, pages: {} }
 const event = <const N extends string>(name: N) =>
-  coreEvent(name, 'Something happened.', { result: v.picklist(['a']) }, { result: 'a' })
+  inGroup('app', [coreEvent(name, 'Something happened.', { result: v.picklist(['a']) }, { result: 'a' })])[0]
 
 describe('Ereignisse der Kern-Erweiterungen: Regeln für jeden Eintrag von corePlugins', () => {
   it.each(corePlugins.map((plugin) => [plugin.id, plugin] as const))('%s', (_id, plugin) => {
@@ -75,6 +75,16 @@ describe('Ereignisse der Kern-Erweiterungen: die Regel fängt Proben', () => {
     expect(problems(inbox)).toEqual(['event-name:inbox:canvas.x'])
     const typed = definePlugin({ id: 'inbox', ...base, events: [event('inbox.message-received')] })
     expect(problems(typed)).toEqual([])
+  })
+
+  it('ein Ereignis ohne Gruppe im Eventkatalog: beim Übersetzen (agenten-zugriff/79)', () => {
+    const bare = coreEvent('probe.done', 'Something happened.', {}, {})
+    // @ts-expect-error: Ohne `inGroup` hat es keine Gruppe.
+    const probe = definePlugin({ id: 'probe', ...base, events: [bare] })
+    // @ts-expect-error: Auch im Katalog des Kerns nicht.
+    const entry: (typeof kernelEvents)[number] | CoreEventEntry = bare
+    expect([probe.events?.[0], entry]).toEqual([bare, bare])
+    expect(inGroup('pages', [bare])[0]).toMatchObject({ name: 'probe.done', group: 'pages' })
   })
 
   it('ein Name außerhalb von kebab-case', () => {

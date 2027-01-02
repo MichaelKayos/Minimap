@@ -11,5 +11,7 @@ export const agentCatalog = {
     stable: 'stabil',
     destructive: 'löscht endgültig'
   },
-  fields: { input: 'Eingabe', output: 'Ausgabe', snapshot: 'Stand', change: 'Änderung', reasons: 'Gründe' }
+  fields: { input: 'Eingabe', output: 'Ausgabe', snapshot: 'Stand', change: 'Änderung', reasons: 'Gründe' },
+  /** Statt des Schemas der Antwort, das nur auf Verlangen kommt (agent-experience/03). */
+  outputOnRequest: 'Das Schema der Antwort kommt mit "output": true, an der CLI mit --output.'
 }

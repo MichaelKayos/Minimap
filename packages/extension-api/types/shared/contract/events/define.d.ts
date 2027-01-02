@@ -34,8 +34,13 @@ export interface PullStanding {
     readonly labels: readonly string[];
     readonly checks: 'running' | 'passed' | 'failed' | null;
 }
-/** Ein Eintrag des Katalogs: ein Ereignis des Vertrags mit Name, Satz und Schema der Nutzlast. */
-export interface CoreEventEntry<Name extends string = string, Payload = unknown> extends EventEntry<CoreEvent<Name, Payload>> {
+/**
+ * Die Gruppe eines Ereignisses im Eventkatalog (agenten-zugriff/79). Ihre Folge steht in
+ * `src/shared/agent-api/event-groups.ts`; `./catalog.ts` prüft beim Übersetzen, dass beide dasselbe nennen.
+ */
+export type EventGroup = 'sessions' | 'work' | 'code' | 'workflows' | 'pages' | 'app' | 'extensions';
+/** Ein Ereignis, wie `coreEvent` es baut: noch ohne Gruppe und darum noch nicht im Katalog. */
+export interface UngroupedEvent<Name extends string = string, Payload = unknown> extends EventEntry<CoreEvent<Name, Payload>> {
     readonly name: Name;
     /** Ein Satz, was geschah; er steht im Manifest als `description` und daraus im Katalog der Doku. */
     readonly summary: string;
@@ -59,13 +64,27 @@ export interface CoreEventEntry<Name extends string = string, Payload = unknown>
     /** Auch Aufrufer des Katalogs bekommen es, mit `events.subscribe` (`forCallers`); ohne nur Fenster und Erweiterungen. */
     readonly forCallers?: true;
 }
+/** Ein Eintrag des Katalogs: ein Ereignis des Vertrags mit Name, Satz, Schema der Nutzlast und Gruppe. */
+export interface CoreEventEntry<Name extends string = string, Payload = unknown> extends UngroupedEvent<Name, Payload> {
+    readonly group: EventGroup;
+}
+/** Je Ereignis einzeln, auch in einer Vereinigung: So bleibt zu jedem Namen seine Nutzlast. */
+type WithGroup<Entry> = Entry extends UngroupedEvent<infer Name, infer Payload> ? CoreEventEntry<Name, Payload> : never;
+type Grouped<Entries extends readonly UngroupedEvent[]> = {
+    -readonly [K in keyof Entries]: WithGroup<Entries[K]>;
+};
+/**
+ * Gibt Ereignissen ihre Gruppe im Eventkatalog (`events.list`, `docs/ereignisse.md`). Ohne sie nimmt der Katalog keines
+ * an: Der Typ scheitert.
+ */
+export declare const inGroup: <const Entries extends readonly UngroupedEvent[]>(group: EventGroup, entries: Entries) => Grouped<Entries>;
 /**
  * Gibt Ereignisse für Aufrufer des Katalogs frei (agenten-zugriff/42): Agenten, fremde Clients und die CLI abonnieren sie
  * mit `events.subscribe`, jeder nur für seinen Ordner. Voreingestellt ist zu. Nicht hinein gehört, was über andere
  * Aufrufer spricht (`access.*`) oder den Rechner statt eines Ordners meint. Ein Ereignis ohne `environment` in der
  * Nutzlast bekommt auch dann niemand.
  */
-export declare const forCallers: <const Entries extends readonly CoreEventEntry[]>(entries: Entries) => Entries;
+export declare const forCallers: <const Entries extends readonly UngroupedEvent[]>(entries: Entries) => Entries;
 /** Ein Name `<bereich>.<was-geschah>`, beide Teile in kebab-case. */
 export declare const CORE_EVENT_NAME: RegExp;
 /**
@@ -89,6 +108,7 @@ export declare const eventTime: v.SchemaWithPipe<readonly [v.NumberSchema<undefi
  * und im Katalog der Doku, wie die Beschreibungen der MCP-Werkzeuge. `example` ist eine Nutzlast, wie sie vorkommen
  * kann (architecture/126): erfundene Kennungen, kein Pfad eines echten Rechners; Marken schreibt man als Text.
  */
-export declare function coreEvent<const Name extends string, const Entries extends v.ObjectEntries>(name: Name, summary: string, entries: Entries, example: v.InferInput<v.ObjectSchema<Entries, undefined>>, traits?: Pick<CoreEventEntry, 'merged' | 'standing'>): CoreEventEntry<Name, v.InferOutput<v.ObjectSchema<Entries, undefined>>>;
+export declare function coreEvent<const Name extends string, const Entries extends v.ObjectEntries>(name: Name, summary: string, entries: Entries, example: v.InferInput<v.ObjectSchema<Entries, undefined>>, traits?: Pick<CoreEventEntry, 'merged' | 'standing'>): UngroupedEvent<Name, v.InferOutput<v.ObjectSchema<Entries, undefined>>>;
 /** Die Umgebung, in der es geschah: ihr Ordner, wie der Kern ihn beim Öffnen auflöste. */
 export declare const environment: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.NonEmptyAction<string, undefined>, v.MaxLengthAction<string, 4096, undefined>, v.BrandAction<string, "AbsolutePath">]>;
+export {};

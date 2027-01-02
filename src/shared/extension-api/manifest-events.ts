@@ -3,7 +3,7 @@
  * Kern-Erweiterung aus `defineEvents`, mit dem Bereich `ext.<id>` (erweiterungen/16) und dem englischen Text des
  * Titels als Satz. Gesendet wird weiter mit der strengen Prüfung `ownEventPayloadOf` (kein Feld zu viel).
  */
-import type { CoreEventEntry } from '../contract/events/define'
+import { inGroup, type CoreEventEntry } from '../contract/events/define'
 import { defineEvents, type EventSpec } from '../contract/events/define-events'
 import type { ExtensionManifest } from './manifest'
 
@@ -15,5 +15,5 @@ export function manifestEvents(manifest: ExtensionManifest): CoreEventEntry[] {
       { summary: manifest.messages.en[title] ?? title, payload: payload as NonNullable<EventSpec['payload']> }
     ])
   )
-  return defineEvents(`ext.${manifest.id}`, specs) as CoreEventEntry[]
+  return inGroup('extensions', defineEvents(`ext.${manifest.id}`, specs)) as CoreEventEntry[]
 }

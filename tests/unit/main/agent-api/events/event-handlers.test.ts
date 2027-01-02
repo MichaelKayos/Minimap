@@ -22,7 +22,7 @@ function world(level: 'view' | 'see' = 'see', streamBufferBytes?: number) {
     level === 'see' ? ({ ok: true, level } as const) : ({ reason: 'access-pending', askable: false } as const)
   const gate = createAgentApiGate({
     operations: [eventsSubscribe],
-    handlers: eventHandlers({ events: events.feed }),
+    handlers: eventHandlers({ events: events.feed, catalog: { available: () => [] } }),
     access: { check: verdict, peek: verdict, onChange: () => ({ dispose: () => {} }) },
     ...(streamBufferBytes !== undefined && { streamBufferBytes })
   })

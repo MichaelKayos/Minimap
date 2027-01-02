@@ -4,7 +4,9 @@
  * (`plugins/extension-events.ts`) prüft Absender und Manifest und gibt es dem Sink. `extensionEventsOf` baut den
  * Katalog aus dem Lader, der Aufsicht über den Host und dem Schalter `pluginSwitches` (`isSwitchedOff`).
  */
+import type { AbsolutePath } from '../../../shared/brands'
 import type { CoreEvent } from '../../../shared/contract/events'
+import type { ExtensionManifest } from '../../../shared/extension-api/manifest'
 import type { EventJournal } from '../../ports/event-journal'
 import type { ExtensionToolAnswers } from '../plugins/extension-tool-answers'
 import { extensionEvents } from '../../../shared/contract/extension-events'
@@ -21,8 +23,14 @@ import type { ExtensionHost } from '../plugins/extension-host'
 import type { UserExtensions } from '../plugins/user-extensions'
 import type { AppRouter } from '../sender'
 
+/** Die laufenden Nutzer-Erweiterungen für `events.list` (agenten-zugriff/79). */
+export interface RunningManifests {
+  /** Ihre Manifeste in dieser Umgebung: aus den Nutzerdaten und aus ihrem eigenen Ordner, nie aus einem anderen Projekt. */
+  manifests(environment: AbsolutePath): readonly ExtensionManifest[]
+}
+
 interface CatalogParts {
-  userExtensions: Pick<UserExtensions, 'keyOf' | 'environmentOf' | 'manifestOf'>
+  userExtensions: Pick<UserExtensions, 'keyOf' | 'environmentOf' | 'manifestOf' | 'shownManifests'>
   extensionHost: Pick<ExtensionHost, 'parts' | 'failures' | 'safeMode'>
   settings: Pick<Settings, 'get'>
   ownEvents: Pick<OwnEventSink, 'publishOwn'>
@@ -35,11 +43,11 @@ interface CatalogParts {
 export function extensionEventsOf(
   parts: CatalogParts,
   registry: Pick<WindowRegistry, 'environmentOf'>
-): ExtensionEvents {
+): ExtensionEvents & RunningManifests {
   const { userExtensions, extensionHost: host } = parts
   const off = (id: string) =>
     host.safeMode || isSwitchedOff(id, corePlugins, parts.settings.get('pluginSwitches')) || host.failures().has(id)
-  function instance(id: string, environment?: import('../../../shared/brands').AbsolutePath) {
+  function instance(id: string, environment?: AbsolutePath) {
     if (off(id)) return
     const key = userExtensions.keyOf(id, environment)
     if (!key || host.failures().has(key)) return
@@ -49,7 +57,7 @@ export function extensionEventsOf(
     if (!manifest) return
     return { key, manifest, origin: { version: 1 as const, environment: root } }
   }
-  return createExtensionEvents({
+  const events = createExtensionEvents({
     running(id, origin) {
       const current = instance(id, origin.environment ?? undefined)
       if (current?.origin.environment === origin.environment) return current.manifest
@@ -67,6 +75,11 @@ export function extensionEventsOf(
     },
     sink: parts.ownEvents
   })
+  return {
+    ...events,
+    manifests: (environment) =>
+      userExtensions.shownManifests(environment).flatMap(({ id }) => instance(id, environment)?.manifest ?? [])
+  }
 }
 
 export function routeExtensionEvents(router: AppRouter, catalog: Pick<ExtensionEvents, 'publish'>): Disposable {

@@ -13,7 +13,12 @@ import {
   type AgentOperation,
   type OperationCatalog
 } from '../../../shared/agent-api/define-operation'
-import { catalogEntryOf, operationOfTool, publishedSchemasOf } from '../../../shared/agent-api/mcp-face'
+import {
+  catalogDescriptionOf,
+  catalogEntryOf,
+  publishedSchemasOf,
+  type PublishedSchemas
+} from '../../../shared/agent-api/mcp-face'
 import type { catalogDescribe, catalogList } from '../../../shared/agent-api/operations/find-out-what-minimap-can-do'
 import { reasonWords } from '../../../shared/agent-api/reason-words'
 import { messages } from '../../../shared/i18n/current'
@@ -26,16 +31,9 @@ export interface CatalogHandlerParts {
   }
 }
 
-/**
- * Die Beschreibung mit Kennungen statt Namen von MCP-Werkzeugen (`view_show` → `view.show`): Nur eine Kennung nimmt
- * `catalog.describe` an. Übersetzt wird nach dem ganzen Katalog, denn der Text steht fest und verrät keinen Zustand.
- */
-const descriptionOf = ({ description }: AgentOperation): string =>
-  description.replace(/[a-z]+_[a-z-]+/g, (name) => operationOfTool(AGENT_OPERATIONS, name)?.id ?? name)
-
 const entryOf = (operation: AgentOperation) => ({
   ...catalogEntryOf(operation),
-  description: descriptionOf(operation)
+  description: catalogDescriptionOf(AGENT_OPERATIONS, operation)
 })
 type Entry = ReturnType<typeof entryOf>
 
@@ -55,6 +53,9 @@ function textOf(entry: Entry): string {
   ]
   return `${words.join(' · ')}\n  ${entry.description}`
 }
+
+/** Was eine Antwort ohne Schema der Ausgabe sagt, damit niemand es still vermisst (agent-experience/03). */
+const OUTPUT_ON_REQUEST = 'The schema of the answer comes with "output": true.'
 
 /** Jeder Grund, den die Operation geben kann, zuerst ihre eigenen, mit seiner Klasse. */
 const reasonsOf = (operation: AgentOperation) =>
@@ -79,20 +80,26 @@ export function catalogHandlers({ catalog }: CatalogHandlerParts) {
       const operation = findOperation(catalog.available(caller), input.operation)
       if (!operation) return { reason: 'not-found' }
       const entry = entryOf(operation)
-      const schemas = publishedSchemasOf(operation)
+      const { input: expected, ...answers } = publishedSchemasOf(operation)
+      const schemas = { input: expected, ...(input.output && answers) }
       const reasons = reasonsOf(operation)
       const words = reasonWords(messages())
       const { fields } = messages().agentCatalog
       const text = [
         textOf(entry),
-        ...(['input', 'output', 'snapshot', 'change'] as const).flatMap((field) =>
+        ...(Object.keys(schemas) as (keyof PublishedSchemas)[]).flatMap((field) =>
           schemas[field] ? [`${fields[field]}: ${JSON.stringify(schemas[field])}`] : []
         ),
         `${fields.reasons}: ${Object.keys(reasons)
           .map((reason) => `${words[reason] ?? reason} (${reason})`)
-          .join(', ')}`
+          .join(', ')}`,
+        ...(input.output ? [] : [messages().agentCatalog.outputOnRequest])
       ]
-      return { ok: true, value: { ...entry, ...schemas, reasons }, text: text.join('\n') }
+      return {
+        ok: true,
+        value: { ...entry, ...schemas, reasons, ...(!input.output && { next: OUTPUT_ON_REQUEST }) },
+        text: text.join('\n')
+      }
     }
   }
   return { 'catalog.list': list, 'catalog.describe': describe } as const

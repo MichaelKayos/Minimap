@@ -8,7 +8,7 @@ Der Kern meldet, was geschah, als geschlossene Liste typisierter Ereignisse ([AD
 - **Filter `where`** (architecture/124, `src/shared/contract/events/where.ts`): ein Objekt aus Feldern der Nutzlast, je Feld ein Wort (Gleichheit) oder `{ prefix }` für eine Kennung (`startsWith`, ohne Pfadlogik), etwa `{ environment, to: 'verify' }` oder `{ ticket: { prefix: '.scratch/git/' } }`. Alle Felder müssen passen. Ein Feld, das die Nutzlast nicht hat, ein Wort außerhalb einer Auswahl und ein Präfix auf einer Auswahl sind Typfehler; der Kern antwortet darauf `invalid-where` und abonniert nicht. Der Filter ist Daten: Der Kern filtert vor dem Versand (`liveEvents`), über eine Verbindung kommt nur Passendes, und Quittung und Gegendruck zählen nur, was hinausging. Mehrere Abos eines Namens auf einer Verbindung gelten zusammen, eines ohne Filter nimmt alles; über 50 verschiedene Filter je Name gilt das Abo ohne Filter. Der Client filtert je Handler noch einmal, auch beim Nachlesen. Die Workflow-Auslöser (architecture/129) nehmen denselben Filter (`matchesWhere`). Achtung bei `files.changed`: `folder: ''` heißt „alles neu lesen“; ein Präfix wie `{ prefix: 'src' }` lässt es aus.
 - **Nachlesen:** `events.since(cursor)` liest aus dem [Journal](#journal-und-cursor), was nach einem Ereignis kam (erweiterungen/15).
 - **Minimaps Datenordner** (agenten-zugriff/65): Nennt ein Ereignis einen Ort im Datenordner der App (Umgebung, Ordner, Ticket oder ein anderes Feld mit einem Pfad), bekommen es der Haupt-Teil einer Nutzer-Erweiterung und `events_since` nicht, weder live noch beim Nachlesen; es startet auch keinen Workflow. Fenster und Kern-Erweiterungen bekommen es. In den Nummern der übrigen bleibt eine Lücke, ein Cursor darauf gilt weiter. Welche Felder Orte sind, sagt die Marke ihres Schemas (`src/shared/contract/events/places.ts`); eine neue Marke ordnet man dort ein.
-- **Aufrufer des Katalogs** (agenten-zugriff/42): Agenten, fremde Clients und die CLI folgen den Ereignissen ihres Ordners mit dem Strom `events.subscribe` ([Rezept](howto/neue-operation-der-agenten-api.md#ereignisse-abonnieren-agenten-zugriff42)). Sie bekommen nur Arten, deren Liste in `forCallers` steht; ein neues Ereignis ist für sie zu.
+- **Aufrufer des Katalogs** (agenten-zugriff/42): Agenten, fremde Clients und die CLI folgen den Ereignissen ihres Ordners mit dem Strom `events.subscribe` ([Rezept](howto/neue-operation-der-agenten-api.md#ereignisse-abonnieren-agenten-zugriff42)). Sie bekommen nur Arten, deren Liste in `forCallers` steht; ein neues Ereignis ist für sie zu. Nachschlagen können sie jedes Ereignis, auch ein gesperrtes, mit `events.list` und `events.describe` ([Rezept](howto/neue-operation-der-agenten-api.md#ereignisse-nachschlagen-agenten-zugriff79)).
 - **Gegendruck:** `events.on` quittiert, was ankommt. Wer nicht nachkommt, wird getrennt und liest nach ([unten](#gegendruck)).
 - **Keine hochfrequenten Ereignisse:** Terminal-Ausgabe und Tasten gehen über eigene Ströme mit Flusskontrolle (ADR 0026).
 - **Änderungen:** Jede Änderung an Name oder Nutzlast steht in [breaking-changes.md](breaking-changes.md).
@@ -19,149 +19,195 @@ Ein neues Ereignis: [Rezept](howto/anfrage-oder-ereignis.md#ereignis-des-katalog
 
 Die Sätze „Was geschah“ sind englisch, wie die Beschreibungen der MCP-Werkzeuge (erweiterungen/20): Derselbe Satz steht im Manifest, in `list_events` und hier. Die Tabelle entsteht aus dem Manifest des Vertrags (`src/shared/contract/manifest.ts`, Tabelle in `tests/support/event-catalog.ts`); dieselbe Laufzeitbeschreibung liefert das MCP-Werkzeug `list_events` als Daten (erweiterungen/17, [Erweiterungs-API](erweiterungs-api.md#werkzeuge-für-agenten-über-mcp-erweiterungen17-q35-q36)); `tests/unit/main/ipc/event-catalog-doc.test.ts` prüft, dass sie stimmt. Neu schreiben: `MINIMAP_EVENTS_DOC=write npx vitest run --project node tests/unit/main/ipc/event-catalog-doc.test.ts`.
 
-Seit architecture/126 gliedert sich der Katalog nach Erweiterung: zuerst der Kern (`core`), dann jede Kern-Erweiterung in der Folge von `corePlugins`. Je Ereignis stehen dort Name, Satz, Nutzlast, ein Beispiel der Nutzlast und die Datei, in der es entsteht. Das Beispiel steht in der Definition (`example` in `coreEvent()`, `defineEvents`), und `tests/lint/ereignisse-des-kerns.test.ts` prüft es gegen das Schema. Die Herkunft kommt aus `ORIGINS` (`tests/support/event-origins.ts`). Der Generator liest dieselben Daten wie `list_events` (`coreEventCatalog` in `src/shared/extension-tools/catalog.ts`); eine zweite Liste von Hand gibt es nicht. Ein neues Ereignis ohne neu geschriebenen Katalog lässt `tests/unit/main/ipc/event-catalog-doc.test.ts` scheitern; `MINIMAP_EVENTS_DOC=write npx vitest run --project node tests/unit/main/ipc/event-catalog-doc.test.ts` schreibt ihn neu.
+Der Katalog folgt derselben Gliederung wie `events.list` der Agenten-API (agenten-zugriff/79): Gruppe, Bereich, Name. Die Gruppe steht an der Definition (`inGroup` in `src/shared/contract/events/define.ts`), der Bereich ist der Name ohne seinen letzten Teil. Die eigenen Ereignisse der Nutzer-Erweiterungen stehen dort in der Gruppe `extensions`; hier fehlen sie, denn die kennt erst die laufende App. Je Ereignis stehen hier Name, Satz, Besitzer (`core` oder die Kern-Erweiterung), Verwendung, Nutzlast, ein Beispiel der Nutzlast und die Datei, in der es entsteht. Die **Verwendung** sagt, was ein Agent damit tun kann: `subscribe` (dem Strom `events.subscribe` folgen), `wake` (mit `chat.subscribe` den eigenen Chat wecken lassen, nur in einem Chat von Minimap), `autopilot` (mit `autopilots.propose` einen Autopiloten darauf vorschlagen). `events.list` nennt davon nur, was es für den Aufrufer gibt. `session.ended` nimmt `events.subscribe` an, liefert es aber nie, weil seine Nutzlast keine Umgebung nennt ([agenten-zugriff/84](../.scratch/agenten-zugriff/issues/84-session-ended-kommt-bei-abonnenten-nie-an.md)). Das Beispiel steht in der Definition (`example` in `coreEvent()`, `defineEvents`), und `tests/lint/ereignisse-des-kerns.test.ts` prüft es gegen das Schema. Die Herkunft kommt aus `ORIGINS` (`tests/support/event-origins.ts`). Der Generator liest dieselben Daten wie `list_events` (`coreEventCatalog` in `src/shared/extension-tools/catalog.ts`); eine zweite Liste von Hand gibt es nicht. Ein neues Ereignis ohne neu geschriebenen Katalog lässt `tests/unit/main/ipc/event-catalog-doc.test.ts` scheitern; `MINIMAP_EVENTS_DOC=write npx vitest run --project node tests/unit/main/ipc/event-catalog-doc.test.ts` schreibt ihn neu.
 
 <!-- Katalog: erzeugt aus dem Manifest, nicht von Hand ändern -->
 
 Jedes Ereignis geht an jede dieser Arten von Verbindungen: window, extension-host, local.
 
-### Kern (`core`)
+### `sessions`
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `session.status-changed` | A session has a different status. | `sessionId`: Kennung<br>`kind`: `cli`, `native`<br>`provider`: Kennung (kann fehlen)<br>`status`: `needs-you`, `free`, `running`<br>`environment`: Kennung (kann fehlen)<br>`parent`: Kennung (kann fehlen) | `{"sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93","kind":"native","provider":"claude","status":"needs-you","environment":"/projects/demo"}` | `src/main/sessions/session-events.ts` |
-| `session.run-finished` | A run of a session finished. | `sessionId`: Kennung<br>`kind`: `cli`, `native`<br>`provider`: Kennung (kann fehlen)<br>`environment`: Kennung (kann fehlen)<br>`result`: `completed`, `interrupted`, `failed`, `unknown` | `{"sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93","kind":"native","provider":"claude","environment":"/projects/demo","result":"completed"}` | `src/main/sessions/session-events.ts` |
-| `session.ended` | A session no longer runs. | `sessionId`: Kennung<br>`kind`: `cli`, `native`<br>`provider`: Kennung (kann fehlen) | `{"sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93","kind":"cli","provider":"claude"}` | `src/main/sessions/session-events.ts` |
-| `ticket.created` | A ticket file appeared on the board, written by the app or by anyone else. | `environment`: Kennung<br>`ticket`: Kennung<br>`feature`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen)<br>`epic`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen) | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md","feature":"board"}` | `src/main/workflow/ticket-events.ts` |
-| `ticket.moved` | A ticket changed and now stands in a different board column. | `environment`: Kennung<br>`ticket`: Kennung<br>`from`: Kennung (`^[a-z0-9][a-z0-9_-]{0,39}$`)<br>`to`: Kennung (`^[a-z0-9][a-z0-9_-]{0,39}$`)<br>`feature`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen)<br>`epic`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen) | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md","from":"backlog","to":"in-progress","feature":"board"}` | `src/main/workflow/ticket-events.ts` |
-| `ticket.review-changed` | The independent review of a ticket has a new state; without a ticket, of every ticket in the environment. | `environment`: Kennung<br>`ticket`: Kennung (kann fehlen) | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md"}` | `src/main/app/wire-reviews.ts` |
-| `ticket.changed` | A ticket file changed and the ticket stays in its column. | `environment`: Kennung<br>`ticket`: Kennung | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md"}` | `src/main/workflow/ticket-events.ts` |
-| `feature.completed` | The last open ticket of a feature was closed, archived or rejected. | `environment`: Kennung<br>`feature`: Kennung (`^[^\s/\\"'`<>{}]+$`) | `{"environment":"/projects/demo","feature":"board"}` | `src/main/workflow/ticket-events.ts` |
-| `epic.completed` | The last open ticket in the features of an epic was closed, archived or rejected. | `environment`: Kennung<br>`epic`: Kennung (`^[^\s/\\"'`<>{}]+$`) | `{"environment":"/projects/demo","epic":"planning"}` | `src/main/workflow/ticket-events.ts` |
-| `environment.opened` | A window now shows this environment. | `environment`: Kennung | `{"environment":"/projects/demo"}` | `src/main/windows/windows.ts` |
-| `environment.closed` | The window of the environment is closed. | `environment`: Kennung | `{"environment":"/projects/demo"}` | `src/main/windows/windows.ts` |
-| `terminal.ended` | The process of a terminal has ended. | `terminalId`: Kennung<br>`kind`: `attach`, `start`, `direct`, `shell`<br>`end`: `exited`, `killed`, `open-failed`, `start-timeout`, `host-lost` | `{"terminalId":"terminal-7","kind":"shell","end":"exited"}` | `src/main/terminal/terminals.ts` |
-| `files.changed` | Content changed in a folder of an open environment; an empty folder means: read everything again. | `environment`: Kennung<br>`folder`: Kennung | `{"environment":"/projects/demo","folder":"src/components"}` | `src/main/environment/environment-watch.ts` |
-| `extension.enabled` | An extension was switched on in the list of extensions. | `extension`: Kennung (`^[a-z][a-z0-9-]*$`)<br>`kind`: `core`, `user` | `{"extension":"canvas","kind":"core"}` | `src/main/ipc/plugins/extension-switch-events.ts` |
-| `extension.disabled` | An extension is off: switched off in the list, or disabled after failures. | `extension`: Kennung (`^[a-z][a-z0-9-]*$`)<br>`kind`: `core`, `user`<br>`reason`: `switched-off`, `crashed`, `load-failed`, `incompatible-version`, `invalid-manifest`, `reserved-id`, `too-slow`, `name-conflict`<br>`environment`: Kennung (kann fehlen) | `{"extension":"word-count","kind":"user","reason":"crashed","environment":"/projects/demo"}` | `src/main/ipc/plugins/extension-switch-events.ts` |
-| `extension.reloaded` | An agent reloaded an extension from the development folder. | `extension`: Kennung (`^[a-z][a-z0-9-]*$`)<br>`kind`: `core`, `user` | `{"extension":"word-count","kind":"user"}` | `src/main/ipc/plugins/extension-switch-events.ts` |
-| `routine.completed` | A routine completed and saved its result. | `environment`: Kennung<br>`routine`: Kennung<br>`run`: Kennung | `{"environment":"/projects/demo","routine":"afe216fa-4bf8-4ed1-beb2-3f45f8706244","run":"a4da7cfc-a8ab-4daa-92b4-9cb8ab6538ba"}` | `src/main/device-sessions/routines.ts` |
-| `workflow.run-started` | A workflow run started and its first checkpoint is in the run journal. | `environment`: Kennung<br>`workflow`: Kennung (`^\S+$`)<br>`run`: Kennung<br>`trigger`: `manual`, `event`, `schedule`, `completion`<br>`source`: Kennung (kann fehlen) | `{"environment":"/projects/demo","workflow":"release-check","run":"run-20261220-0001","trigger":"event"}` | `src/main/workflows/runs/events.ts` |
-| `workflow.run-waiting` | A workflow run waits: for you, an event, a timer, an agent, a limit or a failed check. | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`for`: `human`, `event`, `timer`, `agent`, `limit`, `interceptor`<br>`limit`: `steps`, `budget` (kann fehlen) | `{"environment":"/projects/demo","run":"run-20261220-0001","for":"human"}` | `src/main/workflows/runs/events.ts` |
-| `workflow.run-resumed` | A workflow run that waited or had ended runs again. | `environment`: Kennung (kann fehlen)<br>`run`: Kennung | `{"environment":"/projects/demo","run":"run-20261220-0001"}` | `src/main/workflows/runs/events.ts` |
-| `workflow.run-ended` | A workflow run came to an end, was rejected before it began, or its outcome is unclear after a restart. | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`outcome`: `completed`, `failed`, `stopped`, `cancelled`, `unknown`, `rejected`<br>`limit`: `steps`, `budget` (kann fehlen)<br>`by`: Kennung (`^[a-z][a-z0-9-]*(?:\.[a-z0-9]+)?$`) (kann fehlen)<br>`reason`: Kennung (`^[a-z][a-z0-9-]*$`) (kann fehlen) | `{"environment":"/projects/demo","run":"run-20261220-0001","outcome":"rejected","by":"git","reason":"dirty-worktree"}` | `src/main/workflows/runs/events.ts` |
-| `workflow.task-started` | A task of a workflow run is about to run. | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`task`: Kennung (`^\S+$`)<br>`kind`: `human`, `prompt`, `service`, `agent`, `call` | `{"environment":"/projects/demo","run":"run-20261220-0001","task":"write-tests","kind":"agent"}` | `src/main/workflows/monitor/dispatch.ts` |
-| `workflow.task-ended` | A task of a workflow run came to an end, did not run, or has an unclear outcome. | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`task`: Kennung (`^\S+$`)<br>`outcome`: `completed`, `failed`, `skipped`, `rejected`, `unknown`<br>`by`: Kennung (`^[a-z][a-z0-9-]*(?:\.[a-z0-9]+)?$`) (kann fehlen)<br>`reason`: Kennung (`^[a-z][a-z0-9-]*$`) (kann fehlen) | `{"environment":"/projects/demo","run":"run-20261220-0001","task":"write-tests","outcome":"completed"}` | `src/main/workflows/runs/events.ts` |
-| `workflow.activation-changed` | The activation of a workflow trigger is now active, paused or off. | `environment`: Kennung<br>`workflow`: Kennung (`^\S+$`)<br>`state`: `active`, `paused`, `off` | `{"environment":"/projects/demo","workflow":"release-check","state":"active"}` | `src/main/workflows/triggers/storage.ts` |
-| `app.updated` | Minimap started with a different version or commit than the last time. | `from`: Kennung (`^[0-9A-Za-z.-]+(?:\+[0-9a-f]{40}(?:[0-9a-f]{24})?)?$`)<br>`to`: Kennung (`^[0-9A-Za-z.-]+(?:\+[0-9a-f]{40}(?:[0-9a-f]{24})?)?$`) | `{"from":"1.4.0","to":"1.5.0"}` | `src/main/app/app-stand.ts` |
-| `mcp-endpoint.token-renewed` | The token of the MCP endpoint on this computer was renewed; open connections with the old token end. | – | `{}` | `src/main/app/mcp-endpoint-parts.ts` |
-| `access.requested` | A caller of the agent API asked for an access level it does not hold yet. | `environment`: Kennung<br>`holder`: { `kind`: `agent`, `agentId`: Kennung (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) } oder { `kind`: `client`, `clientId`: Kennung (`^[A-Za-z0-9_-]+$`) }<br>`level`: `view`, `see`, `control` | `{"environment":"/projects/demo","holder":{"kind":"agent","agentId":"claude-code"},"level":"see"}` | `src/main/agent-api/access-register.ts` |
-| `access.granted` | The user granted a caller of the agent API an access level for a period. | `environment`: Kennung<br>`holder`: { `kind`: `agent`, `agentId`: Kennung (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) } oder { `kind`: `client`, `clientId`: Kennung (`^[A-Za-z0-9_-]+$`) }<br>`level`: `view`, `see`, `control`<br>`duration`: `15m`, `1h`, `app` | `{"environment":"/projects/demo","holder":{"kind":"client","clientId":"c-7f3a"},"level":"control","duration":"15m"}` | `src/main/agent-api/access-register.ts` |
-| `access.ended` | An access of the agent API ended: its period ran out, the user revoked it, or the user declined the request. | `environment`: Kennung<br>`holder`: { `kind`: `agent`, `agentId`: Kennung (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) } oder { `kind`: `client`, `clientId`: Kennung (`^[A-Za-z0-9_-]+$`) }<br>`level`: `view`, `see`, `control`<br>`ending`: `expired`, `revoked`, `declined` | `{"environment":"/projects/demo","holder":{"kind":"agent","agentId":"claude-code"},"level":"see","ending":"expired"}` | `src/main/agent-api/access-register.ts` |
-| `work-context.changed` | The content of a work context changed; with a session, its agent wrote it. | `environment`: Kennung<br>`context`: Kennung<br>`sessionId`: Kennung (kann fehlen) | `{"environment":"/projects/demo","context":"7d0f3c52-9a41-4b6e-8c1d-52e6f0a9b314","sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93"}` | `src/main/app/work-context-events.ts` |
-| `work-context.access-revoked` | The user withdrew a grant on a work context or made one of its sections private. | `environment`: Kennung<br>`context`: Kennung | `{"environment":"/projects/demo","context":"7d0f3c52-9a41-4b6e-8c1d-52e6f0a9b314"}` | `src/main/app/work-context-events.ts` |
-| `setting.changed` | A setting has a new value; with an environment, only for that folder. | `key`: Kennung (`^[a-z][a-z0-9-]*\.[A-Za-z][\w.-]{0,63}$`)<br>`environment`: Kennung (kann fehlen) | `{"key":"core.exampleSetting","environment":"/projects/demo"}` | `src/main/settings/layer.ts` |
+#### `session`
 
-### `git`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `session.ended` | A session no longer runs. | `core` | `subscribe`, `wake`, `autopilot` | `sessionId`: Kennung<br>`kind`: `cli`, `native`<br>`provider`: Kennung (kann fehlen) | `{"sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93","kind":"cli","provider":"claude"}` | `src/main/sessions/session-events.ts` |
+| `session.run-finished` | A run of a session finished. | `core` | `subscribe`, `wake`, `autopilot` | `sessionId`: Kennung<br>`kind`: `cli`, `native`<br>`provider`: Kennung (kann fehlen)<br>`environment`: Kennung (kann fehlen)<br>`result`: `completed`, `interrupted`, `failed`, `unknown` | `{"sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93","kind":"native","provider":"claude","environment":"/projects/demo","result":"completed"}` | `src/main/sessions/session-events.ts` |
+| `session.status-changed` | A session has a different status. | `core` | `subscribe`, `wake`, `autopilot` | `sessionId`: Kennung<br>`kind`: `cli`, `native`<br>`provider`: Kennung (kann fehlen)<br>`status`: `needs-you`, `free`, `running`<br>`environment`: Kennung (kann fehlen)<br>`parent`: Kennung (kann fehlen) | `{"sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93","kind":"native","provider":"claude","status":"needs-you","environment":"/projects/demo"}` | `src/main/sessions/session-events.ts` |
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `git.branch-changed` | A working copy now has a different branch checked out; an empty name means a detached HEAD. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`from`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`to`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"","from":"main","to":"feature/login"}` | `src/main/ipc/plugins/git/events.ts` |
-| `git.head-moved` | The commit of HEAD moved while the working copy stayed on its branch: commit, reset, merge, rebase or pull. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`from`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`to`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"board-2","from":"3f9a1c0e5b7d2a4f6c8e0b1d3a5f7c9e2b4d6f80","to":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","branch":"feature/login"}` | `src/main/ipc/plugins/git/events.ts` |
-| `git.status-changed` | A working copy changed between clean, changes, conflict and a running merge or rebase. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`state`: `clean`, `changes`, `conflict`, `operation` | `{"environment":"/projects/demo","checkout":"","state":"changes"}` | `src/main/ipc/plugins/git/events.ts` |
-| `git.upstream-changed` | The branch of a working copy is now in sync, ahead, behind or diverged against its upstream, or has none. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`state`: `none`, `in-sync`, `ahead`, `behind`, `diverged` | `{"environment":"/projects/demo","checkout":"","state":"ahead"}` | `src/main/ipc/plugins/git/events.ts` |
+#### `terminal`
 
-### `git-control-center`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `terminal.ended` | The process of a terminal has ended. | `core` | `wake`, `autopilot` | `terminalId`: Kennung<br>`kind`: `attach`, `start`, `direct`, `shell`<br>`end`: `exited`, `killed`, `open-failed`, `start-timeout`, `host-lost` | `{"terminalId":"terminal-7","kind":"shell","end":"exited"}` | `src/main/terminal/terminals.ts` |
 
-Keine Ereignisse.
+#### `work-context`
 
-### `design-studio`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `work-context.access-revoked` | The user withdrew a grant on a work context or made one of its sections private. | `core` | `wake`, `autopilot` | `environment`: Kennung<br>`context`: Kennung | `{"environment":"/projects/demo","context":"7d0f3c52-9a41-4b6e-8c1d-52e6f0a9b314"}` | `src/main/app/work-context-events.ts` |
+| `work-context.changed` | The content of a work context changed; with a session, its agent wrote it. | `core` | `wake`, `autopilot` | `environment`: Kennung<br>`context`: Kennung<br>`sessionId`: Kennung (kann fehlen) | `{"environment":"/projects/demo","context":"7d0f3c52-9a41-4b6e-8c1d-52e6f0a9b314","sessionId":"5f0c8e2a-3b1d-4c7e-9a64-2d8f1b7e0c93"}` | `src/main/app/work-context-events.ts` |
 
-Keine Ereignisse.
+### `work`
 
-### `studio-assistants`
+#### `canvas`
 
-Keine Ereignisse.
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `canvas.saved` | The app saved a canvas file of an environment. | `canvas` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`canvas`: Kennung | `{"environment":"/projects/demo","canvas":"docs/flow.canvas"}` | `src/main/ipc/plugins/canvas/index.ts` |
 
-### `system-monitor`
+#### `epic`
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `system-monitor.pressure-changed` | The memory pressure of the system changed to normal, high or critical. | `level`: `normal`, `high`, `critical` | `{"level":"high"}` | `src/main/ipc/plugins/system-monitor/index.ts` |
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `epic.completed` | The last open ticket in the features of an epic was closed, archived or rejected. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`epic`: Kennung (`^[^\s/\\"'`<>{}]+$`) | `{"environment":"/projects/demo","epic":"planning"}` | `src/main/workflow/ticket-events.ts` |
 
-### `harness-details`
+#### `feature`
 
-Keine Ereignisse.
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `feature.completed` | The last open ticket of a feature was closed, archived or rejected. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`feature`: Kennung (`^[^\s/\\"'`<>{}]+$`) | `{"environment":"/projects/demo","feature":"board"}` | `src/main/workflow/ticket-events.ts` |
 
-### `inbox`
+#### `inbox`
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `inbox.message-received` | A new message arrived in the inbox of an environment, from an agent, a human or a workflow. | `environment`: Kennung<br>`message`: Kennung (`^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)<br>`from`: `agent`, `human`, `workflow` | `{"environment":"/projects/demo","message":"0b6f3d2e-8a41-4c5d-9e7f-1a2b3c4d5e6f","from":"agent"}` | `src/main/ipc/plugins/inbox/events.ts` |
-| `inbox.message-answered` | A question or decision request in the inbox of an environment got its answer; message names the question. | `environment`: Kennung<br>`message`: Kennung (`^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`) | `{"environment":"/projects/demo","message":"0b6f3d2e-8a41-4c5d-9e7f-1a2b3c4d5e6f"}` | `src/main/ipc/plugins/inbox/events.ts` |
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `inbox.message-answered` | A question or decision request in the inbox of an environment got its answer; message names the question. | `inbox` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`message`: Kennung (`^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`) | `{"environment":"/projects/demo","message":"0b6f3d2e-8a41-4c5d-9e7f-1a2b3c4d5e6f"}` | `src/main/ipc/plugins/inbox/events.ts` |
+| `inbox.message-received` | A new message arrived in the inbox of an environment, from an agent, a human or a workflow. | `inbox` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`message`: Kennung (`^[0-9a-f]{8}-[0-9a-f]{4}-[47][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)<br>`from`: `agent`, `human`, `workflow` | `{"environment":"/projects/demo","message":"0b6f3d2e-8a41-4c5d-9e7f-1a2b3c4d5e6f","from":"agent"}` | `src/main/ipc/plugins/inbox/events.ts` |
 
-### `canvas`
+#### `ticket`
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `canvas.saved` | The app saved a canvas file of an environment. | `environment`: Kennung<br>`canvas`: Kennung | `{"environment":"/projects/demo","canvas":"docs/flow.canvas"}` | `src/main/ipc/plugins/canvas/index.ts` |
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ticket.changed` | A ticket file changed and the ticket stays in its column. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`ticket`: Kennung | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md"}` | `src/main/workflow/ticket-events.ts` |
+| `ticket.created` | A ticket file appeared on the board, written by the app or by anyone else. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`ticket`: Kennung<br>`feature`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen)<br>`epic`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen) | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md","feature":"board"}` | `src/main/workflow/ticket-events.ts` |
+| `ticket.moved` | A ticket changed and now stands in a different board column. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`ticket`: Kennung<br>`from`: Kennung (`^[a-z0-9][a-z0-9_-]{0,39}$`)<br>`to`: Kennung (`^[a-z0-9][a-z0-9_-]{0,39}$`)<br>`feature`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen)<br>`epic`: Kennung (`^[^\s/\\"'`<>{}]+$`) (kann fehlen) | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md","from":"backlog","to":"in-progress","feature":"board"}` | `src/main/workflow/ticket-events.ts` |
+| `ticket.review-changed` | The independent review of a ticket has a new state; without a ticket, of every ticket in the environment. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`ticket`: Kennung (kann fehlen) | `{"environment":"/projects/demo","ticket":".scratch/board/issues/12-login.md"}` | `src/main/app/wire-reviews.ts` |
 
-### `diagrams`
+### `code`
 
-Keine Ereignisse.
+#### `files`
 
-### `checks`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `files.changed` | Content changed in a folder of an open environment; an empty folder means: read everything again. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`folder`: Kennung | `{"environment":"/projects/demo","folder":"src/components"}` | `src/main/environment/environment-watch.ts` |
 
-Keine Ereignisse.
+#### `git`
 
-### `worktrees`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `git.branch-changed` | A working copy now has a different branch checked out; an empty name means a detached HEAD. | `git` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`from`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`to`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"","from":"main","to":"feature/login"}` | `src/main/ipc/plugins/git/events.ts` |
+| `git.head-moved` | The commit of HEAD moved while the working copy stayed on its branch: commit, reset, merge, rebase or pull. | `git` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`from`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`to`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"board-2","from":"3f9a1c0e5b7d2a4f6c8e0b1d3a5f7c9e2b4d6f80","to":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","branch":"feature/login"}` | `src/main/ipc/plugins/git/events.ts` |
+| `git.status-changed` | A working copy changed between clean, changes, conflict and a running merge or rebase. | `git` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`state`: `clean`, `changes`, `conflict`, `operation` | `{"environment":"/projects/demo","checkout":"","state":"changes"}` | `src/main/ipc/plugins/git/events.ts` |
+| `git.upstream-changed` | The branch of a working copy is now in sync, ahead, behind or diverged against its upstream, or has none. | `git` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`state`: `none`, `in-sync`, `ahead`, `behind`, `diverged` | `{"environment":"/projects/demo","checkout":"","state":"ahead"}` | `src/main/ipc/plugins/git/events.ts` |
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `worktrees.added` | A linked worktree appeared in the worktree list of an environment, created by the app or anyone else. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"board-2","branch":"minimap/board-2"}` | `src/main/ipc/plugins/worktrees/events.ts` |
-| `worktrees.removed` | A linked worktree is gone from the worktree list of an environment. | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"board-2","branch":"minimap/board-2"}` | `src/main/ipc/plugins/worktrees/events.ts` |
+#### `pull-requests`
 
-### `interactions`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pull-requests.branch-pushed` | A branch on GitHub has new commits, with or without a pull request. "where" must name one branch. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`change`: `pushed`, `rewritten`, `deleted`<br>`from`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) (kann fehlen)<br>`to`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) (kann fehlen)<br>`commits`: Kennung (`^(?:0|[1-9][0-9]*)$`) (kann fehlen) | `{"environment":"/projects/demo","branch":"main","change":"pushed","from":"3f9a1c0e5b7d2a4f6c8e0b1d3a5f7c9e2b4d6f80","to":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","commits":"3"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.check-failed` | The first check on the head commit of a pull request failed while others are still running. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.checks-finished` | All checks on the head commit of a pull request finished. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`result`: `passed`, `failed` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","result":"passed"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.closed` | A pull request was closed without being merged. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.comment-added` | A pull request has a new comment, also one on its code. "author" says if they may write to the repository; without this filter only those who may count. An outsider never starts an autopilot. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`author`: `writer`, `outsider` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","author":"writer"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.commit-pushed` | The branch of an open pull request has a new head commit. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.conflict-changed` | A conflict between a pull request and its target branch has arisen or is resolved. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`conflict`: `arisen`, `resolved` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","conflict":"arisen"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.converted-to-draft` | A pull request that was ready for review is a draft again. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.label-added` | A pull request has a label it did not have before, or one that was removed and added again. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`label`: Kennung | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","label":"ready-for-dev"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.label-removed` | A pull request no longer has a label it had before. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`label`: Kennung | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","label":"ready-for-dev"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.merged` | A pull request was merged. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.opened` | A new pull request was opened, as a draft or not. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.ready-for-review` | A pull request is no longer a draft, or was opened without draft status. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.review-requested` | Someone was asked to review a pull request. Several requests at once count as one. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+| `pull-requests.review-submitted` | Someone submitted a review that approves a pull request or requests changes. | `pull-requests` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`verdict`: `approved`, `changes` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","verdict":"approved"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `interactions.changed` | Interaction pages of some environment changed; each window reads its own again. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
-| `interactions.access-changed` | The choice whether runs get the interaction operations of the minimap server changed for some environment. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
-| `interactions.library-changed` | Own templates or components of the interaction pages changed. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
-| `interactions.links-changed` | A manual link of an interaction page with a feature or ticket changed. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
-| `interactions.pins-changed` | An interaction page was pinned, made a tool or unpinned. | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+#### `worktrees`
 
-### `pull-requests`
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `worktrees.added` | A linked worktree appeared in the worktree list of an environment, created by the app or anyone else. | `worktrees` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"board-2","branch":"minimap/board-2"}` | `src/main/ipc/plugins/worktrees/events.ts` |
+| `worktrees.removed` | A linked worktree is gone from the worktree list of an environment. | `worktrees` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`checkout`: Kennung (`^[^/\\]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`) | `{"environment":"/projects/demo","checkout":"board-2","branch":"minimap/board-2"}` | `src/main/ipc/plugins/worktrees/events.ts` |
 
-| Ereignis | Was geschah | Nutzlast | Beispiel der Nutzlast | Herkunft |
-| --- | --- | --- | --- | --- |
-| `pull-requests.label-added` | A pull request has a label it did not have before, or one that was removed and added again. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`label`: Kennung | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","label":"ready-for-dev"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.label-removed` | A pull request no longer has a label it had before. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`label`: Kennung | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","label":"ready-for-dev"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.opened` | A new pull request was opened, as a draft or not. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.commit-pushed` | The branch of an open pull request has a new head commit. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.ready-for-review` | A pull request is no longer a draft, or was opened without draft status. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.converted-to-draft` | A pull request that was ready for review is a draft again. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.check-failed` | The first check on the head commit of a pull request failed while others are still running. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.checks-finished` | All checks on the head commit of a pull request finished. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`result`: `passed`, `failed` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","result":"passed"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.review-submitted` | Someone submitted a review that approves a pull request or requests changes. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`verdict`: `approved`, `changes` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","verdict":"approved"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.review-requested` | Someone was asked to review a pull request. Several requests at once count as one. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.comment-added` | A pull request has a new comment, also one on its code. "author" says if they may write to the repository; without this filter only those who may count. An outsider never starts an autopilot. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`author`: `writer`, `outsider` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","author":"writer"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.conflict-changed` | A conflict between a pull request and its target branch has arisen or is resolved. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`)<br>`conflict`: `arisen`, `resolved` | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","conflict":"arisen"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.branch-pushed` | A branch on GitHub has new commits, with or without a pull request. "where" must name one branch. | `environment`: Kennung<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`change`: `pushed`, `rewritten`, `deleted`<br>`from`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) (kann fehlen)<br>`to`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) (kann fehlen)<br>`commits`: Kennung (`^(?:0|[1-9][0-9]*)$`) (kann fehlen) | `{"environment":"/projects/demo","branch":"main","change":"pushed","from":"3f9a1c0e5b7d2a4f6c8e0b1d3a5f7c9e2b4d6f80","to":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c","commits":"3"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.merged` | A pull request was merged. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
-| `pull-requests.closed` | A pull request was closed without being merged. | `environment`: Kennung<br>`number`: Kennung (`^[1-9][0-9]*$`)<br>`branch`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`base`: Kennung (`^[^\s~^:?*[\\]*$`)<br>`commit`: Kennung (`^[0-9a-f]{40}(?:[0-9a-f]{24})?$`) | `{"environment":"/projects/demo","number":"42","branch":"feature/login","base":"main","commit":"8e2b4d6f803f9a1c0e5b7d2a4f6c8e0b1d3a5f7c"}` | `src/main/ipc/plugins/pull-requests/events.ts` |
+### `workflows`
 
-### `github-control-center`
+#### `routine`
 
-Keine Ereignisse.
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `routine.completed` | A routine completed and saved its result. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`routine`: Kennung<br>`run`: Kennung | `{"environment":"/projects/demo","routine":"afe216fa-4bf8-4ed1-beb2-3f45f8706244","run":"a4da7cfc-a8ab-4daa-92b4-9cb8ab6538ba"}` | `src/main/device-sessions/routines.ts` |
 
-### `azure-devops`
+#### `workflow`
 
-Keine Ereignisse.
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `workflow.activation-changed` | The activation of a workflow trigger is now active, paused or off. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`workflow`: Kennung (`^\S+$`)<br>`state`: `active`, `paused`, `off` | `{"environment":"/projects/demo","workflow":"release-check","state":"active"}` | `src/main/workflows/triggers/storage.ts` |
+| `workflow.run-ended` | A workflow run came to an end, was rejected before it began, or its outcome is unclear after a restart. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`outcome`: `completed`, `failed`, `stopped`, `cancelled`, `unknown`, `rejected`<br>`limit`: `steps`, `budget` (kann fehlen)<br>`by`: Kennung (`^[a-z][a-z0-9-]*(?:\.[a-z0-9]+)?$`) (kann fehlen)<br>`reason`: Kennung (`^[a-z][a-z0-9-]*$`) (kann fehlen) | `{"environment":"/projects/demo","run":"run-20261220-0001","outcome":"rejected","by":"git","reason":"dirty-worktree"}` | `src/main/workflows/runs/events.ts` |
+| `workflow.run-resumed` | A workflow run that waited or had ended runs again. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung (kann fehlen)<br>`run`: Kennung | `{"environment":"/projects/demo","run":"run-20261220-0001"}` | `src/main/workflows/runs/events.ts` |
+| `workflow.run-started` | A workflow run started and its first checkpoint is in the run journal. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung<br>`workflow`: Kennung (`^\S+$`)<br>`run`: Kennung<br>`trigger`: `manual`, `event`, `schedule`, `completion`<br>`source`: Kennung (kann fehlen) | `{"environment":"/projects/demo","workflow":"release-check","run":"run-20261220-0001","trigger":"event"}` | `src/main/workflows/runs/events.ts` |
+| `workflow.run-waiting` | A workflow run waits: for you, an event, a timer, an agent, a limit or a failed check. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`for`: `human`, `event`, `timer`, `agent`, `limit`, `interceptor`<br>`limit`: `steps`, `budget` (kann fehlen) | `{"environment":"/projects/demo","run":"run-20261220-0001","for":"human"}` | `src/main/workflows/runs/events.ts` |
+| `workflow.task-ended` | A task of a workflow run came to an end, did not run, or has an unclear outcome. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`task`: Kennung (`^\S+$`)<br>`outcome`: `completed`, `failed`, `skipped`, `rejected`, `unknown`<br>`by`: Kennung (`^[a-z][a-z0-9-]*(?:\.[a-z0-9]+)?$`) (kann fehlen)<br>`reason`: Kennung (`^[a-z][a-z0-9-]*$`) (kann fehlen) | `{"environment":"/projects/demo","run":"run-20261220-0001","task":"write-tests","outcome":"completed"}` | `src/main/workflows/runs/events.ts` |
+| `workflow.task-started` | A task of a workflow run is about to run. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung (kann fehlen)<br>`run`: Kennung<br>`task`: Kennung (`^\S+$`)<br>`kind`: `human`, `prompt`, `service`, `agent`, `call` | `{"environment":"/projects/demo","run":"run-20261220-0001","task":"write-tests","kind":"agent"}` | `src/main/workflows/monitor/dispatch.ts` |
 
-### `extension-development`
+### `pages`
 
-Keine Ereignisse.
+#### `interactions`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `interactions.access-changed` | The choice whether runs get the interaction operations of the minimap server changed for some environment. | `interactions` | `wake`, `autopilot` | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+| `interactions.changed` | Interaction pages of some environment changed; each window reads its own again. | `interactions` | `wake`, `autopilot` | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+| `interactions.library-changed` | Own templates or components of the interaction pages changed. | `interactions` | `wake`, `autopilot` | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+| `interactions.links-changed` | A manual link of an interaction page with a feature or ticket changed. | `interactions` | `wake`, `autopilot` | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+| `interactions.pins-changed` | An interaction page was pinned, made a tool or unpinned. | `interactions` | `wake`, `autopilot` | – | `{}` | `src/main/ipc/plugins/interactions/index.ts` |
+
+### `app`
+
+#### `access`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `access.ended` | An access of the agent API ended: its period ran out, the user revoked it, or the user declined the request. | `core` | `wake`, `autopilot` | `environment`: Kennung<br>`holder`: { `kind`: `agent`, `agentId`: Kennung (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) } oder { `kind`: `client`, `clientId`: Kennung (`^[A-Za-z0-9_-]+$`) }<br>`level`: `view`, `see`, `control`<br>`ending`: `expired`, `revoked`, `declined` | `{"environment":"/projects/demo","holder":{"kind":"agent","agentId":"claude-code"},"level":"see","ending":"expired"}` | `src/main/agent-api/access-register.ts` |
+| `access.granted` | The user granted a caller of the agent API an access level for a period. | `core` | `wake`, `autopilot` | `environment`: Kennung<br>`holder`: { `kind`: `agent`, `agentId`: Kennung (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) } oder { `kind`: `client`, `clientId`: Kennung (`^[A-Za-z0-9_-]+$`) }<br>`level`: `view`, `see`, `control`<br>`duration`: `15m`, `1h`, `app` | `{"environment":"/projects/demo","holder":{"kind":"client","clientId":"c-7f3a"},"level":"control","duration":"15m"}` | `src/main/agent-api/access-register.ts` |
+| `access.requested` | A caller of the agent API asked for an access level it does not hold yet. | `core` | `wake`, `autopilot` | `environment`: Kennung<br>`holder`: { `kind`: `agent`, `agentId`: Kennung (`^[a-z0-9]+(?:-[a-z0-9]+)*$`) } oder { `kind`: `client`, `clientId`: Kennung (`^[A-Za-z0-9_-]+$`) }<br>`level`: `view`, `see`, `control` | `{"environment":"/projects/demo","holder":{"kind":"agent","agentId":"claude-code"},"level":"see"}` | `src/main/agent-api/access-register.ts` |
+
+#### `app`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `app.updated` | Minimap started with a different version or commit than the last time. | `core` | `wake`, `autopilot` | `from`: Kennung (`^[0-9A-Za-z.-]+(?:\+[0-9a-f]{40}(?:[0-9a-f]{24})?)?$`)<br>`to`: Kennung (`^[0-9A-Za-z.-]+(?:\+[0-9a-f]{40}(?:[0-9a-f]{24})?)?$`) | `{"from":"1.4.0","to":"1.5.0"}` | `src/main/app/app-stand.ts` |
+
+#### `environment`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `environment.closed` | The window of the environment is closed. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung | `{"environment":"/projects/demo"}` | `src/main/windows/windows.ts` |
+| `environment.opened` | A window now shows this environment. | `core` | `subscribe`, `wake`, `autopilot` | `environment`: Kennung | `{"environment":"/projects/demo"}` | `src/main/windows/windows.ts` |
+
+#### `extension`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `extension.disabled` | An extension is off: switched off in the list, or disabled after failures. | `core` | `wake`, `autopilot` | `extension`: Kennung (`^[a-z][a-z0-9-]*$`)<br>`kind`: `core`, `user`<br>`reason`: `switched-off`, `crashed`, `load-failed`, `incompatible-version`, `invalid-manifest`, `reserved-id`, `too-slow`, `name-conflict`<br>`environment`: Kennung (kann fehlen) | `{"extension":"word-count","kind":"user","reason":"crashed","environment":"/projects/demo"}` | `src/main/ipc/plugins/extension-switch-events.ts` |
+| `extension.enabled` | An extension was switched on in the list of extensions. | `core` | `wake`, `autopilot` | `extension`: Kennung (`^[a-z][a-z0-9-]*$`)<br>`kind`: `core`, `user` | `{"extension":"canvas","kind":"core"}` | `src/main/ipc/plugins/extension-switch-events.ts` |
+| `extension.reloaded` | An agent reloaded an extension from the development folder. | `core` | `wake`, `autopilot` | `extension`: Kennung (`^[a-z][a-z0-9-]*$`)<br>`kind`: `core`, `user` | `{"extension":"word-count","kind":"user"}` | `src/main/ipc/plugins/extension-switch-events.ts` |
+
+#### `mcp-endpoint`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mcp-endpoint.token-renewed` | The token of the MCP endpoint on this computer was renewed; open connections with the old token end. | `core` | `wake`, `autopilot` | – | `{}` | `src/main/app/mcp-endpoint-parts.ts` |
+
+#### `setting`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `setting.changed` | A setting has a new value; with an environment, only for that folder. | `core` | `wake`, `autopilot` | `key`: Kennung (`^[a-z][a-z0-9-]*\.[A-Za-z][\w.-]{0,63}$`)<br>`environment`: Kennung (kann fehlen) | `{"key":"core.exampleSetting","environment":"/projects/demo"}` | `src/main/settings/layer.ts` |
+
+#### `system-monitor`
+
+| Ereignis | Was geschah | Gehört zu | Verwendung | Nutzlast | Beispiel der Nutzlast | Herkunft |
+| --- | --- | --- | --- | --- | --- | --- |
+| `system-monitor.pressure-changed` | The memory pressure of the system changed to normal, high or critical. | `system-monitor` | `wake`, `autopilot` | `level`: `normal`, `high`, `critical` | `{"level":"high"}` | `src/main/ipc/plugins/system-monitor/index.ts` |
 
 <!-- Ende des Katalogs -->
 

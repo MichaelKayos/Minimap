@@ -46,8 +46,8 @@ async function running() {
 type Call = ReturnType<typeof connect>
 const search = (call: Call, query = 'interactions') => call('search-catalog', { query })
 const idsOf = (reply: unknown) => {
-  const { operations, more } = asObject(asObject(reply)['result']) as { operations: { id: string }[]; more: string[] }
-  return [...operations.map(({ id }) => id), ...more]
+  const { operations } = asObject(asObject(reply)['result']) as { operations: { id: string }[] }
+  return operations.map(({ id }) => id)
 }
 
 /** Alle drei Wege nennen denselben Grund. */

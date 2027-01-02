@@ -5,13 +5,13 @@
  */
 import * as v from 'valibot'
 import { settingKeySchema } from '../../setting-definitions/key'
-import { coreEvent, environment } from './define'
+import { coreEvent, environment, inGroup } from './define'
 
-export const settingEvents = [
+export const settingEvents = inGroup('app', [
   coreEvent(
     'setting.changed',
     'A setting has a new value; with an environment, only for that folder.',
     { key: settingKeySchema, environment: v.optional(environment) },
     { key: 'core.exampleSetting', environment: '/projects/demo' }
   )
-] as const
+])

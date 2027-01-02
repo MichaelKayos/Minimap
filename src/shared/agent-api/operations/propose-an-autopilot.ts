@@ -18,6 +18,7 @@ import {
   STARTS_PER_DAY
 } from '../../workflows/autopilots/limits'
 import { wholeRecord } from '../../util/whole-record'
+import { eventFieldsSchema } from './look-up-events'
 import { COMMON_REASONS, defineOperation } from '../define-operation'
 
 /** Die eigenen Gründe des Anwendungsfalls; wie der Agent sie behebt, steht in der Beschreibung von `propose`. */
@@ -77,13 +78,7 @@ export const autopilotEvents = defineOperation({
       v.strictObject({
         event: v.string(),
         summary: v.string(),
-        fields: v.array(
-          v.strictObject({
-            name: v.string(),
-            values: v.optional(v.array(v.string())),
-            valuesFrom: v.optional(v.picklist(['columns', 'labels']))
-          })
-        )
+        fields: eventFieldsSchema
       })
     )
   }),

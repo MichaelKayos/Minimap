@@ -125,8 +125,11 @@ function filterField(name: string, value: unknown): FilterField[] {
 }
 
 /** Die Felder, nach denen ein Auslöser auf `name` filtern kann; die Umgebung setzt er selbst. */
-export function filterFields(name: string): FilterField[] {
-  return Object.entries(payloadEntries(name)).flatMap(([field, schema]) =>
+export const filterFields = (name: string): FilterField[] => filterFieldsOf(payloadEntries(name))
+
+/** Dasselbe aus den Feldern einer Nutzlast mit ihrem Schema, auch denen eines eigenen Ereignisses einer Erweiterung. */
+export function filterFieldsOf(entries: Readonly<Record<string, unknown>>): FilterField[] {
+  return Object.entries(entries).flatMap(([field, schema]) =>
     field === ENVIRONMENT_FIELD ? [] : filterField(field, schema)
   )
 }

@@ -5,14 +5,14 @@
  */
 import * as v from 'valibot'
 import { sessionIdSchema } from '../../brands'
-import { coreEvent, environment } from './define'
+import { coreEvent, environment, inGroup } from './define'
 
 /** Die Kennung eines Arbeitsstands. */
 export const workContextId = v.pipe(v.string(), v.uuid(), v.brand('WorkContextId'))
 
 const CONTEXT = '7d0f3c52-9a41-4b6e-8c1d-52e6f0a9b314'
 
-export const contextContentEvents = [
+export const contextContentEvents = inGroup('sessions', [
   /** `sessionId`: die Session, deren Agent schrieb; ohne sie war es der Nutzer. */
   coreEvent(
     'work-context.changed',
@@ -26,4 +26,4 @@ export const contextContentEvents = [
     { environment, context: workContextId },
     { environment: '/projects/demo', context: CONTEXT }
   )
-] as const
+])

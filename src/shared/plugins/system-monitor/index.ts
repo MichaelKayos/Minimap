@@ -7,6 +7,7 @@
  * Ereignis (architecture/127): `system-monitor.pressure-changed`, wenn die Stufe der Last wechselt
  * (`shared/system-monitor/pressure.ts`), nie je Messung.
  */
+import { inGroup } from '../../contract/events/define'
 import { defineEvents } from '../../contract/events/define-events'
 import { PRESSURE_LEVELS } from '../../system-monitor/pressure'
 import { catalogType, definePlugin } from '../define'
@@ -37,13 +38,16 @@ export const systemMonitorPlugin = definePlugin({
   },
   // Misst nur, solange sie sichtbar ist: Die Seite will wissen, ob sie verdeckt ist.
   pages: { monitor: { hidden: true, title: (m) => m.systemMonitor.title } },
-  events: defineEvents('system-monitor', {
-    'pressure-changed': {
-      summary: 'The memory pressure of the system changed to normal, high or critical.',
-      payload: { level: { type: 'choice', options: PRESSURE_LEVELS } },
-      example: { level: 'high' }
-    }
-  }),
+  events: inGroup(
+    'app',
+    defineEvents('system-monitor', {
+      'pressure-changed': {
+        summary: 'The memory pressure of the system changed to normal, high or critical.',
+        payload: { level: { type: 'choice', options: PRESSURE_LEVELS } },
+        example: { level: 'high' }
+      }
+    })
+  ),
   // Ein eigener Knopf im Ribbon, am Ende (systemmonitor/04): Seine Seite ist die Übersicht, ohne Liste und ohne
   // Zähler, denn gemessen wird nur, solange die Seite sichtbar ist (Q28). Die Id ist gemerkt: nie umbenennen.
   ribbonAreas: {

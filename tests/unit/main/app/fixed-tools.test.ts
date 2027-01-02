@@ -147,13 +147,12 @@ describe.each(Object.entries(FACES))('Feste Werkzeuge: %s', (_name, connect) => 
       return (reply.structuredContent as { result: { operations: { id: string }[] } }).result.operations
     }
     const [hit] = await find(codex, 'whisper')
-    expect(hit).toMatchObject({
+    expect(hit).toEqual({
       id: 'demo.whisper',
       description: 'Echoes the text.',
-      input: { type: 'object', required: ['text'] },
-      output: { type: 'object' },
-      mcpTool: false
+      access: whisper.access
     })
+    expect(hit).not.toHaveProperty('input')
     expect((await find(ownRun, 'mine')).map(({ id }) => id)).toEqual(['demo.mine'])
     expect(await find(codex, 'mine')).toEqual([])
     expect(check).not.toHaveBeenCalled()

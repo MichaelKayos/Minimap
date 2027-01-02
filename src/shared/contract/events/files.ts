@@ -5,13 +5,16 @@
  * Es kann sich überall etwas geändert haben, alles neu lesen.
  */
 import { entry } from '../values'
-import { coreEvent, environment, forCallers } from './define'
+import { coreEvent, environment, forCallers, inGroup } from './define'
 
-export const fileEvents = forCallers([
-  coreEvent(
-    'files.changed',
-    'Content changed in a folder of an open environment; an empty folder means: read everything again.',
-    { environment, folder: entry },
-    { environment: '/projects/demo', folder: 'src/components' }
-  )
-])
+export const fileEvents = inGroup(
+  'code',
+  forCallers([
+    coreEvent(
+      'files.changed',
+      'Content changed in a folder of an open environment; an empty folder means: read everything again.',
+      { environment, folder: entry },
+      { environment: '/projects/demo', folder: 'src/components' }
+    )
+  ])
+)

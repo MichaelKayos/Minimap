@@ -27,6 +27,7 @@ import { KERNEL_OPERATIONS } from '@src/shared/agent-api/kernel-operations'
 import { draftReply, fakeAssistant } from '@tests/fakes/assistant-runtime'
 import { withoutWorktrees } from '@tests/support/reviewed-ticket'
 import { boardParts, boardServicesOver, servicesOf } from '@tests/fakes/agent-board'
+import { sinkWithFeed } from '@tests/fakes/event-feed'
 import { kitService } from '@tests/fakes/project-kit'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { oneProposal } from '@tests/fakes/autopilot-proposals'
@@ -158,6 +159,7 @@ async function setup() {
       steering: { steer: async () => 'shown' },
       files,
       services,
+      events: sinkWithFeed().feed,
       ticketCopies: { field: () => shownCopy },
       nameOf: () => 'Codex',
       now: () => new Date('2026-12-25T10:00:00Z')

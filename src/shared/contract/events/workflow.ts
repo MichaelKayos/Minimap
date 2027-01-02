@@ -10,7 +10,7 @@
  */
 import * as v from 'valibot'
 import { INTERCEPTOR_ID, REJECT_REASON } from '../../extension-api/intercept'
-import { coreEvent, environment, forCallers } from './define'
+import { coreEvent, environment, forCallers, inGroup } from './define'
 
 /** Die Kennung eines Laufs, gleich welcher Art (Workflow, Autopilot, Agent). */
 const runId = v.pipe(v.string(), v.nonEmpty(), v.maxLength(4_096), v.brand('RunId'))
@@ -50,86 +50,89 @@ const runRef = { environment: v.optional(environment), run: runId }
 
 export const routineKey = v.pipe(v.string(), v.uuid(), v.brand('RoutineId'))
 export const routineRunKey = v.pipe(v.string(), v.uuid(), v.brand('RoutineRunId'))
-export const workflowEvents = forCallers([
-  coreEvent(
-    'routine.completed',
-    'A routine completed and saved its result.',
-    { environment, routine: routineKey, run: routineRunKey },
-    {
-      environment: '/projects/demo',
-      routine: 'afe216fa-4bf8-4ed1-beb2-3f45f8706244',
-      run: 'a4da7cfc-a8ab-4daa-92b4-9cb8ab6538ba'
-    }
-  ),
-  coreEvent(
-    'workflow.run-started',
-    'A workflow run started and its first checkpoint is in the run journal.',
-    {
-      environment,
-      workflow: workflowId,
-      run: runId,
-      trigger: v.picklist(RUN_TRIGGERS),
-      source: v.optional(runId)
-    },
-    { environment: '/projects/demo', workflow: 'release-check', run: 'run-20261220-0001', trigger: 'event' }
-  ),
-  coreEvent(
-    'workflow.run-waiting',
-    'A workflow run waits: for you, an event, a timer, an agent, a limit or a failed check.',
-    {
-      ...runRef,
-      for: v.picklist(RUN_WAITS),
-      limit
-    },
-    { environment: '/projects/demo', run: 'run-20261220-0001', for: 'human' }
-  ),
-  coreEvent(
-    'workflow.run-resumed',
-    'A workflow run that waited or had ended runs again.',
-    { ...runRef },
-    { environment: '/projects/demo', run: 'run-20261220-0001' }
-  ),
-  coreEvent(
-    'workflow.run-ended',
-    'A workflow run came to an end, was rejected before it began, or its outcome is unclear after a restart.',
-    { ...runRef, outcome: v.picklist(RUN_OUTCOMES), limit, ...rejection },
-    {
-      environment: '/projects/demo',
-      run: 'run-20261220-0001',
-      outcome: 'rejected',
-      by: 'git',
-      reason: 'dirty-worktree'
-    }
-  ),
-  coreEvent(
-    'workflow.task-started',
-    'A task of a workflow run is about to run.',
-    {
-      ...runRef,
-      task: taskId,
-      kind: v.picklist(TASK_KINDS)
-    },
-    { environment: '/projects/demo', run: 'run-20261220-0001', task: 'write-tests', kind: 'agent' }
-  ),
-  coreEvent(
-    'workflow.task-ended',
-    'A task of a workflow run came to an end, did not run, or has an unclear outcome.',
-    {
-      ...runRef,
-      task: taskId,
-      outcome: v.picklist(TASK_OUTCOMES),
-      ...rejection
-    },
-    { environment: '/projects/demo', run: 'run-20261220-0001', task: 'write-tests', outcome: 'completed' }
-  ),
-  coreEvent(
-    'workflow.activation-changed',
-    'The activation of a workflow trigger is now active, paused or off.',
-    {
-      environment,
-      workflow: workflowId,
-      state: v.picklist(ACTIVATION_STATES)
-    },
-    { environment: '/projects/demo', workflow: 'release-check', state: 'active' }
-  )
-])
+export const workflowEvents = inGroup(
+  'workflows',
+  forCallers([
+    coreEvent(
+      'routine.completed',
+      'A routine completed and saved its result.',
+      { environment, routine: routineKey, run: routineRunKey },
+      {
+        environment: '/projects/demo',
+        routine: 'afe216fa-4bf8-4ed1-beb2-3f45f8706244',
+        run: 'a4da7cfc-a8ab-4daa-92b4-9cb8ab6538ba'
+      }
+    ),
+    coreEvent(
+      'workflow.run-started',
+      'A workflow run started and its first checkpoint is in the run journal.',
+      {
+        environment,
+        workflow: workflowId,
+        run: runId,
+        trigger: v.picklist(RUN_TRIGGERS),
+        source: v.optional(runId)
+      },
+      { environment: '/projects/demo', workflow: 'release-check', run: 'run-20261220-0001', trigger: 'event' }
+    ),
+    coreEvent(
+      'workflow.run-waiting',
+      'A workflow run waits: for you, an event, a timer, an agent, a limit or a failed check.',
+      {
+        ...runRef,
+        for: v.picklist(RUN_WAITS),
+        limit
+      },
+      { environment: '/projects/demo', run: 'run-20261220-0001', for: 'human' }
+    ),
+    coreEvent(
+      'workflow.run-resumed',
+      'A workflow run that waited or had ended runs again.',
+      { ...runRef },
+      { environment: '/projects/demo', run: 'run-20261220-0001' }
+    ),
+    coreEvent(
+      'workflow.run-ended',
+      'A workflow run came to an end, was rejected before it began, or its outcome is unclear after a restart.',
+      { ...runRef, outcome: v.picklist(RUN_OUTCOMES), limit, ...rejection },
+      {
+        environment: '/projects/demo',
+        run: 'run-20261220-0001',
+        outcome: 'rejected',
+        by: 'git',
+        reason: 'dirty-worktree'
+      }
+    ),
+    coreEvent(
+      'workflow.task-started',
+      'A task of a workflow run is about to run.',
+      {
+        ...runRef,
+        task: taskId,
+        kind: v.picklist(TASK_KINDS)
+      },
+      { environment: '/projects/demo', run: 'run-20261220-0001', task: 'write-tests', kind: 'agent' }
+    ),
+    coreEvent(
+      'workflow.task-ended',
+      'A task of a workflow run came to an end, did not run, or has an unclear outcome.',
+      {
+        ...runRef,
+        task: taskId,
+        outcome: v.picklist(TASK_OUTCOMES),
+        ...rejection
+      },
+      { environment: '/projects/demo', run: 'run-20261220-0001', task: 'write-tests', outcome: 'completed' }
+    ),
+    coreEvent(
+      'workflow.activation-changed',
+      'The activation of a workflow trigger is now active, paused or off.',
+      {
+        environment,
+        workflow: workflowId,
+        state: v.picklist(ACTIVATION_STATES)
+      },
+      { environment: '/projects/demo', workflow: 'release-check', state: 'active' }
+    )
+  ])
+)

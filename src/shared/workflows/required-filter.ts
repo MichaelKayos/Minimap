@@ -18,6 +18,10 @@ const REQUIRED: Readonly<Record<string, { fields: readonly string[]; missing: Mi
   'pull-requests.commit-pushed': { fields: ['number', 'branch'], missing: 'needs-number-or-branch' }
 }
 
+/** Von diesen Feldern braucht ein Filter mindestens eines: ein Abo eines Chats oder ein Autopilot (`lacksBranch`). */
+export const requiredFields = (event: string, by: 'chat' | 'autopilot'): readonly string[] | undefined =>
+  by === 'chat' || event === BRANCH_PUSHED ? REQUIRED[event]?.fields : undefined
+
 /** Was einem Abo eines Chats fehlt. Die Arbeitskopie darf leer sein: Das ist der Hauptordner. */
 export function missingFilter(event: string, where: unknown): MissingFilter | undefined {
   const required = REQUIRED[event]
@@ -48,5 +52,6 @@ export function branchOf({ event, where }: { event: string; where?: unknown }): 
 /** Ein Auslöser oder Warteknoten auf Commits, der keinen Branch nennt. */
 export const lacksBranch = (trigger: { kind: string; event?: string; where?: unknown }): boolean =>
   trigger.kind === 'event' &&
-  trigger.event === BRANCH_PUSHED &&
+  trigger.event !== undefined &&
+  requiredFields(trigger.event, 'autopilot') !== undefined &&
   missingFilter(trigger.event, trigger.where) !== undefined

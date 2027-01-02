@@ -94,7 +94,7 @@ import { routeExtensionHost } from './extension-host'
 import type { EventId } from '../../../shared/brands'
 import type { CoreEvent } from '../../../shared/contract/events'
 
-export type { RouteDependencies } from './route-dependencies'
+export type { RouteDependencies, RunningExtensions } from './route-dependencies'
 
 /** Meldet alle Routen an. Der Abbau meldet sie wieder ab (architecture/64). */
 export function routeAll(
@@ -181,8 +181,8 @@ export function routeAll(
     events: parts.ownEvents,
     ...(parts.localEvents && { feed: { on: parts.localEvents.on, since } })
   })
-  // Die Projektkarte liest Pull Requests nur, solange deren Erweiterung läuft.
-  parts.connectExtensions?.(plugins)
+  // Die Projektkarte liest Pull Requests nur, solange deren Erweiterung läuft; der Eventkatalog nennt nur, was läuft.
+  parts.connectExtensions?.({ running: plugins.running, manifests: extensionEvents.manifests })
   // Ereignisse der Kern-Erweiterungen gehören zum Katalog, solange sie laufen (architecture/123).
   const pluginEvents = pluginEventCatalog(plugins.running)
   // `events_since` für Agenten liest mit demselben Katalog (architecture/126).
