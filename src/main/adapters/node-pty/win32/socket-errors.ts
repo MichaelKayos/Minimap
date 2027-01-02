@@ -16,7 +16,7 @@ export function withSocketErrors<T extends object>(pty: T) {
       return typeof code === 'number' && Number.isInteger(code) ? code : undefined
     },
     onError(listener: (error: Error) => void) {
-      if ('on' in pty && typeof pty.on === 'function') pty.on('error', listener)
+      if ('on' in pty && typeof pty.on === 'function') Reflect.apply(pty.on, pty, ['error', listener])
       if (input instanceof EventEmitter && input !== pty) input.on('error', listener)
     }
   })

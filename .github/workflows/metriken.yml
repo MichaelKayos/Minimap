@@ -45,3 +45,20 @@ jobs:
           path: artifacts/metriken/
           if-no-files-found: error
           retention-days: 90
+  verbesserungen:
+    # Die Arbeitsliste aus den Warnungen des Linters (quality/41): nie ein Tor, nur Zahlen und Stellen.
+    name: Verbesserungsliste des Linters
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: npm run lint:liste
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verbesserungsliste
+          path: artifacts/lint-liste/
+          if-no-files-found: error
+          retention-days: 90

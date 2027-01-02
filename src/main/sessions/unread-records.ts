@@ -15,7 +15,8 @@ import { asObject } from '../../shared/util/as-object'
 function handlesOf(raw: unknown): SessionId[] {
   const { id, backend } = asObject(raw)
   const { catalogueId, handles } = asObject(backend)
-  const named: unknown[] = [id, catalogueId, ...(Array.isArray(handles) ? handles : [])]
+  const listed: readonly unknown[] = Array.isArray(handles) ? handles : []
+  const named = [id, catalogueId, ...listed]
   return [...new Set(named.flatMap((one) => sessionIdFrom(one) ?? []))]
 }
 

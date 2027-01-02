@@ -166,7 +166,7 @@ export function reportRun(monitored: MonitoredRun, now: number, after = 0): RunR
     .filter((step) => step !== undefined)
     .toSorted((a, b) => a.invocationId - b.invocationId)
   const shortened: string[] = []
-  const values = Object.entries(last.state.values).map(([key, value]) => {
+  const values = Object.entries(last.state.values).map(([key, value]): [string, typeof value] => {
     if (typeof value !== 'string' || value.length <= VALUE_LENGTH) return [key, value]
     shortened.push(key)
     return [key, value.slice(-VALUE_LENGTH)]

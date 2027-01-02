@@ -5,11 +5,11 @@ import { autopilotSessions } from '@src/main/app/autopilot-parts'
 import { startTicketUnattended } from '@src/main/autopilot/start-ticket'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
 import { testNativeSessions as createNativeSessions } from '@tests/fakes/native-registry'
+import { sid } from '@tests/fakes/session-id'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { nativeAppData } from '@tests/fakes/native-app-data'
-import { sid } from '@tests/fakes/session-id'
 import { session, ticket } from '../../builders'
 import {
   environment,
@@ -247,3 +247,18 @@ it('nennt ohne bekannten Status nur die Chats der App, ohne lesbare Übersicht n
   expect(activity.chatsOf(environment)).toBeUndefined()
   native.dispose()
 })
+
+it.each(['decidingSessions', 'wakingSessions'] as const)(
+  'gibt unmittelbar vor dem Start kein Ticket frei, dessen beendete Session noch weitermacht (%s)',
+  async (kind) => {
+    const { terminal, native } = setup()
+    const waiting: string[] = []
+    const waits = { [kind]: async () => waiting }
+    const activity = autopilotSessions(terminal, native.overview, waits)
+    const linked = ticket({ sessions: [sid('terminal')] })
+    expect(await activity.ticketAvailable(environment, linked)).toBe(true)
+    waiting.push('terminal')
+    expect(await activity.ticketAvailable(environment, linked)).toBe(false)
+    native.dispose()
+  }
+)

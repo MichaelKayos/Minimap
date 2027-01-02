@@ -50,7 +50,7 @@ export function useNotice({ rows, pulls, letters, showPulls, openSession, openPu
     wanted.value = undefined
     open()
   })
-  const heard = ({ data }: MessageEvent): void => {
+  const heard = ({ data }: MessageEvent<unknown>): void => {
     if (data && typeof data === 'object' && 'open' in data) take(data.open)
   }
   // Ohne vertrauenswürdiges Zertifikat gibt es keinen Service Worker und keine Meldungen.

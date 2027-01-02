@@ -63,9 +63,15 @@ function* tokensOf(yaml: string): Generator<CST.Token | undefined, void> {
   let trivia = 0
   for (const lexeme of new Lexer().lex(yaml)) {
     trivia = isTrivia(lexeme) ? trivia + 1 : 0
-    if (trivia > MAX_TRIVIA) return yield undefined
+    if (trivia > MAX_TRIVIA) {
+      yield undefined
+      return
+    }
     for (const token of parser.next(lexeme)) {
-      if (token.type === 'directive') return yield undefined
+      if (token.type === 'directive') {
+        yield undefined
+        return
+      }
       yield token
     }
   }

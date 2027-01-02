@@ -11,5 +11,7 @@ export function reasonWords(
   messages: Messages,
   plugins: readonly Pick<Plugin, 'reasonWords'>[] = corePlugins
 ): Readonly<Record<string, string>> {
-  return Object.assign({}, ...plugins.map((plugin) => plugin.reasonWords?.(messages) ?? {}), messages.agentReasons)
+  const words: Record<string, string> = {}
+  for (const plugin of plugins) Object.assign(words, plugin.reasonWords?.(messages))
+  return Object.assign(words, messages.agentReasons)
 }

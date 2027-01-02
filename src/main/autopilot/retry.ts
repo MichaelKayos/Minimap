@@ -5,7 +5,7 @@ import type { SettlingStart } from '../../shared/autopilot/watch'
 import type { LaunchOutcome } from './folder-starts'
 import { ticketClaim } from '../../shared/workflow/ticket-claim'
 import { sessionLookup } from '../../shared/workflow/board'
-import { queueFor, retrySettings, type Look } from './start-selection'
+import { awaitedSessions, queueFor, retrySettings, type Look } from './start-selection'
 import type { guardStore } from './guard-store'
 import type { TicketStartSettings } from './start-ticket'
 
@@ -49,10 +49,11 @@ export function manualRetry({ look, startsOf, launch, store, platform }: RetryPa
     const { sessions, worktrees, snapshot } = current
     // Nach dem Warten geprüft: Ein zweites „Erneut starten“ kann inzwischen gestartet sein.
     const { starting, settling } = startsOf(environmentPath)
-    const refused = retryRefusal(ticket, { starting, settling, worktrees, sessions, platform })
+    const awaited = awaitedSessions(current)
+    const refused = retryRefusal(ticket, { starting, settling, worktrees, sessions, awaited, platform })
     if (refused) return { reason: refused }
     const linked = snapshot.tickets.find((item) => item.path === ticket)
-    const claim = linked && ticketClaim(linked, sessionLookup(sessions))
+    const claim = linked && ticketClaim(linked, sessionLookup(sessions), awaited)
     if (claim) return { reason: claim.reason === 'live' ? 'working' : 'unknown' }
     const last = store.memory(environmentPath).failures.find((failed) => failed.ticket === ticket)
     const settings = retrySettings(store.config(environmentPath), last)

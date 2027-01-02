@@ -10,7 +10,7 @@ function select(source: unknown, fields: Selection): unknown {
     if (!Object.hasOwn(source, name)) continue
     // Der Dialogadapter kann während einer Registrierung wechseln. Nur für
     // erlaubte Schlüssel den jeweils aktuellen Dienst lesen.
-    const get = () => (Object.hasOwn(source, name) ? Reflect.get(source, name) : undefined)
+    const get = (): unknown => (Object.hasOwn(source, name) ? Reflect.get(source, name) : undefined)
     Object.defineProperty(view, name, {
       enumerable: true,
       get: selection === true ? get : () => select(get(), selection)

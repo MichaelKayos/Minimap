@@ -18,6 +18,7 @@ describe('checkPushLanes', () => {
       'ESLint (geänderte Dateien)',
       'Regeltests (feste Texte, Typenpaket, Liste der Kern-Erweiterungen, ADR-Nummern, erzeugte Dateien, App-Rahmen)',
       'npm run format:check',
+      'npm run kit:check',
       'oxlint'
     ])
   })
@@ -39,6 +40,7 @@ describe('checkPushLanes', () => {
       'npm run typecheck',
       'Regeltests (feste Texte, Typenpaket, Liste der Kern-Erweiterungen, ADR-Nummern, erzeugte Dateien, App-Rahmen)',
       'npm run format:check',
+      'npm run kit:check',
       'oxlint',
       'npm run quality:static'
     ])

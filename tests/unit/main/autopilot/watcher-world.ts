@@ -85,6 +85,8 @@ export function world(appData: AppData = memoryAppData().appData, platform: Path
   const chats: Session[] = []
   /** Die Sessions mit offener Entscheidungsanmeldung (Q94). */
   const deciding: string[] = []
+  /** Chats, die Minimap noch weckt (remote-control/543). */
+  const waking: string[] = []
   /** Freigegebene Entscheidungen, die nicht hinausgingen (cli-aufrufe/53). */
   const unsent: UnsentDecision[] = []
   /** Die Rückfragen in der Inbox (agent-inbox/13); `inbox.on`: Sie nimmt welche an. */
@@ -173,6 +175,7 @@ export function world(appData: AppData = memoryAppData().appData, platform: Path
     resumedSessions: async () => resumed.filter(({ until }) => until > clock),
     askedQuestions: async () => [...inbox.asked],
     askQuestion,
+    wakingSessions: async () => waking,
     unsentDecisions: async () => unsent,
     markFeatures: vi.fn(async (_environment: AbsolutePath, ids: readonly string[]) =>
       ids.map((id) => {
@@ -215,6 +218,7 @@ export function world(appData: AppData = memoryAppData().appData, platform: Path
     markAutomatic,
     sessions,
     deciding,
+    waking,
     unsent,
     inbox,
     resumed,

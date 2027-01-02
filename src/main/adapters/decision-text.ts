@@ -42,7 +42,7 @@ export function readableText(): (delta: string) => string {
 function plainDecision(value: unknown): unknown {
   const { targets, ...fields } = Object.fromEntries(Object.entries(asObject(value)).filter(([, item]) => item !== null))
   if (!Array.isArray(targets) || !targets.length) return fields
-  const [only] = targets
+  const only: unknown = targets[0]
   return targets.length === 1 && fields['target'] === undefined ? { ...fields, target: only } : { ...fields, targets }
 }
 

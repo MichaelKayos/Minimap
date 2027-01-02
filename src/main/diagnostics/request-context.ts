@@ -42,7 +42,8 @@ export function outsideRequests<T extends object>(part: T, methods: readonly Met
     const method: unknown = part[name]
     if (typeof method !== 'function') continue
     Object.assign(detached, {
-      [name]: (...args: unknown[]): unknown => creation.runInAsyncScope(() => Reflect.apply(method, part, args))
+      [name]: (...args: unknown[]): unknown =>
+        creation.runInAsyncScope((): unknown => Reflect.apply(method, part, args))
     })
   }
   return detached

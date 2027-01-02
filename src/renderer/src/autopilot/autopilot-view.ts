@@ -349,7 +349,8 @@ function assignedRows(
   for (const { ticket, reason } of view.held) {
     if (listed.has(ticket) || (reason !== 'live' && reason !== 'unknown')) continue
     const linked = tickets.find((one) => one.path === ticket)
-    const session = linked && ticketClaim(linked, find)?.session
+    // Der Hauptprozess sagt, dass es gehalten ist; auch eine beendete Session kann noch weitermachen (remote-control/543).
+    const session = linked && ticketClaim(linked, find, linked.sessions)?.session
     rows.push({
       label: ticketLabel(ticket, tickets),
       assigned: true,

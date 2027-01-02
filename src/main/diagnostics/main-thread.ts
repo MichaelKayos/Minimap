@@ -94,13 +94,16 @@ export function createMainThreadWatch(log: Pick<Logger, 'warn'>, clock = process
   }
 
   /** Das Teil, dessen genannte Methoden als Vorgang mit diesem Namen laufen. Alles andere bleibt, wie es ist. */
-  function named<T extends object>(part: T, methods: Partial<Record<MethodOf<T>, string>>): T {
+  const named = <T extends object>(part: T, methods: Partial<Record<MethodOf<T>, string>>): T =>
+    watchedPart(part, Object.entries<string | undefined>(methods))
+
+  function watchedPart<T extends object>(part: T, methods: readonly (readonly [string, string | undefined])[]): T {
     const watched: T = { ...part }
-    for (const [method, name] of Object.entries<string | undefined>(methods)) {
+    for (const [method, name] of methods) {
       const original: unknown = Reflect.get(part, method)
       if (typeof original !== 'function' || name === undefined) continue
       Object.assign(watched, {
-        [method]: (...args: unknown[]): unknown => during(name, () => Reflect.apply(original, part, args))
+        [method]: (...args: unknown[]): unknown => during(name, (): unknown => Reflect.apply(original, part, args))
       })
     }
     return watched
@@ -134,8 +137,10 @@ export function createMainThreadWatch(log: Pick<Logger, 'warn'>, clock = process
     named,
     /** Das Teil, dessen Methoden alle als Vorgang `<bereich>.<methode>` laufen, etwa jeder Aufruf von Git. */
     namedAll<T extends object>(part: T, area: string): T {
-      const names = Object.keys(part).map((method) => [method, `${area}.${method}`])
-      return named<T>(part, Object.fromEntries(names))
+      return watchedPart(
+        part,
+        Object.keys(part).map((method) => [method, `${area}.${method}`])
+      )
     },
     start(): Disposable {
       let at = clock.now()

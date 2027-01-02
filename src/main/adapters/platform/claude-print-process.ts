@@ -284,9 +284,13 @@ export type WindowsPrintMessage =
   | { kind: 'ready' }
   | { kind: 'input-closed' }
 
+/** Den Auftrag gibt der Hauptprozess; ein anderer Worker, der diese Datei lädt, hat eine andere Art. */
+const isPrint = (data: unknown): data is WindowsPrint =>
+  typeof data === 'object' && data !== null && 'kind' in data && data.kind === 'minimap.windows-print'
+
 const port = parentPort
-if (port && workerData?.kind === 'minimap.windows-print') {
-  const input: WindowsPrint = workerData
+if (port && isPrint(workerData)) {
+  const input = workerData
   const stop = new AbortController()
   let write: ((line: string | null) => boolean) | undefined
   let allow: ((allowed: boolean) => void) | undefined

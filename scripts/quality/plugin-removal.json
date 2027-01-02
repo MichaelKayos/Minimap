@@ -278,6 +278,7 @@
       "src/renderer/src/stores/inbox.ts",
       "src/renderer/src/stores/inbox-*.ts",
       "tests/unit/shared/plugins/inbox.test.ts",
+      "tests/unit/main/app/serve-inbox*.ts",
       "tests/unit/main/ipc/plugins/inbox.test.ts",
       "tests/unit/main/ipc/plugins/inbox/**",
       "tests/unit/main/app/agent-answered.test.ts",

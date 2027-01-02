@@ -70,7 +70,7 @@ export const impactRootFits = (nodes: readonly ImpactNode[], value: unknown): va
 /** Ob ein Wert als Entwurf der Prüfbereiche passt: bekannte IDs je einmal, auch keine. */
 export function impactTestsDraftFits(ids: readonly string[], value: unknown): value is string[] {
   if (!Array.isArray(value) || new Set(value).size !== value.length) return false
-  return value.every((id) => ids.includes(id))
+  return value.every((id: unknown) => typeof id === 'string' && ids.includes(id))
 }
 
 /** Ob ein Wert als Antwort der Prüfbereiche passt: wie im Entwurf, mit mindestens einem Bereich. */
