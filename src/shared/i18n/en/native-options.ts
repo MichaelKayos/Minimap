@@ -73,7 +73,7 @@ export const nativeOptions = {
   resolved: 'Request resolved',
   single: 'This decision applies only to the action shown.',
   sessionScope:
-    '“Allow once” applies only to the action shown, “Allow for this session” to all file changes until the session closes.',
+    '“Allow once” applies only to the action shown, “Allow for this session” to all file changes except files with credentials, until the session closes.',
   commandScope: '“Allow for this session” applies to exactly this command until the session closes.',
   toolScope: (name: string) =>
     `“Allow once” applies only to the action shown, “Allow for this session” to all calls of ${name} until the session closes.`,

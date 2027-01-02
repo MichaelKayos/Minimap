@@ -4,6 +4,7 @@ import { parse } from 'valibot'
 import { actionId, nativeRequestId as requestId } from '@src/shared/sessions/native-values'
 import { absolutePath } from '@src/shared/brands'
 import { createNativeSessions } from '@src/main/sessions'
+import type { DataFolder } from '@src/main/ports/data-folder'
 import { createSessionOwnership } from '@src/main/providers'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
@@ -12,17 +13,25 @@ import type { ProviderAnswer } from '@src/shared/sessions/native-provider'
 
 const root = absolutePath('/a')
 
-/** Ein Lauf mit Freigaben; der Anbieter bestätigt jede Antwort mit seinem eigenen `resolved`. */
-export async function approvalRun(allows?: () => boolean, shell = true) {
+/**
+ * Ein Lauf mit Freigaben; der Anbieter bestätigt jede Antwort mit seinem eigenen `resolved`. `isCredential`: ob eine Datei
+ * (voller Pfad) Zugangsdaten enthält; ohne Angabe kennt der Lauf keine Regel dafür.
+ */
+export async function approvalRun(
+  allows?: () => boolean,
+  shell = true,
+  isCredential?: (path: string) => boolean | Promise<boolean>
+) {
   const data = nativeAppData()
   const provider = fakeNativeProvider('wait')
   const source = vi.spyOn(provider, 'open')
   const readText = vi.fn(async () => ({ text: 'alt', version: '1' }))
+  const dataFolder = { credentials: async (path: string) => isCredential!(path) } as unknown as DataFolder
   const registry = createNativeSessions(
     memoryHistory(data),
     provider,
     fakeNativeFolders(),
-    { readText },
+    { readText, ...(isCredential && { dataFolder }) },
     allows,
     createSessionOwnership()
   )
@@ -67,7 +76,9 @@ export async function approvalRun(allows?: () => boolean, shell = true) {
     kind: 'file' | 'command' | 'tool' | 'question' = 'file',
     tool?: string,
     serverEntry?: string,
-    subject?: string
+    subject?: string,
+    /** Was die Anfrage sonst nennt, etwa `files` wie bei Codex. */
+    more: object = {}
   ) {
     const target = {
       requestId: parse(requestId, id),
@@ -87,7 +98,7 @@ export async function approvalRun(allows?: () => boolean, shell = true) {
     emit({
       ...next(),
       kind: 'requested',
-      request: { ...target, kind, ...(tool && { tool }), ...(serverEntry && { serverEntry }) }
+      request: { ...target, kind, ...(tool && { tool }), ...(serverEntry && { serverEntry }), ...more }
     })
     return { ...run, ...target }
   }
