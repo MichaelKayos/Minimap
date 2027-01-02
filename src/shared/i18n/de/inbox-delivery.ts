@@ -56,6 +56,8 @@ export const delivery = {
     'journal-unavailable': 'Journal nicht verfügbar'
   },
   actions: { run: 'Ausführen', retry: 'Erneut ausführen', stop: 'Stoppen', cancel: 'Abbrechen' },
+  /** Eine Nachricht, zu der von selbst kein Auftrag mehr entsteht. */
+  unheard: { state: 'wartet auf Start', start: 'Starten' },
   decide: 'Klären',
   openBlocker: 'Zum belegenden Auftrag',
   stopping: 'Stoppt …',

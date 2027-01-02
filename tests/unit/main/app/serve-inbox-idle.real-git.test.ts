@@ -52,6 +52,18 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     return { project, server, chat, open }
   }
 
+  /** Eine Unterhaltung im alten Format; nur ein Profil im alten Format bekommt darin Aufträge. */
+  async function oldChat(root: string): Promise<string> {
+    const chat = crypto.randomUUID()
+    const folder = join(root, '.minimap', 'chats', chat)
+    await mkdir(folder, { recursive: true })
+    const head = `schema_version: 1\nid: ${chat}\ntitle: Alt\ncreated_at: 2026-12-11T10:00:00Z\ncreated_by: human:owner`
+    await writeFile(join(folder, 'thread.md'), `---\n${head}\nparticipants: [human:owner, ${PROJECT}]\n---\n`)
+    const agent = join(root, '.minimap', 'agents', 'pruefer.md')
+    await writeFile(agent, (await readFile(agent, 'utf8')).replace('schema_version: 2', 'schema_version: 1'))
+    return chat
+  }
+
   it('ohne Fenster liest sie höchstens den Stand des Checkouts', async () => {
     const { server } = await answered()
     const window = server.window()
@@ -124,14 +136,7 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
 
   it('im alten Format beginnt Gesendetes genau einmal, auch wenn Git den Ordner danach sperrt und der Branch wechselt', async () => {
     const { project, server } = await answered()
-    const chat = crypto.randomUUID()
-    const folder = join(project.root, '.minimap', 'chats', chat)
-    await mkdir(folder)
-    const head = `schema_version: 1\nid: ${chat}\ntitle: Alt\ncreated_at: 2026-12-11T10:00:00Z\ncreated_by: human:owner`
-    await writeFile(join(folder, 'thread.md'), `---\n${head}\nparticipants: [human:owner, ${PROJECT}]\n---\n`)
-    // Nur ein Profil im alten Format bekommt hier Aufträge.
-    const agent = join(project.root, '.minimap', 'agents', 'pruefer.md')
-    await writeFile(agent, (await readFile(agent, 'utf8')).replace('schema_version: 2', 'schema_version: 1'))
+    const chat = await oldChat(project.root)
     server.seen()
     await pass(5)
     const move = { kind: 'send', chat, to: PROJECT, body: 'Und jetzt?' } as const
@@ -147,6 +152,32 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     await project.inRepo('checkout', '-b', 'anderer')
     await pass(130)
     expect(server.turns).toHaveLength(2)
+  })
+
+  it('was im alten Format vor einem Neustart liegen blieb, beginnt erst auf „Starten“ und auch bei zwei Tipps genau einmal', async () => {
+    const project = await agentProject()
+    const before = await minimapOver(project, reads)
+    await before.approve('pruefer')
+    const chat = await oldChat(project.root)
+    await before.approve('pruefer')
+    // Der Ordner ist nicht offen: Die Nachricht steht da, und niemand stellt sie zu.
+    const sent = await before.act({ kind: 'send', chat, to: PROJECT, body: 'Liegt.' })
+    expect(sent).toEqual({ value: { chat } })
+    await before.end()
+    const server = await minimapOver(project, reads)
+    server.serve()
+    await pass(40)
+    await server.shows(chat, [{ state: 'approval', actions: ['run'] }])
+    expect(server.turns).toHaveLength(0)
+    const { id } = (await server.read(chat)).orders[0]!
+    const tap = () => server.act({ kind: 'order', chat, order: id, action: 'run' })
+    await Promise.all([tap(), tap()])
+    await server.started(1)
+    server.turns[0]!.end()
+    await server.shows(chat, [])
+    await tap()
+    await pass(40)
+    expect(server.turns).toHaveLength(1)
   })
 
   it('Gesendetes beginnt auch kurz nach einem Wechsel des Branchs, den in der Ruhe noch niemand bemerkte', async () => {

@@ -96,6 +96,35 @@ describe('Zustellungen in der Inbox', () => {
       expect(wrapper.findAll('tbody button').map((b) => b.text())).toEqual(expected)
     }
   )
+  it('bietet für eine liegen gebliebene Nachricht „Starten“ an, bis es einen Auftrag gibt (remote-control/504)', async () => {
+    const controlDelivery = vi.fn().mockResolvedValueOnce({ reason: 'unavailable' }).mockResolvedValue({ ok: true })
+    const old = { ...message, isNew: false }
+    const { wrapper, pinia } = mountWithApp(InboxMessageDeliveries, {
+      props: { message: old },
+      api: { inbox: { controlDelivery } }
+    })
+    mounted = wrapper
+    const store = useInboxDelivery(pinia)
+    store.snapshot = { ...snapshot, deliveries: [] }
+    const profile = { id: 'reviewer', name: 'Prüfer', provider: 'claude' }
+    const inbox = { checkout: 'main', threads: [{ ...thread, messages: [old] }], profiles: [profile] }
+    useInboxStore(pinia).snapshot = { ...useInboxStore(pinia).snapshot, ...inbox } as never
+    await flushPromises()
+    expect(wrapper.text()).toContain('wartet auf Start')
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toBe('Aktion fehlgeschlagen')
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(controlDelivery).toHaveBeenLastCalledWith({ id: messageId, action: 'run' })
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    store.snapshot = { ...snapshot, deliveries: [], settings: { ...defaultDeliverySettings, paused: true } }
+    await flushPromises()
+    expect(wrapper.find('button').exists()).toBe(false)
+    store.snapshot = { ...snapshot, deliveries: [{ ...row, status: 'running' }] }
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('wartet auf Start')
+  })
   it('öffnet aus der Zustellung die Entscheidung und meldet einen fehlenden Auftrag', async () => {
     const job = {
       deliveryId: row.id,
