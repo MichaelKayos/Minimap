@@ -118,3 +118,7 @@ Nachtrag vom 01.01.2027, gebaut mit 545 und 546:
     - Endet der Leser am Server, bevor ein Auftrag im Journal steht, etwa bei einem Absturz oder wenn das Journal gerade belegt ist, zählt die Nachricht als Bestand. Dafür kommt „Starten“.
   - Was schon liegt, beginnt weiter nicht von selbst. „Starten“ dafür am Handy und am Rechner kommt als eigener PR (Projektleitung, 23:30 Uhr).
   - Der Ausfall von `serve-inbox-idle.real-git.test.ts` in der CI betraf Format 2, also nicht diesen Fehler. Der Test zählte zu früh und wartet jetzt auf den Start.
+- 02.01.2027, Umsetzung: „Starten“ für liegen gebliebene Nachrichten im alten Format gebaut, am Rechner und am Handy derselbe Weg. Der Knopf steht nur, wo wirklich etwas beginnen kann, und zwei Tipps starten genau einmal. Offen:
+  - Geht das Journal der Zustellung verloren, weiß Minimap nicht mehr, was verworfen war; „Starten“ stünde dort wieder.
+  - Ein Agent, der nur von Hand startet, braucht danach noch die gewohnte Freigabe, also einen zweiten Tipp.
+  - Ändert sich eine Datei, während die Inbox sie liest, erscheint „Starten“ erst beim nächsten Lesen.
