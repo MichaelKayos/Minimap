@@ -122,7 +122,8 @@ export function nativePrompts(sessions: Sessions, platform: PathPlatform) {
 
   /**
    * Eine bestehende Session arbeitet mit den Rechten des Besitzers weiter; der Workflow vergibt keine neuen. Steht im
-   * Chatfeld inzwischen weniger, etwa „Nur lesen“, gilt das (remote-control/546).
+   * Chatfeld inzwischen weniger, etwa „Nur lesen“, gilt das (remote-control/546). Ist bei einem alten Entwurf unklar, ob
+   * der Nutzer „Nur lesen“ gewählt hat, beginnt der Schritt nicht.
    */
   async function reuse(
     item: Conversation,
@@ -136,13 +137,16 @@ export function nativePrompts(sessions: Sessions, platform: PathPlatform) {
     // Ob der letzte Auftrag ankam, weiß nur der Nutzer: Ohne ihn geht nach einem Abriss nichts weiter.
     if (item.snapshot.lastRun?.result.kind === 'unknown') return failed
     const options = ownerOptions(item.entry)
-    if (!options || !(await confirm(session)) || !(await request.stillAllowed())) return failed
+    // Vor der Rückfrage: Wozu der Nutzer zustimmt, soll dann auch beginnen.
+    if (!options || chosenAccess(item.entry, options).isUnclear) return failed
+    if (!(await confirm(session)) || !(await request.stillAllowed())) return failed
     if (item.running() || JSON.stringify(shown(item)) !== JSON.stringify(session)) return failed
     if (item.snapshot.phase === 'ended' && 'reason' in (await item.resume())) return failed
     // Erst jetzt: Während der Rückfrage und des Fortsetzens kann der Nutzer neu wählen. Wird es danach noch enger, geht nichts hinaus.
     const { model, effort } = options
-    const access = chosenAccess(item.entry, options)
-    const unchanged = () => JSON.stringify(chosenAccess(item.entry, options)) === JSON.stringify(access)
+    const { access, isUnclear } = chosenAccess(item.entry, options)
+    if (isUnclear) return failed
+    const unchanged = () => JSON.stringify(chosenAccess(item.entry, options).access) === JSON.stringify(access)
     return send(item, request, prompt, { model, effort, ...access }, () => alive() && unchanged())
   }
   return { find, start, reuse }

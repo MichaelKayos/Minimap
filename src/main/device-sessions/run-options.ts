@@ -20,7 +20,7 @@ export async function optionsFor(item: NativeItem, sessions: NativeSessions) {
     return {
       model,
       effort,
-      ...(state.phase === 'active' ? { profile, ...(shell && { shell }) } : chosenAccess(item.entry, config))
+      ...(state.phase === 'active' ? { profile, ...(shell && { shell }) } : chosenAccess(item.entry, config).access)
     }
   }
   return initialOptions(item, sessions)
@@ -35,5 +35,5 @@ async function initialOptions(item: NativeItem, sessions: NativeSessions) {
   const permitted = sessions.permittedOptions(root, state.providerId, reply.value)
   const model = permitted.models[0]
   if (!model || !permitted.profiles.includes('read-only')) return
-  return { model: model.id, effort: null, ...chosenAccess(item.entry, askingProfile(permitted)) }
+  return { model: model.id, effort: null, ...chosenAccess(item.entry, askingProfile(permitted)).access }
 }

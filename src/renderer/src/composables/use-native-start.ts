@@ -1,6 +1,7 @@
 import { isOccupied } from '../../../shared/sessions/native-reason'
 import { isClaudeInstance } from '../../../shared/accounts/instance'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef } from 'vue'
+import type { SessionId } from '../../../shared/brands'
 import type { NativeDraft } from '../../../shared/contract/native'
 import { isUnattended, type NativeProfile, type NativeReason } from '../../../shared/sessions/native-values'
 import {
@@ -260,6 +261,12 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     const used = options()
     return isUnattended(used.profile) ? { ...used, profile: 'read-only' } : used
   }
+  /** Auch ohne ersten Auftrag gilt die Wahl im Dialog; dann steht sie noch nirgends auf der Platte (remote-control/546). */
+  function rememberChoice(sessionId: SessionId, isChoiceUnsaved: boolean) {
+    const { profile, shell } = options()
+    const access = { profile, ...(shell && { shell }) }
+    Object.assign(chat.draftFor(sessionId), { options: nextOptions(), access, isChoiceUnsaved })
+  }
   async function prepare(name: string, prompt: string) {
     const key = folder.value
     if (opened?.folder !== key) opened = await openFolder(key)
@@ -268,7 +275,7 @@ export function useNativeStart(initialFolder: string | undefined, provider: stri
     if (!accepted.value) {
       if (name && 'reason' in (await actions.rename(sessionId, name))) return undefined
       if (prompt && !(await send(opened, prompt))) return undefined
-      chat.draftFor(sessionId).options = nextOptions()
+      rememberChoice(sessionId, !prompt)
       accepted.value = true
     }
     const list = await api.native.overview()

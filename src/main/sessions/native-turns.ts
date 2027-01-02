@@ -55,7 +55,7 @@ function deliveryDraft(
     ? { profile: 'read-only' as const }
     : narrowerAccess({ profile, shell }, draft.options)
   // Was der Besitzer im Chatfeld wählte, zählt noch hier: Bis zum Start kann er enger gewählt haben (remote-control/545).
-  return { ...draft, options: { model, effort, ...chosenAccess(entry, access) } }
+  return { ...draft, options: { model, effort, ...chosenAccess(entry, access).access } }
 }
 
 interface Parts extends ReturnType<typeof conversationAccess> {
