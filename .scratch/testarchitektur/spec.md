@@ -34,6 +34,7 @@ Dieser Baustein sagt, ob eine Änderung in Ordnung ist. Er umfasst die Tests all
 ## Pläne
 
 - [Teststufen](specs/teststufen.md): billig im Entwurf, teurer bis zum Merge; Suites, Nachtlauf mit Stryker, Warteschlange je Rechner
+- [Verbesserungsplan aus den GitHub-Issues](specs/verbesserungsplan-github-issues.md): Triage vom 30.12.2026, sieben Pakete und zwei Vorschläge gegen liegen gebliebene Issues
 
 ## Verwandte Dokumente
 
