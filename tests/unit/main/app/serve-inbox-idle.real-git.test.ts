@@ -155,6 +155,7 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     await project.inRepo('checkout', '-b', 'anderer')
     const move = { kind: 'send', chat, to: PROJECT, body: 'Und jetzt?' } as const
     await server.chats.act({ root: project.root, key: 'a'.repeat(36), move })
+    await server.started(2)
     await pass(40)
     expect(server.turns).toHaveLength(2)
   })
@@ -166,9 +167,16 @@ describe('Inbox in Ruhe', { timeout: 120_000 }, () => {
     const chat = await server.begin(PROJECT)
     await server.shows(chat, [{ state: 'blocked', why: 'rights' }])
     await pass(130)
-    // Gemessen 182, mit Vollabgleich und schnellem Blick auf HEAD 304.
-    expect((await minute()).total).toBeLessThanOrEqual(200)
+    // Je Takt, alle 30 s: gemessen 91 Aufrufe, mit Vollabgleich und schnellem Blick auf HEAD 152. In vier Minuten sind es
+    // acht Takte und auf einem langsamen Rechner, wo die Uhr nebenher weiterläuft, auch neun.
+    const { total, calls } = await minute()
+    const beats = calls['git.trackedInbox'] ?? 0
+    expect(beats).toBeGreaterThanOrEqual(7)
+    expect(beats).toBeLessThanOrEqual(9)
+    expect((total * 4) / beats).toBeLessThanOrEqual(100)
     await server.approve('pruefer')
+    await pass(35)
+    await server.started(1)
     await pass(35)
     expect(server.turns).toHaveLength(1)
   })
