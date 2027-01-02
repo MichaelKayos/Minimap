@@ -7,7 +7,11 @@ import { startNative } from '@src/main/sessions'
 import { testSessions } from '@tests/fakes/native-app-data'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { deferred } from '@tests/support/deferred'
+import { draftChosen } from '@tests/fakes/saved-draft'
+import type { SavedDraft } from '@src/shared/sessions/native-draft'
 import { chat, deviceAccess } from './device-chat'
+
+const files = { model: 'm', effort: null, profile: 'approval' as const }
 
 it('beginnt den ersten Auftrag mit Rückfragen, nie mit einem Profil, das von selbst schreibt', async () => {
   const { phone, start } = await chat()
@@ -33,6 +37,93 @@ it.each(['read-only', 'approval', 'workspace', 'full'] as const)(
     expect(start.mock.calls[1]![0].config.profile).toBe(profile === 'approval' ? 'approval' : 'read-only')
   }
 )
+
+/** Ein Auftrag am Rechner, der Dateien und Befehle einzeln fragt. */
+const withCommands = ({ item, draft }: Pick<Awaited<ReturnType<typeof chat>>, 'item' | 'draft'>) => {
+  const input = { ...draft, commandId: crypto.randomUUID(), options: { ...files, shell: true as const } }
+  return startNative(item, input, { current: () => true, by: 'interactive' })
+}
+it.each<[string, NonNullable<SavedDraft['options']>, object]>([
+  ['„Nur lesen“', { ...files, profile: 'read-only' }, { profile: 'read-only' }],
+  ['„Mit Dateifreigabe“ ohne Befehle', files, { profile: 'approval' }],
+  ['wieder dasselbe', { ...files, shell: true }, { profile: 'approval', shell: true }]
+])(
+  'nach einem Lauf mit Befehlen am Rechner %s gewählt: So beginnt auch der Auftrag vom Handy (545)',
+  async (_, options, expected) => {
+    const world = await chat()
+    const { phone, start, finish, item } = world
+    await withCommands(world)
+    finish()
+    item.entry.draft = draftChosen(options)
+    expect(await phone.send('Weiter', (await phone.read())!.sequence)).toEqual({ value: true })
+    const { profile, shell } = start.mock.calls[1]![0].config
+    expect({ profile, ...(shell && { shell }) }).toEqual(expected)
+  }
+)
+
+it('„Erst fragen“ im letzten Auftrag, „Arbeitsordner“ nur gewählt: Das Handy arbeitet mit „Erst fragen“ (546)', async () => {
+  const world = await chat()
+  const { phone, start, finish, item, registry, sessionId } = world
+  await withCommands(world)
+  finish()
+  const draft = draftChosen({ ...files, profile: 'workspace' })
+  expect(draft.options?.profile).toBe('read-only')
+  expect(registry.saveDraft(item.entry.environment, { sessionId, previous: null, draft })).toEqual({ value: true })
+  expect(await phone.send('Weiter', (await phone.read())!.sequence)).toEqual({ value: true })
+  expect(start.mock.calls[1]![0].config).toMatchObject({ profile: 'approval', shell: true })
+})
+
+it('wählt der Besitzer danach wieder mehr und sendet, gilt das auch am Handy (545)', async () => {
+  const world = await chat()
+  const { phone, start, finish, item } = world
+  await withCommands(world)
+  finish()
+  item.entry.draft = draftChosen({ ...files, profile: 'read-only' })
+  await phone.send('Lies', (await phone.read())!.sequence)
+  finish()
+  item.entry.draft = draftChosen({ ...files, shell: true })
+  await withCommands(world)
+  finish()
+  await phone.send('Schreib', (await phone.read())!.sequence)
+  expect(start.mock.calls.map(([{ config }]) => config.profile)).toEqual([
+    'approval',
+    'read-only',
+    'approval',
+    'approval'
+  ])
+})
+
+it('vor dem ersten Auftrag am Rechner „Nur lesen“ gewählt: So beginnt der erste vom Handy (545)', async () => {
+  const { phone, start, item } = await chat()
+  item.entry.draft = draftChosen({ ...files, profile: 'read-only' })
+  expect(await phone.send('Hallo', (await phone.read())!.sequence)).toEqual({ value: true })
+  expect(start.mock.calls[0]![0].config).not.toHaveProperty('shell')
+  expect(start.mock.calls[0]![0].config.profile).toBe('read-only')
+})
+
+it('„Nur lesen“ gewählt, während die Nachricht vom Handy schon unterwegs ist, zählt noch (545)', async () => {
+  const world = await chat()
+  const { start, finish, item, draft } = world
+  await withCommands(world)
+  finish()
+  const input = { ...draft, commandId: crypto.randomUUID(), options: { ...files, shell: true as const } }
+  item.entry.draft = draftChosen({ ...files, profile: 'read-only' })
+  await startNative(
+    item,
+    { ...input, expectedSequence: item.snapshot.sequence },
+    { current: () => true, profileSource: 'device' }
+  )
+  expect(start.mock.calls[1]![0].config.profile).toBe('read-only')
+})
+
+it('mehr Zugriff nur gewählt und noch nicht gesendet weitet am Handy nichts (545)', async () => {
+  const { phone, start, begin, finish, item } = await chat()
+  await begin('read-only')
+  finish()
+  item.entry.draft = draftChosen({ ...files, shell: true })
+  await phone.send('Weiter', (await phone.read())!.sequence)
+  expect(start.mock.calls[1]![0].config.profile).toBe('read-only')
+})
 
 it.each(['workspace', 'full'] as const)(
   'weist einen Auftrag im laufenden Profil %s mit und ohne Lenken sofort ab',

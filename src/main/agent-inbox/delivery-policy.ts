@@ -9,7 +9,8 @@ import {
   type DeliveryControl,
   type DeliveryReason,
   type DeliverySettings,
-  type DeliveryStatus
+  type DeliveryStatus,
+  type UnheardMessage
 } from '../../shared/agent-inbox/delivery'
 import { isStuck } from '../../shared/agent-inbox/stuck'
 import type { ProviderAuthStatus } from '../../shared/agent-provider'
@@ -249,7 +250,10 @@ export function deliverySnapshot(
   authStatus: DeliverySnapshot['authStatus'],
   now: number,
   /** Wer ohne Fenster auf den Nutzer wartet, steht da wie eine verlangte Freigabe; das Journal hält es nicht fest. */
-  awaitsUser: (row: DeliveryRecord) => boolean = () => false
+  {
+    awaitsUser = () => false,
+    unheard
+  }: { awaitsUser?: (row: DeliveryRecord) => boolean; unheard?: UnheardMessage[] } = {}
 ): DeliverySnapshot {
   return {
     revision,
@@ -265,6 +269,7 @@ export function deliverySnapshot(
     authStatus,
     journalAvailable: journal.available,
     pausedAgents: journal.pausedAgents,
-    chains: deliveryChains(journal, now)
+    chains: deliveryChains(journal, now),
+    ...(unheard?.length && { unheard })
   }
 }

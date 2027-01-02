@@ -4,6 +4,11 @@ import type { remoteLoading as german } from '../de/remote-loading'
 export const remoteLoading: typeof german = {
   chats: 'Chats are coming from your computer',
   messages: 'Messages are coming from your computer',
+  chat: {
+    project: 'Opening project …',
+    history: 'Loading history …',
+    messages: 'Loading new messages …'
+  },
   earlier: 'Earlier messages are coming from your computer',
   details: 'Details are coming from your computer',
   picture: 'The image is coming from your computer',

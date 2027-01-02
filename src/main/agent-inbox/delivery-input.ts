@@ -1,6 +1,6 @@
 import { hasDeliveryRequests } from './scan'
 import type { DeliveryRecord, DeliveryJournal } from './delivery-journal'
-import { isChainLimit } from '../../shared/agent-inbox/delivery'
+import { isChainLimit, type UnheardMessage } from '../../shared/agent-inbox/delivery'
 import type { InboxMessage, InboxSnapshot } from '../../shared/agent-inbox/model'
 import type { AgentProfile } from '../../shared/agent-profiles/model'
 import { authorized, routeRecipients, transition } from './delivery-policy'
@@ -27,6 +27,9 @@ function opensChain(message: InboxMessage): boolean {
     message.questionAction === 'answer' || message.questionAction === 'forward' || message.questionAction === 'advice'
   return message.expectsResponse && Boolean(message.replyTo) && activates
 }
+
+const rests = ({ isNew, archivedHistory, from }: InboxMessage): boolean =>
+  !isNew && !archivedHistory && from === 'human:owner'
 
 function isFreshRoot({ id, correlationId, replyTo, from, isNew }: InboxMessage): boolean {
   return isNew && from === 'human:owner' && id === correlationId && !replyTo
@@ -216,6 +219,26 @@ export class DeliveryInput {
       const parent = plan.historicalDelegations.get(message.id)
       if (message.isNew || parent) yield { source, parent }
     }
+  }
+
+  /**
+   * Nachrichten des Nutzers, zu denen von selbst kein Auftrag mehr entsteht (remote-control/504): Sie stehen im ersten
+   * Format, und das Lesemodell fand sie schon vor, etwa nach einem Neustart. Sie beginnen nicht unbemerkt, sondern auf
+   * „Starten“. Was die Migration übernahm oder wer nicht starten darf, steht hier nicht.
+   */
+  unheard({ deliveries, archivedResponses }: JournalRows): UnheardMessage[] {
+    // Steht der Checkout nicht fest, gilt für einen Moment nichts als neu.
+    if (this.checkout === undefined) return []
+    const known = new Set([...deliveries.values()].map(({ messageId }) => messageId))
+    return this.snapshot.threads.flatMap((thread) => {
+      const message = thread.messages.at(-1)
+      if (!message || thread.schemaVersion === 2 || !rests(message)) return []
+      if (known.has(message.id) || archivedResponses.has(message.id)) return []
+      const recipients = routeRecipients(message, thread).filter((id) =>
+        authorized(message, thread, this.profile(id), this.profiles, [], this.checkout ?? null)
+      )
+      return recipients.length ? [{ messageId: message.id, recipients }] : []
+    })
   }
 
   private planDeliveries(plan: DeliveryPlan): DeliveryRecord[] {

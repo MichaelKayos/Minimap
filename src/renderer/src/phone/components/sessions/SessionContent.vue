@@ -10,9 +10,10 @@ import type {
 } from '../../../../../shared/remote'
 import type { Message } from '../../api/sessions'
 import type { ChatPlace, Spot } from '../../composables/use-branches'
-import { useRemoteText } from '../../composables/use-remote-text'
+import { comes, type ChatWait } from '../../sessions/chat-wait'
 import ChatHistory from '../chat/ChatHistory.vue'
-import LoadingState from '../ui/LoadingState.vue'
+import LoadingRow from '../chat/LoadingRow.vue'
+import LoadingShape from '../ui/LoadingShape.vue'
 import TerminalScreen from './TerminalScreen.vue'
 
 defineProps<{
@@ -20,8 +21,10 @@ defineProps<{
   view: RemoteView | undefined
   /** Die Kennung der Session. */
   session: string
-  /** Der Rechner antwortete, aber nicht mit einem Stand. */
-  failed: boolean
+  /** Was gerade geladen wird; fehlt, sobald der Stand vom Rechner dasteht. */
+  wait: ChatWait | undefined
+  /** Ab diesem Eintrag ist alles neu seit dem letzten Blick. */
+  newFrom: number | undefined
   history: RemoteHistory | undefined
   /** Älteres ist unterwegs. */
   loading: boolean
@@ -32,6 +35,8 @@ defineProps<{
   sending: Message | undefined
   /** Sie steht im Verlauf, ihr Auftrag hat aber noch nicht begonnen. */
   awaited: boolean
+  /** Sie ist am Rechner, und ihr Agent startet. */
+  received: boolean
   tree: ChatPlace
   locked: boolean
   /** Die letzte Antwort lässt sich mit einem Daumen beantworten. */
@@ -46,11 +51,14 @@ defineEmits<{
   resend: [message: RemoteLapsed]
   judge: [text: string]
 }>()
-const t = useRemoteText()
 </script>
 
 <template>
-  <LoadingState v-if="!view" :text="t.waits.messages" form="chat" :failed="failed" @retry="$emit('retry')" />
+  <!-- Unten, wo die neueste Nachricht erscheinen wird. -->
+  <div v-if="!view" class="flex min-h-full flex-col justify-end">
+    <LoadingShape v-if="comes(wait)" class="comes" form="chat" />
+    <LoadingRow v-if="wait" :wait="wait" @retry="$emit('retry')" />
+  </div>
   <TerminalScreen v-else-if="view.terminal" :frame="view.terminal" />
   <ChatHistory
     v-else
@@ -62,6 +70,10 @@ const t = useRemoteText()
     :asked="asked"
     :sending="sending"
     :awaited="awaited"
+    :received="received"
+    :wait="wait"
+    :new-from="newFrom"
+    @retry="$emit('retry')"
     :tree="tree"
     :locked="locked"
     :judges="judges"
@@ -73,3 +85,22 @@ const t = useRemoteText()
     @spot="$emit('spot', $event)"
   />
 </template>
+
+<style scoped>
+/* Wie die Zeile darunter erst nach einem Augenblick. */
+.comes {
+  animation: appear 0.2s 0.25s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comes {
+    animation-duration: 0.01ms;
+  }
+}
+</style>

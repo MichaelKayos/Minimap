@@ -18,6 +18,7 @@ import InboxDeliveryStatus from './InboxDeliveryStatus.vue'
 import InboxJobDialog from './InboxJobDialog.vue'
 import InboxSnooze from './InboxSnooze.vue'
 import InboxTranscriptDialog from './InboxTranscriptDialog.vue'
+import InboxUnheard from './InboxUnheard.vue'
 
 const props = defineProps<{ message: InboxMessage }>()
 const delivery = useInboxDelivery()
@@ -81,6 +82,7 @@ function closeTranscript(): void {
       />
     </li>
   </ul>
+  <InboxUnheard v-else :message="message" />
   <InboxDeliveryDialog v-if="draft && !transcript && !job" :message="message" :deliveries="rows" @close="draft = false">
     <template #transcript="{ delivery: row }">
       <InboxDeliveryActions

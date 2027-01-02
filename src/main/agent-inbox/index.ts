@@ -61,6 +61,7 @@ interface InboxSubscription extends Disposable {
 class Baseline {
   private pending = true
   private history = new Set<string>()
+  private readonly written = new Set<string>()
   private readonly archivedHistory = new Set<string>()
   private archivedThreads = new Set<string>()
   private readonly fingerprints = new Map<string, string>()
@@ -68,6 +69,14 @@ class Baseline {
 
   reset(): void {
     this.pending = true
+  }
+
+  /**
+   * Der Nutzer schrieb diese Nachricht gerade: Sie ist nie Bestand, auch wenn der Anfang neu gesetzt wird, etwa
+   * nach einer Sperre von Git. Zweimal beginnt sie nicht, denn das Journal kennt ihren Auftrag.
+   */
+  wrote(id: string): void {
+    this.written.add(id)
   }
 
   apply(scan: InboxScan, watchReady: boolean): Omit<InboxSnapshot, 'revision'> {
@@ -99,7 +108,7 @@ class Baseline {
         const archived = thread.lifecycle === 'archived' || this.archivedHistory.has(message.id)
         return {
           ...message,
-          isNew: canDeliver && !changed && !this.history.has(message.id),
+          isNew: canDeliver && !changed && (this.written.has(message.id) || !this.history.has(message.id)),
           ...(archived ? { archivedHistory: true } : {})
         }
       })
@@ -137,6 +146,8 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
   const rests: Rests = () => [...listeners.values()].every((calm) => calm())
   /** Der Vollabgleich fiel aus, weil alle ruhten; das nächste Lesen holt ihn nach. */
   let overdue = false
+  /** Geschriebene Nachrichten, die noch in keinem gültigen Stand stehen. Der Wächter kann ihr Ereignis verpassen. */
+  const awaited = new Set<string>()
   const baseline = new Baseline()
   const scanInbox = createInboxScanner(parts.files, root)
   let snapshot = emptyInboxSnapshot
@@ -280,8 +291,6 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     for (let attempt = 0; attempt < 3 && answered < question; attempt++) await follower.now()
   }
 
-  /** Geschriebene Nachrichten, die noch in keinem gültigen Stand stehen. Der Wächter kann ihr Ereignis verpassen. */
-  const awaited = new Set<string>()
   const search = createRetry(() => void find(), searches)
   async function find(): Promise<void> {
     // Auch ein Lesen, das gerade läuft, gilt damit nicht mehr: Es begann vielleicht vor der Nachricht.
@@ -305,6 +314,7 @@ function readEnvironment(parts: InboxDependencies, root: AbsolutePath) {
     async read(message?: string): Promise<InboxSnapshot> {
       if (message === undefined) await fresh()
       else {
+        baseline.wrote(message)
         awaited.add(message)
         search.reset()
         await find()
@@ -392,6 +402,7 @@ export { inboxBundling, type BundlePolicy } from './delivery-bundles'
 export { inspectSessionIds } from './delivery-journal'
 export { createInboxThreadWriter, type InboxThreadWriter } from './thread-writer'
 export { writeInboxAnswer } from './write-answer'
+export { startUnheard } from './unheard-start'
 export { answerInboxQuestion } from './question-actions'
 export { watchInboxAttention } from './attention'
 export { emptyDeliverySnapshot } from './delivery-service'

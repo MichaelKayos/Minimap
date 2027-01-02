@@ -4,9 +4,9 @@ import { onScopeDispose, readonly, ref, type Ref } from 'vue'
 export const LATE_MS = 3_000
 
 /** Zählt ab jetzt. */
-export function useLate(): Readonly<Ref<boolean>> {
+export function useLate(ms = LATE_MS): Readonly<Ref<boolean>> {
   const late = ref(false)
-  const timer = setTimeout(() => (late.value = true), LATE_MS)
+  const timer = setTimeout(() => (late.value = true), ms)
   onScopeDispose(() => clearTimeout(timer))
   return readonly(late)
 }

@@ -1,5 +1,5 @@
 import { planRunning, type NativePlan, type PlanAction } from '../../../shared/sessions/native-plan'
-import type { SavedDraft } from '../../../shared/sessions/native-draft'
+import type { DraftAccess, SavedDraft } from '../../../shared/sessions/native-draft'
 import type { NativeDraft } from '../../../shared/contract/native'
 import type { NativeEvent, NativeSnapshot } from '../../../shared/sessions/native-session'
 import { followsAlone, type NativeCapabilities } from '../../../shared/sessions/native-provider'
@@ -67,6 +67,10 @@ export interface Draft extends Omit<Message, 'options'> {
   mail?: SavedDraft['mail']
   review?: PendingReview
   options?: NativeDraft['options']
+  /** Der vom Nutzer gewählte Zugriff. `options` fällt nach einem Auftrag ohne Einzelfreigabe von selbst auf „Nur lesen“. */
+  access?: DraftAccess | undefined
+  /** Diese Auswahl steht noch nicht auf der Platte (remote-control/545). */
+  isChoiceUnsaved?: boolean
   planning?: boolean
   plan?: NativePlan | undefined
   collisions: File[]

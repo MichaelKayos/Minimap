@@ -22,12 +22,13 @@ import type { Message } from '../../api/sessions'
 import { chatRows } from '../../chat/chat-rows'
 import { branchesIn, turnAt } from '../../chat/chat-tree'
 import { marksIn, pagesIn } from '../../chat/chat-pages'
+import type { ChatWait } from '../../sessions/chat-wait'
 import type { ChatPlace, Spot } from '../../composables/use-branches'
 import { provideReferences } from '../../composables/use-references'
 import { useRemoteText } from '../../composables/use-remote-text'
 import BranchRows from './BranchRows.vue'
-import ChatActivity from './ChatActivity.vue'
 import ChatMessage from './ChatMessage.vue'
+import ChatProgress from './ChatProgress.vue'
 import ChatOrigins from './ChatOrigins.vue'
 import EarlierRows from './EarlierRows.vue'
 import ViewEmpty from '../ui/ViewEmpty.vue'
@@ -51,6 +52,12 @@ const props = defineProps<{
   sending: Message | undefined
   /** Sie steht schon im Verlauf, aber der Rechner hat ihren Auftrag noch nicht als begonnen gemeldet. */
   awaited: boolean
+  /** Sie ist am Rechner, und ihr Agent startet. */
+  received: boolean
+  /** Was gerade geladen wird; fehlt, sobald der Stand vom Rechner dasteht. */
+  wait: ChatWait | undefined
+  /** Ab diesem Eintrag ist alles neu seit dem letzten Blick (remote-control/357). */
+  newFrom: number | undefined
   /** Was an ihm hängt: Zweige, Ursprung und die Stelle, ab der die nächste Nachricht abzweigt. */
   tree: ChatPlace
   /** Ein Auftrag ist unterwegs, oder der Rechner ist nicht erreichbar. */
@@ -60,6 +67,7 @@ const props = defineProps<{
 }>()
 defineEmits<{
   earlier: []
+  retry: []
   open: [row: RemoteRow]
   spot: [spot: Spot]
   withdraw: [message: RemoteQueued['messages'][number]]
@@ -78,7 +86,11 @@ const queued = computed(() => (props.view.queues ? props.sending : undefined))
 const joins = computed(() => (queued.value ? undefined : props.sending))
 /** Eine, die gerade noch einmal hinausgeht, steht schon an ihrem neuen Platz. */
 const lapsed = computed(() => (props.view.lapsed ?? []).filter(({ id }) => id !== props.sending?.request))
-const works = computed(() => running.value || props.awaited)
+/** Unter der Zeile am Ende steht nichts mehr. */
+const last = computed(() => {
+  const { waiting, questions } = props.view
+  return !(request.value || props.asked || lapsed.value.length || waiting || queued.value || questions?.length)
+})
 const rows = computed(() => {
   const { from, waits = [] } = props.history ?? {}
   const beside = besideRequest(entries.value, request.value)
@@ -92,7 +104,8 @@ const rows = computed(() => {
   )
 })
 const empty = computed(
-  () => !rows.value.length && !request.value && !props.asked && !running.value && props.sending === undefined
+  () =>
+    !props.wait && !rows.value.length && !request.value && !props.asked && !running.value && props.sending === undefined
 )
 /** Die Nachricht, an der der Agent gerade schreibt: die letzte Zeile, solange er arbeitet. */
 const growing = computed(() => (running.value ? rows.value.at(-1)?.key : undefined))
@@ -129,6 +142,11 @@ const splitsAt = (key: number) =>
   props.tree.splits ? { turn: turnAt(props.history?.turns, key), chosen: props.tree.spot?.turn } : undefined
 /** Es kommt gerade nichts nach: Dann steht am Ende, wie der letzte Lauf ausging. */
 const settled = computed(() => props.sending === undefined && !props.awaited)
+/** Vor dieser Zeile steht „Neu“. */
+const newAt = computed(() => {
+  const from = props.newFrom
+  return from === undefined ? undefined : rows.value.find(({ key }) => key >= from)?.key
+})
 </script>
 
 <template>
@@ -136,6 +154,7 @@ const settled = computed(() => props.sending === undefined && !props.awaited)
     <EarlierRows v-if="history?.from" :loading="loading" @click="$emit('earlier')" />
     <ViewEmpty v-if="empty" :icon="MessageCircle" :title="t.empty" />
     <template v-for="row in rows" :key="row.key">
+      <p v-if="row.key === newAt" data-news class="news">{{ t.news }}</p>
       <ChatOrigins v-if="row.key === begins" :rows="tree.origins" @open="$emit('open', $event)" />
       <HistoryRow
         :row="row"
@@ -168,9 +187,17 @@ const settled = computed(() => props.sending === undefined && !props.awaited)
     />
     <BranchRows v-if="placed.rest.length" :rows="placed.rest" @open="$emit('open', $event)" />
     <HistoryEnding v-if="settled" :view="view" />
-    <ChatActivity v-if="works || joins" :works="works" :sending="!!joins" :last="entries.at(-1)" :run-ms="view.runMs" />
-    <!-- „Arbeitet“ sagt schon der Kopf des Chats an. -->
-    <span class="visually-hidden" role="status">{{ sending && t.sending }}</span>
+    <ChatProgress
+      :view="view"
+      :history="history"
+      :wait="wait"
+      :sending="!!sending"
+      :joins="!!joins"
+      :awaited="awaited"
+      :received="received"
+      :last="last"
+      @retry="$emit('retry')"
+    />
     <WaitingCard v-if="request" :request="request" />
     <LapsedMessages
       v-if="lapsed.length"
@@ -183,6 +210,7 @@ const settled = computed(() => props.sending === undefined && !props.awaited)
       v-if="view.waiting || queued"
       :waiting="view.waiting"
       :sending="queued"
+      :received="received"
       :locked="locked"
       @withdraw="$emit('withdraw', $event)"
     />
@@ -194,6 +222,24 @@ const settled = computed(() => props.sending === undefined && !props.awaited)
   --reading-gutter: 0px;
 
   container-type: inline-size;
+}
+
+/* Eine ruhige Trennung mit Wort; sie gehört zu dem, was darunter steht. */
+.news {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 4px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.news::before,
+.news::after {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  content: '';
 }
 
 .history :deep(.tools) {

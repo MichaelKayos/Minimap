@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 358: Nach dem Senden sagt der Chat, was mit der Nachricht geschieht
 
 **What to build:** Die Zeile unter der gesendeten Nachricht nennt Schritt für Schritt, wo sie ist: unterwegs zum Rechner, angekommen und der Agent startet, der Agent denkt nach.
@@ -46,24 +50,34 @@ Man sieht sofort, dass die Nachricht sicher angekommen ist, und danach, worauf m
 
 ## Abnahmekriterien
 
-- [ ] Die Zeile zeigt die Schritte aus der Tabelle in dieser Reihenfolge. Jeder erscheint nur, wenn er wirklich läuft; sehr kurze werden übersprungen, statt aufzublitzen.
+- [x] Die Zeile zeigt die Schritte aus der Tabelle in dieser Reihenfolge. Jeder erscheint nur, wenn er wirklich läuft; sehr kurze werden übersprungen, statt aufzublitzen.
   - Prüfung: critical · Komponententest je Lage, deutsch und englisch · Nutzer
-- [ ] Der Rechner bestätigt den Eingang, bevor er den Agenten startet. „Angekommen“ heißt: Die Nachricht geht nicht mehr verloren, auch wenn das Handy gesperrt wird oder die Verbindung abreißt.
+  - Beleg: `tests/unit/renderer/src/phone/StatusLine.test.ts`, beide Sprachen: `tests/unit/renderer/src/phone/StepWords.test.ts`
+- [x] Der Rechner bestätigt den Eingang, bevor er den Agenten startet. „Angekommen“ heißt: Die Nachricht geht nicht mehr verloren, auch wenn das Handy gesperrt wird oder die Verbindung abreißt.
   - Prüfung: critical · Test am Hauptprozess, Vertragstest
-- [ ] Auch wenn das Handy dazwischen neu verbindet, kommt die Nachricht genau einmal an.
+  - Beleg: `tests/unit/main/adapters/remote-control/outcomes.test.ts`. Ab „Angekommen“ macht der Rechner ohne das Handy weiter; stürzt der Rechner selbst vor dem Beginn ab, bleibt der Text im Eingabefeld
+- [x] Auch wenn das Handy dazwischen neu verbindet, kommt die Nachricht genau einmal an.
   - Prüfung: critical · vorhandene Tests zu 54 und 262, ergänzt um den neuen Schritt
-- [ ] Dauert ein Schritt länger als fünf Sekunden, steht dabei, wie lange schon.
+  - Beleg: `tests/unit/renderer/src/phone/StatusLine.test.ts` („schickt sie nach einem Abriss hinter dem Eingang nicht noch einmal“), `outcomes.test.ts`
+- [x] Dauert ein Schritt länger als fünf Sekunden, steht dabei, wie lange schon.
   - Prüfung: standard · Komponententest mit gestellter Uhr
-- [ ] Lehnt der Rechner sie nach dem Eingang ab, steht der Grund bei der Nachricht, und ihr Text lässt sich wieder ins Feld holen.
+  - Beleg: `tests/unit/renderer/src/phone/StatusLine.test.ts`
+- [x] Lehnt der Rechner sie nach dem Eingang ab, steht der Grund bei der Nachricht, und ihr Text lässt sich wieder ins Feld holen.
   - Prüfung: critical · Komponententest
-- [ ] Beim Wechsel der Schritte springt nichts; Höhe und Platz der Zeile bleiben (217).
+  - Beleg: `tests/unit/renderer/src/phone/StatusLine.test.ts`. Der Text kommt von selbst ins Eingabefeld zurück, der Grund steht darüber
+- [x] Beim Wechsel der Schritte springt nichts; Höhe und Platz der Zeile bleiben (217).
   - Prüfung: standard · Test im Browser
-- [ ] Vorleser hören „angekommen“ und die Antwort, nicht jeden Zwischenschritt.
+  - Beleg: `tests/e2e/jobs/18-vom-handy-weiterarbeiten/session-vom-handy-starten.e2e.mjs`
+- [x] Vorleser hören „angekommen“ und die Antwort, nicht jeden Zwischenschritt.
   - Prüfung: standard · Komponententest
-- [ ] Ein Handy mit der vorigen Fassung kann weiter senden.
+  - Beleg: `tests/unit/renderer/src/phone/StatusLine.test.ts`
+- [x] Ein Handy mit der vorigen Fassung kann weiter senden.
   - Prüfung: critical · Vertragstest
+  - Beleg: am Code belegt: Der Vertrag ist unverändert, und 202 kennen ältere Handyseiten schon (bisher nach vier Sekunden); `outcomes.test.ts`
 
 ## Comments
 
 - 28.12.2026, Feedback: Annahme: Gemeint ist das Senden in einen vorhandenen Chat am Handy. Ein neuer Chat zeigt seine Schritte schon.
 - 28.12.2026, Projektleitung: Freigegeben, mit 339 und 357 im eigenen Pull Request nach #372, vor 0.1.0.
+- 01.01.2027, Umsetzung: gebaut mit 358, 339 und 357 in einem Zweig; unabhängig geprüft, die Funde zu Marke, Sprüngen und Wortlaut sind behoben.
+- 02.01.2027, Umsetzung: Nachtrag zur Vorgabe der Projektleitung, dass ein zurückkommender Text nichts überschreibt. Nachgestellt: Wer weitertippte, während eine Nachricht unterwegs war, sah davon nichts, und nach einer Ablehnung war die Nachricht verloren. Jetzt steht im Feld, was inzwischen getippt wurde, und nach einer Ablehnung beides untereinander (`use-drafts.ts`, belegt in `StatusLine.test.ts` und `Target.test.ts`). Bekannt: Bleibt nach einem Abriss offen, ob sie ankam, und wurde weitergetippt, geht beides zusammen als neue Nachricht ab; kam die erste doch an, steht ihr Text dann zweimal im Chat.

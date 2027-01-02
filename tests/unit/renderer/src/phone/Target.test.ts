@@ -235,6 +235,22 @@ describe('Senden', () => {
     expect(field(page).element.value).toBe('Bleibt stehen')
   })
 
+  it.each([
+    ['kommt an', undefined, 'Und mehr'],
+    ['wird abgelehnt', 'busy', 'Unterwegs\n\nUnd mehr']
+  ] as const)('behält, was man weitertippt, während eine unterwegs ist; sie %s', async (_end, refuse, left) => {
+    const page = await linked()
+    const answers = holdOrders(computer)
+    await send(page, 'Unterwegs')
+    expect(field(page).element.value).toBe('')
+    await field(page).setValue('Und mehr')
+    expect(field(page).element.value).toBe('Und mehr')
+    if (refuse) computer.state.refuse = refuse
+    answers.release()
+    await settle()
+    expect(field(page).element.value).toBe(left)
+  })
+
   it('schickt nach einem Abriss dieselbe Nachricht, auch aus dem geöffneten Chat', async () => {
     const page = await linked()
     const answered = computer.fetch

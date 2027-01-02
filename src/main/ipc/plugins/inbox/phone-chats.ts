@@ -24,6 +24,7 @@ import type {
 import { shortened, startOf } from '../../../../shared/util/cut-text'
 import {
   answerInboxQuestion,
+  startUnheard,
   postFromInbox,
   type AutopilotQuestions,
   type InboxDelivery,
@@ -209,13 +210,19 @@ export function phoneChats(parts: ChatParts): Chats {
 
   async function control(
     context: AbsolutePath,
-    { root, deliveries, work }: { root: AbsolutePath; deliveries: readonly Delivery[]; work: readonly AgentWork[] },
+    {
+      root,
+      snapshot,
+      deliveries,
+      work
+    }: { root: AbsolutePath; snapshot: InboxSnapshot; deliveries: readonly Delivery[]; work: readonly AgentWork[] },
     { chat, order, action }: Extract<InboxMove, { kind: 'order' }>
   ) {
     const row = deliveries.find(({ id, threadId }) => id === order && threadId === chat)
     const known = work.find((one) => one.message === order && one.chat === chat)
     if (!row && known) return controlShipped({ root, context }, known, action)
-    if (!row) return { reason: 'missing' }
+    if (!row)
+      return (await startUnheard(delivery, root, snapshot, { id: order, action }, context)) ?? { reason: 'missing' }
     if (!isOpenDelivery(row) || !deliveryActions(row).includes(action)) return { reason: 'changed' }
     return delivery.control(root, { id: order, action })
   }
@@ -326,7 +333,7 @@ export function phoneChats(parts: ChatParts): Chats {
             .map((message) => messageOf(message, nameOf, open.has(message.id))),
           earlier: messages.filter((message, at) => at < from && !open.has(message.id)).length,
           orders: ordersOf(thread, {
-            ...{ delivery: state, shipped, nameOf, profiles: snapshot.profiles, now: Date.now() },
+            ...{ delivery: state, shipped, nameOf, inbox: snapshot, now: Date.now() },
             journal: state.journalAvailable ? undefined : await journalOf(root)
           }),
           halt: { paused: state.settings.paused },

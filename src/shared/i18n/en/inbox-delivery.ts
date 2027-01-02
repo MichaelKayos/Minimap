@@ -57,6 +57,8 @@ export const delivery: typeof German = {
     'journal-unavailable': 'Journal unavailable'
   },
   actions: { run: 'Run', retry: 'Run again', stop: 'Stop', cancel: 'Cancel' },
+  /** Eine Nachricht, zu der von selbst kein Auftrag mehr entsteht. */
+  unheard: { state: 'waiting to start', start: 'Start' },
   decide: 'Resolve',
   openBlocker: 'Go to blocking assignment',
   stopping: 'Stopping …',

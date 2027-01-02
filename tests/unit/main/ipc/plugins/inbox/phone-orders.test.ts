@@ -16,12 +16,13 @@ const row = (part: Partial<Delivery>): Delivery => ({
 
 /** Die Unterhaltung, deren letzte Nachricht vom Nutzer an `to` ging. */
 function orders(part: Omit<Partial<OrderSources>, 'delivery'> & { delivery?: object } = {}, to = 'agent:architekt') {
-  const { threads, profiles } = snapshot([message(1, { to: ['agent:architekt'] })])
+  const inbox = snapshot([message(1, { to: ['agent:architekt'] })])
+  const { threads } = inbox
   const [thread] = threads
   const sent = { ...thread!, messages: [{ ...thread!.messages[0]!, to: [to] }] }
   const { delivery, ...rest } = part
   return ordersOf(sent, {
-    ...{ journal: undefined, shipped: undefined, profiles, nameOf: (address: string) => address, now: at + 1_000 },
+    ...{ journal: undefined, shipped: undefined, inbox, nameOf: (address: string) => address, now: at + 1_000 },
     ...rest,
     delivery: {
       ...{ deliveries: [], settings: defaultDeliverySettings, pausedThreads: [], journalAvailable: true },
@@ -72,6 +73,21 @@ describe('Aufträge am Handy', () => {
     ]
   ] as [Parameters<typeof orders>[0], object][])('Nachricht ohne Auftrag bei %o: %o', (part, shown) => {
     expect(orders(part)).toMatchObject([{ id: uid(1), ...shown }])
+  })
+
+  it('wartet auf den Start, wenn von selbst kein Auftrag mehr entsteht, außer die Inbox ist angehalten (504)', () => {
+    const inbox = snapshot([message(1, { to: ['agent:architekt'], isNew: false })])
+    const unheard = [{ messageId: uid(1), recipients: ['architekt'] }]
+    expect(orders({ inbox, delivery: { unheard } })).toMatchObject([
+      { id: uid(1), state: 'approval', actions: ['run'] }
+    ])
+    expect(orders({ inbox, delivery: { ...paused, unheard } })).toMatchObject([
+      { state: 'queued', why: 'paused', actions: [] }
+    ])
+    const held = { unheard, pausedAgents: ['architekt'] }
+    expect(orders({ inbox, delivery: held })).toMatchObject([{ state: 'queued', why: 'agent-paused', actions: [] }])
+    // Was die Zustellung nicht nennt, kann auch niemand starten.
+    expect(orders({ inbox })).toMatchObject([{ state: 'queued', actions: [] }])
   })
 
   it('schweigt über eine Nachricht, die der Nutzer verwarf oder die erledigt ist', () => {

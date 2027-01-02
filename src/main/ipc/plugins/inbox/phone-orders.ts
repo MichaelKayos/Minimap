@@ -6,7 +6,7 @@
 import type { Delivery, DeliveryReason, DeliverySnapshot } from '../../../../shared/agent-inbox/delivery'
 import { isProviderStop } from '../../../../shared/agent-inbox/delivery'
 import { deliveryActions, needsDecision } from '../../../../shared/agent-inbox/delivery-actions'
-import type { InboxSnapshot } from '../../../../shared/agent-inbox/model'
+import type { InboxMessage, InboxSnapshot } from '../../../../shared/agent-inbox/model'
 import { INBOX_OWNER } from '../../../../shared/agent-inbox/questions'
 import { SHIPPED_AGENT_ADDRESS, SHIPPED_AGENT_ID } from '../../../../shared/agent-profiles/shipped-agent'
 import type { AgentHalt, AgentOverview, AgentWork } from '../../../../shared/contract/minimap-agents'
@@ -15,7 +15,7 @@ import type { InboxOrder, InboxWhy } from '../../../../shared/inbox-view'
 type Thread = InboxSnapshot['threads'][number]
 type State = Pick<
   DeliverySnapshot,
-  'deliveries' | 'settings' | 'pausedThreads' | 'pausedAgents' | 'chains' | 'journalAvailable'
+  'deliveries' | 'settings' | 'pausedThreads' | 'pausedAgents' | 'chains' | 'journalAvailable' | 'unheard'
 >
 
 /** Der Stand der Inbox eines Ordners, aus dem die Aufträge entstehen. */
@@ -25,7 +25,7 @@ export interface OrderSources {
   journal: 'busy' | 'failed' | undefined
   /** Der mitgelieferte Agent, wenn er in diesem Ordner antwortet. */
   shipped: Pick<AgentOverview, 'halted' | 'status' | 'work'> | undefined
-  profiles: InboxSnapshot['profiles']
+  inbox: Pick<InboxSnapshot, 'checkout' | 'threads' | 'profiles'>
   nameOf: (address: string) => string
   now: number
 }
@@ -144,18 +144,37 @@ function latestOwn({ lifecycle, messages }: Thread) {
   return lifecycle === 'open' && last?.from === INBOX_OWNER ? last : undefined
 }
 
-/** Der Stand einer Nachricht, zu der es keinen Auftrag gibt: Er kann noch folgen, darum kein Rat, neu zu senden. */
-function unmatched(address: string, createdAt: string, sources: OrderSources): Pick<InboxOrder, 'state' | 'why'> {
-  const { journal, shipped, profiles, delivery, now } = sources
+/**
+ * Eine liegen gebliebene Nachricht wartet auf den Start des Nutzers. Ein Tipp startet sie bei allen, die sie noch nicht
+ * haben; darum ist es ein Auftrag mit allen Namen.
+ */
+function unheardOrder({ id, threadId }: InboxMessage, { delivery, nameOf }: OrderSources): InboxOrder[] {
+  const { unheard, pausedThreads, pausedAgents, settings } = delivery
+  const recipients = unheard?.find(({ messageId }) => messageId === id)?.recipients
+  if (!recipients || settings.paused) return []
+  const agent = recipients.map((recipient) => nameOf(`agent:${recipient}`)).join(', ')
+  const held = pausedThreads.includes(threadId) || recipients.every((recipient) => pausedAgents?.includes(recipient))
+  return [
+    { id, agent, ...(held ? { ...halts['agent-paused'], actions: [] } : { state: 'approval', actions: ['run'] }) }
+  ]
+}
+
+type Stand = Pick<InboxOrder, 'state' | 'why'>
+
+/**
+ * Der Stand einer Nachricht, zu der es keinen Auftrag gibt: Er kann noch folgen, darum kein Rat, neu zu senden.
+ */
+function unmatched(address: string, own: Pick<InboxMessage, 'id' | 'createdAt'>, sources: OrderSources): Stand {
+  const { journal, shipped, inbox, delivery, now } = sources
   if (journal === 'failed') return halts['delivery-journal-unavailable']
   if (journal === 'busy') return halts['delivery-waiting']
   if (address === SHIPPED_AGENT_ADDRESS && shipped?.halted) return halts[shipped.halted]
   if (address === SHIPPED_AGENT_ADDRESS && shipped?.status === 'journal-unavailable')
     return halts['delivery-journal-unavailable']
-  if (profiles.some(({ id, provider }) => `agent:${id}` === address && provider === 'mailbox'))
+  if (inbox.profiles.some(({ id, provider }) => `agent:${id}` === address && provider === 'mailbox'))
     return { state: 'queued', why: 'mailbox' }
   if (delivery.settings.paused) return halts['inbox-paused']
-  const fresh = now - Date.parse(createdAt) < PICKED_UP_MS
+  const fresh = now - Date.parse(own.createdAt) < PICKED_UP_MS
   return fresh ? { state: 'queued' } : { state: 'queued', why: 'pending' }
 }
 
@@ -168,18 +187,26 @@ export function ordersOf(thread: Thread, sources: OrderSources): InboxOrder[] {
   const isKnown = (address: string) =>
     rows.some(({ messageId, recipient }) => messageId === own?.id && `agent:${recipient}` === address) ||
     (address === SHIPPED_AGENT_ADDRESS && work.some(({ message }) => message === own?.id))
+  const waiting = own ? unheardOrder(own, sources) : []
+  const rests = new Set(
+    waiting.length ? delivery.unheard?.find(({ messageId }) => messageId === own?.id)?.recipients : []
+  )
   const missing = (own?.to ?? []).filter(
     (address) =>
-      address.startsWith('agent:') && (own?.expectsResponse || address === SHIPPED_AGENT_ADDRESS) && !isKnown(address)
+      !rests.has(address.slice('agent:'.length)) &&
+      address.startsWith('agent:') &&
+      (own?.expectsResponse || address === SHIPPED_AGENT_ADDRESS) &&
+      !isKnown(address)
   )
   return [
     ...rows.flatMap((row) => deliveryOrder(row, own?.id, sources)),
     ...work.flatMap((one) => workOrder(one, own?.id, nameOf(SHIPPED_AGENT_ADDRESS))),
+    ...waiting,
     ...missing.map((address) => ({
       id: own!.id,
       agent: nameOf(address),
       actions: [],
-      ...unmatched(address, own!.createdAt, sources)
+      ...unmatched(address, own!, sources)
     }))
   ]
 }

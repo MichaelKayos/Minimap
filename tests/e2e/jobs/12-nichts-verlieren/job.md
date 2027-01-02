@@ -287,3 +287,11 @@ Datei: `entwurfswahl.e2e.mjs`
 3. B eingeben, „Gespeicherten Entwurf“ wählen → C steht im Editor, die Warteschlange zeigt den Auftrag und „Pausiert“.
 4. Minimap regulär beenden → C und der wartende Auftrag stehen weiterhin im Journal.
 5. Minimap neu starten und den Chat öffnen → Journal und Momentaufnahme enthalten C und den Auftrag. Der Editor zeigt C, der Auftrag steht als „Pausiert“ in der Warteschlange, der Gesprächsverlauf ist leer.
+
+### Journey (Abzweig): „Nur lesen“ nach gesichertem Text gilt nach dem Neustart weiter
+
+1. Den Chat mit gesichertem Text und „Mit Dateifreigabe“ öffnen → der Knopf nennt „Mit Dateifreigabe“.
+2. „Nur lesen“ wählen → der Knopf nennt es.
+3. Minimap regulär beenden → „Nur lesen“ steht beim unveränderten Text im Journal.
+4. Minimap neu starten und den Chat öffnen → Text und „Nur lesen“ stehen wieder da.
+5. Absenden → der Auftrag geht mit „Nur lesen“ hinaus.

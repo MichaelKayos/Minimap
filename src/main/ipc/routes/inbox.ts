@@ -10,6 +10,7 @@ import {
   diagnoseInbox,
   archiveInactive,
   answerInboxQuestion,
+  startUnheard,
   createInboxThreadWriter,
   emptyDeliverySnapshot,
   emptyInboxSnapshot,
@@ -151,12 +152,25 @@ export function routeInbox(
     }
   }
 
+  /** Der Leser dieses Fensters; alle Fenster und die Zustellung eines Stamms teilen sich dahinter einen. */
+  const readerOf = (sender: Connection, root: AbsolutePath) =>
+    subscriptions.of(scopeOf(sender), () =>
+      model.subscribe(root, (snapshot) => publish(sender, inbox.changed, snapshot))
+    )
+
+  /** Der Nutzer schrieb diese Nachricht gerade: Der Leser sucht sie selbst und hält sie nie für Bestand. */
+  function written(sender: Connection, root: AbsolutePath, id: string): void {
+    if (!sender.isClosed()) void readerOf(sender, root).read(id)
+  }
+
   async function post(input: Parameters<typeof postFromInbox>[1], sender: Connection) {
     const context = registry.environmentOf(sender)?.path
     const root = await rootOf(sender)
     if (!context || !root || !writer) return { reason: 'unavailable' } as const
     const live = () => !sender.isClosed() && registry.environmentOf(sender)?.path === context
-    return postFromInbox({ context, snapshot: model.current(root), writer, coordinator, live, inboxProfile }, input)
+    const posted = (id: string) => written(sender, root, id)
+    const snapshot = model.current(root)
+    return postFromInbox({ context, snapshot, writer, coordinator, live, inboxProfile, posted }, input)
   }
   const views = inboxViewRoutes(rootOf, registry, inboxProfile)
   // Dieselbe Umsetzung, die die Inbox dem Workflow anbietet (erweiterungen/27).
@@ -248,9 +262,7 @@ export function routeInbox(
     list: async (_input, sender) => {
       const root = await historyRoot(sender)
       if (!root) return emptyInboxSnapshot
-      const subscription = subscriptions.of(scopeOf(sender), () =>
-        model.subscribe(root, (snapshot) => publish(sender, inbox.changed, snapshot))
-      )
+      const subscription = readerOf(sender, root)
       await followDelivery(sender)
       return subscription.read()
     },
@@ -265,7 +277,8 @@ export function routeInbox(
     },
     controlDelivery: async (command, sender) => {
       const root = await (command.action === 'stop' ? stopRoot : followDelivery)(sender)
-      return root && delivery ? delivery.control(root, command) : unavailable
+      if (!root || !delivery) return unavailable
+      return (await startUnheard(delivery, root, model.current(root), command)) ?? delivery.control(root, command)
     },
     configureDelivery: async ({ settings }, sender) => {
       const root = await followDelivery(sender)
@@ -317,20 +330,20 @@ export function routeInbox(
       const context = registry.environmentOf(sender)?.path
       const root = await rootOf(sender)
       if (!context || !root || !writer) return { reason: 'unavailable' as const }
-      const subscription = subscriptions.of(scopeOf(sender), () =>
-        model.subscribe(root, (snapshot) => publish(sender, inbox.changed, snapshot))
-      )
+      const subscription = readerOf(sender, root)
       const live = () => !sender.isClosed() && registry.environmentOf(sender)?.path === context
       const status = await delivery?.read(root)
       const snapshot = await subscription.read()
       // Auch bei V1 kann das Fenster während des letzten Lesens gewechselt haben.
       if (!(await sameEnvironment(sender, root)) || !live()) return { reason: 'unavailable' as const }
-      return answerInboxQuestion(writer, root, snapshot, input, autopilot, {
+      const answered = await answerInboxQuestion(writer, root, snapshot, input, autopilot, {
         coordinator,
         context,
         deliveries: status?.deliveries ?? [],
         live
       })
+      if ('ok' in answered) written(sender, root, answered.id)
+      return answered
     },
     saveChatDraft: async ({ threadId, draft }, sender) => {
       const root = await rootOf(sender)

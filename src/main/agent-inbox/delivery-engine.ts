@@ -115,8 +115,8 @@ export class DeliveryEngine {
   }
 
   snapshot(): DeliverySnapshot {
-    const { awaitsUser } = this.select
-    return deliverySnapshot(this.journal, this.active, this.revision, this.providers.shown(), this.now(), awaitsUser)
+    const rest = { awaitsUser: this.select.awaitsUser, unheard: this.input.unheard(this.journal) }
+    return deliverySnapshot(this.journal, this.active, this.revision, this.providers.shown(), this.now(), rest)
   }
 
   readonly runningCount = () => this.active.size
