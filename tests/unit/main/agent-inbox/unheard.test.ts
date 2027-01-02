@@ -40,8 +40,8 @@ it.each<[string, (inbox: InboxSnapshot) => void]>([
 it('bietet keinen Start an, was die Migration übernahm: Die Zustellung ließe es liegen', () =>
   expect(unheard({}, undefined, [uid(1)])).toEqual([]))
 
-it('schweigt ohne feststehenden Checkout und über Unterhaltungen, die nicht offen oder im zweiten Format sind', () => {
+it('schweigt ohne feststehenden Checkout und über Unterhaltungen, die archiviert oder im zweiten Format sind', () => {
   expect(unheard({}, (inbox) => void delete (inbox as { checkout?: unknown }).checkout)).toEqual([])
-  expect(unheard({}, (inbox) => void (inbox.threads[0]!.lifecycle = 'resolved'))).toEqual([])
+  expect(unheard({}, (inbox) => void (inbox.threads[0]!.lifecycle = 'archived'))).toEqual([])
   expect(unheard({}, (inbox) => void (inbox.threads[0]!.schemaVersion = 2))).toEqual([])
 })
