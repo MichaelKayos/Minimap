@@ -6,6 +6,10 @@ Issues live as local markdown files under `.scratch/<area>/`, grouped by product
 
 After implementing a ticket (also via `/implement`), tick the met acceptance criteria and move it to the review column (_Prüfspalte_, see **Spalte** in `GLOSSARY.md`) instead of closing it, as described under "Closing implementation tickets" in that file. A review session gives a verdict. Only the user closes the ticket. Before ticking criteria: locally only the fast loop (`npm run check:fast`, E2E `node tests/e2e/run.mjs --affected`, which runs the core without hits, and `npm run quality:change`), then push to the pull request; the green CI run of that commit counts: `Entwurf grün` on a draft, `CI grün` on a ready one. Only `CI grün` clears a merge. `npm run check` locally only on request or when there is no CI run. A failed run goes under `## Comments` with its output (same section).
 
+### Delivery system
+
+`.minimap/delivery-system.md` names the version of the rules, skills, roles and templates in use here, what belongs to it and how a new version comes about. Its backlog is the area `.scratch/delivery-system/`.
+
 ### Value stream
 
 `docs/wertstrom.md` describes the way from an idea to its evaluated outcome: phases, gates G1 to G11, profiles and the skill for each step. `intake-work` classifies new work, `start-pr` opens its branch, `run-value-stream` goes on across phases, `continue-pr` picks up a known pull request; every skill also runs alone. A plan carries requirements with IDs (`A1`…) and its `## Gates`; tickets name them in `**Anforderungen:**`. `npm run wertstrom:spur -- <plan>` lists requirements, evidence and gaps.

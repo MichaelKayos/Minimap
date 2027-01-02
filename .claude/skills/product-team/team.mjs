@@ -48,7 +48,7 @@ const fill = (text, values) => text.replaceAll(/\{\{([\w-]+)\}\}/g, (_, mark) =>
 const headOf = (repo, branch) => git(['ls-remote', repo, `refs/heads/${branch}`]).split(/\s/)[0]
 
 const TEXTS = ['thema', 'vorhaben', 'auftrag', 'repo', 'basis', 'pruefen', 'sparsam']
-const WRITERS = ['delivery-manager', 'umsetzung', 'ux']
+const WRITERS = ['delivery-manager', 'delivery-system', 'umsetzung', 'ux']
 /** Adresse und Branch stehen als Befehl im Startprompt: nur Zeichen, die keine Shell deutet, und keine Zugangsdaten. */
 const ADDRESS = /^(?:(?:https|file):\/\/[\w.:/%+~-]+|ssh:\/\/(?:git@)?[\w.:/~-]+|git@[\w.-]+:[\w./~-]+)$/
 const BRANCH = /^[a-zA-Z0-9][\w./-]*$/
@@ -61,6 +61,8 @@ function checkRoles({ rollen, dokumente = [] }) {
     if (!/^[a-z][a-z0-9-]*$/.test(id ?? '') || id === 'alle') refuse(`„${id ?? ''}“ ist kein Kürzel für eine Rolle.`)
     if (!known.includes(vorlage)) refuse(`Die Rolle „${id}“ braucht eine „vorlage“: ${known.join(', ')}.`)
     if (!STARTS.includes(start)) refuse(`Die Rolle „${id}“ braucht „start“: ${STARTS.join(', ')}.`)
+    if (vorlage === 'integration' && !dokumente.some((one) => one.name === 'INTEGRATION.md' && one.besitzer === id))
+      refuse(`Die Rolle „${id}“ braucht das Dokument INTEGRATION.md, das ihr gehört.`)
     if (WRITERS.includes(vorlage) && !schreibt) refuse(`Die Rolle „${id}“ braucht „schreibt“: true, sonst widerspricht sich ihr Auftrag.`)
   }
   const ids = rollen.map(({ id }) => id)
@@ -80,6 +82,7 @@ function checkTeam(team) {
   if (!Array.isArray(team.rollen) || !Array.isArray(team.grenzen)) refuse('Die Teamdatei braucht „rollen“ und „grenzen“ als Listen.')
   checkBranch(team.basis)
   if (team.stand !== undefined) checkBranch(team.stand)
+  if (team.version !== undefined && !/^\d+\.\d+$/.test(team.version)) refuse('„version“ ist keine Version wie 1.0.')
   if (team.stand === team.basis) refuse('„stand“ darf nicht die Basis sein: Dorthin pusht der Delivery Manager.')
   checkRoles(team)
 }
@@ -88,7 +91,10 @@ function checkTeam(team) {
 function readTeam(file) {
   const team = JSON.parse(readFileSync(file ?? refuse('Es fehlt --team.'), 'utf8'))
   checkTeam(team)
-  return { ...team, branch: `koordination/${team.thema}`, stand: team.stand ?? `stand/${team.thema}` }
+  // Der Kanal trägt dieselbe Version ein. Ohne eine fehlt das Feld, auch wenn die Datei noch eine alte nennt.
+  const { ok, out, err } = run(process.execPath, [CHANNEL, 'version'])
+  const version = ok ? out.trim() || undefined : refuse(err)
+  return { ...team, branch: `koordination/${team.thema}`, stand: team.stand ?? `stand/${team.thema}`, version }
 }
 
 const assignersOf = ({ rollen }) =>
@@ -101,16 +107,23 @@ const linesOf = (list) => list.map((one) => `- ${one}`).join('\n')
 
 function valuesOf(team, role) {
   const { thema, vorhaben, auftrag, repo, basis, stand, branch, pruefen, sparsam } = team
+  // Er pusht auch auf Branches, die erst feststehen, wenn der Nutzer Ja sagt.
+  const asked = role.vorlage === 'integration' ? ' Auf den Branch eines Pull Requests pushst du nur nach einem eigenen Ja des Nutzers in deiner Session.' : ''
   const writes = role.schreibt
-    ? `Pushen darfst du auf \`${branchOf(team, role)}\` und, nur mit dem Kanal-Befehl, auf \`${branch}\`. Vor jedem Push: ${pruefen}.`
-    : `Pushen darfst du nur auf \`${branch}\`, nur mit dem Kanal-Befehl. Code und Tickets änderst du nicht.`
+    ? `Pushen darfst du auf \`${branchOf(team, role)}\` und, nur mit dem Kanal-Befehl, auf \`${branch}\`. Vor jedem Push: ${pruefen}.${asked}`
+    : `Pushen darfst du nur auf \`${branch}\`, nur mit dem Kanal-Befehl. Code und Tickets änderst du nicht.${asked}`
   return {
     ...{ thema, vorhaben, auftrag, repo, basis, stand, branch, pruefen, sparsam },
     ...{ rolle: role.id, name: role.name, arbeit: branchOf(team, role), schreiben: writes },
     verteilen: assignersOf(team),
+    version: team.version ? `Das Team arbeitet mit dem Delivery System, Version ${team.version}. ` : '',
     // Ohne Agile Coach führt die Leitung auch das Improvement Backlog.
     kvp: (team.rollen.find((one) => one.vorlage === 'coach') ?? team.rollen.find((one) => one.leitung)).id,
     leitung: team.rollen.find((one) => one.leitung).id,
+    // Meist entwickelt ein Projekt das Delivery System nicht selbst weiter; dann sammelt die Leitung, was daran fehlt.
+    system: (team.rollen.find((one) => one.vorlage === 'delivery-system') ?? team.rollen.find((one) => one.leitung)).id,
+    // Ohne Integration Manager hält die Leitung aufeinander aufbauende Pull Requests selbst aktuell.
+    stapel: (team.rollen.find((one) => one.vorlage === 'integration') ?? team.rollen.find((one) => one.leitung)).id,
     // Ein kleines Team ohne Product Manager: Neue Wünsche gehen an die Leitung.
     wuensche: (team.rollen.find((one) => one.vorlage === 'produkt') ?? team.rollen.find((one) => one.leitung)).id,
     inbox: team.rollen.find(({ start }) => start === 'hier').id,

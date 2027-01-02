@@ -32,6 +32,19 @@ Vorbild ist der Pilot `.scratch/hotkeys-anzeigen/prototype/uebersicht/` (`main.t
 - Ohne Server: `npm run clickdummy:build -- <bereich>/<thema>` schreibt `dist/clickdummy.html` in den Ordner des Clickdummys (nicht im Repo, eine Datei mit allem darin). Sie öffnet über `file:///…/dist/clickdummy.html#<zustand>`. Der Build nennt Größe, Bauzeit und die größten Teile und scheitert über dem Budget: 4 MB, mit `--app` (das ganze Fenster als `root`) 8 MB. Dann nennt er die Ketten der Importe, über die die größten Teile hereinkommen; dort schneiden (kleinere Komponente als `root`, Daten statt der Komponente, die Terminal, Editor oder Graph mitbringt), das Budget nicht anheben. Ein Ausschnitt ist rund 1 MB groß und in etwa 10 s gebaut, das ganze Fenster rund 5 MB in 30 bis 50 s.
 - Klein hält die Datei der Build selbst: Das Skript liegt gepackt darin (gzip, beim Öffnen entpackt), Schriften nur als woff2, und Shiki färbt nur die Sprachen aus `scripts/clickdummy/scoped-deps.ts`; andere stehen ohne Farben da (`scripts/clickdummy/single-file.ts`, `size-report.ts`, `budget.ts`).
 - Bilder: `impeccable shot "file:///…/dist/clickdummy.html#<zustand>" --viewport 1280x900,1030x900,700x900 --out <ordner>`. Ohne System-Chrome `IMPECCABLE_BROWSER` auf das Chromium von Playwright setzen (nach `npx playwright install chromium`, unter `~/.cache/ms-playwright/`).
+- Bilder in einer Cloud-Session von Claude Code: `impeccable shot` startet dort nicht, weil die Session als root läuft. Das Playwright des Projekts nimmt mit genanntem Pfad den vorinstallierten Browser `/opt/pw-browsers/chromium`; nichts installieren. Das Bild liegt danach unter `artifacts/tmp/`, bei einem Zustand mit Schrägstrich in einem Unterordner:
+
+  ```sh
+  mkdir -p artifacts/tmp && node -e "
+  const { chromium } = require('@playwright/test')
+  const [html, state, width] = process.argv.slice(1)
+  chromium.launch({ executablePath: '/opt/pw-browsers/chromium' }).then(async (browser) => {
+    const page = await browser.newPage({ viewport: { width: Number(width), height: 900 } })
+    await page.goto('file://' + require('path').resolve(html) + '#' + state, { waitUntil: 'networkidle' })
+    await page.screenshot({ path: 'artifacts/tmp/' + state + '-' + width + '.png' })
+    await browser.close()
+  })" .scratch/<bereich>/prototype/<thema>/dist/clickdummy.html <zustand> 1280
+  ```
 - Die CI baut den Piloten statisch (`npm run test:web` tut es vor dem Rauchtest), damit auffällt, wenn eine Änderung an Komponenten die Werkbank bricht.
 
 ## Hash-Links
