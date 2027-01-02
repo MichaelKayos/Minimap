@@ -31,6 +31,6 @@ export function usePluginStates(): PluginStates {
     states: computed(() => register.states),
     failures: computed(() => failed.failures),
     running: computed(() => register.running),
-    setEnabled: (id, on) => register.setEnabled(id, on)
+    setEnabled: (id, on) => void register.setEnabled(id, on)
   }
 }

@@ -42,6 +42,7 @@ const callers: { [Kind in OtherCallers]: (world: { data: string }) => Extract<Pa
   'minimap-agent': () => ({ kind: 'minimap-agent' }),
   external: () => ({ kind: 'external' }),
   plugin: () => ({ kind: 'plugin' }),
+  starter: () => ({ kind: 'starter' }),
   'extension-tools': ({ data }) => ({ kind: 'extension-tools', folder: join(data, 'extensions', 'meine') })
 }
 export const OTHER_CALLERS = Object.keys(callers) as OtherCallers[]

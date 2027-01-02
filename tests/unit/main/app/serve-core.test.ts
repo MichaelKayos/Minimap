@@ -8,6 +8,7 @@ import * as extensionHost from '@src/main/app/extension-host-parts'
 import { serveCore } from '@src/main/app/serve-core'
 import { QUESTION_TIMEOUT_MS } from '@src/main/page/window-question'
 import { app as appContract } from '@src/shared/contract/app'
+import { absolutePath } from '@src/shared/brands'
 import { channel, serve } from './serve-core.testutil'
 import { doorStopRequest } from '@src/shared/agent-api/door-frames'
 import type { AgentDoorListener } from '@src/main/ports/agent-api-door'
@@ -166,6 +167,8 @@ describe('Kern ohne Fenster', () => {
       }
       const core = serve(over, shell)
       started.visible = visible
+      // Auch das versteckte Fenster im Tray bleibt beim EnvironmentService angemeldet.
+      host.windowParts.at(-1)?.onEnvironmentOpen?.(absolutePath(run.folder))
       await settle()
       core.events.length = 0
       return { ...core, dialog: given.system.dialog }

@@ -24,28 +24,28 @@ beforeEach(() => {
 })
 
 describe('usePluginRegisterStore (erweiterungen/25)', () => {
-  it('eine Nutzer-Erweiterung mit uses inbox braucht sie, wenn die Inbox aus ist, und läuft nicht', () => {
+  it('eine Nutzer-Erweiterung mit uses inbox braucht sie, wenn die Inbox aus ist, und läuft nicht', async () => {
     const register = usePluginRegisterStore()
     register.connectUsers(() => [userProbe(probeManifest('postfach', { uses: ['inbox'] }))])
     expect(register.running.has('postfach')).toBe(true)
     expect(register.running.has('inbox')).toBe(true)
 
-    register.setEnabled('inbox', false)
+    await register.setEnabled('inbox', false)
     expect(register.states.get('postfach')).toEqual({ state: 'needs', missing: ['inbox'] })
     expect(register.running.has('postfach')).toBe(false)
 
-    register.setEnabled('inbox', true)
+    await register.setEnabled('inbox', true)
     expect(register.running.has('postfach')).toBe(true)
   })
 
-  it('derselbe Schalter schaltet eine Nutzer-Erweiterung aus und an', () => {
+  it('derselbe Schalter schaltet eine Nutzer-Erweiterung aus und an', async () => {
     const register = usePluginRegisterStore()
     register.connectUsers(() => [userProbe(probeManifest('zaehler'))])
-    register.setEnabled('zaehler', false)
+    await register.setEnabled('zaehler', false)
     expect(useSettingsStore().values.pluginSwitches).toEqual({ zaehler: 'off' })
     expect(register.states.get('zaehler')).toEqual({ state: 'off' })
     expect(register.running.has('zaehler')).toBe(false)
-    register.setEnabled('zaehler', true)
+    await register.setEnabled('zaehler', true)
     expect(register.running.has('zaehler')).toBe(true)
   })
 

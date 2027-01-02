@@ -154,6 +154,7 @@ it.each([codex, ownAgent])(
     ).toEqual({ reason: 'access-pending' })
     start('foreign', absolutePath('/v'))
     register.background(sid('cli'), U, U)
+    expect(await call('sessions.start', { kind: 'native', provider: 'codex' })).toEqual({ reason: 'no-history' })
     expect(await call('sessions.start', { kind: 'native', provider: 'codex', source: 'foreign' })).toEqual({
       reason: 'not-found'
     })

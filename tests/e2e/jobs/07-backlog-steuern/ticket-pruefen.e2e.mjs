@@ -4,7 +4,7 @@ import { byRole, page, Key, expect, find, inPage, innerText, keys, test } from '
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { showFeatures } from '../../support/shared.mjs'
 import { inboxFixture, qaAgent, openInboxForMeasure as openInbox, snapshot } from '../../support/inbox-fixture.mjs'
-import { agentsFile, details, scratch, ticket, useStartState } from './ausgangslage.mjs'
+import { startedSession, agentsFile, details, scratch, ticket, useStartState } from './ausgangslage.mjs'
 async function confirmParallel() {
   const question = page().getByRole('dialog').filter({ hasText: 'Einmal parallel starten' })
   const result = page()
@@ -207,9 +207,7 @@ nordlicht(({ openProject, startPage }) => {
       })
       await confirmParallel()
       await expect(page().getByText('Nacharbeit gestartet', { exact: true }).first()).toBeVisible()
-      expect(await readFile(success, 'utf8')).toContain('00000000-0000-4000-8000-000000000030')
-      const started = JSON.parse(await readFile(agentsFile, 'utf8')).filter((agent) => agent.id === 'auto30')
-      expect(started).toHaveLength(1)
+      expect(await readFile(success, 'utf8')).toContain(await startedSession('auto30'))
     } finally {
       await writeFile(agentsFile, agents)
     }

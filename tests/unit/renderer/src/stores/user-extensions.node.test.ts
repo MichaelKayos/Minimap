@@ -124,7 +124,7 @@ describe('useUserExtensionsStore (erweiterungen/10)', () => {
     await store.load()
     expect(await store.run('team', 'zaehlen')).toEqual({ reason: 'not-running' })
     expect(await store.page('team.uebersicht')).toEqual({ reason: 'not-running' })
-    useSettingsStore().set('pluginSwitches', { zaehler: 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { zaehler: 'off' } }
     expect(await store.run('zaehler', 'zaehlen')).toEqual({ reason: 'not-running' })
     expect(store.actions('de')).toEqual([])
     expect(loadBundle).not.toHaveBeenCalled()

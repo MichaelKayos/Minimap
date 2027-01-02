@@ -22,13 +22,16 @@ import type { SessionChange } from '../../shared/sessions/session-changes'
 import type { SessionStatus } from '../../shared/session'
 import type { EventSink } from '../ports/event-sink'
 import { environmentOfCwd, type EnvironmentFolders } from './session-list'
-import type { SessionRegister } from './session-register'
-import type { NativeEntry } from './native-store'
+import type { SessionService } from './session-service'
+import { pendingCompaction, unconfirmedTurn, type NativeEntry } from './native-store'
 
 /** Der Anbieter jeder CLI-Session: `claude agents` listet nur Sessions von Claude Code. */
 const CLI_PROVIDER = v.parse(providerId, DEFAULT_PROVIDER_ID)
 
 export interface SessionEventSource {
+  /** Gilt die vor dem Abruf beobachtete Session noch? */
+  processes?: SessionService['reports']['processes']
+  polling?(): (id: SessionId) => boolean
   /**
    * Eine Änderung aus dem Vergleich zweier Abfragen (`sessionChanges`). `cwd` ist der Arbeitsordner der Session aus
    * der Abfrage, wenn bekannt; aus ihm folgt `environment`.
@@ -46,7 +49,25 @@ export interface SessionEventSource {
 
 /** Was die Quelle von einer nativen Session liest; der Stand wird bei jedem Wechsel neu gelesen. */
 type NativeOrigin = Pick<NativeEntry, 'conversation' | 'environment' | 'parentLink'> &
-  Partial<Pick<NativeEntry, 'cwd' | 'title' | 'lastActivity'>>
+  Partial<Pick<NativeEntry, 'cwd' | 'title' | 'lastActivity' | 'compactions'>>
+
+/** Beim erneuten Anhängen bleibt das alte Laufergebnis erhalten. Ein späteres bestätigtes
+ * Schließen gilt für den aktuellen Prozess, auch wenn dieser keinen neuen Auftrag bekam. */
+function unconfirmedEnd(conversation: NativeEntry['conversation']) {
+  const { snapshot, history } = conversation
+  const events = history.at(-1)?.events
+  const last = events?.at(-1)
+  if (last?.sequence === snapshot.sequence) {
+    if (last.kind === 'closed') return false
+    // Ein neuer Auftrag hätte einen eigenen Verlaufseintrag. Folgt im selben Eintrag auf ein Ende
+    // nur eine erneute Trennung, war der wieder angebundene Chat bis dahin frei.
+    if (last.kind === 'connection-lost') {
+      const prior = events?.findLast((event) => event.sequence < last.sequence && event.kind !== 'compacted')
+      if (prior?.kind === 'closed' || prior?.kind === 'connection-lost') return false
+    }
+  }
+  return unconfirmedTurn(conversation) || snapshot.lastRun?.result.kind === 'unknown'
+}
 
 interface NativeWatch {
   /**
@@ -59,7 +80,7 @@ interface NativeWatch {
 }
 
 interface SessionEventSources {
-  sessionRegister?: SessionRegister | undefined
+  sessionRegister?: Pick<SessionService, 'reports'> | undefined
   /** Der Sink; ohne ihn meldet die Quelle nichts. */
   sink: Pick<EventSink, 'publish'> | undefined
   /**
@@ -93,37 +114,34 @@ export function createSessionEvents({
 
   function watchNative(entry: NativeOrigin, from: 'now' | 'announce' = 'now'): NativeWatch {
     const current = () => entry.conversation.snapshot
+    const observer = sessionRegister?.reports.watchNative(current().sessionId)
     let last: SessionStatus = nativeStatus(current())
     let run = current().lastRun?.runId
     let silent = from === 'announce'
     function record(status: SessionStatus) {
       const snapshot = current()
-      const row = sessionRegister?.start({
-        handle: snapshot.sessionId,
-        provider: snapshot.providerId,
-        account: snapshot.accountId,
-        kind: 'native',
-        holder: 'core',
-        place: { environment: entry.environment, cwd: entry.cwd ?? entry.environment },
-        own: true,
-        origin: { source: 'app', ...(entry.parentLink && { parent: entry.parentLink.sessionId }) },
-        title: entry.title,
-        createdAt: entry.lastActivity
-      })
-      if (!row) return
-      // Nur ein vollständig gespeicherter, freier Turn bestätigt das Ende eines alten Laufs.
-      if (row.lifecycle === 'unclear' && !(from === 'now' && status === 'free' && snapshot.phase === 'free')) return
-      if (status === 'ended' && snapshot.lastRun?.result.kind === 'unknown' && row.writer)
-        sessionRegister?.change(row.id, { lifecycle: 'unclear', activity: 'unknown', reason: 'connection-lost' })
-      else if (status === 'ended') sessionRegister?.finish(row.id, 'closed')
-      else {
-        sessionRegister?.change(row.id, { lifecycle: 'live', reason: undefined })
-        sessionRegister?.activity(row.id, status)
-      }
+      observer?.record(
+        {
+          handle: snapshot.sessionId,
+          provider: snapshot.providerId,
+          account: snapshot.accountId,
+          kind: 'native',
+          holder: 'core',
+          place: { environment: entry.environment, cwd: entry.cwd ?? entry.environment },
+          own: true,
+          origin: { source: 'app', ...(entry.parentLink && { parent: entry.parentLink.sessionId }) },
+          title: entry.title,
+          createdAt: entry.lastActivity
+        },
+        status,
+        status === 'ended' && (pendingCompaction(entry) || unconfirmedEnd(entry.conversation)),
+        from === 'now' && status === 'free' && snapshot.phase === 'free'
+      )
     }
     if (!silent) record(last)
     // Zwei gleiche Werte nacheinander melden nichts; `interrupting` und `reconnecting` zählen wie in `nativeStatus`.
     function report(always: boolean) {
+      if (observer && !observer.current()) return
       const state = current()
       const now = nativeStatus(state)
       const origin = { sessionId: state.sessionId, kind: 'native', provider: state.providerId } as const
@@ -150,18 +168,17 @@ export function createSessionEvents({
 
   return {
     watchNative,
+    ...(sessionRegister && { polling: sessionRegister.reports.polling, processes: sessionRegister.reports.processes }),
     cliChanged(change, cwd) {
       if (cliIgnores?.().includes(change.sessionId)) return
       const origin = { sessionId: change.sessionId, kind: 'cli', provider: CLI_PROVIDER } as const
       if (change.kind === 'ended') {
-        const row = sessionRegister?.get(change.sessionId)
-        if (row?.backend.handles.at(-1) === change.sessionId && row.holder === 'external')
-          sessionRegister?.finish(row.id, 'exited')
+        sessionRegister?.reports.unlisted(change.sessionId)
         return ended(origin)
       }
       const environment = cwd === undefined ? undefined : environmentOfCwd(cwd, environments())
       if (environment && cwd)
-        sessionRegister?.project(environment, {
+        sessionRegister?.reports.listed(environment, {
           id: change.sessionId,
           cwd,
           status: change.status,

@@ -77,7 +77,7 @@ nordlicht(({ openProject }) => {
         await openProject()
         // Die Liste liest die Nutzerdaten neu; die App lief schon, bevor die Erweiterung dazukam.
         await openExtensions()
-        await expect(extensionSwitch()).toHaveAccessibleDescription('an')
+        await expect(extensionSwitch()).toHaveAccessibleDescription('an · Fenster startbereit')
         await expect.poll(() => menuEntry('notiz-stapel.zeigen')).toBe(false)
         await expect.poll(() => menuEntry('notiz-stapel.go-liste')).toBe(false)
         await expect(areaButton()).toBeVisible()

@@ -381,3 +381,14 @@ it('nennt die laufende Operation dem Wächter des Hauptthreads (remote-control/3
   })
   expect(names).toEqual(['demo.echo'])
 })
+
+it('lässt einen behaupteten internen Starter nicht über die Token-Tür', async () => {
+  const { gate, check, ran } = setup()
+  const caller = { kind: 'starter', id: 'autopilot', environment: U } as const
+  expect(gate.available(caller)).toEqual([])
+  expect(await gate.answer({ caller: caller as never, operation: 'demo.peek', input: {} })).toEqual({
+    reason: 'no-access'
+  })
+  expect(check).not.toHaveBeenCalled()
+  expect(ran).toEqual([])
+})

@@ -67,6 +67,14 @@ export const workContexts = {
       create: 'Branch und Basis prüfen. Der Arbeitsstand bleibt erhalten.',
       session: 'Session konnte nicht gestartet werden. Anbieter und Arbeitskopie prüfen.',
       checkout: 'Keine passende Arbeitskopie verfügbar.',
+      draftUnreadable: 'Entwurf nicht lesbar. Prüfe, ob der Auftrag schon läuft. Klicke zum Senden noch einmal.',
+      preparedBusy:
+        'Start blockiert. Prüfe den vorbereiteten Chat, den Anbieter und die Arbeitskopie. Ändere den Text für einen neuen Auftrag.',
+      draftRead: 'Entwurf konnte nicht geladen werden. Bitte erneut versuchen.',
+      promptChanged: 'Der Text hat sich geändert. Prüfe ihn vor dem erneuten Senden.',
+      draftConflict: 'Eine andere Fassung ist gespeichert. Kopiere deinen Text, bevor du das Formular neu lädst.',
+      alreadySent: 'Dieser Auftrag wurde bereits gesendet.',
+      dispatchUnclear: 'Versand unklar. Bitte die geöffnete Session prüfen. Ändere den Text für einen neuen Auftrag.',
       unknown: 'Versand unklar. Bitte die geöffnete Session prüfen.',
       conflict: 'Branch bereits belegt. Anderen Namen wählen.',
       agent: 'Anbieter nicht verfügbar.'

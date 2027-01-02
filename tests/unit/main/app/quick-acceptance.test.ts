@@ -18,11 +18,14 @@ import { memoryClientTokenFile } from '@tests/fakes/client-tokens'
 import { fakePage } from '@tests/fakes/connection'
 import { fakeShell, host, parts, settle, useComposeFolder } from './compose-fakes'
 
-const built = vi.hoisted((): { services?: EnvironmentServices } => ({}))
+const built = vi.hoisted(
+  (): { services?: EnvironmentServices; signalFor?: (root: ReturnType<typeof absolutePath>) => AbortSignal } => ({})
+)
 vi.mock('@src/main/environment', async (original) => {
   const real = await original<typeof EnvironmentModule>()
   const createEnvironmentServices: typeof real.createEnvironmentServices = (given) => {
     const services = real.createEnvironmentServices(given)
+    built.signalFor = services.signalFor
     built.services = services as unknown as EnvironmentServices
     return services
   }
@@ -104,8 +107,10 @@ it('schließt die Umgebung während der Abnahme, endet der Aufruf, und wieder ge
     }
   }
   const close = open()
+  const lifetime = built.signalFor?.(folder)
   const { token } = await accept(async () => {
     close()
+    await vi.waitFor(() => expect(lifetime?.aborted).toBe(true))
     return true
   })
   expect(text()).toContain('**Status:** resolved')

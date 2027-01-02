@@ -2,6 +2,7 @@
 import type { RemoteInboxRow } from '../../../../shared/remote/inbox'
 import { ref } from 'vue'
 import type { InboxMove } from '../../../../shared/inbox-view'
+import { pendingOrder } from '../api/outcome'
 import { actInInbox } from '../api/inbox'
 import { useConnection } from './use-connection'
 
@@ -9,16 +10,15 @@ export function useInboxOrder() {
   const { send } = useConnection()
   /** Einer ist unterwegs. */
   const acting = ref(false)
-  let open: { text: string; request: string } | undefined
+  const pending = pendingOrder()
 
   /** `project` nur für eine neue Unterhaltung. */
   async function act(move: InboxMove, project?: string): ReturnType<typeof actInInbox> {
-    const text = JSON.stringify([project, move])
-    if (open?.text !== text) open = { text, request: crypto.randomUUID() }
+    const request = pending.id([project, move])
     acting.value = true
-    const done = await actInInbox(send, { request: open.request, ...(project && { project }), move })
+    const done = await actInInbox(send, { request, ...(project && { project }), move })
     acting.value = false
-    if (done.reason !== 'uncertain') open = undefined
+    if (done.reason !== 'uncertain') pending.clear()
     return done
   }
   return { act, acting }

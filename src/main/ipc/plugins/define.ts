@@ -182,7 +182,8 @@ export interface StartOptions {
   /** Wohin die Operationen der Agenten-API gehen (agenten-zugriff/24). */
   operations?: Pick<ContributedOperations, 'add'> | undefined
   /** Ein Start beim ersten Gebrauch schlug fehl (erweiterungen/19): Der Schalter gleicht ab. */
-  onFailed?: ((id: string, failure: FailureReason) => void) | undefined
+  onActivated?: ((id: string, scope: Scope) => void) | undefined
+  onFailed?: ((id: string, failure: FailureReason, scope: Scope) => void) | undefined
   /** Der Client der API v1 der Kern-Erweiterungen (`context.api`, erweiterungen/19); ohne scheitert erst der Zugriff. */
   coreApi?: CoreApiClient | undefined
   /** Wohin die Ereignisse der Erweiterungen gehen (architecture/123); ohne ihn meldet keine etwas. */
@@ -221,6 +222,7 @@ export function mainPluginStarter<L extends readonly AnyMainPlugin[]>(
     capabilities,
     operations,
     onFailed,
+    onActivated,
     coreApi,
     events,
     feed,
@@ -335,17 +337,19 @@ export function mainPluginStarter<L extends readonly AnyMainPlugin[]>(
       // Der Zustand gehört diesem Bereich: Aus und wieder an startet neu.
       let state: 'idle' | 'starting' | 'failed' | Activated = 'idle'
       const activate = (): Activated | undefined => {
+        if (!scope.alive) return undefined
         if (state === 'idle') {
           state = 'starting'
           try {
             state = run(id, part, scope)
+            if (scope.alive) onActivated?.(id, scope)
           } catch (error) {
             log.error(`Erweiterung ${id} starten`, error)
             state = 'failed'
             provided.delete(id)
             scope.dispose()
             // Nach der laufenden Anfrage: Der Schalter gleicht ab, ohne in ihr zu enden.
-            queueMicrotask(() => onFailed?.(id, 'load-failed'))
+            queueMicrotask(() => onFailed?.(id, 'load-failed', scope))
           }
         }
         return typeof state === 'object' ? state : undefined

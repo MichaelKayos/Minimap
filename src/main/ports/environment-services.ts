@@ -15,6 +15,9 @@ import type { BoardSettings } from './board-settings'
 import type { BoardTickets } from './board-tickets'
 import type { PathCaller } from './data-folder'
 import type { Disposable } from './disposable'
+import type { MarkdownIndex } from './markdown-index'
+import type { FileSearch, TextSearches } from './searches'
+import type { FileWatching } from './file-watching'
 import type { ProjectKit } from './project-kit'
 import type { ProjectMap } from './project-map'
 import type { QuickAcceptance } from './quick-acceptance'
@@ -41,6 +44,12 @@ export interface KernelServices {
   boardLookup: BoardLookup
   /** Konfiguration, Vorlagen und Prüfverlauf schreiben (workflow-board/81). */
   boardSettings: BoardSettings
+  /** Ordnern und Dateien folgen, je Abonnent (dateien/95). */
+  fileWatching: FileWatching
+  /** Laufende Suchen je Abonnent und der gemeinsame Markdown-Index (dateien/96). */
+  fileSearch: FileSearch
+  textSearch: TextSearches
+  markdownIndex: MarkdownIndex
   /** Die Bilder, die Tickets verlinken (workflow-board/74). */
   images: TicketImages
   /** Das Projekt-Kit `.minimap/kit.mjs` (geteilte-domaene/11). */

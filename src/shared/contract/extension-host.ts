@@ -68,7 +68,9 @@ export const extensionHost = {
     reads: true,
     ...host
   }),
-  /** Gleich läuft Code der Instanz `key`: Stürzt der Host jetzt ab, gilt es ihr. */
+  /** Der erste Start ist erfolgreich abgeschlossen. */
+  activated: message('extension-host.activated', { in: v.object({ key: instanceKey }), ...host }),
+  /** Gleich läuft Code der Instanz `key`. Ein Absturz gilt ihr. */
   enter: message('extension-host.enter', { in: v.object({ key: instanceKey }), reads: true, ...host }),
   /** Das Bündel der Instanz lädt nicht oder sein `activate` scheitert: Der Kern schaltet sie mit Grund ab. */
   failed: message('extension-host.failed', {

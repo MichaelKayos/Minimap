@@ -209,7 +209,17 @@ export const native = {
     reads: true
   }),
   open: request('native.open', {
-    in: v.union([providerId, v.strictObject({ providerId, folder: identifier })]),
+    in: v.union([
+      providerId,
+      v.strictObject({ providerId, folder: identifier }),
+      v.strictObject({
+        providerId,
+        folder: v.optional(identifier),
+        composer: identifier,
+        revision: v.optional(identifier),
+        restore: v.optional(v.boolean())
+      })
+    ]),
     out: current
   }),
   saveTransfer: request('native.save-transfer', { in: handoffDraft, out: accepted }),
@@ -229,12 +239,21 @@ export const native = {
   }),
   resume: request('native.resume', {
     in: v.union([sessionId, v.strictObject({ sessionId, confirmLost: v.literal(true) })]),
-    out: current
+    out: v.union([current, v.strictObject({ reason: v.literal('storage'), register: v.literal(true) })])
   }),
   /** Setzt mit der Anmeldung fort, die das Konto jetzt hat; nur auf Klick (mehrere-konten/20, D22). */
   acceptLogin: request('native.accept-login', { in: sessionId, out: current }),
   start: request('native.start', { in: draft, out: startReply }),
   steer: request('native.steer', { in: nativeSteer, out: accepted }),
+  composerDraft: request('native.composer-draft', {
+    in: v.strictObject({
+      composer: identifier,
+      cancel: v.optional(sessionId),
+      clear: v.optional(identifier),
+      change: v.optional(v.strictObject({ previous: v.nullable(identifier), draft: savedDraft }))
+    }),
+    out: reply(v.nullable(v.strictObject({ ...savedDraft.entries, dispatchUnclear: v.exactOptional(v.literal(true)) })))
+  }),
   saveDraft: request('native.save-draft', { in: nativeDraftWrite, out: accepted }),
   saveHistory: request('native.save-history', { in: sessionId, out: accepted }),
   interrupt: request('native.interrupt', { in: nativeInterrupt, out: accepted }),

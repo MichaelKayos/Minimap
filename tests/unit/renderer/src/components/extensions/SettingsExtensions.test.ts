@@ -250,3 +250,47 @@ describe('Vergebene Endungen in der Liste (erweiterungen/24)', () => {
     wrapper.unmount()
   })
 })
+
+it.each([
+  ['de', 'Hauptteil startbereit', 'Fenster aktiv'],
+  ['en', 'Main process ready', 'Window active']
+] as const)('zeigt die Instanz und beide Zustände auf %s', (language, main, renderer) => {
+  const entry: ExtensionEntry = {
+    id: 'kosten',
+    instance: 'kosten.f2',
+    origin: 'folder',
+    name: { en: 'Costs' },
+    state: { kind: 'on' },
+    parts: 'main',
+    mainState: 'ready',
+    rendererState: 'active'
+  }
+  const { wrapper } = mountWithApp(SettingsExtensions, { language, props: { entries: [entry] } })
+  expect(wrapper.get('[data-extension="kosten"] .meta').text()).toBe('kosten.f2')
+  const state = wrapper.get('[data-extension="kosten"] .state').text()
+  expect(state).toContain(main)
+  expect(state).toContain(renderer)
+  wrapper.unmount()
+})
+
+it('behält beim Ab- und Wiederanmelden den Tastaturfokus auf dem Schalter', async () => {
+  const entry: ExtensionEntry = {
+    id: 'kosten',
+    origin: 'user',
+    name: { en: 'Costs' },
+    state: { kind: 'on' },
+    parts: 'renderer',
+    rendererState: 'active'
+  }
+  const { wrapper } = mountWithApp(SettingsExtensions, { attach: true, props: { entries: [entry] } })
+  const checkbox = wrapper.get<HTMLInputElement>('input[name="extension-kosten"]').element
+  checkbox.focus()
+  await wrapper.setProps({
+    entries: [{ id: entry.id, origin: entry.origin, name: entry.name, parts: entry.parts, state: { kind: 'off' } }]
+  })
+  expect(document.activeElement).toBe(checkbox)
+  await wrapper.setProps({ entries: [{ ...entry, rendererState: 'ready' }] })
+  expect(document.activeElement).toBe(checkbox)
+  expect(wrapper.findAll('[data-extension="kosten"]')).toHaveLength(1)
+  wrapper.unmount()
+})

@@ -9,8 +9,11 @@ export function routineHandler() {
     async run(call) {
       const order = call.device?.targets.routines
       const root = call.device?.targets.project(call.input.project)
-      if (!root || !order || !stillAllowed(call)) return { reason: 'gone' }
-      return { ok: true, value: order(root, call.input.action) }
+      if (!root || !order || !call.device || !stillAllowed(call)) return { reason: 'gone' }
+      return {
+        ok: true,
+        value: await order(root, call.input.action, () => stillAllowed(call), call.device.caller.id, call.input.request)
+      }
     }
   }
   return { 'remote.routines': routines }

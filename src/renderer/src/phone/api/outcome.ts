@@ -85,3 +85,18 @@ export async function cancelled(send: Send, request: string, wanted: () => boole
     await pause()
   }
 }
+
+/** Bis zur eindeutigen Antwort behält derselbe Auftrag seine Kennung. */
+export function pendingOrder() {
+  let open: { text: string; request: string } | undefined
+  return {
+    id(order: unknown) {
+      const text = JSON.stringify(order)
+      if (open?.text !== text) open = { text, request: crypto.randomUUID() }
+      return open.request
+    },
+    clear() {
+      open = undefined
+    }
+  }
+}

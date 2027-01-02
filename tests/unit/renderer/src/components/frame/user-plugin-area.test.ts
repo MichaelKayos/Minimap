@@ -107,11 +107,11 @@ describe('Ribbon-Bereich einer Nutzer-Erweiterung (erweiterungen/29)', () => {
   it('abgeschaltet verschwinden Knopf und Liste ohne Neustart', async () => {
     loadBundle.mockResolvedValue(bundle())
     const { ribbon, side } = await mountAll('notiz-stapel.liste')
-    usePluginRegisterStore().setEnabled('notiz-stapel', false)
+    await usePluginRegisterStore().setEnabled('notiz-stapel', false)
     await flushPromises()
     expect(ribbon.find('[id="ribbon-notiz-stapel.liste"]').exists()).toBe(false)
     expect(side.find('[id="sidebar-panel-notiz-stapel.liste"]').exists()).toBe(false)
-    usePluginRegisterStore().setEnabled('notiz-stapel', true)
+    await usePluginRegisterStore().setEnabled('notiz-stapel', true)
     await flushPromises()
     expect(ribbon.find('[id="ribbon-notiz-stapel.liste"]').exists()).toBe(true)
   })

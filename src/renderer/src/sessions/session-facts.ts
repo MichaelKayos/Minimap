@@ -9,7 +9,16 @@ import type { SessionId } from '../../../shared/brands'
 import type { Session, SessionStatus, Subagent } from '../../../shared/session'
 import { m } from '../composables/use-i18n'
 import { connectingLine, failureLine, isComplete, stepLine, type Build } from './start-steps'
-import { originIcon, originTitle, originWord, sessionStatusWord, subagentLabel, subagentName, titleOf } from './status'
+import {
+  starterWord,
+  originIcon,
+  originTitle,
+  originWord,
+  sessionStatusWord,
+  subagentLabel,
+  subagentName,
+  titleOf
+} from './status'
 
 /**
  * Ist der Ort bekannt, geht die Session auf: als Terminal oder als Leseansicht. Eine native immer: Nach einem Abriss ist
@@ -142,11 +151,12 @@ export function tileTerminal(id: SessionId | '', provisional: boolean, terminals
  * einer startenden Session.
  */
 export function tileOrigin(
-  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>,
+  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'starter' | 'automatic'>>,
   provisional: boolean
 ): string {
   // Dieselbe Bedingung wie in `originWord`: Ohne sie sagte es nur „unbekannt“.
-  if (provisional || (!session.origin && session.location !== 'background' && !session.automatic)) return ''
+  if (provisional || (!session.origin && session.location !== 'background' && !session.automatic && !session.starter))
+    return ''
   return originWord(session)
 }
 
@@ -156,7 +166,7 @@ export function tileOrigin(
  * sonst wiederholt er das Wort.
  */
 export function tileOriginLine(
-  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic' | 'kind'>>,
+  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'starter' | 'automatic' | 'kind'>>,
   provisional: boolean
 ): { icon: ReturnType<typeof originIcon>; text: string; title: string } | undefined {
   if (session.kind === 'native') return undefined
@@ -173,11 +183,11 @@ export function tileOriginLine(
  * den Zusatz „automatisch“ (always-on-agents/06).
  */
 export function footerOrigin(
-  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>,
+  session: Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'starter' | 'automatic'>>,
   inWorktree: boolean
 ): string {
   if (!inWorktree) return tileOrigin(session, false)
-  return session.automatic ? m().status.originAutomatic : ''
+  return starterWord(session, m().status)
 }
 
 /**

@@ -58,6 +58,7 @@ export function laneStarts(turnOf: TurnOf, plan: IncrementPlan | undefined) {
               sessions.map(({ id, status, replaces }) => ({ id, status, replaces, automatic: undefined })),
               { failures: [], runs: mine }
             ),
+            pendingStarts: facts.pendingStarts,
             reserved: returning(mine)
           }
         : { ...facts, reserved: (facts.reserved ?? 0) + returning(runs) }

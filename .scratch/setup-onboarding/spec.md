@@ -10,6 +10,11 @@ Der Bereich umfasst alles, was einen Ordner für Minimap und Claude Code vorbere
 
 Die Tickets 01 bis 05 kamen am 2026-12-08 aus `app-rahmen` (früher 22 bis 26). Jedes nennt unter **Früher:** seine alte Nummer.
 
+## Entscheidungen für den [Entwurf der lokalen Einrichtung](issues/08-lokaler-arbeitsbereich.md)
+
+1. Der Projektordner bleibt als freigegebener Stand `main` geschützt. Minimap öffnet daneben eine eigene Arbeitskopie für die Person auf `workspace/<name>`.
+2. Menschen und Agenten beginnen jeweils mit einer eigenen Kopie von `main`. Die Person prüft lokale Pull Requests der Agenten und übernimmt sie in ihren Zweig. Für `main` stellt sie einen weiteren Pull Request. Die Einrichtung setzt weder Git noch GitHub voraus.
+
 ## Hinweise aus der Produktrecherche (nicht entschieden)
 
 Aus der Produktrecherche vom 2026-12-10 (lokal unter `docs/research/`, nicht versioniert). Vorschläge, keine Entscheidungen; die Research-IDs stehen in Klammern.

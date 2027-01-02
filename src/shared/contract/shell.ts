@@ -13,6 +13,7 @@ import { PROGRAM_COMMAND_MAX, type ShellProgram } from '../terminal/shell-progra
 import { cleanShellName, SHELL_NAME_MAX } from '../terminal/shell-name'
 import { event, message, none, request, schemaOf } from './define'
 import { entry, filledPath, size } from './values'
+import { cloudAction } from '../sessions/cloud'
 import { instanceId } from '../sessions/provider-target'
 import { terminalIdSchema } from '../brands'
 
@@ -43,6 +44,7 @@ export const shell = {
   startAgent: request('shell.start-agent', {
     in: v.strictObject({
       instanceId,
+      cloud: v.exactOptional(cloudAction),
       prompt: v.pipe(
         v.string(),
         v.maxLength(30000),

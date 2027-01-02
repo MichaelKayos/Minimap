@@ -22,7 +22,7 @@ import { pluginDefaults } from '../web/plugin-samples'
 import { nameOf, type Entry, type EventEntry } from '../../src/shared/contract/define'
 import type { HostInfo } from '../../src/shared/host'
 import type { Language } from '../../src/shared/i18n'
-import { settingDefaults } from '../../src/shared/settings'
+import { settingDefaults, type SettingValues } from '../../src/shared/settings'
 import { targets } from '../../src/shared/provider-settings'
 import { models, efforts } from '../../src/shared/new-session'
 import { emptyCostData } from '../fakes/cost-data'
@@ -59,6 +59,8 @@ type Mocked<T> = {
 }
 
 export type FakeApi = Mocked<Omit<MinimapApi, 'host' | 'language'>> & {
+  /** In isolierten Fenstertests liefert der Einstellungsspiegel den bisherigen Stand. */
+  pluginSwitches?: () => SettingValues['pluginSwitches']
   host: HostInfo
   language: Language
   /** Meldet ein Ereignis des Katalogs an `events.on`, mit Hülle (`id` fortlaufend, `at` 0). */
@@ -159,9 +161,9 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   fake.answer(contract.sandbox.moving, () => [])
   // Ohne Vorgabe gibt es keine Nutzer-Erweiterungen (erweiterungen/10).
   fake.answer(contract.userExtensions.list, () => [])
-  // Ohne Vorgabe hat keine Erweiterung Felder oder laufende Arbeit: Sie darf aus (erweiterungen/08).
+  // Ohne Vorgabe hat noch kein Kern-Hauptteil seinen Zustand gemeldet.
+  fake.answer(contract.app.pluginLifecycle, () => [])
   fake.answer(contract.updates.state, () => ({ status: 'off' }))
-  fake.answer(contract.app.mayDisablePlugin, () => true)
   // Ohne Vorgabe schlug der Start keiner Kern-Erweiterung fehl (erweiterungen/07).
   fake.answer(contract.app.pluginFailures, () => [])
   // Kein abgesicherter Start (erweiterungen/12).
@@ -247,7 +249,13 @@ export function createFakeApi(overrides: FakeApiOverrides = {}): FakeApi {
   api['answer'] = fake.answer
   api['streams'] = streams
 
-  return api as unknown as FakeApi
+  const result = api as unknown as FakeApi
+  fake.answer(contract.app.switchPlugin, ({ id, action }) => {
+    const value = { ...result.pluginSwitches?.(), [id]: action === 'disable' ? ('off' as const) : ('on' as const) }
+    fake.emit(contract.settings.changed, { key: 'pluginSwitches', value })
+    return true
+  })
+  return result
 }
 
 /** Der Eintrag eines Ereignisses zu `'<bereich>.<ereignis>'`. */

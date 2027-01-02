@@ -16,17 +16,23 @@ export const allowingIn = (all: NativeReply<Registry>): NativeConversation[] =>
 
 interface Around {
   /** Der Chat zu einem gespeicherten Eintrag. */
+  recover?: ((entries: NativeEntry[]) => NativeReply<NativeEntry[]>) | undefined
   restore: (entry: NativeEntry) => NativeConversation
   isClosed: () => boolean
 }
-export function nativeRegister(store: Pick<NativeHistory, 'load' | 'save' | 'fateOf'>, { restore, isClosed }: Around) {
+export function nativeRegister(
+  store: Pick<NativeHistory, 'load' | 'save' | 'fateOf'>,
+  { restore, isClosed, recover }: Around
+) {
   let loaded: { value: Registry } | undefined
   /** Liest beim ersten Aufruf; war der Speicher nicht zu lesen, versucht es der nächste noch einmal. */
   function registry(): NativeReply<Registry> {
     if (loaded) return loaded
     const read = store.load()
     if ('reason' in read) return read
-    loaded = { value: new Map(read.value.map((entry) => [entry.conversation.snapshot.sessionId, restore(entry)])) }
+    const current = recover?.(read.value) ?? read
+    if ('reason' in current) return current
+    loaded = { value: new Map(current.value.map((entry) => [entry.conversation.snapshot.sessionId, restore(entry)])) }
     return loaded
   }
   /** Die Chats, soweit schon gelesen. */

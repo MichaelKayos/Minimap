@@ -29,7 +29,7 @@ export function claudeTurns(
   promptText: PromptTextOf = catalogueTexts('en')
 ): AgentTurns {
   return {
-    async *startTurn(candidate, signal) {
+    async *startTurn(candidate, signal, mayStart) {
       const checked = checkedTurn(candidate, promptText)
       if (typeof checked === 'string') {
         yield { kind: 'failure', reason: checked }
@@ -66,7 +66,7 @@ export function claudeTurns(
       // Autopilot, Inbox und Antwort nur lesend: ein Weg, verschieden nur in den Werten je Aufruf (Q6).
       const { values, profile, env } = claudeTurnCall(input, permissions, composed.schema, inbox, hooks)
       const request = { values, profile, input: { kind: composed.kind, value: composed.value }, ...(env && { env }) }
-      yield* new ClaudeTurnOutput(input).streamCliTurn(calls, request, signal)
+      yield* new ClaudeTurnOutput(input).streamCliTurn(calls, request, signal, mayStart)
     }
   }
 }

@@ -102,6 +102,7 @@ describe('Terminal der App vor dem Fortsetzen trennen (agent-inbox/13)', () => {
     const order: string[] = []
     const isTyping = vi.fn(() => false)
     const sessions = {
+      sessionRegister: { commands: { permits: () => true } },
       forgetLocation: vi.fn(),
       schedulePush: vi.fn(),
       pushNow: vi.fn(async () => void order.push('melden'))

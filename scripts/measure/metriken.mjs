@@ -1,5 +1,5 @@
 // Erfasst die Entwicklungsmetriken aus GitHub und Git (infrastructure/28, docs/metriken.md):
-//   npm run metriken -- [--wochen=<1–26>] [--repo=<besitzer>/<repo>]
+//   npm run metriken -- [--wochen=<1–26>] [--repo=<besitzer>/<repo>] [--ohne-coverage]
 // Liest nur. Schreibt artifacts/metriken/metriken.json und metriken.md, die Tabelle auch auf die Konsole und, wenn gesetzt,
 // an `$GITHUB_STEP_SUMMARY`. Braucht eine angemeldete GitHub CLI.
 import { spawnSync } from 'node:child_process'
@@ -39,7 +39,16 @@ function git(args) {
  * @param {string[]} args
  * @returns {v.InferOutput<S>[]}
  */
-const pages = (page, args) => v.parse(v.array(page), JSON.parse(gh(['api', '--paginate', '--slurp', ...args])))
+const pages = (page, args) => {
+  // Auch ältere gh-Versionen ohne --slurp liefern mit tojson eine JSON-Zeile je Seite.
+  const lines = gh(['api', '--paginate', '--jq', 'tojson', ...args])
+    .trim()
+    .split('\n')
+  return v.parse(
+    v.array(page),
+    lines.map((line) => JSON.parse(line))
+  )
+}
 
 const PullPage = v.object({
   data: v.object({
@@ -204,7 +213,7 @@ const sources = {
   ...readRuns(repo, weeks),
   releases: readReleases(repo),
   defects: readDefects(),
-  coverage: readCoverage(repo, weeks)
+  coverage: process.argv.includes('--ohne-coverage') ? [] : readCoverage(repo, weeks)
 }
 const whole = { from: weeks[0]?.from ?? now.toISOString(), to: now.toISOString() }
 /** @type {import('../lib/metriken.d.mts').Report} */

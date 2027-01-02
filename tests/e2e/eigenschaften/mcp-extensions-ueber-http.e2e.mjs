@@ -46,7 +46,9 @@ nordlicht(({ openProject }) => {
     test.afterEach(async () => {
       await inPage(() => window.minimap.mcpEndpoint.stop()).catch(() => undefined)
       // Die Erweiterungs-Entwicklung wieder aus, wie frisch (erweiterungen/32).
-      await setSettings({ pluginSwitches: {} }).catch(() => undefined)
+      await inPage(() => window.minimap.app.switchPlugin({ id: 'extension-development', action: 'disable' })).catch(
+        () => undefined
+      )
       await setSettings({ mcpEndpointPort: 47615 }).catch(() => undefined)
       await rm(extension, { recursive: true, force: true })
     })
@@ -61,7 +63,9 @@ nordlicht(({ openProject }) => {
         await trustUserExtensions()
         await openProject()
         // Den Entwicklermodus gibt es mit der Erweiterungs-Entwicklung, standardmäßig aus (erweiterungen/32).
-        await setSettings({ pluginSwitches: { 'extension-development': 'on' } })
+        expect(
+          await inPage(() => window.minimap.app.switchPlugin({ id: 'extension-development', action: 'enable' }))
+        ).toBe(true)
         const chooseFolder = await host.mockDialog('chooseFolder')
         try {
           await chooseFolder.resolveWith(extension)

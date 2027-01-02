@@ -104,3 +104,11 @@ export const sessionsTimeline = defineOperation({
   description:
     'Watch native events. The details flag is reserved for the app window. The snapshot includes saved events after the supplied sequence.'
 })
+
+export const NATIVE_TURN_OPERATIONS = [
+  sessionsSend,
+  sessionsSteer,
+  sessionsInterrupt,
+  sessionsTimeline,
+  sessionsAnswer
+] as const

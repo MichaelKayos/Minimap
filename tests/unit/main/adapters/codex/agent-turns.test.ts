@@ -6,7 +6,7 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
-import type { TurnEvent, TurnInput } from '@src/shared/agent-provider'
+import type { TurnInput } from '@src/shared/agent-provider'
 import { absolutePath, sessionIdFrom } from '@src/shared/brands'
 import { codexCalls } from '@tests/fakes/codex-calls'
 import {
@@ -18,26 +18,8 @@ import {
   type FakeTurnServerOptions
 } from '@tests/fakes/codex-turn-server'
 import { programsOver } from '@tests/fakes/programs'
+import { NEW, turnInput, collect } from './turn-fixture'
 
-const NEW = sessionIdFrom('00000000-0000-4000-8000-000000000001')!
-const turnInput = (change: Partial<TurnInput> = {}): TurnInput => ({
-  cwd: absolutePath('C:/Repo/Projekt'),
-  threadId: 'thread',
-  agentId: 'agent',
-  deliveryId: 'delivery',
-  runId: 'run',
-  session: { kind: 'new', id: NEW },
-  prompt: 'Prüfe das.',
-  capabilityProfile: 'read-only',
-  deadline: Date.now() + 60_000,
-  ...change
-})
-
-async function collect(events: AsyncIterable<TurnEvent>): Promise<TurnEvent[]> {
-  const all: TurnEvent[] = []
-  for await (const event of events) all.push(event)
-  return all
-}
 async function run(
   options: FakeTurnServerOptions,
   change: Partial<TurnInput> = {},
@@ -477,4 +459,29 @@ it('ohne Programm oder mit zu altem beginnt nichts', async () => {
   expect(await first(codexCalls({ file: null }))).toEqual([{ kind: 'failure', reason: 'not-installed' }])
   const old = programsOver({ find: async () => ({ file: 'codex' }), version: async () => 'codex-cli 0.10.0' })
   expect(await first(codexCalls({ programs: old }))).toEqual([{ kind: 'failure', reason: 'program-incompatible' }])
+})
+
+it('öffnet nach einem Widerruf in der Vorbereitung keinen App Server', async () => {
+  const server = fakeCodexTurnServer({ model: decides({ kind: 'no_reply' }) })
+  let allowed = true
+  const turns = server.turns({
+    async hooksFolders() {
+      allowed = false
+      return []
+    }
+  })
+  const input = turnInput({ capabilityProfile: 'workspace' })
+  const events = await collect(turns.startTurn(input, new AbortController().signal, async () => allowed))
+  expect(events).toEqual([{ kind: 'failure', reason: 'permission-required' }])
+  expect(server.starts).toHaveLength(0)
+})
+
+it('prüft nach dem Öffnen des Threads erneut und sendet nach Widerruf kein turn/start', async () => {
+  const server = fakeCodexTurnServer({ model: decides({ kind: 'no_reply' }) })
+  const allowed = async () => !server.paramsOf('thread/start').length
+  const events = await collect(server.turns().startTurn(turnInput(), new AbortController().signal, allowed))
+  expect(server.paramsOf('thread/start')).toHaveLength(1)
+  expect(server.paramsOf('turn/start')).toHaveLength(0)
+  expect(events.at(-1)).toEqual({ kind: 'failure', reason: 'permission-required' })
+  expect(server.alive()).toBe(0)
 })

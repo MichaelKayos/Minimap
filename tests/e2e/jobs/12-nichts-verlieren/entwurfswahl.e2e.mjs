@@ -3,7 +3,7 @@ import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { host } from '../../support/driver.mjs'
 import { byRole, e2eRoot, expect, inPage, page, restartApp, test } from '../../support/harness.mjs'
-import { nativeChats, removeNativeChats } from '../../support/native-chats.mjs'
+import { nativeChats, nativeDraftOf, removeNativeChats } from '../../support/native-chats.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { openProjectWindow, showSessions } from '../../support/session-tree.mjs'
 
@@ -29,11 +29,12 @@ const pausedQueueStatus = () =>
     .filter({ hasText: /^Pausiert$/ })
 const chooseStored = () => byRole('button', 'Gespeicherten Entwurf')
 
-/** Liest die Fassung der Testsession aus dem Journal des Ersatzkontos. */
+/** Liest den Fensterentwurf und den Chatverlauf getrennt aus dem Profil des Ersatzkontos. */
 async function onDisk(sessionId) {
   const entries = await nativeChats('mail-')
   const entry = entries.find((row) => row.conversation.snapshot.sessionId === sessionId)
-  return { draft: entry?.draft, history: entry?.conversation.history }
+  if (!entry) throw new Error('Testsitzung fehlt im Chatjournal')
+  return { draft: await nativeDraftOf(entry, 'mail-'), history: entry.conversation.history }
 }
 
 async function openChat() {
@@ -55,7 +56,7 @@ nordlicht(() => {
     })
 
     // Ersatzkonto für Codex mit MINIMAP_E2E_MAIL=1 (tests/e2e/build/mail-provider.ts).
-    // 1. Nordlicht und den Chat des Ersatzkontos öffnen → Editor und Journal zeigen A.
+    // 1. Nordlicht und den Chat des Ersatzkontos öffnen → Editor und Entwurfsdatei zeigen A.
     // 2. C mit einem wartenden Auftrag sichern, während A im Editor steht → C liegt auf der Platte, A bleibt offen.
     // 3. B eingeben, „Gespeicherten Entwurf“ wählen → C steht im Editor, die Warteschlange zeigt den Auftrag und „Pausiert“.
     // 4. Minimap regulär beenden → C und der Auftrag stehen nach dem Sichern auf der Platte.
@@ -108,7 +109,7 @@ nordlicht(() => {
         await expect(composer()).toHaveValue('B')
         await chooseStored().click()
         await expect(composer()).toHaveValue(stored.text)
-        // Auch bei einem Anzeigefehler soll die Journey danach das Journal beim Beenden prüfen.
+        // Auch bei einem Anzeigefehler soll die Journey danach die Entwurfsdatei beim Beenden prüfen.
         await expect.soft(queuedItem(), 'Wartender Auftrag im offenen Chat').toBeVisible()
         await expect.soft(pausedQueueStatus(), 'Pausierte Warteschlange im offenen Chat').toBeVisible()
       })

@@ -4,7 +4,7 @@ import type { StopSessionResult } from '../../shared/session'
 import type { StopPhase } from '../../shared/session-progress'
 import { messages } from '../../shared/i18n/current'
 import { timeOperation } from '../../shared/util/timing'
-import { runningOf, stopRunning, type StopDependencies } from './stop'
+import { runningOf, type StopDependencies } from './stop'
 import type { WindowConnection } from '../ports/connection'
 import type { StopQuestions } from './stop-question'
 import { showNotice } from '../page/window-notice'
@@ -64,14 +64,24 @@ async function stopWithTerminal({
 }: StopRequest): Promise<StopSessionResult> {
   progress('confirming')
   if (!(await confirmed(question, contents, deps.scopeOf, title, true))) return notStopped
-  const first = await stopRunning(deps, sessionId, progress, undefined, requestedHere)
+  const confirmForce = async () => {
+    const text = messages().failures.stop
+    return (
+      (await question.askStop(contents, deps.scopeOf, {
+        message: text.unresponsive,
+        detail: text.force,
+        action: text.forceAction
+      })) && !contents.isClosed()
+    )
+  }
+  const first = await deps.stopTerminal({ ...deps, confirmForce }, sessionId, progress, undefined, requestedHere)
   if (!first.ok || first.stopped) return first
   // Ist die bisherige ID verschwunden, kann /bg sie weitergeführt haben.
   const continuation = await deps.continuationOf(sessionId)
   if (continuation && continuation !== sessionId) {
     progress('checking')
     const running = await lookup(deps, continuation, true)
-    const next = running && (await stopRunning(deps, running.id, progress, running, requestedHere))
+    const next = running && (await deps.stopTerminal(deps, running.id, progress, running, requestedHere))
     if (next && !next.ok) return next
   }
   return stopped
@@ -92,7 +102,7 @@ async function stopListed(
     running = await lookup(deps, sessionId, fresh)
   }
   if (running) {
-    const result = await stopRunning(deps, running.id, progress, fresh ? running : undefined, requestedHere)
+    const result = await deps.stopTerminal(deps, running.id, progress, fresh ? running : undefined, requestedHere)
     if (!result.ok) return result
     return stopped
   }

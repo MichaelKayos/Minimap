@@ -21,7 +21,7 @@ export function createHandoffsPending(): HandoffsPending {
   return {
     pending: (environment: AbsolutePath, prototype: string, session: SessionId | undefined) =>
       current?.pending(environment, prototype, session) ?? false,
-    running: () => current?.running() ?? 0,
+    running: (root) => current?.running(root) ?? 0,
     provide(source) {
       current = source
       return {

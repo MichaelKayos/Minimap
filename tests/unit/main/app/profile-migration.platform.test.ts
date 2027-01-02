@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAppData } from '@src/main/adapters/app-data'
 import { jsonProfile } from '@src/main/adapters/app-data/profile'
 import { chatHistory } from '@src/main/adapters/app-data/chat-history'
+import { withNativeDrafts } from '@src/main/adapters/app-data/native-drafts'
 import { readOldChats } from '@src/main/adapters/app-data/old-history'
 import type { AppParts } from '@src/main/app/app-parts'
 import { compose } from '@src/main/app/compose'
@@ -72,6 +73,8 @@ function withProfile(old: unknown): Entries {
 
 /** Seit remote-control/294 merkt sich Minimap, ab wann es „gelesen“ führt. */
 const CHAT_LIST = 'chat-list.json'
+// Der Fensterentwurf wird beim ersten Lesen aus dem Chat übernommen (E382).
+const DRAFTS = 'native-drafts.json'
 const approvals: Deviation = {
   why: 'zu einem Ordner gibt es mehrere erlaubte Listen; die bisherige ist die erste',
   now: (old) => [old]
@@ -132,6 +135,7 @@ const FORMS: readonly Form[] = [
     changed: ['provider-settings.json'],
     added: [
       CHAT_LIST,
+      DRAFTS,
       'cli-calls.json',
       'folder-settings.json',
       'session-register.json',
@@ -140,9 +144,9 @@ const FORMS: readonly Form[] = [
       'settings-before-3.json'
     ]
   },
-  { name: 'main-90a4', deviations: { vorbereitung: approvals }, changed: [], added: [CHAT_LIST] },
+  { name: 'main-90a4', deviations: { vorbereitung: approvals }, changed: [], added: [CHAT_LIST, DRAFTS] },
   // Alle Chats in einer Datei mit ihrem Ende daneben, unmittelbar vor remote-control/375.
-  { name: 'main-efcb', deviations: {}, changed: [], added: [CHAT_LIST] }
+  { name: 'main-efcb', deviations: {}, changed: [], added: [CHAT_LIST, DRAFTS] }
 ]
 
 const readBefore = (form: Form): Inventory =>
@@ -165,7 +169,8 @@ interface Disk {
 }
 const whole: Disk = { data: (own) => own, chats: (own) => own }
 
-const chatsOf = (data: AppData, disk = whole) => chatHistory(data, disk.chats(chatFilesIn(run.folder)))
+const chatsOf = (data: AppData, disk = whole) =>
+  withNativeDrafts(chatHistory(data, disk.chats(chatFilesIn(run.folder))), data)
 const opened = () => chatsOf(createAppData((name) => join(run.folder, name)))
 
 /** Startet die App auf dem Profil und beendet sie wieder. `disk` legt sich zwischen App und Dateien. */
@@ -236,6 +241,33 @@ describe.each(FORMS)('Umzug eines Profils: $name', (form) => {
     vi.setSystemTime(NOW + 86_400_000)
     await start()
     expect(bytesIn(run.folder)).toEqual(first)
+  })
+
+  it('trennt beim Umzug den Fensterentwurf vom Chat und behält die neue Fassung nach dem Neustart', async () => {
+    await start()
+    const first = bytesIn(run.folder)
+    expect(first[DRAFTS]).toBeDefined()
+    const history = opened()
+    const entry = valueOf(history.load()).find((chat) => chat.draft)
+    if (!entry?.draft || !history.drafts) throw new Error('Entwurf aus dem alten Profil fehlt')
+    const id = entry.conversation.snapshot.sessionId
+    const old = entry.draft
+    expect(JSON.parse(first[DRAFTS]!)).toEqual({
+      version: 1,
+      [id]: { environment: entry.environment, cwd: entry.cwd, draft: old, legacy: old.revision }
+    })
+    const next = { ...old, text: 'Im Fenster geändert', revision: 'fenster-2' }
+    expect(history.drafts.save({ ...entry, draft: next }, old.revision)).toEqual({ value: true })
+    expect(history.save({ ...entry, draft: next })).toEqual({ value: true })
+
+    await start()
+    const again = valueOf(opened().load()).find((chat) => chat.conversation.snapshot.sessionId === id)
+    expect(again?.draft).toEqual(next)
+    const inventory = await inventoryOf(run.folder)
+    expect(inventory['chats']?.[id]).toEqual({ ...asObject(readBefore(form)['chats']?.[id]), draft: next.text })
+    const data = createAppData((name) => join(run.folder, name))
+    const legacy = valueOf(chatHistory(data, chatFilesIn(run.folder)).load())
+    expect(legacy.find((chat) => chat.conversation.snapshot.sessionId === id)?.draft).toEqual(old)
   })
 
   it('verliert auch nach dem ersten Sichern jedes Chats keinen und lässt den alten Bestand, wie er ist', async () => {

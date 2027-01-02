@@ -2,7 +2,7 @@
 
 Ein Ding, das ein Fenster zeigt und das sich von außen ändern kann (ein Ordner, eine Datei, der Branch), hält der Hauptprozess aktuell und schickt jeden neuen Stand als Ereignis. Die Schleife dafür steht einmal: `follow` und `poll` in `src/shared/util/follow.ts` (architecture/91). Ein neues Ding schreibt keine eigene.
 
-Beispiele: der Explorer `src/main/explorer/watch.ts` und das Board `src/main/workflow/watch.ts` (mit dem Wächter), die Vorschau `src/main/explorer/preview-watch.ts` und der Branch `src/main/git/branch-watch.ts` (mit Nachsehen).
+Beispiele: der Explorer `src/main/explorer/file-watching.ts` und das Board `src/main/workflow/watch.ts` (mit dem Wächter), die Vorschau `src/main/explorer/preview-watch.ts` und der Branch `src/main/git/branch-watch.ts` (mit Nachsehen).
 
 ## Welcher Weg
 

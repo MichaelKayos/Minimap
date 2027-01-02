@@ -129,4 +129,4 @@ export function createProviderRegistry(
   return { register, unregister, targets, offer, resolve, agent, agents, quota }
 }
 export type ProviderRegistry = ReturnType<typeof createProviderRegistry>
-export { readOnlyReply, replyRefusal, type ReplyPorts } from './read-only-reply'
+export { readRoutineReply, readOnlyReply, replyRefusal, type ReplyPorts } from './read-only-reply'

@@ -124,3 +124,13 @@ it('der Start über Pipes nimmt die Abweichung des Terminalprofils (Q44), die ei
   expect(calls.profile('claude.background', { id: 'workspace' })).toEqual({ 'permission-mode': { value: 'dontAsk' } })
   expect(calls.profile('claude.terminal', { id: 'workspace' })).toEqual({ 'permission-mode': { value: 'dontAsk' } })
 })
+
+it('startet nach entzogener Freigabe am Ende der Vorbereitung keinen Prozess', async () => {
+  const spawn = vi.fn<AgentCli['spawn']>()
+  const mayStart = vi.fn(async () => false)
+  const calls = createCliCalls(pipeOnly(spawn))
+  const result = await calls.start('claude.chat', request, { ...options, mayStart }, () => {})
+  expect(mayStart).toHaveBeenCalledOnce()
+  expect(result).toEqual({ reason: 'canceled' })
+  expect(spawn).not.toHaveBeenCalled()
+})

@@ -43,3 +43,9 @@ __pycache__/
 # Sperren und Entwürfe der Skripte neben den Akten (scripts/lib/record-file.mjs); die Akten selbst enden auf .md
 /.minimap/pull-requests/.sperre-*.log
 /.minimap/pull-requests/.akte-*.log
+
+# Lokale Inspector-Ausgaben und Messdaten
+/Inspector/
+/Whiteboards/Typenmodell*.html
+/Whiteboards/ConnectionScope.canvas
+/Whiteboards/WorkflowSnapshot.canvas

@@ -4,6 +4,8 @@
  */
 import { expect, it, vi } from 'vitest'
 import { absolutePath, type AbsolutePath } from '@src/shared/brands'
+import { readManifest } from '@src/shared/extension-api/manifest'
+import { probeManifest } from '@tests/support/user-probe'
 import { userExtensions } from '@src/shared/contract/user-extensions'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { routeUserExtensions, type HostRoutes } from '@src/main/ipc/routes/user-extensions'
@@ -102,6 +104,29 @@ it('was die Aufsicht abschaltete, steht als fehlgeschlagen mit Grund; nach dem L
     { kind: 'ready' }
   ])
   expect(host.refresh).toHaveBeenCalled()
+})
+
+it('die Liste nennt nur den Fortschritt des zugelassenen Hauptteils im eigenen Ordner', async () => {
+  const read = readManifest(probeManifest('team', { main: 'main.js' }))
+  if ('reason' in read) throw new Error('Probe fehlt')
+  const lifecycleOf = vi.fn(() => 'active' as const)
+  const part = { id: 'team', place: 'folder' as const, scope: 'f1', manifest: read.manifest }
+  const list = async () => [
+    { ...part, state: { kind: 'ready' as const } },
+    { ...part, id: 'gesperrt', state: { kind: 'untrusted' as const } }
+  ]
+  const harness = routeHarness<Page>((router) =>
+    routeUserExtensions(
+      router,
+      { list, trust: vi.fn(), revokeTrust: vi.fn(), keyOf },
+      { ...noPages, environmentOf: () => ({ path: root, name: 'minimap' }) },
+      fakeHost({ lifecycleOf }),
+      fakeReload()
+    )
+  )
+  const result = await harness.call(userExtensions.list, undefined, inFolder)
+  expect(lifecycleOf.mock.calls).toEqual([['team.f1']])
+  expect(result.map((one) => one.lifecycle)).toEqual(['active', undefined])
 })
 
 it('ein Aufruf ext.<id>.<name> geht an die Instanz für den Ordner des Fensters (erweiterungen/12, Q20)', async () => {

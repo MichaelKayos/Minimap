@@ -70,6 +70,7 @@ export const turnFailureReasonSchema = v.picklist([
   'session-not-found',
   // Ein anderer Prozess schreibt gerade in diese Session; der Turn begann nicht.
   'session-busy',
+  'storage',
   'permission-required',
   'invalid-result',
   'invalid-input',
@@ -114,6 +115,8 @@ const managedMcp = v.strictObject({ handle: v.pipe(v.string(), v.regex(/^[a-f0-9
 const turnSessionSchema = v.strictObject({ kind: v.picklist(['new', 'resume']), id: sessionIdSchema })
 
 export const turnInputSchema = v.strictObject({
+  // Einmalige Aufträge brauchen keinen lokalen Verlauf zum Fortsetzen.
+  ephemeral: v.optional(v.literal(true)),
   managedMcp: v.optional(managedMcp),
   cwd: v.custom<AbsolutePath>((value) => typeof value === 'string' && /^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(value)),
   threadId: nonEmptyText,

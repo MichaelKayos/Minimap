@@ -26,7 +26,7 @@ export type Ways = Readonly<Record<Kind, readonly Way[]>>
 const MAIN = resolve('src/main')
 
 /** Nur diese Glieder des Registers lesen; jedes andere, auch ein neues, schreibt. */
-const READS = new Set(['get', 'snapshot', 'subscribe', 'fenceFloor', 'writable'])
+const READS = new Set(['get', 'snapshot', 'subscribe', 'processState', 'fenceFloor', 'writable'])
 
 interface Target {
   readonly kind: Kind
@@ -70,10 +70,9 @@ const TARGETS: readonly Target[] = [
   { kind: 'start', file: 'sessions/native-team.ts', name: 'createNativeTeam', members: ['launch'] },
   { kind: 'start', file: 'sessions/native-mail.ts', name: 'createNativeMail', members: ['command'] },
   { kind: 'start', file: 'sessions/native-automations.ts', name: 'createNativeAutomations', members: ['command'] },
-  { kind: 'stop', file: 'quit/stop.ts', name: 'stopRunning' },
+  { kind: 'stop', file: 'sessions/stop-terminal.ts', name: 'stopRunning' },
   { kind: 'stop', file: 'sessions/archive.ts', name: 'archiveSession' },
-  { kind: 'stop', file: 'sessions/native-conversation.ts', name: 'NativeConversation', members: ['close'] },
-  { kind: 'stop', file: 'providers/ownership.ts', name: 'SessionOwnership', members: ['confirmLost'] },
+  { kind: 'stop', file: 'sessions/native-conversation.ts', name: 'NativeConversation', members: ['close', 'stop'] },
   { kind: 'stop', file: 'sessions/native-sessions.ts', name: 'NativeSessions', members: ['deleteHistory'] }
 ]
 

@@ -6,7 +6,7 @@ import { mailJob } from '../../shared/sessions/native-mail'
 import { name } from '../../shared/contract/values'
 import { nativeBranch } from '../../shared/sessions/native-branch'
 import { nativeIdea } from '../../shared/sessions/native-idea'
-import { parentLink } from '../../shared/sessions/native-team'
+import { parentLink, teamMemberSchema } from '../../shared/sessions/native-team'
 import { compactionLog } from '../../shared/sessions/native-compaction'
 import { storedConversation } from '../../shared/contract/native'
 import { cwd, identifier, nativeReason, options } from '../../shared/sessions/native-values'
@@ -33,6 +33,8 @@ export const nativeHistoryEntry = v.strictObject({
   draft: v.optional(v.fallback(v.optional(savedDraft), undefined)),
   title: v.optional(name),
   parentLink: v.optional(parentLink),
+  /** Nur zum Lesen der Zwischenfassung von #30. Neue Belege liegen neben dem Journal. */
+  failedTeam: v.optional(v.array(teamMemberSchema)),
   /** Eine Idee vom Handy (remote-control/20); ungültig ist der Chat ein gewöhnlicher. */
   idea: v.optional(v.fallback(v.optional(nativeIdea), undefined)),
   /** Woraus er entstand (remote-control/67). Ein Chat mit dieser Angabe geht nach seinem Ende mit der nächsten Nachricht weiter. */
@@ -55,6 +57,8 @@ export const nativeHistoryEntry = v.strictObject({
   compactions: v.optional(v.fallback(v.optional(compactionLog), undefined))
 })
 export type NativeEntry = v.InferOutput<typeof nativeHistoryEntry> & {
+  /** Ein beschädigter Startbeleg sperrt nur Teamstarts, nicht den Verlauf. */
+  teamUnreadable?: true
   /** Nur im Hauptprozess. Die Vergleichsbelege liegen getrennt vom strengen Chatformat. */
   commandReceipts?: { commandId: string; submittedAt: number; digest: string }[]
   /** Auftrag und Absendezeit bei einem Widerspruch, bis zur nächsten erfolgreichen Sicherung.
@@ -79,6 +83,19 @@ export type RestOfChats = (
 
 /** Der Speicher der Chats, je Chat einer (remote-control/375). `value` heißt: Es liegt sicher auf der Platte. */
 export interface NativeHistory {
+  /** Beim Laden stand der Entwurf in der Chatdatei selbst, auch bei einer abweichenden internen Fassung. */
+  draftInChat?(id: SessionId): boolean
+  drafts?: {
+    read(root: NativeEntry['environment'], composer: string): NativeReply<NativeEntry['draft']>
+    write(
+      root: NativeEntry['environment'],
+      composer: string,
+      previous: string | null,
+      draft: NonNullable<NativeEntry['draft']>
+    ): NativeReply<true>
+    clear(root: NativeEntry['environment'], composer: string, previous: string): NativeReply<true>
+    save(entry: NativeEntry, previous: string | null): NativeReply<true>
+  }
   load(): NativeReply<NativeEntry[]>
   /** Sichert genau diesen Chat; die anderen bleiben unberührt. */
   save(entry: NativeEntry): NativeReply<true>

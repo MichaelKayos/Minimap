@@ -1,4 +1,5 @@
 /**
+ * `plugins.list` fragt den PluginService nur für das geprüfte Projekt.
  * Der Handler von `core.status` (agenten-zugriff/34): Er liest nur, was der Kern über sich weiß, und braucht kein Fenster.
  *
  * Die Stufe des Aufrufers rechnet `accessFor` aus den Einträgen des Registers. `AccessRegister.check` legte bei fehlender
@@ -7,6 +8,7 @@
  */
 import { accessFor, type AccessQuestion, type AccessVerdict } from '../../../shared/agent-api/access'
 import { AGENT_API_VERSION } from '../../../shared/agent-api/define-operation'
+import type { PluginList, pluginsList } from '../../../shared/agent-api/operations/plugins'
 import type { coreStatus } from '../../../shared/agent-api/operations/see-how-the-core-is'
 import { hasHolder, type Caller } from '../../../shared/agent-api/caller'
 import type { AbsolutePath } from '../../../shared/brands'
@@ -18,6 +20,8 @@ import { callerScope, type OperationHandler } from '../gate'
 export interface CoreHandlerParts {
   core: {
     appVersion(): string
+    /** Der fensterlose Autopilot besitzt keinen Erweiterungs-Host. */
+    listPlugins(environment: AbsolutePath): Promise<PluginList> | undefined
     /** Ist ein Fenster der App offen (`AppWindows.hasOpenWindow`)? Ein minimiertes zählt, eins im Tray nicht (E261). */
     windowOpen(): boolean
     /** Jede offene Umgebung, auch ohne Fenster; der Handler nennt nur die des Aufrufers. */
@@ -62,5 +66,12 @@ export function coreHandlers({ core }: CoreHandlerParts) {
       }
     }
   }
-  return { 'core.status': status } as const
+  const plugins: OperationHandler<typeof pluginsList> = {
+    scope: callerScope,
+    async run({ scope }) {
+      const value = await core.listPlugins(scope.environment)
+      return value ? { ok: true, value } : { reason: 'unavailable' }
+    }
+  }
+  return { 'core.status': status, 'plugins.list': plugins } as const
 }

@@ -48,14 +48,14 @@ export declare const events: {
             name: "pull-requests.checks-finished" | "session.status-changed" | "session.run-finished" | "session.ended" | "ticket.created" | "ticket.moved" | "ticket.review-changed" | "ticket.changed" | "feature.completed" | "epic.completed" | "environment.opened" | "environment.closed" | "terminal.ended" | "files.changed" | "extension.enabled" | "extension.disabled" | "extension.reloaded" | "routine.completed" | "workflow.run-started" | "workflow.run-waiting" | "workflow.run-resumed" | "workflow.run-ended" | "workflow.task-started" | "workflow.task-ended" | "workflow.activation-changed" | "app.updated" | "mcp-endpoint.token-renewed" | "access.requested" | "access.granted" | "access.ended" | "work-context.changed" | "work-context.access-revoked" | "setting.changed" | "git.branch-changed" | "git.head-moved" | "git.status-changed" | "git.upstream-changed" | "system-monitor.pressure-changed" | "inbox.message-received" | "inbox.message-answered" | "canvas.saved" | "worktrees.added" | "worktrees.removed" | "interactions.changed" | "interactions.access-changed" | "interactions.library-changed" | "interactions.links-changed" | "interactions.pins-changed" | "pull-requests.label-added" | "pull-requests.label-removed" | "pull-requests.opened" | "pull-requests.commit-pushed" | "pull-requests.ready-for-review" | "pull-requests.converted-to-draft" | "pull-requests.check-failed" | "pull-requests.review-submitted" | "pull-requests.review-requested" | "pull-requests.comment-added" | "pull-requests.conflict-changed" | "pull-requests.branch-pushed" | "pull-requests.merged" | "pull-requests.closed" | `ext.${string}.${string}`;
             reason: "not-running" | "invalid-where";
         }[];
-    }, "local" | "window" | "extension-host">;
+    }, "window" | "extension-host" | "local">;
     /**
      * Die Quittung (erweiterungen/15): Der Client hat alles bis zum Ereignis `id`
      * verarbeitet. Wer zu viele offen hat, wird mit `slow-consumer` getrennt.
      */
     ack: import("../define").MessageEntry<v.ObjectSchema<{
         readonly id: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MaxLengthAction<string, 64, undefined>, v.RegexAction<string, undefined>, v.BrandAction<string, "EventId">]>;
-    }, undefined>, "local" | "window" | "extension-host">;
+    }, undefined>, "window" | "extension-host" | "local">;
     /** Was nach dem Cursor kam, aus dem Journal (erweiterungen/15, `./since`). */
     since: import("../define").RequestEntry<v.ObjectSchema<{
         readonly cursor: v.SchemaWithPipe<readonly [v.StringSchema<undefined>, v.MaxLengthAction<string, 64, undefined>, v.RegexAction<string, undefined>, v.BrandAction<string, "EventId">]>;
@@ -64,7 +64,7 @@ export declare const events: {
         more: boolean;
     } | {
         reason: "expired";
-    }, "local" | "window" | "extension-host">;
+    }, "window" | "extension-host" | "local">;
     /** Jedes eigene Ereignis einer Erweiterung (erweiterungen/16), für Verbindungen, die seinen Namen abonnierten. */
     extension: import("../define").EventEntry<ExtEvent>;
 };

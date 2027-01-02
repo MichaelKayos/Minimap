@@ -1,4 +1,5 @@
 /** Die Umgebung schließt, während ein Aufruf des Monitors noch wartet oder ein Auftrag läuft (workflow-board/77). */
+import { absolutePath } from '@src/shared/brands'
 import { activateGranted } from '@tests/support/granted-runs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createInterceptors, localInterceptor } from '@src/main/workflows/intercept/registry'
@@ -89,8 +90,12 @@ it('nennt die Aufträge unterwegs, auch nachdem ihre Umgebung schloss, bis sie z
   await world.begin()
   await vi.waitFor(() => expect(world.execute).toHaveBeenCalledOnce())
   expect(world.app.runs.jobs()).toBe(1)
+  expect(world.app.runs.jobs(root)).toBe(1)
+  expect(world.app.runs.jobs(absolutePath('/anderes'))).toBe(0)
   world.closeEnvironment()
   expect(world.app.runs.jobs()).toBe(1)
+  expect(world.app.runs.jobs(root)).toBe(1)
+  expect(world.app.runs.jobs(absolutePath('/anderes'))).toBe(0)
   answer()
   await flush()
   expect(world.app.runs.jobs()).toBe(0)

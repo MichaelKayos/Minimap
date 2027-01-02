@@ -2,6 +2,7 @@
  * Das Token je Session in einem Ordner, der nie in einem Fenster offen war (agenten-zugriff/47): mit dem echten Öffnen,
  * echten Verweisen und dem Tor. Der Ordner steht nicht unter den zuletzt geöffneten.
  */
+import { pathPlatformFor } from '@src/shared/path-containment'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -26,6 +27,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 function setup() {
   const opener = createEnvironmentOpener({
+    lifecycle: { pathPlatform: pathPlatformFor(process.platform) },
     recents: { list: () => ({ value: [] }) },
     dialog: {},
     registry: { environmentPages: () => [] },

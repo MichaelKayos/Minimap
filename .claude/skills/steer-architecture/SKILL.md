@@ -111,3 +111,5 @@ Done when: the user, the Product Manager and the builders each know their next s
 ## Regular rounds
 
 The workflow `architektur-konformitaet` starts steps 1 to 4 once a week in its own worktree and waits for a person at the end. Only the user publishes it and switches it on (Workflows, then Autopiloten in Minimap). Without it, whoever runs `npm run architektur` sees what is due.
+
+Bei Dubletten oder ähnlichen Verträgen nutze die [Beratung zu Typfamilien](../minimap-briefing/SKILL.md) und `npm run --silent inspector:advice -- --json`. Prüfe vor einem Umbau die erlaubte Abhängigkeitsrichtung und den gemeinsamen Änderungsgrund.

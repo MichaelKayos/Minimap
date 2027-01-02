@@ -6,7 +6,7 @@ import { createStartReport, processStartClock } from '../../diagnostics'
 import { createConnectionScopes } from '../../page/connection-scope'
 import { createEvents } from '../../page/event-sink'
 import { createQuit } from '../../quit'
-import { createSessionRegister } from '../../sessions'
+import { createSessionRegister, createSessionService } from '../../sessions'
 import { createTerminals } from '../../terminal'
 import { createLeave } from '../../windows'
 import { composeAccounts } from '../account-parts'
@@ -30,7 +30,7 @@ export function composeProviderPhase({ parts, late }: Start, base: Base) {
   // Die Beiträge der Erweiterungen zu Beenden, Hintergrund, Sessions, offenen Ordnern und Tray: Der Zusammenbau
   // fragt nur diesen Behälter (erweiterungen/05). Die Haupt-Teile melden sich mit ihren Routen an.
   // Dazu der Tray der App (ADR 0025), dem Erweiterungen Abschnitte zuliefern.
-  const { contributions, capabilities, tray, windowOpened } = composeContributions(
+  const { contributions, capabilities, tray, windowOpened, environmentClosed } = composeContributions(
     log,
     parts.appTray,
     {
@@ -46,7 +46,11 @@ export function composeProviderPhase({ parts, late }: Start, base: Base) {
     { parts, appFiles, endpoint: endpointParts, profile, log, sessions: () => late.get('sessions') },
     () => settings.get('mcpServerMinimap')
   )
-  const sessionRegister = own(createSessionRegister(profile.sessionRegister, log))
+  const sessionRegister = createSessionService(
+    own(createSessionRegister(profile.sessionRegister, log)),
+    undefined,
+    (...args) => late.get('agentApi').gate.forStarter(...args)
+  )
   const { session: ofProvider, ...provided } = composeProviders(
     parts,
     loggedParts,
@@ -89,8 +93,11 @@ export function composeProviderPhase({ parts, late }: Start, base: Base) {
   const guests = own(createGuests({ parts, watcher, log, tabStore: profile.windows.tabs, scopeOf }))
   // Die Terminals und der Zugang zu den Sessions: ein Zustand für alle Fenster (sessions/48).
   const terminals = createTerminals({
-    trackSession: sessionRegister.terminal,
-    sessionStarted: sessionRegister.background,
+    prepareSession: sessionRegister.commands.prepareTerminal,
+    userWritten: sessionRegister.commands.userWritten,
+    trackSession: sessionRegister.reports.terminal,
+    sessionStarted: sessionRegister.reports.background,
+    discovered: sessionRegister.reports.discovered,
     runtime: runtimes.terminal,
     runtimeEnvironment: (owner) => late.get('windows').registry.environmentOf(owner)?.path,
     ownership,
@@ -142,7 +149,7 @@ export function composeProviderPhase({ parts, late }: Start, base: Base) {
   own({ name: 'settings', shutdown: settings.shutdown })
   late.bind({ events, runtimes })
   return {
-    ...{ contributions, capabilities, tray, windowOpened, reviewProfile, boardConfig },
+    ...{ contributions, capabilities, tray, windowOpened, environmentClosed, reviewProfile, boardConfig },
     ...{
       sessionRegister,
       preferences,

@@ -195,7 +195,7 @@ export default defineConfig({
           test: {
             name: 'node',
             environment: 'node',
-            include: ['tests/**/*.test.ts'],
+            include: ['tests/**/*.test.ts', 'tests/type-model/*.test.mjs'],
             exclude: [...exclude, 'tests/unit/renderer/**', 'tests/lint/**', clickdummyTests, ...ioSuites]
           }
         },

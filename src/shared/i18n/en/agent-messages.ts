@@ -90,6 +90,7 @@ export const agentMessages: typeof German = {
       offline: 'Offline',
       'rate-limited': 'Limit reached',
       'session-not-found': 'Session not found',
+      storage: 'Session not saved',
       'session-busy': 'Session in use',
       'permission-required': 'Permission needed',
       'invalid-result': 'Invalid result',

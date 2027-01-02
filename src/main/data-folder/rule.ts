@@ -11,9 +11,11 @@
  * Liste des Nutzers, bei jeder Frage neu gelesen (`credentials.ts`). Hier hat nur der Besitzer eine Ausnahme.
  */
 import { basename, dirname, join } from 'node:path'
+import { outsideGitFolder } from '../../shared/git/explore'
 import { isOwner } from '../../shared/agent-api/caller'
 import type { CredentialFiles } from '../../shared/credential-files'
 import { containsPath, entryInside, samePath, type PathPlatform } from '../../shared/path-containment'
+import { confirmedFinds } from './confirmed-finds'
 import type { ClosedOptions, DataFolder, PathCaller } from '../ports/data-folder'
 import type { RealPlace, RealPlaces } from '../ports/real-places'
 import { credentialRule } from './credentials'
@@ -98,7 +100,12 @@ export function createDataFolder({
     return own && samePath(own.path, straight, platform) ? own : undefined
   }
 
-  async function closed(path: string, caller: PathCaller, options: ClosedOptions = {}): Promise<boolean> {
+  async function closed(
+    path: string,
+    caller: PathCaller,
+    options: ClosedOptions = {},
+    projectFiles = false
+  ): Promise<boolean> {
     if (isOwner(caller)) return false
     const [place, data, sandbox] = await Promise.all([
       places.placeOf(path, { follow: options.follow ?? true }),
@@ -106,6 +113,7 @@ export function createDataFolder({
       sandboxPlace()
     ])
     if (!place || !data) return true
+    if (projectFiles && (!outsideGitFolder(path) || !outsideGitFolder(place.path))) return true
     if (options.tree && within(data, place)) return true
     if (!within(place, data)) return lastNames(place.path, place.missing).some(isUnclear)
     if (sandbox && within(place, sandbox)) return false
@@ -152,6 +160,7 @@ export function createDataFolder({
     closed,
     ...credentialRule(places, credentialFiles),
     closedUnder,
+    confirmedFinds,
     namedIn: namedUnder,
     async closedInRepository(mainFolder, path, caller) {
       const full = join(mainFolder, path)
@@ -184,5 +193,19 @@ export function createDataFolder({
     },
     view: (files, caller) => (isOwner(caller) ? files : viewOf(files, rule, caller))
   }
-  return rule
+  // Die Dateioperationen kennen keine Git-internen Dateien. Andere Dienste wie Git selbst
+  // lesen ihre Metadaten weiterhin über ihren eigenen Port.
+  const explorer: DataFolder = {
+    ...rule,
+    closed: (path, caller, options) => closed(path, caller, options, true),
+    async closedUnder(root, caller) {
+      const under = await closedUnder(root, caller)
+      if (isOwner(caller)) return under
+      const place = await places.placeOf(root)
+      if (!place || !outsideGitFolder(place.path)) return () => true
+      return (entry) => !outsideGitFolder(entry) || under(entry)
+    },
+    view: (files, caller) => (isOwner(caller) ? files : viewOf(files, explorer, caller))
+  }
+  return { ...rule, explorer }
 }

@@ -99,7 +99,7 @@ export function terminalAccess(
       const owner = terminals.terminalOwner(id)
       if (!owner || owner.isClosed() || terminals.isChanging(id) || !allowed()) return
       if (!registry.environmentPages().some((row) => row.page.id === owner.id && row.environment.path === root)) return
-      const connection = terminals.terminalForInput(id)
+      const connection = terminals.terminalForInput(id, 'device')
       if (!connection) return
       const stampOf = () => JSON.stringify([owner.id, connection.identity, terminals.inputRevision?.(id)])
       return { connection, terminal: JSON.stringify([owner.id, connection.identity]), stamp: stampOf(), stampOf }

@@ -15,8 +15,8 @@ async function interrupted(item: NativeConversation) {
   const subscription = item.subscribe(check, check)
   try {
     if (state.control !== 'interrupting') {
-      const result = await item.interrupt({ sessionId: state.sessionId, runId: state.runId })
-      if ('reason' in result) return false
+      const result = await bounded(item.interrupt({ sessionId: state.sessionId, runId: state.runId }))
+      if (!result || 'reason' in result) return false
     }
     return await bounded(ended.then(() => true))
   } finally {
@@ -26,5 +26,6 @@ async function interrupted(item: NativeConversation) {
 
 export async function endNative(item: NativeConversation) {
   if (!(await interrupted(item))) return false
-  return item.snapshot.phase === 'ended' || 'value' in (await item.close())
+  if (item.snapshot.phase !== 'ended' && 'reason' in (await item.close())) return false
+  return !item.unconfirmed()
 }

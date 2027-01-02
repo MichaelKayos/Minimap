@@ -9,6 +9,7 @@
 import type { ChatFiles } from '../../ports/chat-files'
 import type { NativeReply } from '../../ports/native-agent-provider'
 import type { NativeEntry } from '../../ports/native-history'
+import { teamWriter } from './chat-team-failures'
 import { changeOf, headOfEnd, knownOf, type Known } from './chat-line'
 import { chatName, endName, SLOTS, wholeName, wholeParts, type ReadChat, type Slot } from './chat-text'
 
@@ -94,8 +95,16 @@ export function chatWriter(files: Files, longEnd: number, id: string, start?: Re
 
   /** Alle Enden zusammen, in Zeichen. */
   const tail = (): number => SLOTS.reduce((sum, at) => sum + (ends[at]?.length ?? 0), 0)
+  // Die Zwischenfassung konnte das fremde Feld auch in einer älteren Journalzeile enthalten.
+  // Erst nach gesichertem Beleg den Chat vollständig ersetzen, damit main keine Zeile verliert.
+  const migrate = start?.entry.failedTeam !== undefined
+  const write = teamWriter(files, `${chat}.team.json`, id, save, start?.entry, start?.hasTeamFile)
+  if (start && migrate) {
+    isCut = true
+    write(start.entry)
+  }
   return {
-    save,
+    save: write,
     /** Das Ende ist lang, und hier arbeitet kein Lauf: Zeit für eine neue ganze Datei. */
     isDue: (): boolean =>
       !isGone && latest?.conversation.snapshot.phase !== 'active' && tail() > Math.max(longEnd, size / SHARE),

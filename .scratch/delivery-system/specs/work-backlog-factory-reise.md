@@ -1,6 +1,8 @@
 # Vom Konto bis zur laufenden Factory
 
-Auftrag des Nutzers vom 1. Januar 2027, Ergänzung zum Entwurf [Work Backlog Factory](work-backlog-factory.md) · Tickets 37 bis 47 · nichts davon gebaut oder freigegeben
+Auftrag des Nutzers vom 1. Januar 2027, Ergänzung zum Entwurf [Work Backlog Factory](work-backlog-factory.md) · Tickets 37 bis 47 und 49 · Entwurf
+
+**Deine Wahl im Work Backlog** · Eine lokale Factory mit eigenen Workern oder eine Main-Factory mit Subfactories. Beide Wege führen durch [dieselben vier Übergaben](work-backlog-factory-uebergaben.md#vier-gemeinsame-übergaben). Die Beispiele mit Tablet und zwei Cloud-Konten beschreiben den Verbund.
 
 ## Auftrag im Wortlaut
 
@@ -12,7 +14,7 @@ Auftrag des Nutzers vom 1. Januar 2027, Ergänzung zum Entwurf [Work Backlog Fac
 
 ### Das wichtigste Produktziel
 
-Zweiter Auftrag vom selben Abend. Wo er vom ersten abweicht, gilt er.
+Zweiter Auftrag vom selben Abend. Ergänzt durch die [Entscheidung zu beiden Betriebsarten](#entscheidungen).
 
 > Das wichtigste Produktziel ist, dass ich ein Multifactory-Multiagent System mit lokalen und mit cloud sessions steuern kann. Ich will auf meinem Tablet die Main-Factory für das Backlog aufbauen und konfigurieren. Ich habe 2 weitere Accounts in der Cloud zur Verfügung die auch jeweils eine eigene Factory betreiben. Auf der Tablet Factor laufen keine Worker, hier geschieht nur Produkt-Design und das befüllen und priorisieren des Work Backlogs. Die Sub-Factories setzen das Work Backlpg um, sie melden sich wenn Entscheidungem getroffen werdem müssen. Jede Factory führt ihr eigenes Journal und ist für ihre eigenen Tickets verantwortlich, wie die factory die Tickets umsetzt ist den anderen Factories und dem User egal. Die Factories müssen alle Tools und Mittel zur Verfügung gestellt bekommen, damit wir Minimap in Minimap am Handy umsetzen können. Das ist auch Akzeptanzkriterium für den 1. Release
 
@@ -20,97 +22,95 @@ Zweiter Auftrag vom selben Abend. Wo er vom ersten abweicht, gilt er.
 
 ```mermaid
 flowchart TD
-  N[Nutzer am Handy oder Tablet] <--> M[Main-Factory auf dem Tablet<br/>Produkt-Design, Backlog, Priorität, ohne Worker]
-  M -->|geordnete Tickets und Pakete| S[(Stapel in Git)]
-  S -->|nimmt das Oberste| A[Subfactory A<br/>eigenes Cloud-Konto]
-  S -->|nimmt das Oberste| B[Subfactory B<br/>eigenes Cloud-Konto]
-  A -->|Frage oder bereit zur Review| M
-  B -->|Frage oder bereit zur Review| M
+  N[Mensch im Projektchat] --> I[Inbox und priorisierte Tickets]
+  I --> U[Geklärten Auftrag mit Draft-Verweis übergeben]
+  U -->|Lokal| L[Eigene Factory übernimmt]
+  U -->|Verbund| S[Eine Subfactory übernimmt]
+  L --> W[Umsetzung und getrennte Prüfung]
+  S --> W
+  W -->|Frage offen| Q[Im selben Faden klären]
+  Q -->|Antwort zum Auftrag| W
+  W -->|Geprüfter Stand| E[Ergebnis und Prüfurteil]
+  E --> A[Review und Abnahme]
 ```
 
-- **Die Main-Factory** entwirft, füllt das Backlog und ordnet es. Sie startet keine Worker.
-- **Eine Subfactory** nimmt sich die oberste freie Arbeit und verantwortet sie bis zur Lieferung. Womit und mit wie vielen Agents sie baut, sieht und regelt niemand von außen.
-- **Dazwischen** gibt es nur vier Dinge: Übergabe, Anspruch, Frage und Meldung. Sie laufen über Git, damit Cloud-Sessions ohne Minimap teilnehmen können. Minimap fragt die Cloud dafür nicht ab, [ADR 0066](../../../docs/adr/0066-zielbild-der-session.md) bleibt gültig.
-- **Jede Factory** führt ihr eigenes Journal.
-
-Wir lesen „Tablet“ als das Gerät, auf dem Minimap selbst läuft. Das Handy bedient es über Remote Control.
+- **Lokal** übernimmt die eingerichtete Factory auch die Ausführung. Ein Worker-Platz reicht. Umsetzung und Prüfung sind getrennte Einsätze.
+- **Im Verbund** führt die Main-Factory das Backlog. Sie startet selbst keine Worker. Jede Subfactory arbeitet in eigener Verantwortung und meldet das Ergebnis zum vereinbarten Stand. Das Tablet ist im Beispiel der Ort der Main-Factory. Das Handy bedient sie über Remote Control.
+- **Für beide** führt jede Factory ihr eigenes Journal. Ihre internen Chats bleiben bei ihr. Externe Sessions können den vorgesehenen Git-Kanal benutzen. [ADR 0066](../../../docs/adr/0066-zielbild-der-session.md) sieht keine Abfrage von Cloud-Sessions vor.
 
 ## Problem
 
-Der Entwurf beginnt bei einem Wunsch in der Inbox einer eingerichteten Factory. Wie jemand von den eigenen Konten bis dorthin kommt, steht in mehreren Bereichen und hängt nicht zusammen. Am anderen Ende übergibt der Weg [von der Idee zum Backlog](../../remote-control/specs/idee-bis-pr.md) seinen Draft-PR an den Autopiloten; eine Factory als Empfängerin kennt er nicht.
+Bisher beginnt der Entwurf bei einer eingerichteten Factory. [Von der Idee zum Backlog](../../remote-control/specs/idee-bis-pr.md) endet dagegen beim Autopiloten. Es fehlt ein durchgehender Weg von den eigenen Konten bis zur bestätigten Übernahme durch eine Factory.
 
 ## Hypothese
 
-Annahme: Hängen Einrichtung, Ideengespräch und Factory in einem Weg zusammen, gibt jemand eine Idee ein und muss bis zur Review nichts von Hand weiterreichen. Sie scheitert, wenn zwischen Chat und fertigem PR weiterhin jemand Aufträge kopieren oder Worker anstoßen muss.
+Wenn der Chat die erarbeiteten Kriterien und Unterlagen mit dem Auftrag verbindet, muss niemand Arbeit von Hand weiterreichen. Die Annahme scheitert, wenn jemand zwischen Auftrag und Review Texte kopieren oder jeden Worker einzeln starten muss.
 
 ## Ziel
 
-Wer Minimap neu einrichtet, kommt ohne Anleitung von den eigenen Konten bis zur aktiven Factory. Danach reicht ein neuer Chat, um aus einer Idee einen übergebenen Pull Request zu machen und ihn fertig gebaut zur Review zurückzubekommen.
+Du kannst eine Idee vom ersten Chat bis zur geprüften Lieferung verfolgen. Im lokalen Betrieb brauchst du dafür kein zweites Konto. Im Verbund wählst du die Subfactories, ohne ihre internen Worker zu verwalten.
 
 ## Der Weg und was dafür fehlt
 
-| Station | Vorhandener Plan | Was fehlt | Ticket |
-| --- | --- | --- | --- |
-| 1. Main-Factory einrichten | [Einrichtung](work-backlog-factory-konfiguration.md) | Eine Factory ohne Worker mit zwei Subfactories | [37](../issues/37-factory-im-work-backlog-konfigurieren.md) |
-| 2. Subfactory verbinden | [Kanal in der Inbox](kanal-in-der-inbox.md) | Feste Übergaben, Anmeldung und Zuständigkeit je Ticket | [44](../issues/44-uebergaben-zwischen-factories.md), [40](../issues/40-subfactories.md) |
-| 3. Subfactory ausstatten | [Kit im eigenen Repository](../issues/09-projekt-kit-im-eigenen-repo.md), [Einrichten ohne App](../issues/10-einrichten-und-aktualisieren-ohne-app.md) | Eine frische Cloud-Session kann sofort liefern | [45](../issues/45-subfactory-ausstatten.md) |
-| 4. Idee zum übergebenen PR | [Idee bis PR](../../remote-control/specs/idee-bis-pr.md), [Projektchat](https://github.com/Luis85/Minimap-Fork/pull/28) | Alles Entstandene in einem PR, dessen Tickets als Paket auf dem Stapel stehen | [41](../issues/41-idee-gebuendelt-an-die-factory.md) |
-| 5. Ordnen | [Factories in Remote Control](https://github.com/Luis85/Minimap-Fork/pull/43) | Tickets schreiben und ordnen am Handy | remote-control/560, workflow-board/101 |
-| 6. Entscheiden und abnehmen | [Inbox schreibt in den Kanal](../issues/28-inbox-schreibt-in-den-kanal.md) | Fragen und Meldungen der Subfactories an einer Stelle | [42](../issues/42-factory-meldet-ready-for-review.md) |
-| 7. Abnahme | – | Ein echter Durchlauf an Minimap selbst | [46](../issues/46-minimap-in-minimap.md) |
-| Später | [Hauptsession](../../sessions/issues/97-hauptsession-orchestriert-weitere-sessions.md) | Worker und Agents innerhalb einer Factory, geführter Weg ab dem Konto | [38](../issues/38-orchestrator-startet-agents-und-worker.md), [39](../issues/39-entfernte-worker-nehmen-vom-stapel.md), [43](../issues/43-vom-konto-zur-ersten-factory.md) |
+| Station | Was du entscheidest oder siehst | Tickets |
+| --- | --- | --- |
+| 1 · Projekt vorbereiten | Vorhandene Konten und Projekt übernehmen. Nur noch fehlende Angaben ergänzen. | [43](../issues/43-vom-konto-zur-ersten-factory.md) |
+| 2 · Factory einrichten | In der [Vorschau](work-backlog-factory-konfiguration.md) zwischen eigenem Worker und verbundenen Factories wählen. | [37](../issues/37-factory-im-work-backlog-konfigurieren.md) |
+| 3 · Ausführung vorbereiten | Lokal Vorlage und Rechte prüfen. Im Verbund Subfactories verbinden und für die Lieferung ausstatten. | [38](../issues/38-orchestrator-startet-agents-und-worker.md) · [40](../issues/40-subfactories.md) · [45](../issues/45-subfactory-ausstatten.md) |
+| 4 · Idee klären | Im [Projektchat](../../remote-control/specs/projektstart.md) beginnen. [Von der Idee zum Backlog](../../remote-control/specs/idee-bis-pr.md) führt zu Tickets, Draft und Unterlagen. | [41](../issues/41-idee-gebuendelt-an-die-factory.md) |
+| 5 · Arbeit übergeben | Ticketreihenfolge, vereinbarte Pakete und erlaubten Umfang sehen. Am Auftrag steht, wer ihn übernommen hat. | [44 · Vertrag](../issues/44-uebergaben-zwischen-factories.md) · [49 · Beide Betriebsarten](../issues/49-dieselben-uebergaben-lokal-und-zwischen-factories.md) · [Ablauf am Handy](https://github.com/Luis85/Minimap-Fork/blob/fe52c16a1bee00bd8a5d07f5892477077e4739f6/.scratch/remote-control/specs/factory-am-handy.md) |
+| 6 · Entscheiden | Eine Frage in der Inbox beantworten, den geprüften Stand ansehen, abnehmen oder zurückgeben. | [42](../issues/42-factory-meldet-ready-for-review.md) |
+| 7 · An Minimap erproben | Den CSV-Fall in beiden Betriebsarten vergleichen. Für den Verbund folgt die eigene Abnahme mit zwei echten Cloud-Konten. | [36](../issues/36-work-backlog-factory-entwerfen.md) · [46](../issues/46-minimap-in-minimap.md) |
+
+Ein [einzelner entfernter Worker](../issues/39-entfernte-worker-nehmen-vom-stapel.md) gehört zu seiner Factory. Er ist eine zusätzliche Möglichkeit zur Besetzung und keine dritte Betriebsart.
 
 ## Anforderungen
 
-- **A1** · muss · Im Work Backlog lässt sich eine Factory mit Orchestrator, Inbox, lokalen Agents sowie lokalen und entfernten Workern konfigurieren. · Quelle: Auftrag des Nutzers, 01.01.2027
-- **A2** · muss · Der Orchestrator startet Agents und Worker selbst, innerhalb der Grenzen, die der Mensch beim Einrichten bestätigt hat. · Quelle: Auftrag des Nutzers, 01.01.2027
-- **A3** · muss · Lokale und entfernte Worker nehmen sich die oberste ausführbare Arbeit selbst. Kein Auftrag wird zweimal vergeben. · Quelle: Auftrag des Nutzers, 01.01.2027
+- **A1** · muss · Im Work Backlog lassen sich Orchestrator und Inbox einrichten. Für die Ausführung stehen eigene Worker oder verbundene Subfactories zur Wahl. · Quelle: Nutzeraufträge und R8, 01.01.2027
+- **A2** · muss · Der Orchestrator der ausführenden Factory startet Agents und Worker im bestätigten Umfang. · Quelle: Auftrag des Nutzers, 01.01.2027
+- **A3** · muss · Eine freie Factory übernimmt die nächste passende Arbeit in der bestätigten Reihenfolge. Im Verbund gilt das auch bei geschlossener Main-Factory, solange der gemeinsame Kanal erreichbar ist. Auf eine offene Entscheidung wartet der betroffene Schritt. · Quelle: Nutzerauftrag, 01.01.2027, [R7](#entscheidungen)
 - **A4** · muss · Eine Main-Factory ohne Worker führt mehrere Subfactories, jede mit eigenem Konto, lokal oder in der Cloud. · Quelle: Zweiter Auftrag des Nutzers, 01.01.2027
-- **A5** · muss · Ein neuer Chat führt von der Idee bis zum Factory-Eingang. Dokumente, Epics, Features, Tickets, Artefakte, Designs und Konzepte kommen gebündelt in einem PR an. · Quelle: Auftrag des Nutzers, 01.01.2027
-- **A6** · muss · Die Factory meldet sich, wenn dieser PR implementiert und bereit zur Review ist, und führt ihn über Review und Abnahme bis zum Merge in `main`. · Quelle: Auftrag des Nutzers, 01.01.2027
+- **A5** · muss · Aus dem Chat entstehen Tickets mit lokalem Draft. Der Draft bündelt Dokumente, Epics, Features, Tickets, Artefakte, Designs und Konzepte für die Lieferung. · Quelle: Nutzerauftrag, 01.01.2027
+- **A6** · muss · Die Factory meldet den geprüften PR zur Review und begleitet die menschlichen Entscheidungen bis zum Merge in `main`. · Quelle: Auftrag des Nutzers, 01.01.2027
 - **A7** · soll · Konten, Projekt und Factory richtet man in einem durchgehenden Weg ein. · Quelle: Auftrag des Nutzers, 01.01.2027
-- **A8** · muss · Jedes Ticket gehört ab dem Anspruch genau einer Factory. Jede Factory führt ihr eigenes Journal; ihre innere Arbeitsweise bleibt ihre Sache. · Quelle: Zweiter Auftrag des Nutzers, 01.01.2027
+- **A8** · muss · Jedes Ticket gehört ab dem Anspruch genau einer Factory. Jede Factory führt ihr eigenes Journal und organisiert ihre Einsätze selbst. · Quelle: Zweiter Auftrag des Nutzers, 01.01.2027
 - **A9** · muss · Braucht eine Subfactory eine Entscheidung, erreicht die Frage den Nutzer am Handy und seine Antwort die Subfactory. · Quelle: Zweiter Auftrag des Nutzers, 01.01.2027
 - **A10** · muss · Eine Subfactory bekommt alles, was sie zum Liefern braucht, ohne Handarbeit je Session. · Quelle: Zweiter Auftrag des Nutzers, 01.01.2027
 - **A11** · muss · Minimap selbst wird so weiterentwickelt, bedient am Handy. Das ist Abnahmekriterium des 1. Releases. · Quelle: Zweiter Auftrag des Nutzers, 01.01.2027
 - **A12** · muss · Eine Factory kennt mehrere Repositorys des Projekts, jedes mit Zweck und eigenem Recht, anfangs nur lesen. · Quelle: Nutzer, 01.01.2027, gemeldet vom Orchestrator
 - **A13** · muss · Das heutige System lässt sich vollständig in Minimap bedienen, steuern und verwalten, ohne andere Apps oder Webseiten. · Quelle: Nutzer, 01.01.2027, gemeldet vom Orchestrator
+- **A14** · muss · Lokal und im Verbund gelten dieselben Übergaben, Rückfragen und Nachweise. Beide Wege sind gleichwertig. · Quelle: Nutzerentscheidung R8, 01.01.2027
 
-## Was das am ersten Inkrement ändert
+## Gemeinsames erstes Inkrement
 
-Der Entwurf aus Ticket 36 beginnt mit einem lokalen Worker und verschiebt Subfactories. Für das neue Ziel ist es umgekehrt: Die Main-Factory hat keine Worker, die Subfactories bringen ihre eigenen mit. Deshalb braucht der erste Release weder den lokalen Worker-Betrieb noch das Starten durch den Orchestrator (38) noch einzelne entfernte Worker (39).
+**Vor der Oberfläche** steht der [manuelle Durchlauf mit zwei Cloud-Factories](../issues/47-durchlauf-zwei-factories.md) nach R5. Er nutzt den [bestehenden Vertrag](../issues/44-uebergaben-zwischen-factories.md). Der Nutzer gibt Start und Kontingent für beide Konten frei, wie im [Ablauf des Durchlaufs](durchlauf-zwei-factories.md#voraussetzungen) beschrieben.
 
-Die Regeln aus 36 zu Aufnahme, Kriterien mit Quellen, Reihenfolge und Abnahme gelten weiter. Sein Ablauf mit Umsetzung, getrennter Prüfung und einer Korrektur ist ein Vorschlag für das Innere einer Subfactory.
+Danach prüfen wir den gemeinsamen Entwurf für beide Betriebsarten.
 
-## Reihenfolge
-
-1. Gleichzeitig: Übergaben festlegen (44, mit [25](../issues/25-kanalformat-als-vertrag.md)), Clickdummy der Einrichtung (37, mit 14 und [26](../issues/26-clickdummy-kanal-in-der-inbox.md)) und Ausstattung (45).
-2. Den ganzen Ablauf einmal mit den heutigen Mitteln von Hand fahren ([47](../issues/47-durchlauf-zwei-factories.md)). Das zeigt, was den Übergaben fehlt, bevor die Oberfläche entsteht.
-3. Kanal in der Inbox lesen, beantworten und je Factory einstellen ([27](../issues/27-inbox-liest-den-kanal.md), [28](../issues/28-inbox-schreibt-in-den-kanal.md), [29](../issues/29-kanal-je-factory-einstellen.md)), dann Subfactories verbinden (40).
-4. Tickets am Handy schreiben und ordnen (remote-control/560, workflow-board/101), Übergabe (41), Meldung (42).
-5. Abnahme an Minimap selbst (46).
-
-Danach 43, 38 und 39.
+1. [Übergaben](../issues/49-dieselben-uebergaben-lokal-und-zwischen-factories.md) und [Einrichtung](../issues/37-factory-im-work-backlog-konfigurieren.md) an demselben Ticket entwerfen. [Ticket 25](../issues/25-kanalformat-als-vertrag.md) beschreibt den Kanal für die Übertragung.
+2. Den [CSV-Auftrag](work-backlog-factory-uebergaben.md#derselbe-csv-auftrag-in-beiden-betriebsarten) in beiden Betriebsarten durchspielen. Die lokale Factory verwendet den Session-Dienst. Die Main-Factory im Verbund braucht nur eine bestätigte Übergabe samt Rückweg.
+3. Beide Ergebnisse gegen dieselben Kriterien prüfen. Danach den Weg von der ersten Einrichtung und die Abnahme an Minimap selbst untersuchen. Dies ist ein Vorschlag für die Designprüfung. Welche Betriebsart zuerst gebaut wird, bleibt offen. Nach dem Durchlauf entscheidet der Nutzer anhand der Ergebnisse.
 
 ## Abgrenzung
 
-- [Factories in Remote Control](https://github.com/Luis85/Minimap-Fork/pull/43) plant dieselbe Factory am Handy: Tickets schreiben, ordnen und freigeben. Dieser Plan beschreibt die Factory selbst und ihre Einrichtung im Work Backlog. Die Folge einzelner Tickets (workflow-board/101) und die Auswahlregel im [Ablauf](work-backlog-factory-ablauf.md#welcher-einsatz-startet) müssen zusammenpassen.
-- Am Rechner und am Handy gilt dieselbe Konfiguration. Den Clickdummy am Handy führt [Ticket 14](../issues/14-clickdummy-factory.md).
-- Der 1. Release ist nach heutigem Plan Minimap 0.1.0. Mit dem neuen Abnahmekriterium gehören 46 und alles, was es braucht, zu seinem Umfang. Den Release-Plan ändert die Factory Remote Control im Hauptprojekt.
-- `src/main/sessions/`, `src/main/terminal/`, `src/main/autopilot/`, `src/main/app/` und `src/main/agents/` ändert gerade der Session-Dienst (Fork #30, #34, #39, #40). Tickets dort erst nach Absprache.
+- [Factories in Remote Control](https://github.com/Luis85/Minimap-Fork/blob/fe52c16a1bee00bd8a5d07f5892477077e4739f6/.scratch/remote-control/specs/factory-am-handy.md) behandelt Erfassung und Reihenfolge am Handy. Bezugspunkte sind `remote-control/560` und `workflow-board/101–102`. Dieser Entwurf regelt, wer das nächste ausführbare Ticket übernehmen darf.
+- Am Rechner und am Handy gilt dieselbe Konfiguration. Den Clickdummy am Handy führt [Ticket 14](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/issues/14-clickdummy-factory.md).
+- [Ticket 46](../issues/46-minimap-in-minimap.md) hält den vereinbarten Versuch im Verbund fest. Die Zuordnung zu einer konkreten Version bleibt bei R4 offen.
+- Vor Arbeiten am Session-Dienst mit [PR 30](https://github.com/Luis85/Minimap-Fork/pull/30) abstimmen. Der Entwurf ändert keine Startrechte und führt keine Cloud-Sessions aus.
 
 ## Entscheidungen
 
-Aus dem zweiten Auftrag, 01.01.2027:
+- **R1 · Verbund** · Subfactories gehören von Beginn an zum Entwurf.
+- **R2 · Einsatz im Verbund** · Zwei Cloud-Sessions in zwei weiteren Konten führen je eine Factory.
 
-- **R1 · Entfernt von Anfang an:** ja, als Subfactories.
-- **R2 · Was entfernt läuft:** Cloud-Sessions mit zwei weiteren Konten, je Konto eine Factory.
-
-Vom Nutzer am 01.01.2027 in der Orchestrator-Session angenommen, vom Orchestrator gemeldet:
+Der Orchestrator hat die Nutzerentscheidungen R3, R5 und R6 vom 01.01.2027 gemeldet.
 
 - **R3 · Wer mergt in `main`:** die Main-Factory, mit seinem Ja zu jedem Merge in ihrer Session. Subfactories liefern bis zur Meldung und mergen nicht.
 - **R5 · Durchlauf:** Der erste Durchlauf mit zwei Cloud-Factories kommt direkt nach dem Merge von #472 ([47](../issues/47-durchlauf-zwei-factories.md)).
 - **R6 · Kontonamen:** Die Regel in der Anleitung genügt.
+
+- **R7 · Tablet geschlossen** · „Selbstständig das nächste freigegebene Ticket übernehmen. Bei offenen Entscheidungen warten sie.“ Nutzerentscheidung vom 02.01.2027. [Der Ablauf](work-backlog-factory-anspruch.md) setzt einen erreichbaren gemeinsamen Kanal voraus.
+- **R8 · Gleichwertige Betriebsarten** · „Beide Betriebsarten sind gleichwertig und sollen dieselben Übergaben verwenden.“ Nutzerentscheidung vom 01.01.2027. [Der gemeinsame Ablauf](work-backlog-factory-uebergaben.md) gilt für beide. Der lokale Weg ist eigenständig.
 
 ## Offene Entscheidungen
 
@@ -122,9 +122,8 @@ Vom Nutzer am 01.01.2027 in der Orchestrator-Session angenommen, vom Orchestrato
 
 | Gate | Datum | Urteil | Wer | Nächste Prüfung |
 | --- | --- | --- | --- | --- |
-| Gate | – | offen | – | Nächster Nachweis. |
-| G1 | – | offen | – | Der Nutzer bestätigt den Weg in sechs Stationen. |
+| G1 | – | offen | – | Den Weg vom Konto bis zur Abnahme in beiden Betriebsarten bestätigen. |
 | G2 | – | offen | – | Ziel an einer echten Idee durchspielen. |
-| G3 | – | offen | – | R1 bis R3 entschieden. |
+| G3 | – | offen | – | R4 klären und den Umfang beider Betriebsarten abstimmen. |
 | G4 | – | offen | – | Clickdummy der Konfiguration. |
-| G5 | – | offen | – | Start, Anspruch und Rechte entfernter Worker unabhängig geprüft. |
+| G5 | – | offen | – | [Wiederanlauf, Paketbindung und Schreibrechte](work-backlog-factory-anspruch-pruefung.md#was-noch-zu-belegen-ist) unabhängig prüfen. |

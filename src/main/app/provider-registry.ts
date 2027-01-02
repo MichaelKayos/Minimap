@@ -1,4 +1,4 @@
-import { singleRun } from '../sessions'
+import { beginTurn } from '../sessions'
 import { sessionServersOf, type SessionServerEndpoint } from './session-servers'
 import type { SessionBindings } from '../ports/session-origins'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
@@ -169,7 +169,7 @@ export function composeProviders(
     overrides,
     log
   }: {
-    sessionRegister?: import('../sessions').SessionRegister
+    sessionRegister?: import('../sessions').SessionService
     environment?: EndpointVariables
     endpoint?: SessionServerEndpoint
     /** Der Startdienst über `claude` der Plattform (cli-aufrufe/45), für Codex und das Kontingent. */
@@ -233,7 +233,7 @@ export function composeProviders(
   const instances = own(createAccountInstances(providers, status, accountAgent, chatOf, furtherQuota))
   // Gespräche und MCP-Server der Schleife von Ollama enden mit der App, nach den nativen Sessions (später angemeldet).
   if (localServers) own(localServers)
-  const ownership = createSessionOwnership(sessionRegister)
+  const ownership = sessionRegister?.ownership ?? createSessionOwnership()
   const session = composeSessionParts(
     agentProvider,
     providers,
@@ -250,7 +250,7 @@ export function composeProviders(
     parts.platform.gitSupport?.ready,
     quotaAfterRun(providers.quota, runtime),
     profile.accountChoice,
-    (source, provider, cwd, environment) => singleRun(sessionRegister, source, provider, cwd, undefined, environment)
+    beginTurn(sessionRegister)
   )
   return {
     preferences,

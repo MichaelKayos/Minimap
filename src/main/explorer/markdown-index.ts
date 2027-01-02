@@ -1,12 +1,16 @@
+/** Ein gemeinsamer Markdown-Index je Umgebung. Nur der Dienst sieht alle Dokumente, jeder Aufrufer bekommt seine Auswahl. */
+import { join } from 'node:path'
 import ignore, { type Ignore } from 'ignore'
 import { BACKLOG_FOLDER } from '../../shared/azure-devops/connection'
 import { childEntry, ROOT_ENTRY, type AbsolutePath, type EntryPath } from '../../shared/brands'
-import { WindowPart, type ConnectionScope } from '../page/connection-scope'
+import { isOwner } from '../../shared/agent-api/caller'
+import type { ServiceViewer, SharedService } from '../ports/environment-services'
+import type { MarkdownIndex } from '../ports/markdown-index'
+import { linksOf, type Snapshot, type Visibility } from './markdown-links'
 import type { EnvironmentFiles, FolderEntry } from '../ports/environment-files'
 import type { referencesOf } from './markdown-references'
 
 type Document = ReturnType<typeof referencesOf>
-type Snapshot = { documents: Document[]; files: EntryPath[]; truncated: boolean }
 type Cached = { stamp: string | undefined; document: Document; length: number }
 type Rules = { base: number; matcher: Ignore }[]
 type Folder = { path: EntryPath; rules: Rules }
@@ -113,43 +117,91 @@ async function scan(
   return { next, filePaths, truncated: truncated || full() }
 }
 
-class MarkdownIndex {
-  private root?: AbsolutePath
-  private cache = new Map<EntryPath, Cached>()
-  private running: Promise<Snapshot> | undefined
-  private controller = new AbortController()
+/** Nur Namen und Überschriften übertragen, nie die Linkliste oder Datei-Inhalte. */
+function suggestionsOf(snapshot: Snapshot, visibility?: Visibility) {
+  let remaining = 10000
+  const documents = snapshot.documents.map(({ path, headings }) => {
+    const visible = visibility ? headings.filter((heading) => !visibility.named(heading.text)) : headings
+    const labels = visible.slice(0, Math.max(0, remaining)).map((heading) => heading.text)
+    remaining -= visible.length
+    return { path, headings: labels }
+  })
+  return { documents, files: [...snapshot.files], truncated: snapshot.truncated || remaining < 0 }
+}
 
-  read(files: EnvironmentFiles, root: AbsolutePath): Promise<Snapshot> {
-    if (this.root !== root) {
-      this.dispose()
-      this.root = root
-      this.controller = new AbortController()
-    }
-    const { signal } = this.controller
-    this.running ??= scan(files, root, this.cache, signal)
-      .then(({ next, filePaths, truncated }) => {
-        if (signal.aborted) return { documents: [], files: [], truncated: true }
-        this.cache = next
-        return { documents: Array.from(next.values(), (item) => item.document), files: filePaths, truncated }
-      })
-      .finally(() => {
-        if (!signal.aborted) this.running = undefined
-      })
-    return this.running
-  }
+const empty: Snapshot = { documents: [], files: [], truncated: true }
 
-  dispose(): void {
-    this.controller.abort()
-    this.cache.clear()
-    this.running = undefined
-  }
+interface View {
+  snapshot: Snapshot
+  visibility?: Visibility
 }
 
 /** Erst beim Nachschlagen starten, ohne eigene Wächter oder Zeitgeber. */
-export function createMarkdownSearch() {
-  const indexes = new WindowPart<MarkdownIndex>()
-  return async (files: EnvironmentFiles, root: AbsolutePath, scope: ConnectionScope): Promise<Snapshot> => {
-    if (!scope.alive) return { documents: [], files: [], truncated: true }
-    return indexes.of(scope, () => new MarkdownIndex()).read(files, root)
+export const createMarkdownIndexes =
+  ({ files }: { files: EnvironmentFiles }) =>
+  (root: AbsolutePath): SharedService<MarkdownIndex> => {
+    const controller = new AbortController()
+    const { signal } = controller
+    let cache = new Map<EntryPath, Cached>()
+    let running: Promise<Snapshot> | undefined
+
+    function read() {
+      running ??= scan(files, root, cache, signal)
+        .then(({ next, filePaths, truncated }) => {
+          if (signal.aborted) return empty
+          cache = next
+          return { documents: Array.from(next.values(), (item) => item.document), files: filePaths, truncated }
+        })
+        .finally(() => {
+          running = undefined
+        })
+      return running
+    }
+
+    async function visible(caller: ServiceViewer): Promise<View> {
+      if (signal.aborted) return { snapshot: empty }
+      const snapshot = await read()
+      if (signal.aborted) return { snapshot: empty }
+      const dataFolder = files.dataFolder?.explorer ?? files.dataFolder
+      if (!dataFolder || isOwner(caller)) return { snapshot }
+      // Der Scan folgt keinen Verweisen. Linkziele können dagegen selbst Verweise sein.
+      const [closed, named, credentials] = await Promise.all([
+        dataFolder.closedUnder(root, caller),
+        dataFolder.namedIn([root], caller),
+        // Auch untergeordnete Checkouts haben ihre eigene Wurzel für die Liste der Zugangsdaten.
+        dataFolder.credentialsIn(root, caller, { projects: [root] })
+      ])
+      if (signal.aborted) return { snapshot: empty }
+      const documents: Document[] = []
+      const hidden: EntryPath[] = []
+      for (const doc of snapshot.documents) {
+        if (closed(doc.path)) hidden.push(doc.path)
+        else if (!(await credentials(doc.path))) documents.push(doc)
+        if (signal.aborted) return { snapshot: empty }
+      }
+      return {
+        snapshot: { documents, files: snapshot.files.filter((file) => !closed(file)), truncated: snapshot.truncated },
+        visibility: { closed: (path) => dataFolder.closed(join(root, path), caller), named, signal, hidden }
+      }
+    }
+
+    return {
+      for(caller) {
+        return {
+          async suggestions() {
+            const { snapshot, visibility } = await visible(caller)
+            return suggestionsOf(snapshot, visibility)
+          },
+          async links(path) {
+            const { snapshot, visibility } = await visible(caller)
+            return linksOf(path, snapshot, visibility)
+          }
+        }
+      },
+      dispose() {
+        controller.abort()
+        cache.clear()
+        running = undefined
+      }
+    }
   }
-}

@@ -8,6 +8,10 @@ export const routines = {
   noRuns: 'Noch kein Lauf. „Jetzt starten“ führt den Auftrag einmal aus.',
   given: 'Eingabe',
   pauseNote: 'Automatik pausiert. Ein manueller Start ändert daran nichts.',
+  busyNote: 'Auch eine offene Terminal-Session ohne laufenden Auftrag kann den Ordner belegen.',
+  dailyRetry: 'Ein neuer Versuch ist frühestens nach einer Minute und nur am geplanten Tag möglich.',
+  manualRetry: 'Starte die Routine erneut, sobald der Ordner frei ist.',
+  suppressed: 'Verworfenes Ereignis',
   latest: 'Zuletzt',
   automatic: 'Automatisch starten',
   agentError: 'Agenten konnten nicht geladen werden.',
@@ -25,8 +29,13 @@ export const routines = {
   paused: 'Pausiert',
   confirm: 'Routine mit allen Ergebnissen entfernen?',
   edit: 'Bearbeiten',
-  note: 'Der Rechner führt den Auftrag mit Claude aus, solange Minimap und das Projekt offen sind. Jeder Lauf beginnt ohne Verlauf, Dateien oder Werkzeuge. Automatische Starts können Kosten verursachen.',
-  event: 'Der Auftrag erhält zusätzlich die Kennung des Features oder Epics bzw. den relativen Ticketpfad.',
+  unavailableProvider: 'Anbieter nicht verfügbar. Prüfe die Einstellungen am Rechner.',
+  localModel: 'Installiertes Modell mit Werkzeugen',
+  changes: 'Der Agent kann das Projekt auch bei automatischen Starts ändern.',
+  readOnly: 'Der Anbieter kann Projektdateien lesen. Änderungen sind gesperrt.',
+  note: 'Jeder Lauf beginnt ohne Verlauf. Minimap und das Projekt müssen offen sein. Automatische Starts können Kosten verursachen.',
+  event:
+    'Der Auftrag erhält zusätzlich die Kennung des Features oder Epics bzw. den relativen Ticketpfad. Jede Routine startet höchstens 10-mal pro Stunde durch Ereignisse. Während eines Laufs und in der ersten Minute nach einem Lauf verwirft Minimap weitere Ereignisse.',
   triggers: {
     manual: 'Manuell',
     daily: 'Täglich',
@@ -36,15 +45,24 @@ export const routines = {
   },
   revision: 'Fassung',
   status: {
+    'start-storage': 'Start nicht gespeichert. Speicherplatz und Schreibrechte prüfen und erneut starten.',
     storage: 'Ergebnis nicht gespeichert. Routine neu anlegen.',
     running: 'Läuft …',
     done: 'Erledigt',
-    blocked: 'Konto, Eingabe oder Agent prüfen',
+    'folder-busy': 'Ordner belegt',
+    blocked: 'Konto, Eingabe und Rechte prüfen. Bei geänderten Rechten oder älteren Claude-Routinen erneut speichern.',
     failed: 'Fehlgeschlagen oder Antwort nicht verwendbar',
     interrupted: 'Unterbrochen'
   },
+  reload: 'Liste neu laden',
   problem: {
+    confirmed: 'Auftrag bestätigt. Die aktualisierte Liste konnte nicht geladen werden.',
+    uncertain: 'Antwort ausstehend. Wiederhole denselben Auftrag, um den Stand zu prüfen.',
+    model:
+      'Wähle ein installiertes Ollama-Modell mit Werkzeugunterstützung. Bei einem Agenten trägst du es im Profil ein.',
     unavailable: 'Projekt oder Verbindung nicht verfügbar.',
+    rebind:
+      'Auf diesem Handy erneut speichern. Öffne „Bearbeiten“. Für automatische Läufe „Automatisch starten“ wieder aktivieren.',
     conflict: 'Routine geändert oder noch aktiv. Bitte neu laden.',
     invalid: 'Sensible Angaben entfernen und erneut versuchen.',
     storage: 'Protokoll konnte nicht gelesen oder gespeichert werden.',

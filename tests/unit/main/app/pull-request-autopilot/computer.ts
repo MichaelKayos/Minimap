@@ -53,7 +53,7 @@ function sessionsOf() {
     rows,
     hold: background.hold,
     start(cwd: AbsolutePath) {
-      const number = rows.length + 1
+      const number = started.length + 1
       const row = listed({
         id: sid('session-' + number),
         cwd,

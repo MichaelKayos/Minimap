@@ -219,15 +219,17 @@ Der Kern läuft auch ohne Fenster (`minimap serve`), und dieselben Operationen s
 | --- | --- |
 | `core.status` | immer ein Wert, mit `window: "none"` |
 | `catalog.list`, `catalog.describe` | dasselbe wie mit Fenster |
-| die übrigen `board.*`, `workflows.*` | dasselbe wie mit Fenster |
+| die übrigen `board.*`, `workflows.*`, `files.*` | dasselbe wie mit Fenster |
 | `view.windows` | leere Liste |
-| `view.show`, `view.capture`, `view.highlight`, `open.view`, `open.file`, `open.session`, `open.ticket`, `go.back`, `board.show-ticket-copy`, `git.show-worktree-file` | `no-window` (Exitcode 4) |
+| `view.show`, `view.capture`, `view.highlight`, `open.view`, `open.file`, `open.session`, `open.ticket`, `go.back`, `board.show-ticket-copy`, `git.show-worktree-file`, `files.show-preview` | `no-window` (Exitcode 4) |
 
 Ein Aufrufer ohne die Stufe bekommt in jedem Fall den Grund des Registers, etwa `access-pending`, und erfährt so nicht, ob es ein Fenster gibt. Eine neue Operation nimmt ohne Fenster `callerScope`, wenn sie keins braucht, sonst den Grund `no-window`; `tests/unit/main/app/serve-core.status.test.ts` prüft sie gegen den Kern ohne Fenster.
 
 `core.status` (`src/shared/agent-api/operations/see-how-the-core-is.ts`, Stufe Sehen) nennt `appVersion`, `apiVersion`, `window` (`open` oder `none`), `access`, die Stufe des Aufrufers, und `environments`, seine offenen Umgebungen, auch ohne Fenster. `open` heißt: Irgendein Fenster der App ist offen, gleich mit welcher Umgebung, auch ein minimiertes oder unter macOS mit Cmd+H ausgeblendetes. Eins, das nur noch im Tray liegt, zählt nicht. `view.show` kann darum `no-window` antworten, obwohl `core.status` `open` nennt: Es zählt nur Fenster der Umgebung des Aufrufers. `view.windows` nennt ein unter macOS mit Cmd+H ausgeblendetes Fenster `unfocused`, nicht `tray`; `view.capture` antwortet dafür trotzdem `window-hidden`.
 
 `board.*` (workflow-board/67, `src/shared/agent-api/operations/work-with-the-board.ts`, Handler in `src/main/agent-api/board/`) liest und schreibt die Tickets über den Port `BoardTickets`, denselben Weg wie das Fenster. Jeder Aufrufer bekommt seine eigene Sicht (`AgentBoard`, `createAgentBoard` in `src/main/workflow/agent-board.ts`): Was in Minimaps Datenordner liegt, steht nicht darauf. Die Worktrees liest der Dienst selbst (`followWorktrees`, workflow-board/71), auch ohne Fenster; die drei Operationen warten den ersten Blick ab. Ist die Umgebung nicht offen, kostet jeder Aufruf einen Blick mit Git. Kann Git sie nicht nennen, zählt allein der Hauptordner, und jede dieser Antworten sagt es mit `worktreesKnown: false`; abgelehnt wird deswegen nichts. Über 500 Features oder 2.000 Tickets eines Features nennt `truncated` in `board.show`, was fehlt; ein solches Ticket ist für `board.move-ticket` `not-found`. Passt das ganze Board nicht in eine Antwort, sagt `board.show` `reply-too-large` mit `detail.path: "/feature"`. `board.move-ticket` nimmt genau eins von `column` und `status`, sonst `invalid-input`. Mit `feature: null` legt `board.create-ticket` ins Feature „Ohne Feature“ an, das bei Bedarf entsteht; an der CLI geht `null` nur mit der Eingabe als JSON. Bilder eines Bugs kommen als base64.
+
+Ab Version 1.28 liest `minimap files read --path README.md --json` eine Datei der eigenen Umgebung. `minimap files watch --path README.md --json` liefert zuerst denselben Stand und danach Änderungen. Für einen Ordner gibt es `minimap files watch-folder --path src --json`, für Dateinamen und Text `files.search` und `files.search-text`. Strg+C beendet nur das jeweilige Abonnement. Bei einer Lücke im Suchstrom die Suche wiederholen. Die Stufe `see` genügt. Die Vorschau im Fenster braucht `view` und darf von außen nur dieselbe Datei aktualisieren. Eigene Entwürfe und einmalige Freigaben für Bildquellen bleiben beim Besitzer.
 
 ## Der Katalog nennt sie von selbst
 

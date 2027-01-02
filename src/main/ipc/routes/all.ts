@@ -30,7 +30,7 @@ import { disposeAll } from '../../lifecycle'
 import { mainPlugins } from '../plugins'
 import { pluginEventCatalog } from '../plugins/plugin-events'
 import { switchMainPlugins } from '../plugins/switch'
-import { createSwitchOff } from '../plugins/switch-off'
+import { pluginControls } from './plugin-controls'
 import { routeEnvironments } from './environments'
 import { routeExplorer } from './explorer'
 import { worktreeHoldChecks } from './worktree-holds'
@@ -68,6 +68,7 @@ import { deviceAdminOf, terminalDeviceAdmin } from './paired-devices'
 import { routeSandbox } from './sandbox'
 import { routeSetup } from './setup'
 import { routeBrowser } from './browser'
+import { cloudTerminal } from '../../cli-calls'
 import { routeShell } from './shell'
 import { routeTerminal } from './terminal'
 import { reviewSourcesOf } from './review-sources'
@@ -106,6 +107,7 @@ export function routeAll(
   const { platform, claudeStatus, data, pty, terminals, sessions } = parts
   const { files, watcher, registry, system, appFiles, list, log, scopes } = parts
   const { scopeOf } = scopes
+  const recovery = { service: list?.sessionRegister, scopeOf, ask: parts.quit.askStop }
   /** Womit eine Route für ihr Fenster am Tor fragt (agenten-zugriff/43). */
   const operations = { gate: parts.agentGate, registry, scopeOf }
   const reload = createPageReload({ leave: parts.leave, dialog: system.dialog, scopeOf, registry })
@@ -119,7 +121,7 @@ export function routeAll(
     files,
     scopeOf,
     worktrees: parts.worktrees,
-    direct: { ...parts, ...checkout },
+    direct: { ...parts, ...checkout, cloud: cloudTerminal(parts) },
     pathPlatform: pathPlatformFor(platform.id)
   }
   const jobs = scheduledChecks(parts)
@@ -158,8 +160,6 @@ export function routeAll(
   }
   // Der Katalog eigener Ereignisse der Erweiterungen: Senden und Nachlesen (erweiterungen/16).
   const extensionEvents = extensionEventsOf(parts, registry)
-  // Vor dem Abschalten einer Kern-Erweiterung: Felder aller Fenster, dann ihre laufende Arbeit (erweiterungen/08).
-  const switchOff = createSwitchOff({ ...parts, dialog: system.dialog })
   // Die Eingreifer vor Lauf und Aufgabe (architecture/136): erst die Kern-Erweiterungen, dann die Nutzer-Erweiterungen
   // im Erweiterungs-Host.
   const { contributions, capabilities, settings, coreApi, extensionHost } = parts
@@ -171,6 +171,7 @@ export function routeAll(
     Promise.resolve().then(() => parts.eventJournal.since(cursor, (event) => accepted(event) && keep(event)))
   // Die Routen der Kern-Erweiterungen, je eine in ihrem Bereich (erweiterungen/03), mit dem Schalter der Liste (07).
   const plugins = switchMainPlugins(mainPlugins(traces, sealedGit), router, pluginParts, log, {
+    onAvailable: extensionHost.coreAvailable,
     contributions,
     capabilities,
     operations: contributions?.operations,
@@ -200,7 +201,13 @@ export function routeAll(
     [
       ...(routines ? [routines] : []),
       plugins,
-      routeApp(router, { ...parts, claude: claudeStatus, shell: system.shell, switchOff, plugins }),
+      routeApp(router, {
+        ...parts,
+        claude: claudeStatus,
+        shell: system.shell,
+        plugins,
+        ...pluginControls(parts, plugins)
+      }),
       routeProjectKit(router, operations),
       routeFeedback(router, parts, operations),
       routeProjectMap(router, operations),
@@ -238,6 +245,7 @@ export function routeAll(
         parts.preview,
         parts.extensions,
         {
+          askStop: parts.quit.askStop,
           operations: { gate: parts.agentGate, registry, scopeOf },
           clock: { now: Date.now, wait: (ms) => delay(ms) },
           screenChanges: createStateSource<[]>,
@@ -326,6 +334,7 @@ export function routeAll(
       ...routeProviderSection(router, parts, registry, scopeOf, list?.invalidateSessionMetadata),
       routeNewSession(router, { ...newSessionParts, checkout }),
       routeExplorer(router, {
+        gate: parts.agentGate,
         host: platform.id,
         files,
         watcher,
@@ -338,7 +347,7 @@ export function routeAll(
         log
       }),
       routePreview(router, {
-        imageNetwork: parts.imageNetwork,
+        gate: parts.agentGate,
         settings: parts.settings,
         editor: parts.editor,
         host: platform.id,
@@ -346,11 +355,10 @@ export function routeAll(
         registry,
         system,
         scopeOf,
-        previews: parts.previews,
         log
       }),
       routeWorkflowAssistant(router, { ...assistants, operations }),
-      routeSearch(router, files, registry, scopeOf, log, parts.searches, parts.texts),
+      routeSearch(router, operations),
       runs,
       routeWorkflowRuns(router, operations),
       routeWorkflows(router, operations),
@@ -392,7 +400,7 @@ export function routeAll(
       routeReleases(router, parts),
       routeUpdates(router, parts),
       ...routeWorkContextAreas(router, parts),
-      routeAutopilot(router, parts.autopilot, registry, prAutomation(parts)),
+      routeAutopilot(router, parts.autopilot, registry, prAutomation(parts), recovery),
       routeTerminal(router, {
         ...{ data, sessions: list, registry, terminals, scopes, log, pty },
         terminalAllowed: parts.policy?.attach,

@@ -27,3 +27,10 @@ export function startRefusal(
   const off = cli.accountStop?.(root, account ?? providerId ?? DEFAULT_PROVIDER_ID, cwd)
   return off && { failure: refusalFailure(off) }
 }
+
+/** Fehler vor dem Start und beim Bestätigen der Reservierung. */
+export function preparationFailure(reason: 'storage' | 'busy'): { failure: Failure } {
+  return reason === 'busy'
+    ? { failure: { kind: 'busy', message: messages().nativeChat.writer.busy } }
+    : { failure: { kind: 'not-started', message: messages().failures.newSession.storage } }
+}

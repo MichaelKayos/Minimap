@@ -17,6 +17,8 @@ const TIMERS: Record<string, string> = {
   'src/extension-host/run.ts':
     'Der Takt für files.poll der API v1: Eine Erweiterung sieht nach einer Datei, nicht nach einer Tatsache.',
   'src/main/adapters/electron/diagnostics.ts': 'Messwerte jede Sekunde, solange die Diagnose aufzeichnet.',
+  'src/main/adapters/node-pty/win32/previous.ts':
+    'Der ConPTY-Helfer prüft die Windows-Ereignisse für Stopp und Eskalation aus einem neu gestarteten Kern. Diese Signale erreichen ihn nach dem Absturz nicht über den Ereigniskatalog. Nach dem letzten überwachten Terminal endet der Zeitgeber.',
   'src/main/adapters/remote-control/stream.ts':
     'Das Lebenszeichen hält die Verbindung zum Handy offen und beendet sie auch ohne weitere Ausgabe nach Ablauf der Berechtigung.',
   'src/main/app/quiet-update.ts':
@@ -56,7 +58,8 @@ const TIMERS: Record<string, string> = {
   'src/main/ipc/plugins/extension-host.ts': 'Lebenszeichen an den Erweiterungs-Host: Bleibt alive aus, hängt er.',
   'src/main/sessions/launch-background.ts':
     'Wartet, bis der Nutzer den Hinweis zum Umgehen der Rückfragen bestätigt; das steht in den Daten von Claude Code.',
-  'src/main/device-sessions/routines.ts': 'Der tägliche Zeitplan richtet sich nach der Ortszeit des Rechners.',
+  'src/main/device-sessions/routines.ts':
+    'Der Tagesplan folgt der Ortszeit. Laufende Routinen prüfen jede Sekunde die Rechte, weil externe Profiländerungen kein Ereignis auslösen. Mit dem letzten Lauf endet diese Prüfung.',
   'src/main/device-sessions/wakes.ts':
     'Verknüpfungen eines Chats mit Abo (239): Was jemand am Rechner verknüpft, meldet kein Ereignis.',
   'src/main/sessions/native-automations.ts': 'Zeitpläne der Automationen nativer Sessions.',

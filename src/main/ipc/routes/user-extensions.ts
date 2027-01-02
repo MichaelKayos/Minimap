@@ -31,6 +31,10 @@ const noFolder = { reason: 'no-folder' } as const
 
 /** Was die Routen vom Erweiterungs-Host brauchen, dazu der Neustart der App (Q23). */
 export type HostRoutes = Pick<ExtensionHost, 'call' | 'failures' | 'refresh' | 'safeMode'> & {
+  coreAvailable?: import('../plugins/plugin-service').PluginService['reports']['core']
+  coreLifecycle?: import('../plugins/plugin-service').PluginService['read']['coreLifecycle']
+  activated?(key: string, sender: import('../../ports/connection').Connection): void
+  lifecycleOf?(key: string): import('../../../shared/plugins/lifecycle').PluginLifecycle
   /** Startet die App neu, mit oder ohne Erweiterungen von Nutzern, über den Ablauf zum Beenden. */
   restart(safeMode: boolean): void
   /** Die Eingreifer der Nutzer-Erweiterungen (architecture/136); ohne sie fragt die Kette nur Kern-Erweiterungen. */
@@ -86,14 +90,17 @@ export function routeUserExtensions(
     return !reloadingUser.delete(pageId) && fresh.length > 0
   }
   /** Was die Aufsicht abschaltete, steht als fehlgeschlagen mit ihrem Grund: je Instanz, aus diesem Ordner. */
-  const withFailures = (listed: UserExtension[]): (UserExtension & { status?: string })[] => {
+  const withFailures = (listed: UserExtension[]) => {
     const failures = host.failures()
     return listed.map((one) => {
-      const reason = one.state.kind === 'ready' ? failures.get(instanceKeyOf(one)) : undefined
-      if (reason) return { ...one, state: { kind: 'failed', reason } }
+      if (one.state.kind !== 'ready') return one
+      const key = instanceKeyOf(one)
+      const reason = failures.get(key)
+      if (reason) return { ...one, state: { kind: 'failed' as const, reason } }
       // Das Wort des Haupt-Teils, für ein Fenster, das nach dem Setzen öffnet (erweiterungen/28).
-      const status = one.state.kind === 'ready' ? host.statusOf?.(instanceKeyOf(one)) : undefined
-      return status === undefined ? one : { ...one, status }
+      const status = host.statusOf?.(key)
+      const lifecycle = one.manifest?.main ? host.lifecycleOf?.(key) : undefined
+      return { ...one, ...(status !== undefined && { status }), ...(lifecycle && { lifecycle }) }
     })
   }
   /** Nach dem Lesen und Vertrauen: Welche Haupt-Teile laufen, gleicht die Aufsicht im Hintergrund ab. */

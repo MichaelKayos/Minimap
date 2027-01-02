@@ -419,3 +419,16 @@ it('startet nicht ohne Frist: Hier merkt niemand, dass ein Lauf sich nicht mehr 
   expect(await cli.spawn(plan, options, () => {})).toEqual({ reason: 'unsupported' })
   expect(print).not.toHaveBeenCalled()
 })
+
+it('startet nach Widerruf bei der zweiten Programmsuche keinen Gemini-Prozess', async () => {
+  const print = vi.fn<GeminiPrintRunner>(async () => ({ reason: 'failed' }))
+  const calls = agyCalls({}, print)
+  const locate = vi.spyOn(calls.programs, 'locate')
+  const turns = geminiTurns({ calls, access: async () => 'signed-in' })
+  const mayStart = vi.fn(async () => locate.mock.calls.length < 2)
+  const events = await collect(turns.startTurn(turnInput(), new AbortController().signal, mayStart))
+  expect(locate).toHaveBeenCalledTimes(2)
+  expect(mayStart).toHaveBeenCalledOnce()
+  expect(print).not.toHaveBeenCalled()
+  expect(terminalEvents(events)).toEqual([{ kind: 'failure', reason: 'canceled' }])
+})

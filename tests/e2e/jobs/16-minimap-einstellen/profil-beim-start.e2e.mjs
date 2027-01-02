@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { byRole, e2eRoot, expect, inPage, keys, page, test } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { allSessions } from '../../support/shared.mjs'
-import { restoreAgents } from '../../support/start-state.mjs'
+import { restoreAgents, trustedStartFolder } from '../../support/start-state.mjs'
 import { outlineEntry, pageHeading, selectNamed, settingsButton, useStartState } from './ausgangslage.mjs'
 
 const startArgs = join(e2eRoot, 'start-args.json')
@@ -106,7 +106,7 @@ nordlicht(({ openProject }) => {
 
       await test.step('„j“: die neue Session läuft', async () => {
         await keys('j')
-        await expect.poll(() => readFile(join(e2eRoot, 'agents.json'), 'utf8')).toContain('vertraut1')
+        await expect.poll(trustedStartFolder).toBeTruthy()
       })
     })
   })

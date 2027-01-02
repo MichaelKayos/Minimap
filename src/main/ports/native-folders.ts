@@ -10,6 +10,8 @@ type WriterKind = 'git' | 'chat' | 'direct' | 'workflow' | 'terminal' | 'automat
 type ConfirmGitWrite = (path: AbsolutePath, owners: Pick<CheckoutWriter, 'kind' | 'label'>[]) => Promise<boolean>
 export interface CheckoutWriter {
   kind: WriterKind
+  /** Gilt nur während der Reservierung. Nach Übergabe gibt ausschließlich der Schreiber frei. */
+  claimSignal?: AbortSignal
   label?: string | undefined
   /** Bereits durch die Workflow-Zustellung reservierte Zielsession. */
   reuse?: SessionId

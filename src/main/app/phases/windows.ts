@@ -2,6 +2,7 @@
  * Phase 3 des Zusammenbaus: die Fenster mit ihrem Verzeichnis, die Agenten-API dahinter und das Öffnen von Ordnern
  * mit den Sandbox-Projekten. Ohne Fenster (`headless`) steht hier das leere Verzeichnis des Autopilots.
  */
+import type { AbsolutePath } from '../../../shared/brands'
 import { lookupSession, nativeHistory, terminalHistory } from '../../sessions'
 import { createImageResources } from '../../page/image-resources'
 import { createSerially } from '../../../shared/util/serially'
@@ -14,7 +15,7 @@ import type { WindowConnection } from '../../ports/connection'
 import { composeAgentApiWiring } from '../agent-api-wiring'
 import { eventFeed } from '../event-feed'
 import { composeEnvironmentServices } from '../environment-service-parts'
-import type { PreviewWatch } from '../../explorer'
+import { createFileReading, type PreviewWatch } from '../../explorer'
 import type { AssistantRuntime } from '../../workflows'
 import { closeNativeWindow } from '../native-lifecycle'
 import { composeSandboxes } from '../sandbox-wiring'
@@ -47,7 +48,7 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
   /** Welche Kern-Erweiterung läuft; das weiß erst, wer sie startet (`connectExtensions`). */
   let extensions: RunningExtensions = { running: () => false }
   /** Wie viele Aufträge der Workflow-Läufe unterwegs sind; vor den Routen keiner. */
-  let workflowJobs = (): number => 0
+  let workflowJobs = (_root?: AbsolutePath): number => 0
   /** Unabhängige und laufende Prüfungen, Gespräche und Quellen einer Rückgabe; sie entstehen mit den Routen (`connectReview`). */
   let review: ReviewSources | undefined
   /** Der Anbieter der Assistenten und die Vorschau je Fenster; ebenso erst mit den Routen. */
@@ -69,6 +70,7 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
           costProfile: profile.costs,
           pathPlatform: pathPlatformFor(platform.id)
         },
+        explorer: { files, watcher: parts.watcher, log, textSearch: parts.textSearch },
         projectKit: { files, appFiles, allowed: core.policy.setup },
         projectMap: {
           ...{ board: core.board, boardConfig: core.boardConfig, files, log, localEvents: core.localEvents },
@@ -122,7 +124,6 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
   function environmentOpened(): void {
     late.get('sessions').watchStatus()
     services.environmentOpened()
-    rememberOpen.changed()
   }
   const windows = parts.windows(
     {
@@ -136,14 +137,8 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
       leave,
       mayCloseShells: (page) => mayCloseShells(page, true),
       onEnvironmentOpen: (root) => {
-        environmentOpened()
-        const shown = core.windowOpened(root)
-        // Beim Schließen steht das Fenster schon nicht mehr in der Liste der offenen Umgebungen. Zuerst enden Quellen und
-        // Dienste, wenn niemand sonst die Umgebung offen hält.
-        return disposeAll(
-          [shown, { dispose: () => services.environmentClosed() }, { dispose: rememberOpen.changed }],
-          log
-        )
+        const opening = late.get('opener').windowOpened(root)
+        return disposeAll([core.windowOpened(root), opening], log)
       },
       events,
       log,
@@ -183,10 +178,10 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
           start: (...args) => late.get('sessionCommands').start(...args),
           edit: (...args) => late.get('sessionCommands').edit(...args)
         },
-        register: core.sessionRegister,
+        register: core.sessionRegister.read,
         lookup: (root, id) =>
           lookupSession(
-            core.sessionRegister,
+            core.sessionRegister.read,
             late.get('nativeSessions').overview,
             late.get('sessions'),
             root,
@@ -214,12 +209,21 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
       canonicalPath: (path) => parts.canonicalPath(path),
       views: windows.views,
       steering: windows.steering,
+      previewFields,
+      fileReading: createFileReading({
+        files,
+        host: platform.id,
+        editor: profile.editor,
+        imageNetwork: parts.imageNetwork,
+        rules: (root) => settings.applied('markdownImageAccess')[root] ?? {}
+      }),
       ticketCopies: createTicketCopyViews(previewFields),
       projectChecks: () => core.capabilities.get('project-checks'),
       pullTickets: () => core.capabilities.get('pull-request-tickets'),
       shownFiles: windows.shownFiles,
       core: {
         appVersion: () => appFiles.info().version,
+        listPlugins: (root) => (headless ? undefined : late.get('hosted').listPlugins(root)),
         recording: base.mainThread.recording,
         windowOpen: () => windows.hasOpenWindow(),
         openEnvironments: () => late.get('opener').openEnvironments()
@@ -252,7 +256,9 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
       ...(serve && {
         doorChanged: (state) => serve.doorChanged(state),
         stop: (gone) => serve.stopAsked(gone),
-        openWithoutWindow: (path, stillWanted) => late.get('opener').openWithoutWindow(path, stillWanted, 'client')
+        openWithoutWindow: (path, stillWanted, clientId) =>
+          late.get('opener').openWithoutWindow(path, stillWanted, { clientId }),
+        clientRevoked: (clientId) => late.get('opener').clientRevoked(clientId)
       })
     }
   )
@@ -265,16 +271,21 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
       ...{ appFiles, policy: core.policy, prompts, log, dialog, windows, leave, scopeOf, broadcast },
       ...{ mayCloseShells, own },
       recents: rememberOpen.forgetting(profile.recents.environments),
-      unseen: {
+      lifecycle: {
+        pathPlatform: pathPlatformFor(platform.id),
+        visibilityChanged: rememberOpen.changed,
         // Ihre Sessions zählen für den Kern: Er fragt ihren Status ab jetzt, nicht erst beim Beenden.
-        openedWithoutWindow: environmentOpened,
-        closedWithoutWindow: () => services.environmentClosed(),
+        opened: environmentOpened,
+        closed: (root) => {
+          services.environmentClosed()
+          if (!headless) core.environmentClosed(root)
+        },
         worksIn: (folder) =>
           worksInFolder(
             {
               ...{ terminals, log, contributions: core.contributions, claudeOn: core.preferences.active },
               ...{ sessions: late.get('sessions'), nativeSessions: late.get('nativeSessions') },
-              workflowJobs: () => workflowJobs(),
+              workflowJobs: (root) => workflowJobs(root),
               pathPlatform: pathPlatformFor(platform.id)
             },
             folder
@@ -291,6 +302,7 @@ export function composeWindowPhase({ parts, shell, headless, serve, late }: Star
       stop: late.get('actions').stop
     })
   )
+  own(opener)
   late.bind({ opener })
   const diagnostics = parts.diagnostics(appFiles, log)
   // Vor `ready`; die Berichte bleiben auf dem Rechner (reliability/11).

@@ -63,6 +63,18 @@ function setupSession(tree: PtyProcessTree = 'session') {
   return { node, system, port, pty, exits }
 }
 
+it('eskaliert beim manuellen Beenden erst auf ausdrückliche Bestätigung', async () => {
+  const { system, pty } = setupSession()
+  pty.kill('hangup', true)
+  system.answer()
+  await vi.waitFor(() => expect(system.calls.killed).toEqual([SESSION_TARGETS]))
+  expect(system.calls.snapshots).toBe(1)
+  pty.kill('force', true)
+  await vi.waitFor(() => expect(system.calls.snapshots).toBe(2))
+  system.answer()
+  await vi.waitFor(() => expect(system.calls.killed).toEqual([SESSION_TARGETS, SESSION_TARGETS]))
+})
+
 describe('Prozessbaum unter Unix (terminal/25)', () => {
   it('erst die Momentaufnahme, dann SIGHUP an die Shell, nach 1 s SIGKILL an jede Gruppe', async () => {
     vi.useFakeTimers()
@@ -240,4 +252,55 @@ describe('Prozessbaum unter Unix (terminal/25)', () => {
       vi.useRealTimers()
     }
   })
+})
+
+it('wartet nach dem sanften Ende der Wurzel auch auf den letzten Job', async () => {
+  vi.useFakeTimers()
+  try {
+    const { node, system, pty, exits } = setupSession()
+    const snapshot = vi.spyOn(system.processes, 'snapshot').mockResolvedValue(TABLE)
+    const signal = vi.spyOn(system.processes, 'kill')
+    pty.kill('hangup', true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signal).toHaveBeenCalledWith(SESSION_TARGETS, 'SIGHUP')
+    snapshot.mockResolvedValue(TABLE.filter((row) => row.pid === 510))
+    node.emit('exit', { exitCode: 0 })
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(signal).toHaveBeenCalledOnce()
+    expect(exits).toHaveLength(0)
+    pty.kill('force')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(signal).toHaveBeenLastCalledWith({ groups: [510], pids: [] })
+    snapshot.mockResolvedValue([])
+    await vi.advanceTimersByTimeAsync(300)
+    expect(exits).toHaveLength(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('sendet ohne Prozessliste kein Signal an eine unvollständige Gruppe', async () => {
+  const { system, pty } = setupSession()
+  vi.spyOn(system.processes, 'snapshot').mockResolvedValue(undefined)
+  pty.kill('hangup', true)
+  await Promise.resolve()
+  expect(system.calls.killed).toEqual([])
+})
+
+it('behält beim Wechsel von manuellem Hangup zu Terminate dieselbe Gruppe ohne automatische Eskalation', async () => {
+  vi.useFakeTimers()
+  try {
+    const { node, system, pty } = setupSession()
+    const signal = vi.spyOn(system.processes, 'kill')
+    pty.kill('hangup', true)
+    pty.kill('terminate', true)
+    expect(system.calls.snapshots).toBe(1)
+    system.answer()
+    await vi.advanceTimersByTimeAsync(SESSION_KILL_AFTER_MS * 2)
+    expect(signal).toHaveBeenCalledOnce()
+    expect(signal).toHaveBeenCalledWith(SESSION_TARGETS, 'SIGHUP')
+    expect(node.calls.kill).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })

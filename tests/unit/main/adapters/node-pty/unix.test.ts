@@ -224,3 +224,13 @@ describe('Zusagen des PTY-Ports unter Unix', () => {
     expect(livingExits).toHaveLength(1)
   })
 })
+
+it('sendet beim manuellen Beenden ohne PID nur an das PTY selbst', async () => {
+  const { node, pty } = setup()
+  pty.kill('hangup', true)
+  expect(node.calls.kill).toEqual(['SIGHUP'])
+  pty.kill('force')
+  await pty.started
+  await Promise.resolve()
+  expect(node.calls.kill).toEqual(['SIGHUP', 'SIGKILL'])
+})

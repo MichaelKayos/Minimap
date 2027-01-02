@@ -387,11 +387,12 @@ export type SettingValue<K extends SettingKey> = SettingValues[K]
 export type SettingChange = { [K in SettingKey]: { key: K; value: SettingValues[K] } }[SettingKey]
 
 /**
+ * Erweiterungen schaltet nur der PluginService nach den Rückfragen zu offenen Arbeiten.
  * Was der allgemeine Kanal `settings.set` nicht annimmt: `agentApiAccess`, denn wer dort eine Stufe einträgt, gibt einem
  * Agenten Rechte in jedem Ordner; das geht nur durch das Tor (`access.pre-grant`, agenten-zugriff/44). Und die MCP-Server
  * von Ollama: Ihre Variablen gehen in den Schlüsselbund, und das kann scheitern (`settings.saveServers`, app-rahmen/133).
  */
-const NOT_BY_WINDOW = ['agentApiAccess', 'ollamaMcpServers', 'ollamaFolderMcpServers'] as const
+const NOT_BY_WINDOW = ['pluginSwitches', 'agentApiAccess', 'ollamaMcpServers', 'ollamaFolderMcpServers'] as const
 type NotByWindow = (typeof NOT_BY_WINDOW)[number]
 
 export const isWindowKey = (key: SettingKey): key is WindowSettingKey =>

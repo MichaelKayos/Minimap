@@ -18,12 +18,22 @@ import { useNativeStream } from './use-native-stream'
 
 type Conversation = InferOutput<typeof conversation>
 
+function unclearFirst({ history, snapshot }: Conversation) {
+  if (history.length !== 1 || snapshot.phase !== 'ended') return
+  const [first] = history
+  // Nach einem bestätigten Start wird die Session fortgesetzt, ohne den Auftrag zu wiederholen.
+  if (snapshot.lastRun) return
+  const event = first?.events[0]
+  return event?.kind === 'connection-lost' && event.sequence === snapshot.sequence ? first : undefined
+}
+
 export function useConversation(sessionId: SessionId, observed: (event?: NativeEvent) => void, pane?: PaneId) {
   const stream = useNativeStream()
   const store = useNativeChatStore()
   const plans = planMonitor(store.draftFor(sessionId))
   const persisted = useNativeDraft(sessionId, pane, plans.reset)
   const snapshot = shallowRef<NativeSnapshot>()
+  const unconfirmed = shallowRef<Conversation['history'][number]>()
   const disconnected = ref(false)
   const observing = ref(false)
   // Nur aus dem Hauptprozess und den bestätigten Ereignissen, nie aus dem gespeicherten Verlauf (G15).
@@ -42,6 +52,7 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
       persisted.remember(value)
       plans.reset(value.history)
     }
+    unconfirmed.value = unclearFirst(value)
     stream.reset(value.history)
     usage.value = lastTokens(value.history)
     snapshot.value = value.snapshot
@@ -63,6 +74,7 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
     if (event.kind === 'usage') usage.value = tokensOf(event)
     stream.append(event)
     snapshot.value = next
+    if (event.kind === 'connection-lost') void sync()
     return true
   }
   async function replay(after: number) {
@@ -152,5 +164,5 @@ export function useConversation(sessionId: SessionId, observed: (event?: NativeE
     store.unsubscribe(sessionId)
   })
   void sync()
-  return { ...stream, usage, snapshot, reset, disconnected, sync, persisted, observing, grants }
+  return { ...stream, unconfirmed, usage, snapshot, reset, disconnected, sync, persisted, observing, grants }
 }

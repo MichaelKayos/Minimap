@@ -1,3 +1,4 @@
+import type { FakePage } from '@tests/fakes/connection'
 import { memoryHistory } from '@tests/fakes/native-history'
 import { agentPrograms } from '@src/main/adapters/agent-programs'
 import { jsonProfile } from '@src/main/adapters/app-data/profile'
@@ -63,7 +64,13 @@ import { fakeWindowCapture } from '@tests/fakes/window-capture'
 import { cliCallsOn } from '@tests/fakes/cli-calls'
 
 /** Was beim Start geschieht, in dieser Reihenfolge: Hülle, Fenster, Menü und die Prüfung von Claude Code. */
-export const started = { order: [] as string[], pages: [] as unknown[], visible: true, minimized: false }
+export const started = {
+  order: [] as string[],
+  environmentPages: [] as FakePage[],
+  pages: [] as unknown[],
+  visible: true,
+  minimized: false
+}
 /** Was die Teile vom Zusammenbau bekommen: den Bereich der Fenster und wie viele Menüs gerade angemeldet sind. */
 export const host = { scopeOf: undefined as ScopeOf | undefined, menus: 0, windowParts: [] as WindowParts[] }
 
@@ -74,12 +81,13 @@ function fakeWindows(windowParts: WindowParts): AppWindows {
   started.order.push('fenster.anlegen')
   host.scopeOf = scopeOf
   host.windowParts.push(windowParts)
+  const environmentOf = () => ({ path: absolutePath(run.project || run.folder), name: run.project || run.folder })
   const registry = {
     pages: () => started.pages,
     focusedPage: () => null,
-    environmentPages: () => [],
+    environmentPages: () => started.environmentPages.map((page) => ({ page, environment: environmentOf() })),
     // Jede Seite zeigt den Testordner als Umgebung; so erreichen Nachrichten die Teile je Fenster.
-    environmentOf: () => ({ path: absolutePath(run.project || run.folder), name: run.project || run.folder }),
+    environmentOf,
     // Kein Fenster hat eine Lage: Für die Agenten-API ist jedes `tray`.
     windowPresence: () => null,
     startPage: () => null,
@@ -430,6 +438,7 @@ export function useComposeFolder(): void {
     run.project = ''
     started.order.length = 0
     started.pages = []
+    started.environmentPages = []
     started.visible = true
     started.minimized = false
     host.scopeOf = undefined

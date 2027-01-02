@@ -13,7 +13,7 @@ import type { SessionEndReason } from '../../shared/sessions/session-record'
 import type { AgentCliResult, CliCalls } from '../ports/agent-cli'
 import type { CommitTurns } from '../ports/commit-turn'
 import type { UnattendedAccount } from '../ports/unattended-account'
-import type { SessionRegister } from './session-register'
+import type { RunService } from './session-service'
 import { singleRun } from './single-run'
 
 type Calls = Pick<CliCalls, 'pipes' | 'start' | 'forAccount'>
@@ -61,7 +61,7 @@ async function propose(
 }
 
 export function commitTurns(
-  book: SessionRegister | undefined,
+  book: RunService | undefined,
   service: Calls,
   accounts: Pick<UnattendedAccount, 'of' | 'stopIn'>,
   turnStop: (root: string, instanceId: string, cwd?: string) => TurnStop | undefined,
@@ -76,6 +76,7 @@ export function commitTurns(
     if (!calls.pipes) return
     return async (cwd, prompt, signal) => {
       const finish = singleRun(book, 'commit', account, cwd, undefined, folder)
+      if (typeof finish !== 'function') return fail('failed')
       let end: SessionEndReason = 'failed'
       try {
         const stop = (): TurnStop | 'cancelled' | undefined =>

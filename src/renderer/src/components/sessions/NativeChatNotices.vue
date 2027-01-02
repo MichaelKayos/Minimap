@@ -16,6 +16,7 @@ import NativeHistoryWarning from './NativeHistoryWarning.vue'
 import NativeRunStatus from './NativeRunStatus.vue'
 
 const props = defineProps<{
+  resend?: boolean
   sessionId: SessionId
   reading: { atEnd: boolean; canHold: boolean; held: boolean; toLatest(): void; toggleHold(): void }
   observing: boolean
@@ -57,6 +58,7 @@ const holdLabel = computed(() => (props.reading.held ? t.value.reading.resume : 
     </button>
   </p>
   <NativeRunStatus
+    :resend="resend"
     v-else
     :snapshot="snapshot"
     :reason="reason"

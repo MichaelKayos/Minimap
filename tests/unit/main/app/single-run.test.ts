@@ -3,11 +3,12 @@ import { parse } from 'valibot'
 import { memoryAppData } from '@tests/fakes/app-data'
 import { storedFile } from '@src/main/adapters/app-data/call-files'
 import { APP_FILES } from '@src/main/ports/app-data'
-import { createSessionRegister, singleRun } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { beginTurn } from '@src/main/sessions'
 import { accountTurns, createProviderPolicy } from '@src/main/providers'
 import { collectTurn } from '@src/main/agent-inbox/turn-outcome'
-import { ticketTurn } from '@src/main/autopilot/ticket-turn'
-import { readOnlyReply } from '@src/main/providers/read-only-reply'
+import { ticketTurn } from '@src/main/sessions/ticket-turn'
+import { readRoutineReply, readOnlyReply } from '@src/main/providers/read-only-reply'
 import { runThought } from '@src/main/agents/thought'
 import { catalogueTexts } from '@src/shared/prompts/text-of'
 import { absolutePath } from '@src/shared/brands'
@@ -32,7 +33,7 @@ const decision = { kind: 'reply', body: 'Ja.' } as const
 const reserve = () => ({ dispose: vi.fn() })
 function setup() {
   const file = storedFile(memoryAppData().appData, APP_FILES.sessionRegister)
-  const open = () => createSessionRegister(file, { error: vi.fn() })
+  const open = () => testSessionRegister(file, { error: vi.fn() })
   const book = open()
   const policy = createProviderPolicy(
     () => [],
@@ -42,7 +43,7 @@ function setup() {
     undefined,
     undefined,
     undefined,
-    (source, id, root, environment) => singleRun(book, source, id, root, undefined, environment)
+    beginTurn(book)
   )
   const turns: AgentTurns = {
     async *startTurn(request) {
@@ -54,7 +55,7 @@ function setup() {
   const standard = (source: 'thought' | 'assistant') =>
     accountTurns({ of: () => account }, () => ({ turns }), policy, source)
   const abort = new AbortController()
-  return { book, open, policy, turns, standard, abort, signal: abort.signal }
+  return { file, book, open, policy, turns, standard, abort, signal: abort.signal }
 }
 
 it('erhält Antworten je Weg und speichert je Lauf nur seine Herkunft und sein Ende', async () => {
@@ -215,3 +216,49 @@ it.each(['fehlend', 'doppelt', 'fremd'])(
     expect(book.snapshot().records).toMatchObject([{ reason: 'failed' }])
   }
 )
+
+it('führt eine Routine auch mit der vom Anbieter vergebenen Session als einen Lauf', async () => {
+  const { book, policy, signal } = setup()
+  const provider = policy.turns(
+    {
+      async *startTurn() {
+        yield {
+          kind: 'session-bound',
+          sessionId: parse(turnInputSchema, { ...input, session: { kind: 'new', id: 'remote' } }).session.id
+        }
+        yield { kind: 'result', decision }
+      }
+    },
+    'codex',
+    'routine',
+    cwd
+  )
+  expect(await readRoutineReply(provider, { ...input, ephemeral: true }, signal)).toBe(decision.body)
+  expect(book.snapshot().records).toMatchObject([
+    {
+      id: input.session.id,
+      origin: { agent: input.agentId, singleTurn: 'routine' },
+      lifecycle: 'ended',
+      reason: 'exited',
+      backend: { provider: 'codex' }
+    }
+  ])
+})
+
+it('startet die Routine erst nach gespeichertem Start und lässt einen neuen Versuch zu', async () => {
+  const { file, book, open, turns, policy, signal } = setup()
+  const run = vi.spyOn(turns, 'startTurn')
+  const provider = policy.turns(turns, account, 'routine', cwd)
+  const request = { ...input, ephemeral: true } as const
+  vi.spyOn(file, 'update').mockReturnValueOnce({ ok: false, reason: 'io' })
+  await readRoutineReply(provider, request, signal)
+  expect(run).not.toHaveBeenCalled()
+  expect(book.read.get(input.session.id)).toBeUndefined()
+  expect(await readRoutineReply(provider, request, signal)).toBe(decision.body)
+  expect(run).toHaveBeenCalledOnce()
+  book.dispose()
+  expect(open().read.get(input.session.id)).toMatchObject({
+    origin: { singleTurn: 'routine', agent: input.agentId },
+    lifecycle: 'ended'
+  })
+})

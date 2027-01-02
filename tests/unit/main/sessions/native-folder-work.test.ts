@@ -171,3 +171,10 @@ describe('Native Sessions eines Ordners', () => {
     })
   })
 })
+
+it('ein Verbindungsverlust genügt nicht zum Löschen der Sandbox', async () => {
+  const lost = { ...item('/box', 'ended'), unconfirmed: () => true }
+  const folder = work({ lost })
+  expect(await folder.end(inBox)).toBe(false)
+  expect(folder.isOpen(inBox)).toBe(true)
+})

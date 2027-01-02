@@ -254,6 +254,8 @@ describe('Auftrag anlegen und zustellen (Q10, N5, S5, S8)', () => {
     expect(queue.pending(world.env, prototype, undefined)).toBe(true)
     // Laufende Arbeit für Beenden und Abschalten des Studios (erweiterungen/36).
     expect(queue.running()).toBe(1)
+    expect(queue.running(world.env)).toBe(1)
+    expect(queue.running(absolutePath(join(world.directory, 'anders')))).toBe(0)
     expect(queue.pending(world.env, 'pr-01m9fh5nt0garhjtzz', kunde)).toBe(true)
     expect(queue.pending(world.env, 'pr-01m9fh5nt0garhjtzz', fremd)).toBe(false)
     expect(queue.pending(absolutePath(join(world.directory, 'anders')), prototype, kunde)).toBe(false)

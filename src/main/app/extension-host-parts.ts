@@ -21,7 +21,11 @@ import type { RuntimeObserver } from '../ports/runtime-observer'
 import type { AbsolutePath } from '../../shared/brands'
 import type { HostInfo } from '../../shared/host'
 import { corePlugins } from '../../shared/plugins'
-import { isSwitchedOff, switchedOff, USER_EXTENSIONS, switchedOrder } from '../../shared/plugins/order'
+import type { PluginList } from '../../shared/agent-api/operations/plugins'
+import { pluginList } from '../ipc/plugins/plugin-list'
+import { createPluginService } from '../ipc/plugins/plugin-service'
+import { userExtensions as userContract } from '../../shared/contract/user-extensions'
+import { isSwitchedOff, USER_EXTENSIONS } from '../../shared/plugins/order'
 import { pathPlatformFor } from '../../shared/path-containment'
 import type { ContributedOperations } from '../agent-api'
 import type { AppFiles } from '../host'
@@ -120,6 +124,7 @@ interface Options {
    * deren Ordner zählen am MCP-Endpunkt (mcp-server/04, Q18).
    */
   registry: Pick<WindowRegistry, 'environmentPages' | 'focusedPage'>
+  openEnvironments(): readonly AbsolutePath[]
   /**
    * Der Ablauf zum Beenden (`quitFlow`): `request` beendet die App; bricht die Rückfrage ab, ruft er `cancelled`.
    * `isQuitting`: ob sie gerade endet (für die Erweiterungs-Entwicklung, erweiterungen/32).
@@ -153,6 +158,7 @@ export const hostOf = (
 /** Die Aufsicht mit den Routen dazu, der Start nach den Routen und der Neustart als Schritt beim Beenden. */
 export function extensionHostParts(options: Options): Disposable &
   Shutdown & {
+    listPlugins(root: AbsolutePath): Promise<PluginList>
     host: ExtensionHost & HostRoutes
     /**
      * Was die Routen bekommen: die Aufsicht, die Regeln der Werkzeuge „extensions“, der Client der API v1 für die
@@ -172,7 +178,7 @@ export function extensionHostParts(options: Options): Disposable &
     start(): void
     /** Ein Neustart ist vorgemerkt: Das Beenden gilt dann nur ihm (sandbox-projekt/09). */
     restarting(): boolean
-    /** Das letzte Fenster der Umgebung `root` ist zu. */
+    /** Die letzte Öffnung der Umgebung `root` ist beendet. */
     closed(root: AbsolutePath): void
   } {
   const { parts, router, settings, userExtensions, core } = options
@@ -202,20 +208,33 @@ export function extensionHostParts(options: Options): Disposable &
     if (part.key !== part.id && root !== environment) return false
     return userExtensions.keyOf(part.id, root) === part.key
   }
-  const host = createExtensionHost({
+  const plugins = createPluginService(
+    (part, lifecycle) => {
+      // Profilweite Instanzen gelten auch für die Startseite ohne Ordner.
+      if (part.key === part.id) return options.broadcast(userContract.lifecycle, { key: part.key, lifecycle })
+      for (const { page, environment } of options.registry.environmentPages()) {
+        if (appliesIn(part, environment.path)) publish(page, userContract.lifecycle, { key: part.key, lifecycle })
+      }
+    },
+    () => {
+      if (initial) void host.refresh()
+    },
+    (rows) => options.broadcast(contract.pluginLifecycleChanged, rows)
+  )
+  const host: ExtensionHost = createExtensionHost({
     runtime: parts ? options.runtime : undefined,
     start: () => (parts ? parts.ipc.start(build) : { dispose() {}, onExit() {} }),
     parts: async () => (parts ? userExtensions.mainParts() : []),
     isOff,
     safeMode: parts?.safeMode ?? false,
-    // Was eine Nutzer-Erweiterung in `uses` nennen darf: die Kern-Erweiterungen nach dem Schalter (Q22).
-    core: () => switchedOrder(corePlugins, switchedOff(corePlugins, settings.get('pluginSwitches'))).start,
+    // Nur verfügbare Haupt-Teile erfüllen eine Abhängigkeit (auch bei verzögertem Startfehler).
+    core: plugins.read.core,
     environmentOf: userExtensions.environmentOf,
     mayIntercept: appliesIn,
     environmentOpen(key) {
-      const pages = options.registry.environmentPages()
+      const open = options.openEnvironments()
       const root = userExtensions.environmentOf(key)
-      return root ? pages.some((page) => page.environment.path === root) : pages.length > 0
+      return root ? open.some((folder) => folder === root) : open.length > 0
     },
     // Die Fenster hören auf `extension.disabled` (architecture/135); kein eigener Kanal daneben. Das Menü baut neu.
     notify: (key, reason) => {
@@ -235,6 +254,7 @@ export function extensionHostParts(options: Options): Disposable &
     settings,
     host: options.platform.id
   })
+  const observed = host.onParts(plugins.reports.parts)
   const status = createExtensionStatus(host, options.broadcast)
   const { capabilities, operations } = options
   // Der Schalter gilt sofort, noch vor dem Abgleich des Hosts.
@@ -330,6 +350,12 @@ export function extensionHostParts(options: Options): Disposable &
   const routed: ExtensionHost & HostRoutes = {
     checksReady,
     ...host,
+    coreAvailable: plugins.reports.core,
+    coreLifecycle: plugins.read.coreLifecycle,
+    lifecycleOf: plugins.read.lifecycle,
+    activated(key, sender) {
+      if (host.isCurrent(sender)) plugins.reports.activated(key)
+    },
     diagnostic: diagnostics.receive,
     status: (key, word) => status.set(key, word),
     statusOf: (key) => status.wordOf(key),
@@ -350,6 +376,10 @@ export function extensionHostParts(options: Options): Disposable &
     }
   }
   return {
+    async listPlugins(root) {
+      const listed = await userExtensions.list(root, { inspect: true })
+      return pluginList(plugins.read, listed, settings.get('pluginSwitches'), host.failures())
+    },
     waitingForTrust: () => firstList().catch(() => false),
     host: routed,
     routes: {
@@ -386,6 +416,7 @@ export function extensionHostParts(options: Options): Disposable &
     dispose() {
       diagnostics.dispose()
       userMenu.dispose()
+      observed.dispose()
       status.dispose()
       offered?.dispose()
       callers.dispose()

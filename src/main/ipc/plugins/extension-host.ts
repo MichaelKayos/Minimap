@@ -97,6 +97,7 @@ export interface ExtensionHost extends Disposable {
   refresh(): Promise<void>
   /** Eine Verbindung hat ihr `welcome` bekommen; die des Hosts nimmt die Aufsicht. */
   opened(connection: Connection): void
+  isCurrent(sender: Connection): boolean
   /** Die Instanzen (`<id>` oder `<id>.<scope>`), die die Aufsicht in diesem Lauf abschaltete, mit Grund. */
   failures(): ReadonlyMap<string, FailureReason>
   /** Der Kern trennte den Host wegen `slow-consumer`; ab `cursor` liest der nächste nach (ADR 0027). */
@@ -451,6 +452,7 @@ export function createExtensionHost(options: Options): ExtensionHost {
     safeMode,
     refresh,
     interceptors,
+    isCurrent: (sender) => sender === connection && !sender.isClosed(),
     opened(opened) {
       if (opened.kind !== 'extension-host' || !current) return
       if (opened !== connection) permissions.clear()

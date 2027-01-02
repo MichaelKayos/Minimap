@@ -22,9 +22,11 @@ interface RawPty<E> {
 }
 
 interface HandleOptions<E> {
+  pid?(): number | undefined
+  onPid?(report: (pid: number) => void): void
   started: Promise<boolean>
   /** Schickt die Art des Beendens an den Prozess. Je Art höchstens einmal, `force` erst nach dem Start. */
-  kill(mode: KillMode): void
+  kill(mode: KillMode, manual?: boolean): void
   /** Macht aus dem gemeldeten Ende die Fakten des Ports. */
   exitOf(raw: E, facts: { beforeOutput: boolean; killed: boolean }): PtyExit
   /** Die Prozesse unter dem Prozess, solange er läuft (terminal/49, terminal/74); `undefined`: nicht feststellbar. */
@@ -88,10 +90,11 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
     }
   }
 
-  const send = (mode: KillMode): void => {
+  const send = (mode: KillMode, manual?: boolean): void => {
     if (ending) return
     try {
-      options.kill(mode)
+      if (manual) options.kill(mode, true)
+      else options.kill(mode)
     } catch (error) {
       log.error('Terminal beenden', error)
     }
@@ -115,6 +118,8 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
   })
 
   const handle: PtyHandle = {
+    ...(options.pid && { pid: options.pid }),
+    ...(options.onPid && { onPid: options.onPid }),
     started,
     write(text) {
       if (!ending) raw.write(text)
@@ -130,14 +135,14 @@ export function ptyHandle<E>(raw: RawPty<E>, options: HandleOptions<E>): Adapter
     },
     pause: () => flow(true),
     resume: () => flow(false),
-    kill(mode) {
+    kill(mode, manual) {
       if (ending || sent.has(mode)) return
       sent.add(mode)
       killed = true
       // Ein angehaltenes Terminal läse sein Ende nicht.
       flow(false)
       if (mode === 'force') void started.then((running) => running && send(mode))
-      else send(mode)
+      else send(mode, manual)
     },
     async tree(age = 'fresh') {
       if (ending) return []

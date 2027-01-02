@@ -112,7 +112,7 @@ nordlicht(({ openProject }) => {
       await test.step('Das Design-Studio anhaken', async () => {
         await studioSwitch().click()
         await expect(studioSwitch()).toBeChecked()
-        await expect(studioSwitch()).toHaveAccessibleDescription('an')
+        await expect(studioSwitch()).toHaveAccessibleDescription(/^an · Hauptteil (startbereit|aktiv)$/)
         await expect(studioArea()).toBeVisible()
       })
 
@@ -153,7 +153,7 @@ nordlicht(({ openProject }) => {
         await byRole('button', /^Abbrechen/, switchOffQuestion()).click()
         await expect(switchOffQuestion()).toHaveCount(0)
         await expect(studioSwitch()).toBeChecked()
-        await expect(studioSwitch()).toHaveAccessibleDescription('an')
+        await expect(studioSwitch()).toHaveAccessibleDescription(/^an · Hauptteil (startbereit|aktiv)$/)
         await expect(studioArea()).toBeVisible()
       })
 

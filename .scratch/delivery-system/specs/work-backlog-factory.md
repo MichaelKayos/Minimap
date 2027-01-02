@@ -1,20 +1,24 @@
 # Work Backlog Factory
 
+[Überblick über die Entwürfe](../spec.md#work-backlog-factory) · [Einrichtung](work-backlog-factory-konfiguration.md) · [Beispiel](work-backlog-factory-ablauf.md) · [Software-Design](work-backlog-factory-architektur.md)
+
 **Du priorisierst Epics und Features. Die Factory macht aus einem klaren Wunsch ein Ticket mit lokalem Draft-PR und führt es Schritt für Schritt bis zu deiner Abnahme.**
 
 Designentwurf vom 01.01.2027 · Delivery System S · Profilvorschlag `komplex` wegen der Grenzen zwischen Backlog, Workflows, Sessions und Schreibrechten. [Designticket 36](../issues/36-work-backlog-factory-entwerfen.md) · [Lokaler Draft-PR](../../../.minimap/pull-requests/pr-delivery-system-s-work-backlog-a62e594.md)
+
+[Zwei Betriebsarten, dieselben Übergaben](work-backlog-factory-uebergaben.md) · [Vom Konto bis zur laufenden Factory](work-backlog-factory-reise.md)
 
 ## Ein Auftrag
 
 > Bitte ergänze den CSV-Export um eine Spalte für den Status.
 
-Im Projekt Nordlicht ist der CSV-Export bereits priorisiert. Die Factory bestätigt den Eingang, verknüpft das neue Ticket mit seinem lokalen Draft-PR und zeigt, wann es an die Reihe kommt. Eine zweite Eingabe zum gleichen Ticket ergänzt den Auftrag. Liefert der Worker die Änderung, prüft ein frischer Einsatz derselben Vorlage genau diesen Stand. Du bekommst ein Ergebnis mit Prüfurteil und entscheidest über Abnahme und Veröffentlichung getrennt.
+Im Projekt Nordlicht ist der CSV-Export bereits priorisiert. Die Factory bestätigt den Eingang, verknüpft das neue Ticket mit seinem lokalen Draft-PR und zeigt, wann es an die Reihe kommt. Eine zweite Eingabe zum gleichen Ticket ergänzt den Auftrag. Die ausführende Factory setzt für die Prüfung eine frische Session derselben Worker-Vorlage ein. Du bekommst ein Ergebnis mit Prüfurteil und entscheidest über Abnahme und Veröffentlichung getrennt.
 
-[Factory einrichten](work-backlog-factory-konfiguration.md) · [Beispiel mit zwei Epics durchspielen](work-backlog-factory-ablauf.md) · [Daten, Ereignisse und Wiederanlauf](work-backlog-factory-architektur.md)
+[Offene Regel am Ticket klären](work-backlog-factory-ablauf.md#wenn-bei-j02-eine-regel-fehlt) · [Entscheidungen für das erste Inkrement](#entscheidungen)
 
 ## Wie die Entwürfe zusammenhängen
 
-Die [Produktvision](https://github.com/Luis85/Minimap-Fork/pull/36) beschreibt Minimap als lokalen Orchestrator von der Idee bis zum Produkt. Der [Projektstart mit Remote Control](https://github.com/Luis85/Minimap-Fork/pull/28) führt in den Projektchat. Dort laufen die Rückmeldungen der Agenten zusammen. Der [Session-Dienst](https://github.com/Luis85/Minimap-Fork/pull/30) verwaltet die einzelnen Chats. Die Work Backlog Factory übernimmt daraus klar umrissene Aufträge und macht die Arbeit am Ticket nachvollziehbar.
+Die [Produktvision](../../../VISION.md) beschreibt Minimap als lokalen Orchestrator von der Idee bis zum Produkt. Der [Projektstart mit Remote Control](../../remote-control/specs/projektstart.md) führt in den Projektchat. Dort laufen die Rückmeldungen der Agenten zusammen. Der [Session-Dienst](../../remote-control/specs/projektstart/architektur.md#abgleich-mit-pr-30) führt das Register. Die Factory übernimmt [gezielt an sie gerichtete Aufträge](work-backlog-factory-architektur.md#vom-projektchat-in-die-factory) und macht die Arbeit am Ticket nachvollziehbar.
 
 ## Problem
 
@@ -26,11 +30,11 @@ Wenn die Factory Aufnahme, Auswahl und Übergaben nachvollziehbar verbindet, rei
 
 ## Ziel
 
-Im ersten Probelauf lässt sich ohne Lesen der Worker-Chats erklären, was gerade läuft, warum es gewählt wurde und was noch eine Entscheidung braucht. Für den CSV-Wunsch ohne Nacharbeit erwarten wir **ein Ticket, einen lokalen Draft-PR, zwei getrennte Einsätze und keine Veröffentlichung ohne Einzelentscheidung**. Es liegen noch keine Betriebsdaten vor.
+Im Probelauf zum CSV-Export siehst du in beiden Betriebsarten ein Ticket und seinen lokalen Draft. Du kannst nachvollziehen, wer die Arbeit übernommen und wer sie getrennt davon geprüft hat. Ergebnis und Urteil kommen zusammen bei dir an. Über die Veröffentlichung entscheidest du am Ticket.
 
 ## Das erste Inkrement
 
-Eine lokale Factory in einem Work Backlog mit einem aktiven Orchestrator, einer wiederverwendbaren Worker-Vorlage und **einem gleichzeitig belegbaren Platz**. Sie nimmt Wünsche an, arbeitet priorisierte Tickets selbstständig ab und legt geprüfte Ergebnisse vor. Eine wartende Frage gibt den Platz erst frei, wenn der Einsatz seinen Zwischenstand gesichert und das Schreiben beendet hat.
+**Lokal** arbeitet eine Factory mit einem Orchestrator und einer wiederverwendbaren Worker-Vorlage. Ein Platz reicht für die getrennten Einsätze. **Im Verbund** führt die Main-Factory das Backlog ohne eigene Worker. Eine verbundene Subfactory übernimmt jeweils die Ausführung. In beiden Fällen durchläuft der Auftrag [dieselben vier Übergaben](work-backlog-factory-uebergaben.md#vier-gemeinsame-übergaben).
 
 ```mermaid
 flowchart TD
@@ -42,24 +46,26 @@ flowchart TD
   K -->|nein| F[Frage am Ticket]
   F -->|deine Antwort| K
   K -->|ja| Q[Ausführbare Schritte nach Priorität]
-  Q --> B[Worker setzt um]
+  Q -->|Erste Vergabe| Z[Eine Factory übernimmt]
+  Z --> B[Worker setzt um]
+  Q -->|Korrektur| B
   B -->|Stand und Belege| Q
-  Q --> R[Frischer Einsatz prüft]
+  Q -->|Lieferung vorhanden| R[Getrennter Einsatz prüft]
   R -->|erster Befund| Q
   R -->|erneuter Befund| D[Stand und beide Befunde an den Menschen]
   R -->|geprüfter Stand| H[Abnahme durch den Menschen]
 ```
 
-**Was bewusst später kommt.** Mehrere gleichzeitig aktive Worker, Integrations-Worker für parallele Änderungen, mehrere ausführende Rechner und frei verschachtelte Orchestratoren. Der erste Ablauf braucht weder einen Cloud-Start noch einen eigenen Workflow-Editor. Die vorhandenen Pläne für [Einrichtung, Pause und Rechte](factory-am-backlog.md) und den [Git-Kanal in der Inbox](kanal-in-der-inbox.md) behalten ihren eigenen Umfang.
+**Weitere Ausbaustufen.** Mehrere Hierarchieebenen, parallele Integration und ein Workflow-Editor bleiben gesonderte Themen. Die vorhandenen Pläne für [Einrichtung, Pause und Rechte](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/specs/factory-am-backlog.md) und den [Git-Kanal in der Inbox](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/specs/kanal-in-der-inbox.md) behalten ihren eigenen Umfang.
 
 ## So bedienst du die Factory
 
 | Stelle im Work Backlog | Was du siehst und steuerst |
 | --- | --- |
-| **Factory einrichten** | Du wählst die Epics und Features und einen gemeinsamen Ticket-Workflow. Die Factory schlägt passende Agenten und Worker-Vorlagen für seine Rollen vor. Du kannst sie ändern. Die Vorschau zeigt Schritte, Rechte, Kapazität, verknüpfte Arbeit und die erste mögliche Vergabe samt Begründung. |
+| **Factory einrichten** | Du wählst Betriebsart, Epics und Features sowie einen gemeinsamen Ticket-Workflow. Lokal prüfst du vorgeschlagene Agenten und Vorlagen. Im Verbund wählst du die Subfactories und siehst, welche Arbeit du mit ihnen teilen würdest. |
 | **Aktivieren** | Der Einrichtungsworkflow prüft die Angaben. Ein laufender Autopilot beendet seinen Auftrag und ruht anschließend. Erst dann darf die Factory Arbeit abrufen. Eine Vorschau startet keinen Agenten. |
 | **Inbox** | Du schreibst Wünsche und Feedback, beantwortest eine Frage oder änderst die Reihenfolge. Ist das Ziel unklar, klärt die Factory den Bezug im Faden. Fehlt bei einem klaren Auftrag eine Regel, siehst du die Frage neben den Links zu Ticket und Draft. |
-| **Läuft / Als Nächstes** | Pro Einsatz siehst du Ticket, lokale PR-Akte, Schritt, Rolle, Stand und Auswahlgrund. „Als Nächstes“ ist eine aktuelle Vorschau. Vor jedem Start prüft die Factory erneut. |
+| **Läuft / Als Nächstes** | Du siehst Ticket, lokalen Draft, zuständige Factory, Stand und Auswahlgrund. Lokal kannst du den Einsatz öffnen. Im Verbund siehst du die letzte bestätigte Meldung. Die Vorschau reserviert keine Arbeit. |
 | **Braucht dich** | Eine Frage, eine geschützte Entscheidung oder ein Ergebnis zur Abnahme erscheint genau einmal. Eine Rückfrage, die der direkte Orchestrator selbst beantworten kann, bleibt bei ihm. |
 | **Journal** | Vom Eingang zur Entscheidung, von dort zu Ticket, Draft-PR, Einsatz und Prüfbeleg. Du kannst einen Eintrag lesen, ohne dadurch einen neuen Agentenlauf auszulösen. |
 | **Pausieren / Übernehmen** | Pause verhindert neue Einsätze. Die laufende Arbeit darf einen sicheren Stand erreichen. Übernehmen reserviert ein bestimmtes Ticket für dich und übergibt das Schreibrecht kontrolliert. |
@@ -69,10 +75,11 @@ flowchart TD
 
 **Vom Nutzer festgelegt am 01.01.2027**
 
+- Lokale Factory und Verbund sind gleichwertig. Beide verwenden dieselben Übergaben. [Entscheidung R8](work-backlog-factory-reise.md#entscheidungen)
 - Im ersten Inkrement gilt ein gemeinsamer Ticket-Workflow für alle ausgewählten Epics und Features. Die fachlichen Kriterien stammen aus dem jeweiligen Auftrag und Feature.
 - Der Workflow verlangt Rollen. Die Factory schlägt passende Agenten und Worker-Vorlagen vor. Der Mensch kann die Besetzung ändern. [Einrichtung am Beispiel Nordlicht](work-backlog-factory-konfiguration.md#wie-aus-einer-rolle-ein-einsatz-wird)
 - Der Mensch setzt die Reihenfolge der Epics und der Features. Der Factory-Orchestrator entscheidet über die Tickets innerhalb dieser Ordnung und delegiert die Arbeit gemäß Workflow und Ticketspalte.
-- Stehen Auftrag und Feature fest, entstehen Ticket und lokaler Draft-PR sofort. Fehlt eine fachliche Regel, siehst du beide mit der offenen Frage. Erst wenn deine Antwort die Lücke schließt, darf die Umsetzung an der Auswahl teilnehmen. Ist schon der Auftrag unklar, fragt die Factory zuerst im Faden nach.
+- Stehen Auftrag und Feature fest, entstehen Ticket und lokaler Draft-PR sofort. Fehlt eine fachliche Regel, siehst du beide mit der offenen Frage. Erst wenn deine Antwort die Lücke schließt, kann die Factory das Ticket zur Umsetzung auswählen. Ist schon der Auftrag unklar, fragt die Factory zuerst im Faden nach.
 - Der Orchestrator überträgt belegte Regeln mit ihren Quellen als prüfbare Kriterien ins Ticket. Sind die Regeln vollständig, kann der erste Worker direkt umsetzen. [Beispiel für die Übergabe](work-backlog-factory-ablauf.md#was-im-ticket-steht)
 - Ist das wichtigste Epic blockiert, zählt das nächste ausführbare Ticket. Sobald das höhere Epic wieder frei ist, erhält es beim nächsten Start Vorrang. Ein laufender Einsatz wird dafür nicht abgebrochen.
 - Innerhalb desselben Features zuerst Blockaden lösen, danach begonnene Arbeit abschließen und bei Gleichstand den ältesten Auftrag wählen. Die [Auswahlregel](work-backlog-factory-ablauf.md#welcher-einsatz-startet) gilt vor jedem Start.
@@ -83,20 +90,21 @@ flowchart TD
 **Vorschläge für das Designreview**
 
 - Die Factory arbeitet nur im ausdrücklich aktivierten Umfang. Bestehende Tickets können bei der Einrichtung einbezogen werden. Ein klarer Wunsch außerhalb der Prioritäten bleibt sichtbar, bis der Mensch ihn zuordnet. Die Factory vergibt selbst keinen Epic- oder Feature-Rang.
-- Das erste Inkrement endet an der lokalen Abnahme. Merge und Schließen bleiben eigene, geschützte Schritte. Die späteren Optionen aus [F1 und F2](../issues/19-mergen-und-schliessen-durch-das-team.md) sind beide aus.
+- Das erste Inkrement führt in beiden Betriebsarten zur menschlichen Abnahme im Projekt. Merge und Schließen bleiben eigene, geschützte Schritte. Die späteren Optionen aus [F1 und F2](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/issues/19-mergen-und-schliessen-durch-das-team.md) sind beide aus.
 
 ## Anforderungen
 
-- **A1** · muss · Ein gemeinsamer Ticket-Workflow gilt für alle ausgewählten Epics und Features. Für seine Rollen schlägt die Factory passende Agenten und Vorlagen vor. Vor der Aktivierung kann der Mensch die Besetzung ändern und Umfang, Kapazität sowie fehlende Rechte je Schritt ohne Außenwirkung prüfen. · Quelle: Nutzerentscheidungen zu Standard und Besetzung, [Einrichtung](../issues/15-workflow-factory-einrichten.md)
+- **A1** · muss · Ein gemeinsamer Ticket-Workflow gilt für alle ausgewählten Epics und Features. Für seine Rollen schlägt die Factory passende Agenten und Vorlagen vor. Vor der Aktivierung kann der Mensch die Besetzung ändern und Umfang, Kapazität sowie fehlende Rechte je Schritt ohne Außenwirkung prüfen. · Quelle: Nutzerentscheidungen zu Standard und Besetzung, [Einrichtung](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/issues/15-workflow-factory-einrichten.md)
 - **A2** · muss · Wünsche, Feedback und Priorisierungen kommen über die Inbox an und bleiben mit Entscheidung und Wirkung im Journal nachvollziehbar. · Quelle: Nutzerauftrag
 - **A3** · muss · Bei eindeutigem Auftrag und Feature entsteht sofort genau ein lokales Paar. Der Orchestrator hält prüfbare Kriterien mit Quellen im Ticket fest. Eine offene fachliche Regel sperrt die Umsetzung bis zur klärenden Antwort am selben Paar. Bei vollständigen Kriterien entfällt ein vorbereitender Worker-Einsatz. Rückfragen, Wiederholungen und Nacharbeit behalten die Identität des Auftrags. · Quelle: Nutzerentscheidungen zu Aufnahme und Kriterien
 - **A4** · muss · Menschliche Epic- und Feature-Ränge haben Vorrang. Innerhalb des ersten ausführbaren Features zählt in dieser Reihenfolge, ob ein Ticket andere freigibt, ob es begonnen wurde und wie alt es ist. Die Auswahl gilt für den nächsten Start. · Quelle: Nutzerentscheidungen zur Auswahl
-- **A5** · muss · Workflow-Schritt und Ticketspalte bestimmen den zulässigen Einsatz. Worker erhalten Workspace und Rechte zugeteilt und dokumentieren ihren Stand am Ticket. · Quelle: Nutzerauftrag und [Orchestrator-Entwurf im Fork](https://github.com/Luis85/Minimap-Fork/pull/28)
+- **A5** · muss · Workflow-Schritt und Ticketspalte bestimmen den zulässigen Einsatz. Worker erhalten Workspace und Rechte zugeteilt und dokumentieren ihren Stand am Ticket. · Quelle: Nutzerauftrag und [Orchestrator und Worker](../../remote-control/specs/projektstart/orchestrator.md)
 - **A6** · muss · Ein eigener Prüfeinsatz derselben Vorlage bewertet den gelieferten Stand. Bei Erfolg kommen Ergebnis und Urteil zusammen. Auf einen Befund folgt eine automatische Korrektur mit erneuter Prüfung. Bei erneutem Befund erhält der Mensch Stand und beide Befunde. · Quelle: Nutzerentscheidungen zur Prüfung und Nacharbeit
-- **A7** · muss · Eine fachliche Frage geht zuerst an den direkten Auftraggeber. Weitergabe verwendet dieselbe Frage. Statusmeldungen und Wiederholungen starten keine Prompt-Kette. · Quelle: [Ereignisse und Inbox](https://github.com/Luis85/Minimap-Fork/blob/a6892318b02d69ed4655beaa6712dbad4544fc27/.scratch/remote-control/specs/projektstart/ereignisse.md)
-- **A8** · muss · Veröffentlichungen brauchen je Ticket eine menschliche Entscheidung. Die Factory startet, arbeitet und prüft ohne GitHub-Verbindung. · Quelle: Nutzerentscheidung zur lokalen Arbeit
-- **A9** · muss · Pause, menschliche Übernahme, Abbruch und Wiederanlauf dürfen weder den Schreiber verdoppeln noch einen alten Stand freigeben. · Quelle: [Factory am Backlog](factory-am-backlog.md), [Produktvision](https://github.com/Luis85/Minimap-Fork/pull/36)
-- **A10** · muss · Das Ticket bleibt mit Feature, Epic, Draft-PR, Workflow-Lauf, Einsätzen und Belegen auffindbar. Geschützte Inhalte werden nur mit Leserecht angezeigt. · Quelle: Nutzerauftrag und [Projektchat](https://github.com/Luis85/Minimap-Fork/pull/28)
+- **A7** · muss · Eine fachliche Frage geht zuerst an den direkten Auftraggeber. Weitergabe verwendet dieselbe Frage. Statusmeldungen und Wiederholungen starten keine Prompt-Kette. · Quelle: [Ereignisse und Inbox](../../remote-control/specs/projektstart/ereignisse.md)
+- **A8** · muss · Veröffentlichungen brauchen je Ticket eine menschliche Entscheidung. Die lokale Factory startet, arbeitet und prüft ohne GitHub-Verbindung. Für geteilte Arbeit braucht der Verbund eine bestätigte Übernahme. · Quelle: Nutzerentscheidung zur lokalen Arbeit
+- **A9** · muss · Pause, menschliche Übernahme, Abbruch und Wiederanlauf dürfen weder den Schreiber verdoppeln noch einen alten Stand freigeben. · Quelle: [Factory am Backlog](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/specs/factory-am-backlog.md), [Produktvision](../../../VISION.md)
+- **A10** · muss · Das Ticket bleibt mit Feature, Epic, Draft-PR, Workflow-Lauf, Einsätzen und Belegen auffindbar. Geschützte Inhalte werden nur mit Leserecht angezeigt. · Quelle: Nutzerauftrag und [Projektchat](../../remote-control/specs/projektstart/datenmodell.md#projektchat-und-rückmeldungen)
+- **A11** · muss · In beiden Betriebsarten kann der Mensch denselben Auftrag von der Übergabe über den bestätigten Anspruch und jede Frage bis zur geprüften Meldung verfolgen. · Quelle: [Nutzerentscheidung R8](work-backlog-factory-reise.md#entscheidungen)
 
 ## Gates
 

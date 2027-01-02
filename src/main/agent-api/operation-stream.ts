@@ -51,6 +51,8 @@ interface Snapshot<T> extends Numbered<T> {
 export interface StreamSource<State = unknown, Change = unknown> {
   /** Der Stand jetzt. Er enthält jede Änderung, die vor diesem Aufruf gemeldet wurde. */
   snapshot(): Snapshot<State> | Promise<Snapshot<State>>
+  /** Der Leser fragt nach dem nächsten Element. Quellen mit eigener Flusssteuerung dürfen wieder liefern. */
+  allowNext?(): void
   /** Meldet jede Änderung mit steigender Folgenummer, bis zum Abmelden. */
   subscribe(
     listener: (change: Numbered<Change> & { prepare?: () => Promise<Change> }) => void,
@@ -251,13 +253,17 @@ export async function openStream<Refused extends { reason: string; detail?: Refu
     if (queue.length) return nextChange()
   }
 
+  function waitForChange() {
+    if (state.last) return void end(state.last)
+    return new Promise<void>((resolve) => (wake = resolve))
+  }
+
   async function* elements(source: StreamSource): AsyncGenerator<StreamElement> {
     for (;;) {
       // Bei leerer Schlange ohne weiteres await die nächste Benachrichtigung abonnieren.
       const pending = pendingElement(source)
       const element = pending && (await pending)
-      if (!element && !state.end && state.last) end(state.last)
-      else if (!element && !state.end) await new Promise<void>((resolve) => (wake = resolve))
+      if (!element && !state.end) await waitForChange()
       if (element && parts.allowed) await checkTarget(parts.allowed)
       check()
       if (state.end) {
@@ -265,7 +271,10 @@ export async function openStream<Refused extends { reason: string; detail?: Refu
         yield state.end
         return
       }
-      if (element) yield element
+      if (element) {
+        yield element
+        if (!state.end) source.allowNext?.()
+      }
     }
   }
 

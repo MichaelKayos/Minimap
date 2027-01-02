@@ -44,6 +44,7 @@ describe('Paket für Apple Silicon', () => {
     add('Resources/licenses/CascadiaMono-OFL.txt')
     add(`${pty}/package.json`, JSON.stringify({ version: manifest.dependencies['node-pty'] }))
     add(`${native}/pty.node`)
+    add('Resources/app.asar.unpacked/node_modules/@koromix/koffi-darwin-arm64/darwin_arm64/koffi.node')
     add(`${native}/spawn-helper`)
     // Auf einem Mac startet die Prüfung ripgrep (`--version`).
     add(ripgrep, "#!/bin/sh\necho 'ripgrep 15.0.0'\n")
@@ -73,6 +74,7 @@ describe('Paket für Apple Silicon', () => {
       'Node-26.15.0.txt',
       'node-pty',
       'pty.node',
+      'koffi.node',
       'spawn-helper',
       'THIRD-PARTY-LICENSES.txt',
       'CascadiaMono-OFL.txt',

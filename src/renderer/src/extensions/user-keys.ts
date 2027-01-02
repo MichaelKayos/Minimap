@@ -13,7 +13,7 @@ import { textIn, type UserPlugin } from '../../../shared/plugins/manifest-to-plu
 import { userKeys, type TakenKey } from '../../../shared/plugins/user-keys'
 
 /** Eine laufende Nutzer-Erweiterung mit ihrem Manifest, in der Folge des Registers. */
-interface RunningUser {
+export interface RunningUser {
   readonly plugin: UserPlugin
   readonly manifest: ExtensionManifest
 }

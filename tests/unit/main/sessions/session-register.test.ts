@@ -1,11 +1,11 @@
+import { createSessionService } from '@src/main/sessions'
 /** Session-Register auf der Profilnaht, ohne Backend und ohne Fenster. */
 import { createSessionEvents } from '@src/main/sessions/session-events'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { nativeAppData, testSessions } from '@tests/fakes/native-app-data'
 import { describe, expect, it, vi } from 'vitest'
-import { createSessionRegister } from '@src/main/sessions'
-import { createSessionOwnership } from '@src/main/providers'
+import { testSessionRegister, confirmedSession } from '@tests/fakes/session-service'
 import { storedFile } from '@src/main/adapters/app-data/call-files'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { absolutePath } from '@src/shared/brands'
@@ -18,7 +18,7 @@ const input = { place, provider: 'claude', kind: 'native', holder: 'core' } as c
 function setup() {
   const { appData } = memoryAppData()
   const file = storedFile(appData, APP_FILES.sessionRegister)
-  const open = () => createSessionRegister(file, { error: vi.fn() })
+  const open = () => testSessionRegister(file, { error: vi.fn() })
   return { open, file, update: vi.spyOn(file, 'update'), book: open() }
 }
 describe('Register im Kern', () => {
@@ -60,7 +60,7 @@ describe('Register im Kern', () => {
   it('vergibt einen neuen Zaun und liefert demselben Besitzer die Vormerkungen in Reihenfolge', async () => {
     const { book } = setup()
     const { id } = book.start(input)
-    const ownership = createSessionOwnership(book, (a, b) => a.split(':')[0] === b.split(':')[0])
+    const ownership = createSessionService(book, (a, b) => a.split(':')[0] === b.split(':')[0]).ownership
     const first = ownership.reserve(id, 'owner:1')!
     expect(ownership.request(id, 'agent')).toEqual({ reason: 'session-busy' })
     const waiting = ownership.request(id, 'owner:2')
@@ -80,11 +80,11 @@ describe('Register im Kern', () => {
   it('blockiert den Schreiber nach unbestätigtem Prozessende auch nach Neustart', async () => {
     const { book, open } = setup()
     const { id } = book.start(input)
-    createSessionOwnership(book).reserve(id, 'test')!.release(false)
+    book.ownership.reserve(id, 'test')!.release(false)
     await Promise.resolve()
     const next = open()
     expect(next.get(id)).toMatchObject({ lifecycle: 'unclear', reason: 'connection-lost' })
-    expect(createSessionOwnership(next).reserve(id, 'test')).toBeUndefined()
+    expect(next.ownership.reserve(id, 'test')).toBeUndefined()
   })
 
   it('ignoriert verspätete Meldungen der alten Kennung nach /clear', () => {
@@ -132,7 +132,7 @@ it('lässt die Prüfung einer externen Session nach Neustart zu und erfindet kei
   book.project(place.environment, row)
   book.shutdown()
   const again = open()
-  expect(createSessionOwnership(again).reserve(row.id, 'terminal')).toBeDefined()
+  expect(again.ownership.reserve(row.id, 'terminal')).toBeDefined()
   again.finish(row.id, 'exited')
   expect(again.project(place.environment, { ...row, status: undefined }).status).toBeUndefined()
   expect(again.get(row.id)?.activity).toBe('unknown')
@@ -150,7 +150,7 @@ it('lässt einen freien nativen Chat nach zwei geordneten Neustarts wieder schre
       fakeNativeFolders(),
       undefined,
       undefined,
-      createSessionOwnership(book),
+      book.ownership,
       [],
       { sessions, sessionRegister: book }
     )
@@ -191,17 +191,19 @@ it('lässt einen freien nativen Chat nach zwei geordneten Neustarts wieder schre
   }
 })
 
-it('gibt eine direkte PTY erst nach dem bestätigten Ende des Anbieters wieder frei', () => {
+it('eine Liste allein gibt eine unklare direkte PTY ohne Prozessbeleg nicht frei', async () => {
   const { book, open } = setup()
   const handle = sid('gemini')
   book.terminal({ ...place, handle, provider: 'gemini', kind: 'terminal', owner: 'window', terminalId: 'pty' }).live()
   book.shutdown()
   const next = open()
-  const ownership = createSessionOwnership(next)
+  const ownership = next.ownership
   const row = { id: handle, cwd: place.cwd, lastActivity: 1, archived: false }
   expect(next.project(place.environment, { ...row, status: undefined }).unclear).toBe(true)
   expect(ownership.reserve(handle, 'terminal')).toBeUndefined()
-  expect(next.project(place.environment, { ...row, status: 'ended' }).status).toBe('ended')
+  expect(next.project(place.environment, { ...row, status: 'ended' }).unclear).toBe(true)
+  expect(ownership.reserve(handle, 'terminal')).toBeUndefined()
+  expect(await next.commands.settle(handle, confirmedSession())).toBe('clear')
   expect(ownership.reserve(handle, 'terminal')).toBeDefined()
 })
 
@@ -215,7 +217,7 @@ it('begrenzt beendete fremde Einträge, behält offene und unklare Sessions, Ket
   book.moved(chain.id, sid('anderer-handle'))
   book.finish(chain.id, 'closed')
   const oldest = book.start(input)
-  const first = createSessionOwnership(book).reserve(oldest.id, 'test')!
+  const first = book.ownership.reserve(oldest.id, 'test')!
   first.release(true)
   book.finish(oldest.id, 'closed')
   let latest = oldest
@@ -234,7 +236,7 @@ it('begrenzt beendete fremde Einträge, behält offene und unklare Sessions, Ket
   }
   const next = open()
   next.start({ ...input, handle: oldest.id })
-  expect(createSessionOwnership(next).reserve(oldest.id, 'test')?.fence).toBeGreaterThan(first.fence)
+  expect(next.ownership.reserve(oldest.id, 'test')?.fence).toBeGreaterThan(first.fence)
 })
 
 it('gleicht eine weiterlaufende Hintergrund-Session erst mit der nächsten Anbieterliste ab', () => {
@@ -268,7 +270,7 @@ it.each([true, false])(
         fakeNativeFolders(),
         undefined,
         undefined,
-        createSessionOwnership(register),
+        register.ownership,
         [],
         { sessions, sessionRegister: register }
       )
@@ -304,7 +306,7 @@ it.each([true, false])(
       if ('reason' in item) throw Error(item.reason)
       expect(await item.value.resume()).toEqual({ reason: 'busy' })
       expect(again.get(id)?.lifecycle).toBe('unclear')
-      const result = await item.value.resume(true)
+      const result = await item.value.resume(confirmedSession())
       expect(result).toHaveProperty('value')
     }
   }
@@ -357,23 +359,23 @@ it('liest 501 beendete Sessions wiederholt ohne neue Änderungen und nimmt einen
   expect(book.get(rows[0]!.id)?.lifecycle).toBe('live')
 })
 
-it('bestätigt den Verlust nicht, solange ein Schreiber lebt', () => {
+it('bestätigt den Verlust nicht, solange ein Schreiber lebt', async () => {
   const { book } = setup()
   const { id } = book.start(input)
-  const ownership = createSessionOwnership(book)
+  const ownership = book.ownership
   const writer = ownership.reserve(id, 'live')!
   book.change(id, { lifecycle: 'unclear' })
-  ownership.confirmLost(id)
+  await book.commands.settle(id, confirmedSession())
   expect(book.get(id)).toMatchObject({ lifecycle: 'unclear', writer: { by: 'live' } })
   expect(ownership.accepts(id, writer.fence)).toBe(true)
-  createSessionOwnership(book).confirmLost(id)
+  await book.commands.settle(id, confirmedSession())
   expect(book.get(id)?.lifecycle).toBe('unclear')
   writer.release(false)
   // Selbst wenn der letzte Stand des Registers den Schreiber nicht mehr nennt, lebt seine Belegung noch.
   book.change(id, { writer: null })
-  ownership.confirmLost(id)
+  await book.commands.settle(id, confirmedSession())
   expect(book.get(id)?.lifecycle).toBe('unclear')
   writer.release(true)
-  ownership.confirmLost(id)
+  await book.commands.settle(id, confirmedSession())
   expect(book.get(id)?.lifecycle).toBe('ended')
 })

@@ -240,6 +240,21 @@ describe('API v1 aus dem Vertrag (erweiterungen/09, Q21)', () => {
     expect(ticks.map(({ stop }) => stop.mock.calls.length)).toEqual([1, 1])
   })
 
+  it('nach dem Abschalten bleiben späte Anmeldungen und ausstehende Dateiantworten wirkungslos', async () => {
+    const { client, area, unsubscribe } = fakeClient()
+    const { api, dispose } = createExtensionApi(client, { id: 'probe' }, repeat)
+    const heard = vi.fn()
+    api.files.follow(root, 'README.md', heard)
+    dispose()
+    api.files.poll(root, 'README.md', heard)
+    api.events.on('ticket.moved', heard)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(heard).not.toHaveBeenCalled()
+    expect(area.readFile).toHaveBeenCalledOnce()
+    expect(unsubscribe).toHaveBeenCalledTimes(2)
+    expect(ticks.every(({ stop }) => stop.mock.calls.length === 1)).toBe(true)
+  })
+
   it('events.on endet mit dispose (Abschalten, Q11); since liest das Journal', async () => {
     const { client, unsubscribe, events } = fakeClient()
     const { api, dispose } = createExtensionApi(client, { id: 'probe' }, repeat)

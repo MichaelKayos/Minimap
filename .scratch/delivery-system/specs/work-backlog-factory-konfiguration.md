@@ -10,6 +10,23 @@ Entwurf für Nordlicht. Alle Namen, Kennungen und Prüfstände sind Beispiele. H
 
 Du öffnest **Work Backlog → Factory → Einrichten**. Bei einer aktiven Factory führt derselbe Einstieg zur laufenden Arbeit. Die Einrichtung öffnest du dort über **Ändern**.
 
+### Wer führt die Arbeit aus?
+
+Beide Wege stehen bei der Einrichtung gleichwertig zur Wahl. Die Betriebsart bestimmt, wer den Auftrag annehmen kann. Für einen schon übernommenen Auftrag bleibt die bestätigte Zuständigkeit maßgeblich.
+
+| In der Vorschau | Lokal | Im Verbund |
+| --- | --- | --- |
+| Backlog und Inbox | Mia führt Prioritäten, Fragen und Abnahme. | Mia hat dieselbe Aufgabe in der Main-Factory. |
+| Ausführung | Eigene Worker-Vorlage und Anzahl der Plätze wählen. | Verbundene Subfactories und erlaubten Umfang wählen. Kein Worker auf dem Tablet. |
+| Was muss bereit sein? | Passende Vorlage, Rechte für den Workspace und eine getrennte Prüfung. Der lokale Weg braucht kein weiteres Konto. | Bestätigte Verbindung, zulässige Übergabe und überprüfbarer Anspruch. Pro Subfactory siehst du Erreichbarkeit, letzte Meldung und übernommene Arbeit. |
+| Was fehlt? | „Umsetzen gesperrt · Schreibrecht fehlt.“ | „Backlog bereit · keine Subfactory verbunden.“ Du kannst weiter planen. Die Main-Factory startet keinen lokalen Ersatz. |
+
+**Speichern** hält den Entwurf fest. Die Vorschau zeigt für `export/17`, wer übernehmen dürfte, was eine andere Factory sehen könnte und wo eine Antwort ankommt. **Aktivieren** bestätigt die Konfiguration. Das Teilen der Unterlagen und die Veröffentlichung des Drafts auf GitHub bestätigst du getrennt am Ticket. [Beide Wege am selben Beispiel](work-backlog-factory-uebergaben.md#derselbe-csv-auftrag-in-beiden-betriebsarten)
+
+**Vorschau bei geschlossenem Tablet.** Für den Verbund zeigt Minimap den [gemeinsamen Ort der Vergabe](work-backlog-factory-anspruch.md), die freigegebene Reihenfolge und die Rechte je Repository. Die Vorschau unterscheidet „Leitung offline · 2 Aufträge freigegeben“ und „Kanal nicht erreichbar · keine neue Übernahme“. Ein neuer Repository-Eintrag hat zunächst nur Leserecht.
+
+### Nordlicht mit eigener Ausführung
+
 | Einstellung | Nordlicht | Wirkung |
 | --- | --- | --- |
 | Arbeit | Finden vor Berichte. Im ersten Epic Suche vor Filter, im zweiten CSV-Export vor Druckansicht. | Die Factory zeigt den aktiven Ausschnitt des Backlogs und übernimmt die von dir bestätigte Reihenfolge. |
@@ -24,13 +41,15 @@ Du öffnest **Work Backlog → Factory → Einrichten**. Bei einer aktiven Facto
 
 ## Wie aus einer Rolle ein Einsatz wird
 
-**Für das erste Inkrement entschieden.** Es gibt einen gemeinsamen Standard für alle ausgewählten Epics und Features. Der Workflow verlangt Rollen. Die Factory schlägt passende Agenten und Worker-Vorlagen vor und zeigt, welche Schritte sie abdecken. Du kannst jeden Vorschlag vor der Aktivierung ändern. Die Abnahme bleibt bei einem Menschen.
+**Für beide Betriebsarten entschieden.** Es gibt einen gemeinsamen Standard für alle ausgewählten Epics und Features. Der Workflow verlangt Rollen. Die Factory schlägt passende Agenten und Worker-Vorlagen vor und zeigt, welche Schritte sie abdecken. Du kannst jeden Vorschlag vor der Aktivierung ändern. Die Abnahme bleibt bei einem Menschen.
 
 | Rolle im Ablauf | Auswahl in Nordlicht | Bei `export/17` |
 | --- | --- | --- |
 | Orchestrator | Agent Mia | Erfasst die Kriterien mit Quellen, klärt Lücken und vergibt die Arbeit. Minimap kann vom Projektchat auf denselben Faden verweisen. |
 | Worker | Worker-Vorlage „Produktarbeit“ · Revision 3 | U17 darf im zugeteilten Workspace schreiben. P17 prüft in einer eigenen Session mit weniger Rechten. U17.2 und P17.2 entstehen nur bei Bedarf. |
 | Abnahme | Mensch | Erhält genau den geprüften Stand und seine Nachweise. |
+
+Im Verbund prüft die Main-Factory, ob die Subfactory den Auftrag mit den geforderten Rechten und Nachweisen übernehmen kann. Die Subfactory besetzt die ausführenden Rollen selbst. Ihre internen Profile und Sessions bleiben bei ihr.
 
 Die Vorlage benennt das Worker-Profil, die Arbeitsanweisungen und die unterstützten Einsatzarten. Der Schritt legt fest, welche davon zum Einsatz kommt. Ein Wechsel der Vorlage für zukünftige Arbeit ändert niemals den Owner eines vorhandenen Chats.
 
@@ -53,7 +72,7 @@ Die folgende Momentaufnahme spielt kurz vor dem [CSV-Wunsch](work-backlog-factor
 
 **Vor dem Aktivieren siehst du die Bilanz.** Zwei Tickets werden aufgenommen. Ein Draft ist vorhanden, einer würde lokal entstehen. Eine Zuordnung ist offen, ein Ticket bleibt außen vor. Es startet noch kein Worker und kein Branch wird gepusht.
 
-**Nach dem Aktivieren.** Die Factory stellt die beiden lokalen Paare sicher und wartet ohne Modellaufruf. Jetzt schreibst du „Bitte ergänze den CSV-Export um eine Spalte für den Status“. Die Zuordnung ist eindeutig. Der Orchestrator legt `export/17` mit lokalem Draft an. Die Suche wartet noch, also darf U17 beginnen. Hättest du Q8 bereits beantwortet, würde beim nächsten freien Start die Suche gewinnen.
+**Nach dem Aktivieren im lokalen Beispiel.** Die Factory stellt die beiden lokalen Paare sicher und wartet ohne Modellaufruf. Jetzt schreibst du „Bitte ergänze den CSV-Export um eine Spalte für den Status“. Die Zuordnung ist eindeutig. Der Orchestrator legt `export/17` mit lokalem Draft an. Die Suche wartet noch, also darf U17 beginnen. Hättest du Q8 bereits beantwortet, würde beim nächsten freien Start die Suche gewinnen.
 
 Vor jeder Vergabe werden Platz, Rechte, Rang und Ticketstand erneut geprüft. Eine Vorschau reserviert keinen Platz. Ändert sich während der Einrichtung der freizugebende Umfang, erscheint vor dem Aktivieren der Unterschied. Im laufenden Betrieb gelten Prioritätsänderungen beim nächsten Start.
 
@@ -65,7 +84,8 @@ Die Workflow-Fassung beschreibt den erlaubten Weg. Das Ticket zeigt die fachlich
 | --- | --- | --- | --- |
 | Zuordnen | Neuer, berechtigter Eingang mit Projektbezug | Orchestrator | Ist der Auftrag unklar, im Faden nachfragen. Bei eindeutigem neuen Auftrag im gewählten Feature sofort Ticket und lokalen Draft anlegen. Feedback gehört an den bestehenden Auftrag. |
 | Kriterien festhalten | Lokales Paar vorhanden | Orchestrator | Belegte Regeln mit Quellen ins Ticket schreiben. Fehlt eine Regel, wartet das Paar in der Klärung. Erst mit vollständigen Kriterien wird es auswählbar. |
-| Bereitstellen | `ready`, vollständiger Auftrag, kein fremder Schreiber, Auswahl gewonnen | Minimap im Auftrag des Orchestrators | Arbeitskopie und Einsatz reservieren. Bestätigter Start führt nach `build`. |
+| Übergeben | `ready`, vollständiger Auftrag, zulässiger Empfänger, Auswahl gewonnen | Auftraggebende Factory | Die ausführende Factory bestätigt die Zuständigkeit. Ein ungeklärter Anspruch sperrt den Start. |
+| Bereitstellen | Gültiger Anspruch, aktueller Stand, kein fremder Schreiber, freier Platz | Ausführende Factory | Arbeitskopie und Einsatz reservieren. Bestätigter Start führt nach `build`. |
 | Umsetzen | `build` mit aktivem Schreibrecht | Worker U17 | Änderung, Kriterienbezug und Belege zu E1 liefern. Nach sicherer Übergabe nach `verify` und den Platz freigeben. |
 | Prüfen | `verify`, E1 gesichert, neuer Platz zugeteilt | Worker P17 | Getrennte Session und isolierte Kopie. Urteil zu genau E1. Erfolg führt zur Abnahme, ein fachlicher Befund zur Korrektur, technische Fehler zur Klärung. |
 | Korrigieren | Erster fachlicher Befund und noch kein Korrekturversuch | Worker U17.2 | Erneute Auswahl vor dem Start. `build` mit demselben Ticket und Draft, dann E2 sichern und P17.2 neu einplanen. |
@@ -96,6 +116,7 @@ P17 darf freigegebene Prüfungen in einer isolierten Kopie ausführen. Die Liefe
 | Eine andere Vorlagenrevision soll gelten | Ursprüngliche Bindung beibehalten, sofern erlaubt und verfügbar. Sonst anhalten und Unterschied zeigen. | Erst mit bestätigter neuer Zuordnung verwenden. |
 | Eine neue Workflow-Fassung liegt vor | Angefangene Läufe behalten ihren Bezug. Gezielter Wechsel erfordert eine Zuordnung der Schritte, Nachweise und Restversuche. | Erst die für diese Factory aktivierte Fassung einsetzen. Eine ausgesetzte Aktivierung erlaubt keinen Start. |
 | Ein Recht entfällt | Weitere betroffene Aktionen sperren. Schreibrecht klären und gegen verspätete Ergebnisse absichern. | Unzulässiger Schritt bleibt gesperrt. |
+| Du änderst die Betriebsart oder entfernst eine Subfactory | Laufende Arbeit anzeigen. Vor Neuvergabe die Rückgabe mit gesichertem Stand und abgegebenem Schreibrecht bestätigen. Bei ausstehender Antwort bleibt die Zuständigkeit sichtbar. | Nur an die neu bestätigten Ziele übergeben. |
 | Du pausierst | Bereits begonnene Arbeit bis zum sicheren Stand führen. Fragen und Belege bleiben sichtbar. | Eingänge sichern, keine neuen Einsätze. |
 
 Eine Änderung an der Factory zeigt den Unterschied vor dem Bestätigen. Neue Rechte, menschliche Abnahme und Veröffentlichung bleiben eigene Handlungen. Die Rollen und die Beispiele erweitern keine erteilten Rechte.

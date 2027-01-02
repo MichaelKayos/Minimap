@@ -2,6 +2,7 @@
 import type { SessionId } from '../../shared/brands'
 import { createAppData } from '../adapters/app-data'
 import { nodeChatFiles } from '../adapters/app-data/chat-files'
+import { withNativeDrafts } from '../adapters/app-data/native-drafts'
 import { chatHistory } from '../adapters/app-data/chat-history'
 import { oldChatFiles } from '../adapters/app-data/old-history'
 import { dropOldChatsApart } from '../adapters/app-data/old-chats-thread'
@@ -22,7 +23,7 @@ export function profileOn(system: PlatformId): AppParts['profile'] {
       dropOldChatsApart,
       log
     )
-    const history = chatHistory(data, chats, log)
+    const history = withNativeDrafts(chatHistory(data, chats, log), data)
     const own = withoutDeleted(data, (session) => history.fateOf(session as SessionId) === 'deleted')
     const runs = fileRunArchive({ folder: file('workflow-runs'), log, retryBusy })
     const profile = jsonProfile(own, log, paths, projectPlaces, runs)

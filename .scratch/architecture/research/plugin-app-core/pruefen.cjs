@@ -177,6 +177,8 @@ async function run() {
     if ('reason' in read) throw Error(read.reason)
     let exit
     const h = createExtensionHost({
+      // Der Kandidat fragt je Kennung, die historische Referenz liest die ganze Liste.
+      isOff: () => false,
       disabled: () => [],
       safeMode: false,
       log: { error() {} },
@@ -285,7 +287,7 @@ async function run() {
           }
         },
         () => {},
-        undefined,
+        ...(resumeWaits.length === 5 ? [] : [undefined]),
         { kind: 'open' }
       )
       return answers

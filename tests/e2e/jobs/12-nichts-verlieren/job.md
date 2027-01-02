@@ -278,12 +278,12 @@ Datei: `entwurfswahl.e2e.mjs`
 
 - **Auslöser:** Während ein Chatentwurf geöffnet ist, wird eine neuere Fassung mit einem wartenden Auftrag gesichert. Nach der nächsten Eingabe im Chat „Gespeicherten Entwurf“ wählen und Minimap neu starten.
 - **Ergebnis:** Die gewählte Fassung und ihr Auftrag bleiben erhalten. Im offenen Chat und nach dem Neustart zeigt die Warteschlange den Auftrag und den Status „Pausiert“. Der Gesprächsverlauf bleibt leer.
-- **Grenzen:** Preload und IPC, das Journal im Testprofil, reguläres Beenden und Neustart von Electron. `MINIMAP_E2E_MAIL=1` aktiviert das [Codex-Ersatzkonto](../../build/mail-provider.ts).
+- **Grenzen:** Preload und IPC, Entwurfsdatei und Chatjournal im Testprofil, reguläres Beenden und Neustart von Electron. `MINIMAP_E2E_MAIL=1` aktiviert das [Codex-Ersatzkonto](../../build/mail-provider.ts).
 
 ### Journey: Gespeicherter Entwurf und pausierter Auftrag bleiben über den Neustart erhalten
 
-1. Nordlicht und den Chat des Ersatzkontos öffnen → Editor und Journal zeigen Entwurf A.
-2. Entwurf C mit einem wartenden Auftrag sichern → C und sein Auftrag stehen im Journal, im offenen Editor bleibt A.
+1. Nordlicht und den Chat des Ersatzkontos öffnen → Editor und Entwurfsdatei zeigen Entwurf A.
+2. Entwurf C mit einem wartenden Auftrag sichern → C und sein Auftrag stehen in der Entwurfsdatei, im offenen Editor bleibt A.
 3. B eingeben, „Gespeicherten Entwurf“ wählen → C steht im Editor, die Warteschlange zeigt den Auftrag und „Pausiert“.
-4. Minimap regulär beenden → C und der wartende Auftrag stehen weiterhin im Journal.
-5. Minimap neu starten und den Chat öffnen → Journal und Momentaufnahme enthalten C und den Auftrag. Der Editor zeigt C, der Auftrag steht als „Pausiert“ in der Warteschlange, der Gesprächsverlauf ist leer.
+4. Minimap regulär beenden → C und der wartende Auftrag stehen weiterhin in der Entwurfsdatei.
+5. Minimap neu starten und den Chat öffnen → Entwurfsdatei und Momentaufnahme enthalten C und den Auftrag. Der Editor zeigt C, der Auftrag steht als „Pausiert“ in der Warteschlange, der Gesprächsverlauf ist leer.

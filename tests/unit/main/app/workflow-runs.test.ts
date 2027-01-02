@@ -110,5 +110,5 @@ it('in der App entsteht er mit dem Fenster der Umgebung und endet mit ihm', asyn
   expect(seen).toMatchObject({ made: [folder], live: 1 })
   shown = []
   opened?.dispose()
-  expect(seen.live).toBe(0)
+  await vi.waitFor(() => expect(seen.live).toBe(0))
 })

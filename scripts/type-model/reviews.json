@@ -1,0 +1,525 @@
+[
+  {
+    "family": "Sitzungslisten",
+    "decision": "keep",
+    "action": "Fundort am Datenport und Listenprojektion unabhängig halten. Archivstatus beim Einlesen prüfen.",
+    "members": {
+      "src/shared/sessions/session-list.ts#ListedSession": "c39a51f30a606329",
+      "src/main/ports/agent-session-data.ts#LocatedSession": "c39a51f30a606329"
+    }
+  },
+  {
+    "family": "Prozessanzeige",
+    "decision": "core",
+    "action": "CPU, Speicher und Verlauf als Anzeigeformat in monitor-rows prüfen. Terminalart und Prozessart sowie die Claude-Basis lokal belassen.",
+    "members": {
+      "src/renderer/src/system-monitor/claude-code-row.ts#ClaudeCodeRow": "eab7c79804d09f39",
+      "src/renderer/src/system-monitor/terminal-rows.ts#TerminalProcessRow": "5d4c89f1f0c1c768",
+      "src/renderer/src/system-monitor/monitor-rows.ts#MonitorRow": "5d4c89f1f0c1c768"
+    }
+  },
+  {
+    "family": "Baumtasten",
+    "nearAction": "Eingabekontexte unterscheiden sich bei Modifikatoren, Wiederholung oder Komposition. Tastaturverhalten lokal testen und keinen Sammeltyp mit optionalen Feldern einführen.",
+    "decision": "merge",
+    "action": "Im Explorer den vorhandenen TreePress aus util/tree-keys verwenden. Cmd+Rücktaste, Entf und laufende Eingabekomposition in isDeleteKey testen.",
+    "members": {
+      "src/renderer/src/sessions/start-steps.ts#KeyPress": "20570878d042b6f2",
+      "src/renderer/src/util/tree-keys.ts#TreePress": "f5f4399c82aba2e7",
+      "src/renderer/src/explorer/explorer-navigation.ts#KeyPress": "f5f4399c82aba2e7",
+      "src/renderer/src/interactions/block-keys.ts#DigitKey": "93fcf11fb99be57a",
+      "src/renderer/src/canvas/interaction.ts#KeyInput": "63a84c154b40b02b",
+      "src/shared/command-keys.ts#KeyPress": "353cde786448274f",
+      "src/renderer/src/menus/key-overview-keys.ts#KeyOverviewPress": "f98a2283b74dcafc",
+      "src/renderer/src/search/app-search-keys.ts#AppSearchKeyPress": "e022de8cf701ad32"
+    }
+  },
+  {
+    "family": "Board-Erstellung",
+    "decision": "keep",
+    "action": "Portauftrag und Schreibmodell getrennt validieren. Start der Session gehört zur jeweiligen Operation.",
+    "members": {
+      "src/main/ports/board-features.ts#NewBoardFeature": "f4a1b7e7114857e2",
+      "src/main/workflow/write-feature.ts#NewFeature": "f4a1b7e7114857e2"
+    }
+  },
+  {
+    "family": "Ticketänderung",
+    "decision": "merge",
+    "action": "ChangeContext neben ChangeFacts für review-write als Typ exportieren. Akzeptieren und Zurückgeben mit denselben Ticketdaten testen.",
+    "members": {
+      "src/shared/workflow/apply-change.ts#ChangeContext": "773f10bd2d29d337",
+      "src/shared/workflow/review-write.ts#Context": "773f10bd2d29d337"
+    }
+  },
+  {
+    "family": "Worktree erneut vorbereiten",
+    "decision": "core",
+    "action": "Die Rückrufe am Git-Port abgleichen. Nur bei gleicher Abbruchsemantik einen Vertrag im Port definieren und erneute Freigabe testen.",
+    "members": {
+      "src/main/git/prepare-again.ts#PrepareAgainReport": "2cbe982ac0cf5a58",
+      "src/main/ports/git-worktrees.ts#PrepareAgainReport": "2cbe982ac0cf5a58"
+    }
+  },
+  {
+    "family": "Koordinatenräume",
+    "decision": "keep",
+    "action": "Fenster, Seite, Canvas und Vorschau verwenden unterschiedliche Ursprünge oder Maßstäbe. Umrechnung bei Zoom und Scrollen testen. Kein globales Rect einführen.",
+    "members": {
+      "src/renderer/src/browser/marking.ts#SurfaceBox": "297157753d6b1d17",
+      "src/renderer/src/workflow/visual-review.ts#VisualFrame": "d0e0b9a99551ab1c",
+      "src/main/ports/app-windows.ts#Rectangle": "297157753d6b1d17",
+      "src/renderer/src/frame/layout.ts#Rect": "297157753d6b1d17",
+      "src/renderer/src/canvas/flow.ts#Rect": "297157753d6b1d17",
+      "src/shared/browser-marking.ts#PageRect": "297157753d6b1d17",
+      "src/main/ports/browser-host.ts#CssRect": "297157753d6b1d17",
+      "src/renderer/src/composables/guest-clip.ts#ClientRect": "297157753d6b1d17",
+      "src/shared/interactions/c4/route.ts#C4Rect": "297157753d6b1d17",
+      "src/shared/canvas/geometry.ts#Box": "297157753d6b1d17",
+      "src/renderer/src/frame/split-view.ts#Box": "297157753d6b1d17",
+      "src/main/adapters/electron/guest-geometry.ts#Bounds": "297157753d6b1d17",
+      "src/renderer/src/frame/layout-memory.ts#MiniatureRect": "4529857251a9b5ee"
+    }
+  },
+  {
+    "family": "Kantenabstände",
+    "decision": "keep",
+    "action": "Sichtbarkeit, C4-Ring und Board-Vorschau rechnen in eigenen Bezugssystemen. Randfälle je Darstellung testen.",
+    "members": {
+      "src/renderer/src/agent-access/visible-element.ts#Box": "5996262f40a974d8",
+      "src/shared/diagrams/types/c4/context-scene.ts#Ring": "5996262f40a974d8",
+      "src/renderer/src/whiteboards/board-preview.ts#Bounds": "5996262f40a974d8"
+    }
+  },
+  {
+    "family": "Raster und Overlay",
+    "decision": "keep",
+    "action": "Navigation misst Rasterzellen, das Overlay Bildschirmflächen. Position bei Skalierung je Kontext testen.",
+    "members": {
+      "src/renderer/src/sessions/grid-navigation.ts#Box": "f79171e1f88825b5",
+      "src/renderer/src/canvas/board-overlay.ts#ScreenRect": "f79171e1f88825b5"
+    }
+  },
+  {
+    "family": "Terminalfokus",
+    "decision": "core",
+    "action": "Fokusdaten aus den Terminal-Props lokal ableiten, falls beide denselben Fokuswechsel abbilden. Wechsel der Seitenleiste testen.",
+    "members": {
+      "src/renderer/src/composables/use-session-terminal-focus.ts#FocusPlace": "60101943465bc45b",
+      "src/renderer/src/composables/use-session-terminal.ts#SessionTerminalProps": "60101943465bc45b"
+    }
+  },
+  {
+    "family": "Git-Publikation",
+    "decision": "merge",
+    "action": "Die vier Adapterabhängigkeiten als PublishParts neben publish-access bündeln. Dateiauswahl für Ideen und Chat strikt getrennt testen.",
+    "members": {
+      "src/main/adapters/git-cli/idea-publish.ts#Parts": "24e66226582b8623",
+      "src/main/adapters/git-cli/work-publish.ts#Parts": "24e66226582b8623"
+    }
+  },
+  {
+    "family": "Skill-Installation",
+    "decision": "core",
+    "action": "Setup und Workflow auf gleiche Paketversionierung prüfen. Nur die Dateibeschreibung teilen, wenn Installation und Aktualisierung denselben Vertrag brauchen.",
+    "members": {
+      "src/main/setup/tickets-skill.ts#StandardSkill": "045454535fa1427e",
+      "src/main/workflows/skills/standard.ts#StandardSkill": "045454535fa1427e"
+    }
+  },
+  {
+    "family": "Board-Verweise",
+    "decision": "keep",
+    "action": "Transferziel und Navigation brauchen keine Abhängigkeit von der Vorlagenbibliothek. Pfad beim Übergang je Aktion prüfen.",
+    "members": {
+      "src/renderer/src/composables/use-whiteboard-transfer.ts#TransferBoard": "8c01b1d8ccedfbde",
+      "src/shared/contract/whiteboard-library.ts#WhiteboardTemplate": "8c01b1d8ccedfbde",
+      "src/renderer/src/composables/use-whiteboard-navigation.ts#BoardTarget": "8c01b1d8ccedfbde"
+    }
+  },
+  {
+    "family": "Ableitungsprüfung",
+    "decision": "merge",
+    "action": "Im selben Modul Check durch DerivationScope in lockOf ersetzen. Sperren für Empfänger, Zweck und Zeitpunkt testen.",
+    "members": {
+      "src/shared/work-contexts/derivations.ts#Check": "b55ed4d13f21724f",
+      "src/shared/work-contexts/derivations.ts#DerivationScope": "b55ed4d13f21724f"
+    }
+  },
+  {
+    "family": "Austauschformat",
+    "decision": "keep",
+    "action": "Serialisierungsformat separat versionieren und Export per Roundtrip absichern.",
+    "members": {
+      "src/shared/work-contexts/exchange-format.ts#ExchangeDerived": "d6b2c764d9eca7ab",
+      "src/shared/work-contexts/exchange.ts#ExportedDerivation": "d6b2c764d9eca7ab"
+    }
+  },
+  {
+    "family": "Native Ordnerauswahl",
+    "decision": "core",
+    "action": "Lokalen Ordnerzustand für Start, Team und Übergabe prüfen. busy nur bei identischem Lebenszyklus gemeinsam modellieren.",
+    "members": {
+      "src/renderer/src/composables/use-native-start.ts#Folder": "de6b0e192ec41140",
+      "src/renderer/src/composables/use-native-team.ts#Place": "de6b0e192ec41140",
+      "src/renderer/src/composables/use-native-handoff.ts#Folder": "de6b0e192ec41140"
+    }
+  },
+  {
+    "family": "Gruppenbaum",
+    "decision": "keep",
+    "action": "Baumalgorithmus von der Bibliotheks-API unabhängig halten. Verwaiste Eltern im Baum testen.",
+    "members": {
+      "src/shared/whiteboards/group-tree.ts#GroupNode": "730832b5533036b2",
+      "src/shared/contract/whiteboard-library.ts#WhiteboardGroup": "730832b5533036b2"
+    }
+  },
+  {
+    "family": "Markdown-Überschriften",
+    "decision": "keep",
+    "action": "Explorer-Index und Übergabeparser haben eigene Zeilensemantik. Zeilenzählung separat testen.",
+    "members": {
+      "src/main/explorer/markdown-references.ts#Heading": "a39e126fe77c12f1",
+      "src/shared/studio/handoff-result.ts#Heading": "a39e126fe77c12f1"
+    }
+  },
+  {
+    "family": "Werkzeugbeschreibungen",
+    "decision": "keep",
+    "action": "Ein- und ausgehende MCP-Schnittstellen getrennt validieren. Schema bei der Übergabe prüfen.",
+    "members": {
+      "src/main/adapters/inbox-stdio/reply.ts#InboxToolDescriptor": "e0c37ff85eb68f23",
+      "src/main/ports/mcp-client.ts#McpToolInfo": "e0c37ff85eb68f23"
+    }
+  },
+  {
+    "family": "Serverbefehle",
+    "decision": "keep",
+    "action": "Umgebung und Argumente je Serverkontext prüfen. Keine gemeinsame Freigabelogik ableiten.",
+    "members": {
+      "src/shared/work-contexts/mcp-access.ts#McpServerCommand": "9a0c641857da09e3",
+      "src/shared/studio/studio-tool.ts#StudioServerCommand": "9a0c641857da09e3"
+    }
+  },
+  {
+    "family": "Werkzeugbindung",
+    "decision": "keep",
+    "action": "Arbeitskontext und Session besitzen eigene Bindungs- und Abbruchzeiten. Abbruch isoliert testen.",
+    "members": {
+      "src/main/work-contexts/mcp-access.ts#McpStart": "441d830e4cae7d30",
+      "src/main/sessions/start-tools.ts#ToolStart": "441d830e4cae7d30"
+    }
+  },
+  {
+    "family": "Inbox-Routen",
+    "decision": "core",
+    "action": "Gemeinsame Registrierung der Routen prüfen. Profilzugriff auf die benötigenden Routen begrenzen.",
+    "members": {
+      "src/main/ipc/routes/inbox-exchange.ts#Parts": "b766d3a17b800b83",
+      "src/main/ipc/routes/inbox-jobs.ts#Parts": "fbd5b79507d15607",
+      "src/main/ipc/routes/inbox-artifacts.ts#Parts": "fbd5b79507d15607"
+    }
+  },
+  {
+    "family": "Einstellungsort",
+    "decision": "keep",
+    "action": "Reine Ortsberechnung soll den Einstellungsport nicht kennen. Rechte von Besitzer und Betrachter am Übergang testen.",
+    "members": {
+      "src/main/settings/place.ts#Project": "8632383748a92d57",
+      "src/main/ports/setting-values.ts#ProjectPlace": "8632383748a92d57"
+    }
+  },
+  {
+    "family": "Scrollmetriken",
+    "decision": "core",
+    "action": "Nur bei gleicher Scrollberechnung einen lokalen DOM-Ausschnitt verwenden. Leseanker separat testen.",
+    "members": {
+      "src/renderer/src/interactions/compare-view.ts#Scroll": "2d2b8b737c66f0c8",
+      "src/renderer/src/sessions/reading.ts#ScrollBox": "2d2b8b737c66f0c8"
+    }
+  },
+  {
+    "family": "Studio-Start",
+    "decision": "keep",
+    "action": "Dateiport und Werkzeugstart besitzen eigene Aufräumpflichten. Abbruch vor Bindung testen.",
+    "members": {
+      "src/main/ports/session-server-files.ts#SessionServerStart": "07cf9b818748b03c",
+      "src/main/studio/tool.ts#ToolStart": "07cf9b818748b03c"
+    }
+  },
+  {
+    "family": "Skill-Anfrage",
+    "decision": "keep",
+    "action": "Store und Hauptprozess nicht direkt koppeln. Anfrage an der IPC-Grenze prüfen.",
+    "members": {
+      "src/main/workflows/skills/view.ts#SkillRequest": "fd5e8dc49fbaf4b4",
+      "src/renderer/src/stores/workflow-skills.ts#SkillRequest": "fd5e8dc49fbaf4b4"
+    }
+  },
+  {
+    "family": "Startbeobachtung",
+    "decision": "keep",
+    "action": "Zeitpunkte am Datenport und fachliche Zuordnung separat halten. Fehlendes Ergebnis testen.",
+    "members": {
+      "src/main/ports/agent-session-data.ts#StartedSession": "e17a83836c55e931",
+      "src/shared/sessions/started-from.ts#StartSighting": "e17a83836c55e931"
+    }
+  },
+  {
+    "family": "Inbox-Dateiarbeit",
+    "decision": "core",
+    "action": "Lokalen Arbeitskontext für Dateizugriff prüfen. Gültigkeit vor Schreibzugriffen weiterhin je Operation kontrollieren.",
+    "members": {
+      "src/main/agent-inbox/exchange-history.ts#Work": "7ab5e6fb162535df",
+      "src/main/agent-inbox/project-setup.ts#Work": "7ab5e6fb162535df"
+    }
+  },
+  {
+    "family": "Erweiterungen",
+    "decision": "keep",
+    "action": "Gefundene und geladene Erweiterungen durch den Ladezustand unterscheiden. Fehlendes Manifest testen.",
+    "members": {
+      "src/renderer/src/extensions/user-entries.ts#LoadedExtension": "43bd95607b7bd051",
+      "src/shared/extension-api/discover.ts#UserExtension": "9da90b68cdc26ac4"
+    }
+  },
+  {
+    "family": "Worktree vorbereiten",
+    "decision": "core",
+    "action": "Gemeinsame Fortschrittsmeldungen prüfen. Umgebungsvariablen nur bei der konkreten Vorbereitung zulassen.",
+    "members": {
+      "src/main/git/prepare-worktree.ts#PrepareReport": "3373f0ac26183ffe",
+      "src/main/ports/git-worktrees.ts#PrepareReport": "e8627a5da92275fc"
+    }
+  },
+  {
+    "family": "Textauswahl",
+    "decision": "core",
+    "action": "Bereich und Zitat als gemeinsamen Anker prüfen. Markdown nur für Review-Ziele ergänzen und Zeilenversatz testen.",
+    "members": {
+      "src/renderer/src/preview/document-selection.ts#DocumentSelection": "28b9f3eca8dadc58",
+      "src/renderer/src/preview/review-anchor.ts#ReviewTarget": "74ce3b08fd4ef4bb"
+    }
+  },
+  {
+    "family": "Inbox-Kontext",
+    "decision": "core",
+    "action": "Dateien und Koordination als lokale Abhängigkeiten prüfen. Zusätzlichen Datenzugriff begrenzen.",
+    "members": {
+      "src/main/agent-inbox/artifacts.ts#Context": "1be42b3213eaf5c4",
+      "src/main/agent-inbox/exchange.ts#Parts": "b749c32a87d4cd16"
+    }
+  },
+  {
+    "family": "IPC-Zuständigkeit",
+    "decision": "keep",
+    "action": "Austausch und Besitzprüfung haben unterschiedliche Rechte. Keine breitere Routenschnittstelle schaffen.",
+    "members": {
+      "src/main/ipc/routes/studio-exchange.ts#ExchangeRouteParts": "1ab462c9b7a64995",
+      "src/main/ipc/routes/interaction-owned.ts#OwnedParts": "0aa4442c4941332e"
+    }
+  },
+  {
+    "family": "Dateibeobachtung",
+    "decision": "core",
+    "action": "Gemeinsames An- und Abmelden prüfen. Quellen, Wartezeiten und Zuordnungen je Beobachter testen.",
+    "members": {
+      "src/main/explorer/watch.ts#ExplorerWatchParts": "7a64e6b14bd49b98",
+      "src/main/studio/watch.ts#StudioWatchParts": "271968c89012c6db",
+      "src/main/studio/design-systems-watch.ts#DesignSystemsWatchParts": "fe918f895b068dc4",
+      "src/main/studio/notes-watch.ts#NotesWatchParts": "015d9f80b1791494"
+    }
+  },
+  {
+    "family": "Assistenten",
+    "decision": "keep",
+    "action": "Interview-Plugin auf benötigte Fähigkeiten beschränken. Keine implizite Dateifreigabe übernehmen.",
+    "members": {
+      "src/main/ipc/routes/assistants.ts#Assistants": "0947f4984040d65b",
+      "src/main/ipc/plugins/studio-assistants/interviews.ts#Parts": "4120fdc73a1ae18d"
+    }
+  },
+  {
+    "family": "Chat-Kanal",
+    "decision": "keep",
+    "action": "Bridge und gespeicherter Kanal haben unterschiedliche Lebensdauer. Sessionwechsel testen.",
+    "members": {
+      "src/renderer/src/composables/use-chat-bridge.ts#ChatBridge": "fc23a9e0292512ef",
+      "src/renderer/src/stores/chat-channels.ts#ChatChannel": "07343f97a9da6e76"
+    }
+  },
+  {
+    "family": "Notizversion",
+    "decision": "keep",
+    "action": "Schreibstand im Hauptprozess und lokale Änderung im Renderer über Versionskonflikte testen.",
+    "members": {
+      "src/main/studio/note-write.ts#CurrentNote": "0b8bf127b202de1d",
+      "src/renderer/src/studio/notes.ts#OwnWrite": "4594fcd4f5db3be3"
+    }
+  },
+  {
+    "family": "Serverzugriff",
+    "decision": "keep",
+    "action": "Ausgestellte Serverdaten und eingeschränkten Zugriff getrennt halten. Fehlende Berechtigungen prüfen.",
+    "members": {
+      "src/shared/agent-api/session-server.ts#IssuedSessionServer": "16df3dacf239c0ec",
+      "src/main/agents/thought.ts#ThoughtAccess": "074731c9862bcd03"
+    }
+  },
+  {
+    "family": "Worktree-Anzeige",
+    "decision": "keep",
+    "action": "Suchergebnis und Umgebungswahl brauchen unterschiedliche Aussagen zum Merge-Status. Fehlende Daten testen.",
+    "members": {
+      "src/renderer/src/search/sources/worktrees.ts#Item": "63ba47207d456274",
+      "src/renderer/src/sessions/native-environment.ts#OtherTree": "1f0c85b095e073c4"
+    }
+  },
+  {
+    "family": "Nutzungsumfang",
+    "decision": "core",
+    "action": "Umgebung, Plattform und Worktrees als lokale Pfadbasis prüfen. Zeitzone nur zur zeitlichen Aggregation verwenden.",
+    "members": {
+      "src/shared/claude-data/session-metrics.ts#PathScope": "3dbf8cb633f086d5",
+      "src/shared/claude-data/usage-session.ts#UsageScope": "a6c6c85dbb368b33"
+    }
+  },
+  {
+    "family": "Zeilen und Hilfslinien",
+    "decision": "keep",
+    "action": "Leseposition und Diagrammführung gehören in eigene Koordinatenräume. Vertikale Grenzen separat testen.",
+    "members": {
+      "src/renderer/src/sessions/native-reading.ts#RowBox": "4578c2105fac036b",
+      "src/shared/diagrams/scene.ts#SceneGuide": "1dc24ed651b4f215"
+    }
+  },
+  {
+    "family": "Shell-Aufruf",
+    "decision": "keep",
+    "action": "Lokale Shell-Auswahl vor der Übergabe an den Plattformport prüfen. Umgebungswerte nicht durchreichen.",
+    "members": {
+      "src/main/adapters/platform/shell-launch.ts#ShellChoice": "28b53389dcace0b0",
+      "src/main/ports/host-platform.ts#ShellCommand": "0a5688d0163b65ea"
+    }
+  },
+  {
+    "family": "Dateivorschau",
+    "decision": "keep",
+    "action": "Dateidaten am Port vom Lebenszyklus der Vorschau trennen. Schließen separat testen.",
+    "members": {
+      "src/main/ports/preview-fields.ts#ShownFile": "542e0233022db296",
+      "src/main/explorer/preview-watch.ts#ShownPreview": "1608db19175027fd"
+    }
+  },
+  {
+    "family": "Board-Synchronisation",
+    "decision": "core",
+    "action": "Sende- und Abmeldeablauf vergleichen. Pane und Gültigkeitsbereich lokal halten und Tabwechsel testen.",
+    "members": {
+      "src/renderer/src/composables/use-canvas-sync.ts#CanvasSync": "544d46cbade189ca",
+      "src/renderer/src/composables/use-whiteboard-sync.ts#WhiteboardSync": "d098490c74d80936"
+    }
+  },
+  {
+    "family": "Worktree entfernen",
+    "decision": "core",
+    "action": "Gemeinsame Schutzbedingungen extrahieren, falls identisch. Merge-Stand und abgetrennten HEAD getrennt testen.",
+    "members": {
+      "src/shared/git/worktree-cleanup.ts#CleanUpFacts": "8f0e389c7f456f0a",
+      "src/shared/git/worktree-remove.ts#RemoveFacts": "a636322326454b2b"
+    }
+  },
+  {
+    "family": "Commit-Projektionen",
+    "decision": "core",
+    "action": "Hash, Autor, Zeitpunkt und Betreff als Commit-Kopf prüfen. Eltern, Referenzen und Nachricht nur bei Bedarf laden.",
+    "members": {
+      "src/shared/git/worktree-details.ts#BranchCommit": "ac46689a35b8416e",
+      "src/shared/git/history.ts#HistoryCommit": "34954f5bea98ce4b",
+      "src/shared/git/commit-details.ts#CommitMessage": "51a89e00369218d5"
+    }
+  },
+  {
+    "family": "Zustellung",
+    "decision": "core",
+    "action": "Journal, Uhr und Eingaben der Auswahl und Neuberechnung vergleichen. Laufzeitstatus beim Replay separat testen.",
+    "members": {
+      "src/main/agent-inbox/delivery-reprojection.ts#Parts": "7615961249fdbc5f",
+      "src/main/agent-inbox/delivery-selection.ts#Parts": "33c536cdcbc3d16f"
+    }
+  },
+  {
+    "family": "Prozessdaten",
+    "decision": "keep",
+    "action": "PTY-Prozessgruppe und Terminalzuordnung sind adapterspezifisch. Fehlende Plattformdaten am Port testen.",
+    "members": {
+      "src/main/adapters/node-pty/process-tree.ts#ProcessRow": "d742a31498ddee1b",
+      "src/main/ports/system-processes.ts#SystemProcess": "1b51af8a528d4c0a"
+    }
+  },
+  {
+    "family": "Server-Ein-/Ausgabe",
+    "decision": "keep",
+    "action": "Client und Server benötigen unterschiedliche Ein- und Ausgaberechte. Nur benötigte Streams bereitstellen.",
+    "members": {
+      "src/main/adapters/studio-tool/pipe-client.ts#ProcessFacts": "3a8e10dbabbc00f0",
+      "src/main/adapters/work-context-mcp/server-run.ts#ServerIo": "02b8098667fea495",
+      "src/main/adapters/studio-tool/server-run.ts#ServerIo": "2ebcc837f872c003"
+    }
+  },
+  {
+    "family": "Transkript",
+    "decision": "keep",
+    "action": "Lesemodell und Datenport getrennt halten. Fehlende Metadaten bei der Projektion testen.",
+    "members": {
+      "src/shared/sessions/session-list.ts#SummaryOfTranscript": "8ebad68d62b8edd3",
+      "src/main/ports/agent-session-data.ts#TranscriptSummary": "dc17d1b168c0ee7c"
+    }
+  },
+  {
+    "family": "Erweiterungsaufruf",
+    "decision": "core",
+    "action": "Gemeinsamen Sitzungsbezug innerhalb der Route prüfen. Server und Freigabe nur an der jeweiligen Prüfung ergänzen.",
+    "members": {
+      "src/main/ipc/routes/extension-flow.ts#Base": "f2cc744bb17881ca",
+      "src/main/ipc/routes/extension-flow.ts#Selection": "60f00e8c0e7add75"
+    }
+  },
+  {
+    "family": "Vorschau-Beobachter",
+    "decision": "core",
+    "action": "Bild- und Dateizugriff vergleichen. Aktivitätsbeobachtung und Tickets nicht auf alle Plugins ausweiten.",
+    "members": {
+      "src/main/explorer/preview-watch.ts#PreviewWatchParts": "68b954b3732e9f61",
+      "src/main/ipc/plugins/canvas/library/watch.ts#WhiteboardWatchParts": "02b0ee1a45080fe7",
+      "src/main/ipc/plugins/canvas/watch.ts#CanvasWatchParts": "a9ea9611e8d8c507"
+    }
+  },
+  {
+    "family": "Fernzugriff",
+    "decision": "keep",
+    "action": "Prüfung und Erteilung getrennt halten. Chatbindung beim Erteilen explizit testen.",
+    "members": {
+      "src/main/adapters/remote-control/checks.ts#CheckScope": "0d0a7c1fa616bf79",
+      "src/main/adapters/remote-control/grants.ts#GrantScope": "e588ea24d3b26d61"
+    }
+  },
+  {
+    "family": "Quellbereiche",
+    "decision": "keep",
+    "action": "Markdown-Differenz und YAML-Schreibbereich haben eigene Offsetregeln. Mehrzeilige Werte separat testen.",
+    "members": {
+      "src/renderer/src/preview/markdown-changes.ts#LineChange": "e075bf4d3450c44d",
+      "src/shared/yaml-write.ts#Place": "44809cfd7e2cb766"
+    }
+  },
+  {
+    "family": "Board-Baum",
+    "decision": "keep",
+    "action": "Baumzeilen brauchen keine Bibliothekspfade. Archivierte und gruppenlose Boards in der Projektion testen.",
+    "members": {
+      "src/renderer/src/whiteboards/group-rows.ts#TreeBoard": "d813d18b063d9524",
+      "src/shared/contract/whiteboard-library.ts#WhiteboardSummary": "afac2f5ba8217b77"
+    }
+  }
+]

@@ -1,3 +1,4 @@
+import { untilAborted } from '../../shared/util/until-aborted'
 import { coveredByConsent, type Occupancy } from '../../shared/sessions/checkout-occupancy'
 import { createHash } from 'node:crypto'
 import { gitFolder } from '../../shared/git/worktrees'
@@ -95,6 +96,8 @@ export function createNativeFolders(sources: Sources): NativeFolders {
   ) {
     // Nach dem letzten Vergleich ohne weiteres await reservieren. Je Auftrag
     // ein eigener Eintrag, auch nach bewusst bestätigter Überschneidung.
+    const signal = owner?.claimSignal
+    if (signal?.aborted) return busy
     const lease = sources.reserve(folder.path)
     if (!lease) return busy
     const writer = owner && { folder, owner }
@@ -106,7 +109,8 @@ export function createNativeFolders(sources: Sources): NativeFolders {
       if (writer) writers.delete(writer)
       lease.dispose()
     }
-    const check = await identify(root, folder.path).catch(() => undefined)
+    const checking = identify(root, folder.path)
+    const check = signal ? await untilAborted(checking, signal, undefined) : await checking.catch(() => undefined)
     if (check?.key !== folder.key) {
       dispose()
       return missing

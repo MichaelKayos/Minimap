@@ -30,6 +30,7 @@ import { spawn as spawnNodePty, type IPty, type IPtyForkOptions } from 'node-pty
 import { OUTPUT_BATCH_MS, outputBatcher } from '../../../shared/terminal/terminal-output'
 import type { Logger } from '../../ports/logger'
 import type { PtyPort, PtyProcessTree } from '../../ports/pty'
+import { sessionEnding } from './session-ending'
 import { openFailedPty, ptyHandle, type KillMode } from './handle'
 import { listProcesses, sharedProcessList, type SharedProcessList } from './process-list'
 import {
@@ -181,8 +182,20 @@ export function unixPty(
         }
       }
       const root = pty.pid
+      let manualEnd: ReturnType<typeof sessionEnding> | undefined
       const tree =
         root === undefined ? undefined : treeEnding(root, request.tree, system, signal, (self) => ending.delete(self))
+      function endTerminal(mode: KillMode, manual?: boolean) {
+        // Der Timer des Baums wäre schon eine automatische Eskalation.
+        if (manual && mode !== 'force' && root) {
+          manualEnd ??= sessionEnding(root, system)
+          return
+        }
+        if (manualEnd && mode === 'force') return void manualEnd.force()
+        if (!tree) return pty.kill(UNIX_SIGNALS[mode])
+        ending.add(tree)
+        tree.kill(mode)
+      }
       let forward: (text: string) => void = () => {}
       // Wie der Windows-Helfer (Feinschliff 08): viel Ausgabe auf einmal kommt als wenige Ereignisse.
       const batch = outputBatcher((text) => forward(text), OUTPUT_BATCH_MS)
@@ -200,17 +213,15 @@ export function unixPty(
             pty.onExit((exit) => {
               // Das letzte Stück geht vor dem Ende.
               batch.end()
-              listener(exit)
+              if (manualEnd) void manualEnd.exited(() => listener(exit))
+              else listener(exit)
             })
           }
         },
         {
           started: Promise.resolve(true),
-          kill(mode) {
-            if (!tree) return pty.kill(UNIX_SIGNALS[mode])
-            ending.add(tree)
-            tree.kill(mode)
-          },
+          pid: () => root,
+          kill: endTerminal,
           async tree(age) {
             if (!root) return undefined
             const rows = await processList(age)

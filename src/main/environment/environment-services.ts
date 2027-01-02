@@ -38,6 +38,7 @@ interface EnvironmentServicesParts<Services> {
 interface Held<Services> {
   readonly services: Map<keyof Services, SharedService<Services[keyof Services]>>
   /** War sie offen, als jemand nachsah? Dann endet alles, sobald sie es nicht mehr ist. */
+  readonly lifetime: AbortController
   open: boolean
   calls: number
   /** Was `whileOpen` für sie hält. */
@@ -50,6 +51,8 @@ interface OwnedEnvironmentServices<Services> extends EnvironmentServices<Service
   environmentOpened(): void
   /** Eine Umgebung ist nicht mehr offen: Ihre Dienste enden. */
   environmentClosed(): void
+  /** Endet mit genau dieser Öffnung, auch ohne Fenster. */
+  signalFor(environment: AbsolutePath): AbortSignal
 }
 
 const notOpen = { reason: 'environment-not-open' } as const
@@ -59,7 +62,7 @@ export function createEnvironmentServices<Services>(
 ): OwnedEnvironmentServices<Services> {
   const { services, extensionOn, pathPlatform, log } = parts
   type Entry = Held<Services>
-  const newEntry = (open: boolean): Entry => ({ services: new Map(), open, calls: 0 })
+  const newEntry = (open: boolean): Entry => ({ services: new Map(), lifetime: new AbortController(), open, calls: 0 })
   const environments = new Map<AbsolutePath, Entry>()
   const profile = newEntry(true)
   let ended = false
@@ -69,6 +72,7 @@ export function createEnvironmentServices<Services>(
     parts.openEnvironments().find((open) => samePath(open, environment, pathPlatform))
 
   function end(entry: Entry): void {
+    entry.lifetime.abort()
     const { services: held, attached } = entry
     // Das Jüngste zuerst: Dienste hören noch, was die Quellen melden.
     const all: Partial<Disposable>[] = [...held.values(), ...(attached ? [attached] : [])]
@@ -202,6 +206,11 @@ export function createEnvironmentServices<Services>(
       if (signal.aborted) taken.release()
       else signal.addEventListener('abort', () => taken.release(), { once: true })
       return taken.service
+    },
+    signalFor(environment) {
+      const current = openAs(environment)
+      const entry = current && environments.get(current)
+      return entry && entry.open ? entry.lifetime.signal : AbortSignal.abort()
     },
     environmentOpened,
     environmentClosed,

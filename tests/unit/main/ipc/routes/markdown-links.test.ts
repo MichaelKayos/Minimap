@@ -1,11 +1,13 @@
 import { it, expect, vi } from 'vitest'
 import { absolutePath, entryPath } from '@src/shared/brands'
 import { search } from '@src/shared/contract/search'
-import { createFileSearch } from '@src/main/explorer'
+import { createMarkdownIndexes } from '@src/main/explorer'
 import { routeSearch } from '@src/main/ipc/routes/search'
-import { ConnectionScope } from '@src/main/page/connection-scope'
+import { servicesOf } from '@tests/fakes/agent-board'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { memoryFiles } from '@tests/fakes/memory-files'
+import { fileWindowGate } from '@tests/fakes/file-window-gate'
 import { routeHarness } from '@tests/support/route-harness'
 import { fakePage } from '@tests/fakes/connection'
 
@@ -18,17 +20,16 @@ it('liefert lokale Abschnitte, Code, Ordner und Rückverweise ohne externe Zugri
     'C.md': '[Extern](https://example.invalid/x)',
     '.minimap/reviews/notes/privat.md': '[[Plan]]'
   })
-  const scope = new ConnectionScope(vi.fn())
+  const log = { error: vi.fn() }
+  const scopes = createConnectionScopes(log.error)
+  const home = { path: absolutePath('/projekt'), name: 'Projekt' }
+  const services = servicesOf({ markdownIndex: { create: createMarkdownIndexes({ files }) } }, () => [home.path])
   const route = routeHarness<Page>((router) =>
-    routeSearch(
-      router,
-      files,
-      { environmentOf: () => ({ path: absolutePath('/projekt'), name: 'Projekt' }) },
-      () => scope,
-      { error: vi.fn() },
-      createFileSearch(),
-      { startTextSearch: vi.fn(), stopTextSearch: vi.fn() }
-    )
+    routeSearch(router, {
+      gate: fileWindowGate({ files, services }),
+      scopeOf: scopes.scopeOf,
+      registry: { environmentOf: () => home }
+    })
   )
   const sender = fakePage(1)
   const path = entryPath('docs/Plan.md')
@@ -50,5 +51,6 @@ it('liefert lokale Abschnitte, Code, Ordner und Rückverweise ohne externe Zugri
   expect(incoming[0]?.context).toContain('Plan')
   const { outgoing } = await route.call(search.markdownLinks, entryPath('A.md'), sender)
   expect(outgoing[0]?.target).toBe('docs/Plan.md#start')
-  scope.dispose()
+  scopes.dispose()
+  services.dispose()
 })

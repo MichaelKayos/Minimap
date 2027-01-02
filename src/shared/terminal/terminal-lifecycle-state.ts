@@ -165,6 +165,7 @@ export type LifecycleEvent =
    */
   | { readonly type: 'cleared'; readonly sessionId: SessionId; readonly movedTo: SessionId }
   /** Vor dem Beenden der Session: trennen und dem Fenster sagen, warum. */
+  | { readonly type: 'force-session'; readonly sessionId: SessionId; readonly pty: number }
   | { readonly type: 'close'; readonly sessionId: SessionId }
   /** Der Bereich des Fensters endet; mit `reload`, weil es neu lädt: Dann bleiben seine Shells und direkten Terminals (terminal/48, terminal/73). */
   | { readonly type: 'detach-window'; readonly owner: ConnectionId; readonly reload?: true }

@@ -24,8 +24,8 @@ const prebuild = 'prebuilds/win32-x64/job_object.node'
 if (process.env.GITHUB_ACTIONS === 'true') {
   const verified = {
     'binding.gyp': 'e03f7b0ed80bd834277e79a51379eb2d7be372cbf93f9bcb9a5beb6fa56b0cb5',
-    'src/job_object.cc': 'b4edabfe23c9dce02134eeb7f524d22818ac5b9b8bfe7d187ca52ea5185804e7',
-    [prebuild]: 'b3323848fb5c460c35dedcb8bd0eb0926aa556bf230cc806b4d16458ef926e4c'
+    'src/job_object.cc': '3ff645bbd5227c362a6a4cb5e5679d662cf561db589f0b06dcc48364d71089d4',
+    [prebuild]: '1ad142f16b54a6c49a3512880c49f7b6d63a31e28a588fd4e389e483bb9a001a'
   }
   for (const [file, hash] of Object.entries(verified)) {
     const bytes = readFileSync(join(addon, file))

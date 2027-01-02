@@ -47,7 +47,7 @@ function setup(automation?: (root: string, cwd: string) => boolean, on = () => t
   const sessionIdOfAttachId = vi.fn(async () => sessionId)
   const start = resumeQuestion({
     accountStop: () => (on() ? undefined : 'account-off'),
-    sessions: () => ({ sessionIdOfAttachId, sessionHistory }),
+    sessions: () => ({ sessionRegister: { commands: { permits: () => true } }, sessionIdOfAttachId, sessionHistory }),
     background: { resumable, stop, resume },
     automation,
     inspect

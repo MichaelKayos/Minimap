@@ -49,3 +49,11 @@ it('verwirft Lücken, Duplikate und unbekannte Fehlergründe beim Nachladen', ()
   expect(v.is(native.replay.output, { reason: 'storage' })).toBe(true)
   expect(v.is(native.replay.output, { reason: 'unbekannt' })).toBe(false)
 })
+
+it('unterscheidet nur beim Fortsetzen die Registerdatei von anderen Speicherfehlern', () => {
+  const failure = { reason: 'storage', register: true }
+  expect(v.is(native.resume.output, failure)).toBe(true)
+  expect(v.is(native.resume.output, { reason: 'storage' })).toBe(true)
+  expect(v.is(native.resume.output, { reason: 'missing', register: true })).toBe(false)
+  expect(v.is(native.start.output, failure)).toBe(false)
+})

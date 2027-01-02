@@ -1,6 +1,8 @@
-import type { Ref } from 'vue'
+import { watch, type Ref } from 'vue'
+import type { Draft } from '../stores/native-chat'
+import { latest } from '../util/latest'
 import type { NativeDraft } from '../../../shared/contract/native'
-import { textMessage } from '../sessions/native-queue'
+import { consume, textMessage } from '../sessions/native-queue'
 
 /**
  * Ein Gesprächsbeitrag neben dem Entwurf (native-agent-sessions/47: Rückfrage, Bitte um Darstellung): nur Text, nur
@@ -33,4 +35,35 @@ export function useNativeText<V>(parts: {
       parts.busy.value = false
     }
   }
+}
+
+/** Leert nach der Bestätigung nur die Teile der Eingabe, die noch zum gesendeten Auftrag gehören. */
+export function useNativeInput(draft: Draft, observing: Ref<boolean>, attached: () => boolean) {
+  // Der Verbindungsabbruch entwertet den Klick vor dem Start. Nach dem Start
+  // zählt für jeden Teil der Eingabe auch eine Änderung zurück zum alten Wortlaut.
+  const nextInput = latest()
+  // Der Beobachter erfasst auch Änderungen aus dem Store. Eine erneute Wahl
+  // ohne Wertwechsel melden Textfeld und Zitat zusätzlich selbst.
+  const edits = { text: 0, quote: 0 }
+  function edited(part: keyof typeof edits) {
+    edits[part]++
+  }
+  watch(
+    [() => draft.text, () => draft.quote, observing],
+    ([text, quote, isObserving], [oldText, oldQuote]) => {
+      if (text !== oldText) edited('text')
+      if (quote !== oldQuote) edited('quote')
+      if (isObserving) nextInput()
+    },
+    { flush: 'sync' }
+  )
+  function trackInput(message: Parameters<typeof consume>[1]) {
+    const current = nextInput()
+    const { text, quote } = edits
+    return () => {
+      if (!current() || !attached()) return
+      consume(draft, message, { text: text === edits.text, quote: quote === edits.quote })
+    }
+  }
+  return { nextInput, edited, trackInput }
 }

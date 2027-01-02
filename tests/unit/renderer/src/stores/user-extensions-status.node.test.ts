@@ -65,7 +65,7 @@ describe('Befehle und Kürzel (erweiterungen/28)', () => {
   it('abgeschaltet: keine Kürzel, kein Eintrag in der Übersicht', async () => {
     const store = useUserExtensionsStore()
     await store.load()
-    useSettingsStore().set('pluginSwitches', { 'menue-zaehler': 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { 'menue-zaehler': 'off' } }
     expect(store.keyParts('de')).toMatchObject({ triggers: [], added: [] })
   })
 })
@@ -117,10 +117,67 @@ describe('Statuswort (erweiterungen/28)', () => {
     const store = useUserExtensionsStore()
     await store.load()
     expect(store.statusWords('en')).toHaveLength(1)
-    useSettingsStore().set('pluginSwitches', { 'menue-zaehler': 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { 'menue-zaehler': 'off' } }
     await vi.waitFor(() => expect(store.statusWords('en')).toEqual([]))
-    useSettingsStore().set('pluginSwitches', {})
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: {} }
     await Promise.resolve()
     expect(store.statusWords('en')).toEqual([])
   })
+})
+
+it('Hauptteil und Fenster melden getrennt den Zustand der eigenen Instanz, ohne sie für die Liste zu starten', async () => {
+  const id = mitMenue.id
+  listed([
+    {
+      id,
+      place: 'folder',
+      scope: 'f1',
+      state: { kind: 'ready' },
+      manifest: { ...mitMenue, main: 'dist/main.js' },
+      lifecycle: 'registered'
+    }
+  ])
+  const store = useUserExtensionsStore()
+  const stop = store.listen()
+  const entry = () => store.entries('de')[0]
+  await store.load()
+  expect(entry()).toMatchObject({ instance: id + '.f1', mainState: 'registered', rendererState: 'ready' })
+  fakeApi().emit('userExtensions.lifecycle', { key: id + '.f2', lifecycle: 'active' })
+  expect(entry()?.mainState).toBe('registered')
+  const reading = store.load()
+  fakeApi().emit('userExtensions.lifecycle', { key: id + '.f1', lifecycle: 'ready' })
+  await reading
+  expect(entry()?.mainState).toBe('ready')
+  expect(loadBundle).not.toHaveBeenCalled()
+  loadBundle.mockResolvedValue({ default: { commands: { zaehlen: () => {} } } })
+  await store.run(id, 'zaehlen')
+  expect(entry()).toMatchObject({ mainState: 'ready', rendererState: 'active' })
+  fakeApi().emit('userExtensions.lifecycle', { key: id + '.f1', lifecycle: 'active' })
+  expect(entry()?.mainState).toBe('active')
+  useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { [id]: 'off' } }
+  expect(entry()?.mainState).toBeUndefined()
+  expect(entry()?.rendererState).toBeUndefined()
+  stop()
+})
+
+it('ein alter Fensterkontext kann nach Wiederanmeldung weder Befehle auslösen noch das Statuswort überschreiben', async () => {
+  const commands = vi.fn()
+  const contexts: ExtensionContext[] = []
+  loadBundle.mockResolvedValue({
+    default: {
+      activate: (context: ExtensionContext) => {
+        contexts.push(context)
+      },
+      commands: { zaehlen: commands }
+    }
+  })
+  const store = useUserExtensionsStore()
+  await store.load()
+  await store.run(mitMenue.id, 'zaehlen')
+  await store.reload(mitMenue.id)
+  await store.run(mitMenue.id, 'zaehlen')
+  await contexts[0]?.api.status.set('counted')
+  await contexts[0]?.api.commands.run(mitMenue.id + '.zaehlen')
+  expect(commands).toHaveBeenCalledTimes(2)
+  expect(store.statusWords('de')).toEqual([])
 })

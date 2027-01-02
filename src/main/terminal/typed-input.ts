@@ -75,7 +75,7 @@ export function createTypedInput() {
 
   return {
     /** Der Nutzer gab `data` in die Session ein. */
-    note(id: SessionId, data: string): void {
+    note(id: SessionId, data: string): boolean {
       const typed = sessions.get(id) ?? {
         draft: false,
         plain: true,
@@ -89,10 +89,11 @@ export function createTypedInput() {
       typed.rest = OPEN_SEQUENCE.exec(text)?.[0] ?? ''
       const tokens = text.slice(0, text.length - typed.rest.length).match(TOKEN) ?? []
       const own = tokens.filter((token) => typed.pasting || !REPLY.test(token))
-      if (!own.length && !typed.rest) return
+      if (!own.length && !typed.rest) return false
       for (const token of own) draftOf(typed, token)
       typed.at = Date.now()
       sessions.set(id, typed)
+      return own.length > 0
     },
     /**
      * Tippt der Nutzer, oder steht ein Entwurf? Nach der Ruhezeit prüft `showsEmpty` nebenher am Bild, ob die

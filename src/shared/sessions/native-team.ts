@@ -42,7 +42,8 @@ export const teamLaunch = v.strictObject({
     v.strictObject({ query: changeQuery, keys: v.pipe(v.array(key), v.nonEmpty(), v.maxLength(30)) })
   )
 })
-const member = v.strictObject({
+export const teamMemberSchema = v.strictObject({
+  unstarted: v.optional(v.literal(true)),
   id: identifier,
   sessionId,
   providerId,
@@ -58,9 +59,9 @@ const member = v.strictObject({
   partial: v.boolean(),
   files: v.array(v.string())
 })
-export const teamState = v.strictObject({ parent: v.optional(sessionId), members: v.array(member) })
+export const teamState = v.strictObject({ parent: v.optional(sessionId), members: v.array(teamMemberSchema) })
 export type TeamLaunch = v.InferOutput<typeof teamLaunch>
-export type TeamMember = v.InferOutput<typeof member>
+export type TeamMember = v.InferOutput<typeof teamMemberSchema>
 export type TeamState = v.InferOutput<typeof teamState>
 export type TeamEvidence = v.InferOutput<typeof teamEvidence>
 export function teamPrompt(goal: string, items: TeamEvidence['items']) {

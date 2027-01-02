@@ -148,19 +148,42 @@ describe('Schalter der Haupt-Teile (erweiterungen/07, Q11)', () => {
     })
     const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
     let running: ReturnType<typeof switchMainPlugins> | undefined
+    const onAvailable = vi.fn()
     const route = routeHarness<Page>((router) => {
-      running = switchMainPlugins([flaky, user], router, {}, log, { settings })
+      running = switchMainPlugins([flaky, user], router, {}, log, { settings, onAvailable })
     })
+    expect(onAvailable).toHaveBeenLastCalledWith(['store', 'chat'], new Set(), new Map())
     // Was sie nutzt, startet nicht: Die Anfrage bekommt not-running, danach steht sie nicht mehr bereit.
     await expect(route.call(say, 'b', window)).rejects.toMatchObject({ failure: { kind: 'not-running' } })
     await vi.waitFor(() => expect(running?.failures()).toEqual(new Map([['store', 'load-failed']])))
+    expect(onAvailable).toHaveBeenLastCalledWith([], new Set(), new Map([['store', 'load-failed']]))
     await expect(route.call(say, 'b', window)).rejects.toThrow(missing('chat.say'))
 
     fail = false
     settings.set('pluginSwitches', { store: 'off' })
     expect(running?.failures().size).toBe(0)
     settings.set('pluginSwitches', {})
+    expect(onAvailable).toHaveBeenLastCalledWith(['store', 'chat'], new Set(), new Map())
     expect(await route.call(say, 'b', window)).toBe('neu:b')
+    expect(onAvailable).toHaveBeenLastCalledWith(['store', 'chat'], new Set(['store', 'chat']), new Map())
+  })
+
+  it('der verspätete Fehler des ersten Bereichs lässt den neuen Bereich derselben ID in Ruhe', async () => {
+    const settings = createSettings({ store: jsonSettings(fakeAppData()), broadcast: vi.fn(), log })
+    let first = true
+    const flaky = defineMainPlugin(store, {
+      routes(router) {
+        if (first) throw new Error('alter Start')
+        return { store: router.area(store.contract.store, { get: (input) => input }) }
+      }
+    })
+    const route = routeHarness<Page>((router) => void switchMainPlugins([flaky], router, {}, log, { settings }))
+    const old = route.call(get, 'alt', window)
+    first = false
+    settings.set('pluginSwitches', { store: 'off' })
+    settings.set('pluginSwitches', {})
+    await expect(old).rejects.toMatchObject({ failure: { kind: 'not-running' } })
+    expect(await route.call(get, 'neu', window)).toBe('neu')
   })
 
   it('schnelles Aus und Ein: Sie startet erst wieder, wenn ihr Altes zu Ende geschlossen ist', async () => {

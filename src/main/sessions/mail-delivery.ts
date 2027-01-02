@@ -1,3 +1,4 @@
+import { nativeStarts } from './native-starts'
 import type { SessionId } from '../../shared/brands'
 import { processLanguage } from '../../shared/i18n/current'
 import { catalogueTexts, type PromptTextOf } from '../../shared/prompts/text-of'
@@ -76,7 +77,7 @@ export function mailDelivery(sessions: NativeSessions, texts?: PromptTextOf) {
           },
           path
         )
-      const reply = await sessions.openLinked(root, path, key, provider, {
+      const reply = await nativeStarts.linked(sessions, root, path, key, provider, {
         permitted,
         recheck: () => account(source),
         name: target.name,
@@ -109,9 +110,21 @@ export function mailDelivery(sessions: NativeSessions, texts?: PromptTextOf) {
     const { source, job, part, allowed, automatic } = delivery
     if (!allowed(job.sessionId) || !permits(source, automatic)) return refusalOf(sessions, source)
     if (!(await account(source))) return { reason: 'wrong-account' }
+    const fresh = 'messageId' in part && !part.sessionId
     const reply = await resolve(delivery)
     if ('reason' in reply) return reply
     const item = reply.value
+    const sendPart = () => deliver(item, delivery)
+    return fresh
+      ? nativeStarts.first(sessions, item, sendPart, () => {
+          delete part.sessionId
+        })
+      : sendPart()
+  }
+  async function deliver(
+    item: NativeConversation,
+    { source, job, part, allowed, automatic }: Delivery
+  ): Promise<NativeReply<true>> {
     const { sessionId } = item.snapshot
     if (!permits(item, automatic)) return refusalOf(sessions, item)
     if (localWork(item)) return { reason: 'busy' }
@@ -121,7 +134,8 @@ export function mailDelivery(sessions: NativeSessions, texts?: PromptTextOf) {
       allowed(job.sessionId) && allowed(sessionId) && permits(source, automatic) && permits(item, automatic, model)
     if (!current()) return refusalOf(sessions, source, item)
     const prompt = 'messageId' in part ? question(job, part) : synthesis(job, part, summaryTexts())
-    const result = await item.start(
+    const result = await nativeStarts.submit(
+      item,
       {
         sessionId,
         commandId: command(part),

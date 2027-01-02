@@ -87,6 +87,7 @@ else
             isolated &&
             [
               'native-chats',
+              'native-drafts.json',
               'native-sessions.json',
               'native-sessions-tail.json',
               'native-owner-options.json',

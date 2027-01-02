@@ -1,6 +1,5 @@
 /** Liest gespeicherte Chats und prüft sie, gleich aus welcher Datei sie kommen. */
 import { lastKnown } from '../../../shared/sessions/native-context-usage'
-import { restoredCompactions } from '../../../shared/sessions/native-compaction'
 import { renameStoredProfiles } from '../../../shared/sessions/native-values'
 import * as v from 'valibot'
 import { nativeHistoryEntry, type NativeEntry } from '../../ports/native-history'
@@ -45,8 +44,6 @@ export function decodeNative(value: unknown): NativeReply<NativeEntry[]> {
     const { conversation } = item
     if (conversation.snapshot.contextUsage)
       conversation.snapshot.contextUsage = lastKnown(conversation.snapshot.contextUsage)
-    // Einen offenen Auftrag zur Verdichtung bestätigt nach dem Neustart niemand mehr.
-    if (item.compactions) item.compactions = restoredCompactions(item.compactions, Date.now())
   }
   return { value: parsed.output.entries }
 }

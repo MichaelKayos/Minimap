@@ -14,7 +14,7 @@ import { agentView } from '../ports/data-folder'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import { reviewRun } from './harness-review'
-import type { SessionRegister } from './session-register'
+import type { RunService } from './session-service'
 
 interface ReviewRequest {
   providerId: v.InferOutput<typeof providerId>
@@ -89,7 +89,7 @@ export function independentReview(
   files: Files | undefined,
   permits: Access,
   promptText: PromptTextOf = defaultTexts,
-  sessionRegister?: SessionRegister
+  sessionRegister?: RunService
 ) {
   return async (root: AbsolutePath, input: ReviewRequest): Promise<NativeReply<Report>> => {
     try {

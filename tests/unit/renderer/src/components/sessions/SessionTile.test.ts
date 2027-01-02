@@ -232,6 +232,16 @@ describe('SessionTile', () => {
     expect(word.attributes('title')).toBe('Die Terminalverbindung wird getrennt …')
   })
 
+  it.each([
+    ['autopilot', 'Autopilot'],
+    ['workflow', 'Workflow'],
+    ['automation', 'Automatisierung'],
+    ['inbox', 'Inbox']
+  ] as const)('zeigt den Starter %s an der Kachel', (starter, word) => {
+    const { wrapper } = tile(session({ title: 'Ticket', status: 'free', location: 'app', automatic: true, starter }))
+    expect(wrapper.get('.location').text()).toBe(word)
+  })
+
   it('zeigt automatisch auch bei angehängter Session ohne Herkunftssymbol', () => {
     const { wrapper } = tile(session({ title: 'Ticket', status: 'free', location: 'app', automatic: true }))
     expect(wrapper.get('.location').text()).toBe('automatisch')

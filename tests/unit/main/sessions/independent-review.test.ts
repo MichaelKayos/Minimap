@@ -14,7 +14,7 @@ import { independentMaterialBudget } from '@src/shared/workflow/independent-revi
 import { catalogueTexts, type PromptTextOf } from '@src/shared/prompts/text-of'
 import { createPrompts } from '@src/main/prompts'
 import { PROMPT_CATALOGUE } from '@src/shared/prompts/catalogue'
-import { createSessionRegister } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
 import { fakeAppData } from '@tests/fakes/app-data'
 
 const root = absolutePath('/app')
@@ -25,7 +25,7 @@ function setup(promptText?: PromptTextOf) {
   const files = memoryFiles(fixture)
   const provider = fakeNativeProvider()
   const permit = vi.fn(() => true)
-  const book = createSessionRegister(
+  const book = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: vi.fn() }
   )

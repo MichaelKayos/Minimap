@@ -83,9 +83,9 @@ export function compactionBlock({ snapshot, capabilities, observing, log }: Gate
   if (observing) return 'observer'
   if (snapshot.phase === 'ended') return 'ended'
   if (snapshot.phase === 'active') return snapshot.pending.length ? 'decision' : 'running'
-  const latest = log.at(-1)
-  if (latest?.state === 'requested') return 'pending'
-  if (latest?.state === 'uncertain' && !latest.cleared) return 'unclear'
+  const open = log.findLast(outstanding)
+  if (open?.state === 'requested') return 'pending'
+  if (open) return 'unclear'
   return undefined
 }
 
@@ -103,7 +103,16 @@ interface Step {
   done?: CompactionDone
 }
 
-const keep = (log: readonly CompactionRecord[]): CompactionLog => log.slice(-COMPACTION_LOG_LIMIT)
+// Spätere Beobachtungen des Anbieters entscheiden keinen früheren Auftrag.
+function outstanding(record: CompactionRecord) {
+  return record.state === 'requested' || (record.state === 'uncertain' && !record.cleared)
+}
+
+function keep(log: CompactionLog): CompactionLog {
+  if (log.length <= COMPACTION_LOG_LIMIT) return log
+  const oldest = log[0]!
+  return outstanding(oldest) ? [oldest, ...log.slice(1 - COMPACTION_LOG_LIMIT)] : log.slice(-COMPACTION_LOG_LIMIT)
+}
 const replace = (log: CompactionLog, record: CompactionRecord) =>
   log.map((item) => (item.id === record.id ? record : item))
 const doneOf = (sessionId: NativeSnapshot['sessionId'], record: CompactionRecord): CompactionDone => ({
@@ -140,10 +149,10 @@ function observed(log: CompactionLog, event: Compacted, previous: NativeSnapshot
 function compacted(log: CompactionLog, event: Compacted, previous: NativeSnapshot, at: number): Step {
   const own = event.requestId === undefined ? undefined : log.find((item) => item.id === event.requestId)
   if (!own || own.trigger !== 'requested') return observed(log, event, previous, at)
-  // Eine weitere Meldung zu einem abgeschlossenen Auftrag ändert nichts. Zu einem abgebrochenen oder
-  // unklaren kam sie zu spät für einen Abschluss: Verdichtet hat der Anbieter trotzdem, also Beobachtung.
+  // Auch eine späte Antwort klärt den Auftrag mit derselben Kennung. Nach einer Entscheidung
+  // des Nutzers bleibt sie eine Beobachtung und ändert keinen nachfolgenden Auftrag.
   if (own.state === 'completed') return { log }
-  if (own.state !== 'requested') return observed(log, event, previous, at)
+  if (!outstanding(own)) return observed(log, event, previous, at)
   const record: CompactionRecord = {
     ...own,
     state: event.outcome,
@@ -185,8 +194,8 @@ export function noteCompaction(
 
 /** Der jüngste unklare Ausgang, über den der Nutzer noch nicht entschieden hat. */
 export const openUnclear = (log: CompactionLog): CompactionRecord | undefined => {
-  const latest = log.at(-1)
-  return latest?.state === 'uncertain' && !latest.cleared ? latest : undefined
+  const open = log.findLast(outstanding)
+  return open?.state === 'uncertain' ? open : undefined
 }
 
 /** Die Entscheidung des Nutzers über einen unklaren Ausgang; ohne offenen bleibt das Protokoll gleich. */

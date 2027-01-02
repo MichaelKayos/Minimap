@@ -44,7 +44,7 @@ const waking = computed(() => {
 
 <template>
   <ScreenTop :title="session.title" long @back="$emit('back')">
-    <StateWord :look="chatLooks[status]" :text="word" role="status"
+    <StateWord :look="chatLooks[status]" :text="session.unclear ? messages.status.unclearSession : word" role="status"
       ><span v-if="question" class="sr-only">: {{ question }}</span></StateWord
     >
     <span v-if="waking" class="truncate">{{ waking }}</span>

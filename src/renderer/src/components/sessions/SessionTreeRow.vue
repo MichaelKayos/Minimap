@@ -17,7 +17,7 @@ import { useMessages } from '../../composables/use-i18n'
 import { placeWord } from '../../sessions/session-tree-labels'
 import type { TreeNode, TreeRow } from '../../sessions/session-tree'
 import { collapsedSessionActivity } from '../../sessions/tree-activity'
-import { statusClass, sessionStatusWord } from '../../sessions/status'
+import { starterWord, statusClass, sessionStatusWord } from '../../sessions/status'
 import { providerOf } from '../../sessions/session-identity'
 import AppIcon from '../ui/AppIcon.vue'
 import ProviderBadge from './ProviderBadge.vue'
@@ -121,7 +121,7 @@ const sessionSuffix = computed(() => {
   const shown = node.value
   const session = shown.kind === 'session' ? shown.session : undefined
   const removed = session?.worktreeRemoved ? t.value.environment.worktree.removed : ''
-  const automatic = session?.automatic ? t.value.status.originAutomatic : ''
+  const automatic = session ? starterWord(session, t.value.status) : ''
   const agent = session?.kind === 'native' ? t.value.sessionDialogs.newSession.native.native : ''
   return [agent, props.inField ? t.value.sidebar.inField : '', removed, automatic].filter(Boolean).join(' · ')
 })

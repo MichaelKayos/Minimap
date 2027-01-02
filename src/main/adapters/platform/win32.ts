@@ -297,10 +297,12 @@ export function createWindowsPlatform(
       return found && { file: found.found }
     },
     claudeMissing: async () => claudeAbsent(process.env['PATH'] ?? '', homedir()),
-    async runClaude(args, { cwd, timing, env, program } = {}) {
+    async runClaude(args, { cwd, timing, env, program, beforeRun } = {}) {
       // Nur mit Variablen ein fünftes Argument: Sonst bleibt der Aufruf, wie er war.
-      const run = (launch: ClaudeLaunch) =>
-        deps.run(launch.file, [...launch.prefixArgs, ...args], cwd, timing, ...(env ? [env] : []))
+      const run = (launch: ClaudeLaunch) => {
+        beforeRun?.()
+        return deps.run(launch.file, [...launch.prefixArgs, ...args], cwd, timing, ...(env ? [env] : []))
+      }
       // Ein gewähltes Programm ersetzt nichts (cli-aufrufe/48).
       if (program !== undefined) return run(required(launchOf(program)))
       const used = required(known ?? findAfresh())
@@ -315,7 +317,9 @@ export function createWindowsPlatform(
         return run(required(known ?? findAfresh()))
       }
     },
-    printClaude(args, options, stdout) {
+    async printClaude(args, { mayStart, ...options }, stdout) {
+      // Die Prüfung bleibt im Hauptprozess. Funktionen können nicht in den Worker kopiert werden.
+      if (mayStart && !(await mayStart())) return { reason: 'canceled' }
       const found = options.program === undefined ? present() : launchOf(options.program)
       return found ? printInWorker(found, args, options, stdout) : Promise.resolve({ reason: 'not-installed' })
     },

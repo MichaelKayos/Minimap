@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deliveryMetrics } from '../../../../shared/agent-inbox/delivery-metrics'
 import { listExcerpts } from '../../preview/markdown-message'
 import { ref, computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useInboxSearchKey } from '../../composables/use-inbox-search-key'
@@ -18,6 +19,8 @@ const store = useInboxStore()
 const memory = useInboxViewStore()
 const delivery = useInboxDelivery()
 const t = useMessages()
+// Der Inspector zum Auswerten der Messpunkte gehört nur zur Entwicklungsumgebung.
+const showMetricsExport = import.meta.env.DEV
 const excerpt = listExcerpts()
 const query = ref('')
 const searchField = useTemplateRef('searchField')
@@ -88,6 +91,16 @@ const visible = computed(() => {
     order.value === 'title' ? a.thread.title.localeCompare(b.thread.title) : b.updatedAt - a.updatedAt
   )
 })
+function exportMetrics() {
+  const metrics = deliveryMetrics(delivery.snapshot, new Date().toISOString())
+  if (!metrics) return
+  const url = URL.createObjectURL(new Blob([JSON.stringify(metrics)], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.download = 'Minimap-Delivery-' + metrics.capturedAt.replaceAll(':', '-') + '.json'
+  link.href = url
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 function open(threadId: string, messageId: string) {
   selected.value = undefined
   emit('open', threadId, messageId)
@@ -111,6 +124,16 @@ function open(threadId: string, messageId: string) {
         <option value="">{{ t.inbox.filters.all }}</option>
         <option v-for="s in states" :key="s" :value="s">{{ label(s) }}</option>
       </select>
+      <button
+        v-if="showMetricsExport"
+        class="button"
+        type="button"
+        :disabled="!delivery.loaded || !delivery.snapshot.journalAvailable"
+        :title="delivery.snapshot.journalAvailable ? t.inboxJobs.exportHint : t.inboxJobs.noJournal"
+        @click="exportMetrics"
+      >
+        {{ t.inboxJobs.exportMetrics }}
+      </button>
     </div>
     <InboxDataTable>
       <thead>

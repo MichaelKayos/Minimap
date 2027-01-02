@@ -81,7 +81,7 @@ export function createProviderPolicy(
     environment?: AbsolutePath
   ): AgentTurns {
     return {
-      async *startTurn(input, signal) {
+      async *startTurn(input, signal, mayStart) {
         if (!allows(input.cwd, { instanceId, kind: 'turn', model: input.model, autonomous: true })) {
           yield { kind: 'failure', reason: 'permission-required' }
           return
@@ -94,7 +94,8 @@ export function createProviderPolicy(
             provider,
             input,
             signal,
-            begin && { begin, provider: instanceId, source, environment }
+            begin && { begin, provider: instanceId, source, environment },
+            mayStart
           )) {
             if (event.kind === 'started') finish ??= runtime?.(input.runId, input.cwd, instanceId)
             if (event.kind === 'result' || event.kind === 'failure') {

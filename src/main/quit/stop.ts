@@ -4,20 +4,25 @@
  * Session wieder auf. Darum trennt die App erst ihr eigenes `attach` und hängt
  * sich währenddessen nicht neu an.
  */
-import { stripVTControlCharacters } from '../../shared/terminal/vt-control'
-import type { StopPhase } from '../../shared/session-progress'
-import { messages } from '../../shared/i18n/current'
-import { timeOperation } from '../../shared/util/timing'
-import { Failed } from '../../shared/failure'
-import type { AttachId, ClaudeCli } from '../ports/claude-cli'
+import type { ClaudeCli } from '../ports/claude-cli'
 import type { HostPlatform } from '../ports/host-platform'
 import type { ListedNow } from '../../shared/sessions/listed-activity'
-import type { StopSessionResult } from '../../shared/session'
 import type { Terminals } from '../terminal'
 import type { SessionId } from '../../shared/brands'
 import type { EndFree } from '../../shared/git/worktree-holds'
 
 export interface StopDependencies {
+  /** Der Zusammenbau reicht nur den Stoppbefehl des Session-Dienstes. */
+  stopTerminal(
+    deps: StopDependencies,
+    id: SessionId,
+    progress?: (phase: import('../../shared/session-progress').StopPhase) => void,
+    listed?: ListedNow,
+    valid?: () => boolean
+  ): Promise<import('../../shared/session').StopSessionResult>
+  stopping?: ((id: SessionId) => (() => boolean) | undefined) | undefined
+  mayStop?: (id: SessionId) => boolean
+  confirmForce?: () => Promise<boolean>
   platform: Pick<HostPlatform, 'id'>
   cli: Pick<ClaudeCli, 'stop'>
   /** Fragt dafür neu ab. `undefined`: Die Session läuft nicht. */
@@ -62,95 +67,6 @@ export async function runningOf(
 }
 
 /**
- * Beendet die Session, die unter genau dieser ID läuft. `stopped: false`: Die
- * geprüfte ID läuft nicht mehr oder die Zustimmung ist erloschen. Scheitert das Beenden, steht der Grund im
- * Ergebnis: `busy` (das `attach` endete nicht), `elsewhere` (nicht im
- * Hintergrund), `cli-failed` (`claude stop`).
- */
-export function stopRunning(
-  deps: StopDependencies,
-  sessionId: SessionId,
-  progress: (phase: StopPhase) => void = () => {},
-  justChecked?: ListedNow,
-  valid?: () => boolean
-): Promise<StopSessionResult> {
-  return deps.terminals.stopSession(
-    sessionId,
-    (allowed = valid ?? (() => true)) =>
-      halt(deps, sessionId, progress, justChecked, allowed).finally(() => {
-        deps.forgetLocation(sessionId)
-        deps.schedulePush()
-      }),
-    valid
-  )
-}
-
-const skipped = { ok: true, stopped: false } as const
-
-/** Direkt vor dem Trennen prüfen. Ein direkter Lauf ist mit dem Trennen schon beendet. */
-async function detach(
-  deps: StopDependencies,
-  sessionId: SessionId,
-  direct: boolean,
-  valid: () => boolean
-): Promise<StopSessionResult | undefined> {
-  await deps.pushNow()
-  if (!valid()) return skipped
-  const failure = await deps.terminals.closeTerminal(sessionId)
-  if (failure) return { ok: false, failure }
-  return direct ? { ok: true, stopped: true } : undefined
-}
-
-async function halt(
-  deps: StopDependencies,
-  sessionId: SessionId,
-  progress: (phase: StopPhase) => void,
-  justChecked: ListedNow | undefined,
-  valid: () => boolean
-): Promise<StopSessionResult> {
-  const direct = deps.terminals.isDirectTerminal?.(sessionId) ?? false
-  let listed = justChecked
-  // Ohne Attach kann `stop` direkt auf die frische Abfrage folgen. Nach einem
-  // Trennen wird der Ort erneut abgefragt, damit kein alter Stand gilt.
-  if (direct || listed?.location !== 'background' || !listed.attachId || deps.terminals.hasTerminalWork(sessionId)) {
-    progress('disconnecting')
-    const result = await timeOperation('sessions:stop.detach', () => detach(deps, sessionId, direct, valid))
-    if (result) return result
-    if (!valid()) return skipped
-    progress('verifying')
-    listed = await timeOperation('sessions:stop.verify', () => deps.listedAfresh(sessionId))
-  }
-  if (!listed || !valid()) return skipped
-  const { location, attachId } = listed
-  // Nur im Hintergrund. Eine Session in einem Terminal beendet die App nie.
-  if (location !== 'background' || !attachId) {
-    return { ok: false, failure: { kind: 'elsewhere', message: messages().failures.common.notInBackground } }
-  }
-  progress('stopping')
-  return valid() ? cliStop(deps, attachId) : skipped
-}
-
-/**
- * `claude stop` für die kurze ID; scheitert er, `cli-failed` mit seiner Ausgabe. Lässt sich der Aufruf nicht
- * zusammensetzen, kommt der Grund des Startdiensts mit seinem Wort (cli-aufrufe/08).
- */
-async function cliStop(deps: StopDependencies, attachId: AttachId): Promise<StopSessionResult> {
-  let ran
-  try {
-    ran = await timeOperation('sessions:stop.cli', () => deps.cli.stop(attachId))
-  } catch (error) {
-    if (error instanceof Failed) return { ok: false, failure: error.failure }
-    throw error
-  }
-  const { stdout, stderr, exitCode } = ran
-  if (exitCode === 0) return { ok: true, stopped: true }
-  // Farben und andere Steuerfolgen gehören nicht in die Meldung (B11).
-  const output = stripVTControlCharacters(`${stderr}${stdout}`).trim()
-  const message = `${messages().failures.common.commandFailed('claude stop', exitCode)}\n${output}`
-  return { ok: false, failure: { kind: 'cli-failed', message } }
-}
-
-/**
  * Beendet eine freie Session vor dem Aufräumen ihres Worktrees
  * (worktree-management/18, Q38), ohne eigene Rückfrage: Die Rückfrage am
  * Worktree nannte sie schon. Frisch nachgesehen, auch unter der ID nach `/bg`;
@@ -161,7 +77,7 @@ export async function stopIfFree(deps: StopDependencies, sessionId: SessionId): 
   const running = await runningOf(deps, sessionId, true)
   if (!running) return 'ended'
   if (running.status !== 'free') return 'working'
-  const stopped = await stopRunning(deps, running.id, undefined, running)
+  const stopped = await deps.stopTerminal(deps, running.id, undefined, running)
   if (stopped.ok) return 'ended'
   // Nicht im Hintergrund: Sie läuft in einem Terminal, das beendet Minimap nie.
   return stopped.failure.kind === 'elsewhere' ? 'working' : 'failed'

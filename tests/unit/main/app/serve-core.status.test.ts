@@ -16,6 +16,8 @@ import type { WindowHost } from '@src/main/ports/app-windows'
 import type { GrantLevel } from '@src/shared/agent-api/access'
 import { AGENT_API_VERSION } from '@src/shared/agent-api/define-operation'
 import { absolutePath } from '@src/shared/brands'
+import { probeManifest } from '@tests/support/user-probe'
+import { memoryFiles } from '@tests/fakes/memory-files'
 import { memoryAgentDoor } from '@tests/fakes/agent-door'
 import { memoryClientTokenFile } from '@tests/fakes/client-tokens'
 import { fakeMcpHttpHost, memoryTokenFile } from '@tests/fakes/mcp-endpoint'
@@ -36,7 +38,7 @@ vi.mock('electron', async () => (await import('../windows/windows.testutil')).el
 useComposeFolder()
 
 /** `minimap serve` mit einem Client-Token für den Ordner, vorab erteilt bis `level`. */
-async function served(level?: GrantLevel) {
+async function served(level?: GrantLevel, project: Record<string, string> = {}) {
   const clientTokenFile = memoryClientTokenFile()
   const clients = createClientTokens({ file: clientTokenFile, endAllOf: () => {}, now: () => 1_000 })
   await clients.load()
@@ -53,6 +55,7 @@ async function served(level?: GrantLevel) {
   const app = serveCore(
     {
       ...parts(platform.id),
+      files: memoryFiles(project),
       agentDoorHost: () => door.host,
       clientTokenFile: () => clientTokenFile,
       mcpEndpoint: () => ({ http, tokenFile: memoryTokenFile() }),
@@ -105,6 +108,24 @@ const NEEDS_WINDOW = [
 ]
 
 describe('Agenten-API gegen den Kern ohne Fenster (agenten-zugriff/34)', () => {
+  it('plugins.list zeigt über die CLI Kern und Projekt des Tokens ohne Fenster', async () => {
+    const { ask } = await served('see', {
+      '.minimap/extensions/probe/extension.json': JSON.stringify(probeManifest('probe'))
+    })
+    const answer = await ask('plugins', 'list')
+    expect(answer).toMatchObject({
+      ok: true,
+      result: {
+        plugins: expect.arrayContaining([
+          expect.objectContaining({ id: 'git', scope: 'core' }),
+          expect.objectContaining({ id: 'probe', scope: 'project', lifecycle: 'registered' })
+        ])
+      }
+    })
+    expect(JSON.stringify(answer)).not.toContain('extension.json')
+    expect(electron.created).toHaveLength(0)
+  })
+
   it('core.status: kein Fenster, dann ein Fenster, minimiert auch, im Tray wieder keins (E261)', async () => {
     const { ask, emit, toTray } = await served('see')
     expect(electron.created).toHaveLength(0)

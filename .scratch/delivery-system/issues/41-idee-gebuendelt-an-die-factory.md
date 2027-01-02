@@ -1,6 +1,6 @@
 # 41: Eine Idee gebündelt an die Factory übergeben
 
-**What to build:** Aus einem neuen Chat führt das Gespräch bis zum Factory-Eingang. Alles, was dabei entsteht, kommt in einem Pull Request bei der Factory an.
+**What to build:** Aus einem neuen Chat führt das Gespräch bis zur ausführbaren Arbeit. Die Factory übergibt das Ticket oder ein bewusst gebildetes Paket mit allen nötigen Unterlagen. Der Draft-PR bündelt die Lieferung.
 
 **Type:** task
 
@@ -10,11 +10,11 @@
 
 Plan: [Vom Konto bis zur laufenden Factory](../specs/work-backlog-factory-reise.md)
 
-**Anforderungen:** A5
+**Anforderungen:** A5, A14
 
-Den Weg bis zum Draft-PR gibt es im Plan [Von der Idee zum Backlog](../../remote-control/specs/idee-bis-pr.md); er wird erweitert, kein zweiter gebaut. Neu sind die Factory als Empfängerin und der vollständige Inhalt. Einstieg und Projektchat plant [Fork #28](https://github.com/Luis85/Minimap-Fork/pull/28), den Ablauf im Chat entwirft UX.
+Den Weg bis zum Draft-PR gibt es im Plan [Von der Idee zum Backlog](../../remote-control/specs/idee-bis-pr.md); er wird erweitert, kein zweiter gebaut. Neu sind die Factory als Empfängerin und der vollständige Inhalt. Der [Projektstart](../../remote-control/specs/projektstart.md) führt in den Chat. [Der Weg in die Factory](../specs/work-backlog-factory-architektur.md#vom-projektchat-in-die-factory) bewahrt die ursprüngliche Eingangskennung.
 
-Ohne GitHub ist der PR die lokale Akte. Veröffentlicht wird er nur, wenn der Mensch das entscheidet.
+Jedes eindeutige Anliegen bekommt sofort sein Ticket und den lokalen Draft. Die Übergabe zur Ausführung folgt erst nach der Klärung. Die Freigabe für einen gemeinsamen Kanal und die Veröffentlichung auf GitHub sind je Ticket getrennt zu entscheiden.
 
 ## Abnahmekriterien
 
@@ -26,7 +26,7 @@ Ohne GitHub ist der PR die lokale Akte. Veröffentlicht wird er nur, wenn der Me
   - Prüfung: critical · Test je Fall
 - [ ] Doppeltes Übergeben oder ein Abbruch erzeugt keinen zweiten PR und keinen zweiten Eingang.
   - Prüfung: critical · Test
-- [ ] Die Übergabe lässt sich zurücknehmen, bis eine Subfactory sie nimmt.
+- [ ] Die Übergabe lässt sich zurücknehmen, bis die ausführende Factory sie bestätigt.
   - Prüfung: standard · Test
 
 ## Comments

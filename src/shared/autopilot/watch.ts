@@ -136,6 +136,7 @@ export interface WatchFacts {
   /** Tickets, die ein Workflow hält oder deren Laufjournal nicht lesbar ist (`HeldStart`). */
   held?: readonly HeldStart[] | undefined
   /** Die Sessions, die einen Platz belegen (`occupyingSessions`). */
+  pendingStarts?: readonly import('./slots').PendingStart[] | undefined
   running: ReadonlySet<SessionId>
   /** Plätze, die Fehlstarts mit `launched` freihalten, bis ihre Session auftaucht (`reservedSlots`). */
   reserved?: number | undefined
@@ -154,14 +155,16 @@ export function excluded({
   settling,
   memory,
   waiting = [],
-  held = []
-}: Pick<WatchFacts, 'starting' | 'settling' | 'memory' | 'waiting' | 'held'>) {
+  held = [],
+  pendingStarts = []
+}: Pick<WatchFacts, 'starting' | 'settling' | 'memory' | 'waiting' | 'held' | 'pendingStarts'>) {
   return new Set(
     [
       [...starting],
       settling.map(({ ticket }) => ticket),
       memory.failures.map(({ ticket }) => ticket),
       waiting.map(({ ticket }) => ticket),
+      pendingStarts.map(({ ticket }) => ticket),
       held.map(({ ticket }) => ticket)
     ].flat()
   )

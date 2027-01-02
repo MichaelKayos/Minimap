@@ -41,6 +41,7 @@ const STORED = {
   },
   sessionFavorites: both(true, row),
   chatReads: { since: 1, ...both(7) },
+  nativeDrafts: both({ environment: root, draft: { text: 'Geheim' } }),
   studioTool: both({ key: 'k', environment: root, root }),
   boardSessions: { [root]: [GONE, KEPT].map((session) => ({ kind: 'ticket', id: 't', title: 'T', session })) },
   chatGroups: { groups: { g: 'Gruppe' }, sessions: both('g', row) },

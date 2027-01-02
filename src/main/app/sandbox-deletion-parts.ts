@@ -2,7 +2,7 @@
  * Das Löschen und Behalten von Sandboxen im Zusammenbau (ADR 0048): Woran Minimap eigene Arbeit in einem Ordner erkennt, wie es sie
  * beendet und welche Daten zu ihm gehören. Wer schreibt, ohne dass es hier auffällt, steht in docs/sandbox-loeschen.md.
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { movedPath, type FolderMove } from '../../shared/moved-path'
 import { containsPath, cwdMatches, pathPlatformFor } from '../../shared/path-containment'
 import type { CostParts } from '../costs'
@@ -12,10 +12,11 @@ import type { AutopilotLocks } from '../ports/autopilot-locks'
 import type { FolderData } from '../ports/folder-data'
 import type { DialogHost } from '../ports/host-dialog'
 import type { Logger } from '../ports/logger'
+import type { SessionOutcome } from '../ports/quit-effects'
 import type { RecentEnvironments } from '../ports/recents'
 import type { WindowRegistry } from '../ports/window-registry'
 import type { ProviderRegistry } from '../providers'
-import { stopRunning, type StopDependencies } from '../quit'
+import type { StopDependencies } from '../quit'
 import {
   createSandboxDeletion,
   createSandboxGuard,
@@ -31,7 +32,7 @@ import {
   type SandboxPlace,
   type Sandboxes
 } from '../sandbox'
-import type { NativeSessions } from '../sessions'
+import { sessionControl, type NativeSessions } from '../sessions'
 import type { Terminals } from '../terminal'
 import type { AppParts } from './app-parts'
 
@@ -119,6 +120,19 @@ export function sandboxEndings(
       .registry.environmentPages()
       .some(({ environment }) => inside(environment.path))
 
+  async function stopSession(sessionId: SessionId, valid: () => boolean, outcome?: SessionOutcome) {
+    if (!valid()) return false
+    try {
+      const result = await sessionControl.stop('terminal', running().stop, sessionId, undefined, undefined, valid)
+      if (!result.ok) outcome?.(sessionId, 'failed')
+      else if (result.stopped) outcome?.(sessionId, 'stopped')
+      return result.ok
+    } catch (error) {
+      outcome?.(sessionId, 'failed')
+      throw error
+    }
+  }
+
   const workers = createSandboxWorkers({
     log,
     platform: paths,
@@ -154,18 +168,9 @@ export function sandboxEndings(
         const ended = await Promise.all([
           valid() && observeStop(log, 'shells', () => terminals.closeShellsIn(inside)),
           valid() && observeStop(log, 'native', () => nativeSessions.inFolders.end(inside, valid, outcome)),
-          ...terminals.directTerminalsIn(inside).map(
-            (id) =>
-              valid() &&
-              observeStop(log, 'direct', async () => {
-                const failure = await terminals.closeTerminal(id).catch((error: unknown) => {
-                  outcome?.(id, 'failed')
-                  throw error
-                })
-                outcome?.(id, failure ? 'failed' : 'stopped')
-                return !failure
-              })
-          )
+          ...terminals
+            .directTerminalsIn(inside)
+            .map((id) => valid() && observeStop(log, 'direct', () => stopSession(id, valid, outcome)))
         ])
         return ended.every(Boolean)
       },
@@ -179,18 +184,7 @@ export function sandboxEndings(
         }
       },
       closeIdle: (inside) => running().nativeSessions.inFolders.closeIdle(inside),
-      async stop(sessionId, valid, outcome) {
-        if (!valid()) return false
-        const result = await stopRunning(running().stop, sessionId, undefined, undefined, valid).catch(
-          (error: unknown) => {
-            outcome?.(sessionId, 'failed')
-            throw error
-          }
-        )
-        if (!result.ok) outcome?.(sessionId, 'failed')
-        else if (result.stopped) outcome?.(sessionId, 'stopped')
-        return result.ok
-      }
+      stop: stopSession
     }
   })
 

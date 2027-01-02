@@ -1,3 +1,4 @@
+import { stopRunning } from '@src/main/sessions/stop-terminal'
 import * as v from 'valibot'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@src/shared/brands'
@@ -5,7 +6,7 @@ import { newSession as newSessionContract } from '@src/shared/contract/new-sessi
 import type { DirectTerminalSessions } from '@src/main/ports/agent-provider'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { resumeSession, type ResumeDependencies } from '@src/main/sessions/resume'
-import { stopRunning, type StopDependencies } from '@src/main/quit/stop'
+import { type StopDependencies } from '@src/main/quit/stop'
 import { createStopFromWindow } from '@src/main/quit/stop-from-window'
 import { toChoices } from '@src/main/sessions/new-session-choices'
 import { testTerminals as createTerminals } from '@tests/fakes/terminal-registry'
@@ -102,6 +103,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
     expect(cliSpy).not.toHaveBeenCalled()
     expect(startCommand).toHaveBeenCalledOnce()
     expect(localTerminals.takeDirectCommand(fixedId, owner)).toEqual({
+      abandon: expect.any(Function),
       instanceId: 'gemini',
       command: {
         file: '/opt/homebrew/bin/agy',
@@ -191,6 +193,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
       platform: { id: 'darwin' },
       cli: { stop: cliStop },
       listedNow: async () => undefined,
+      stopTerminal: stopRunning,
       listedAfresh: async () => undefined,
       continuationOf: async () => undefined,
       pushNow: async () => {},
@@ -225,6 +228,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
         platform: { id: 'darwin' },
         cli: { stop: cliStop },
         listedNow: async () => undefined,
+        stopTerminal: stopRunning,
         listedAfresh: async () => undefined,
         continuationOf: async () => undefined,
         pushNow: async () => {},
@@ -247,7 +251,7 @@ describe('Interaktive direkte PTY-Sessions (Start, Resume, Stop, Modell-Vertrag)
     )
     expect(result).toEqual({ ok: true, stopped: true })
     expect(askStop).toHaveBeenCalledOnce()
-    expect(closeTerminal).toHaveBeenCalledWith(id)
+    expect(closeTerminal).toHaveBeenCalledWith(id, expect.any(Function))
     expect(cliStop).not.toHaveBeenCalled()
     scopes.dispose()
   })

@@ -4,6 +4,7 @@
  * Entscheidung, und erst danach ändert sich die Liste hier. Gefragt wird durch das Tor mit den echten Handlern des
  * Kerns, je Operation mit einer gültigen Eingabe, damit auch eine Ablehnung nach der Eingabe auffällt.
  */
+import { fileExamples } from '@tests/support/file-examples'
 import { describe, expect, it, vi } from 'vitest'
 import {
   agentApiHandlers,
@@ -238,6 +239,8 @@ const INPUTS: Readonly<Record<string, object>> = {
   'chat.request-pages': {},
   'chat.links': {},
   'core.status': {},
+  ...fileExamples(TICKET, CHANGED.revision),
+  'plugins.list': {},
   'core.start-recording': {},
   'core.stop-recording': {},
   'core.recording': {},

@@ -212,7 +212,7 @@ export function withWorkflowActors(
     message: (input) => localMessage(parts, input),
     workflow: async (input) => (input.callChild ? input.callChild(input) : { kind: 'reject' })
   })
-  const haltSessions = workflowSessionHalt({
+  const haltParts: Parameters<typeof workflowSessionHalt>[0] = {
     stop: parts.sessions.stop,
     resume: { ...resume, terminals },
     terminals,
@@ -220,7 +220,7 @@ export function withWorkflowActors(
     claimWriter: (...args) => parts.nativeSessions.claimWriter(...args),
     accounts: parts.unattendedAccount && workflowAccounts(parts.unattendedAccount, resume.cli),
     text: (id) => parts.prompts.filled(id)
-  })
+  }
   const actors = [interactive, services, git.executor]
   if (http) actors.push(createExternalExecutor(http, (text) => files.hash.sha256OfText(text)))
   return {
@@ -233,7 +233,8 @@ export function withWorkflowActors(
       agents: agents.offered,
       checking: parts.claudeReady.checking,
       unattended: agents.unattended,
-      haltSessions,
+      haltSessions: workflowSessionHalt(haltParts),
+      haltTickets: workflowSessionHalt(haltParts, 'autopilot'),
       sessionActivity: sessionActivity(list, parts.nativeSessions?.overview)
     }
   }

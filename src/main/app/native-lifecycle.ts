@@ -62,7 +62,7 @@ export function nativeRegistry(
   { files, native }: Pick<AppParts, 'files' | 'native'>,
   ownership: SessionOwnership,
   sessions: Pick<SessionEventSource, 'watchNative'> & {
-    sessionRegister?: import('../sessions').SessionRegister | undefined
+    sessionRegister?: import('../sessions').SessionService | undefined
   },
   prompts?: Pick<Prompts, 'filled'>,
   /** Was außerhalb der Chats mit ihnen geht (remote-control/382). */

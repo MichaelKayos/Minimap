@@ -3,18 +3,21 @@ import { jsonSettings } from '@src/main/adapters/app-data/settings'
 import { mkdir, mkdtemp, realpath, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { beforeEach, afterEach, it, expect, vi } from 'vitest'
+import { onTestFinished, beforeEach, afterEach, it, expect, vi } from 'vitest'
 import { preview } from '@src/shared/contract/preview'
-import { absolutePath } from '@src/shared/brands'
+import { absolutePath, entryPath } from '@src/shared/brands'
 import { sha256OfText, sha1OfBytes } from '@src/main/adapters/node-hash'
 import { APP_FILES } from '@src/main/ports/app-data'
 import { createAppData } from '@src/main/adapters/app-data'
 import { environmentFiles as files } from '@src/main/adapters/node-files/text-files'
+import { fileWatchingServices } from '@tests/fakes/file-watching-services'
 import { routePreview } from '@src/main/ipc/routes/preview'
 import { createSettings } from '@src/main/settings'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { fakePage } from '@tests/fakes/connection'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fakeFileWatcher } from '@tests/fakes/file-watcher'
+import { fileWindow } from '@tests/fakes/file-window-gate'
 import { routeHarness } from '@tests/support/route-harness'
 
 let home: string
@@ -31,15 +34,26 @@ async function project(name: string) {
   await mkdir(folder, { recursive: true })
   const appData = createAppData((file) => join(home, 'local', file))
   const log = { error: vi.fn(), info: vi.fn() }
+  const editor = jsonEditor(appData)
+  const scopes = createConnectionScopes(log.error)
+  const { scopeOf } = scopes
+  const watcher = fakeFileWatcher()
+  const services = fileWatchingServices({ files, watcher })
+  const environment = { path: root, name }
+  const registry = { environmentOf: () => environment, environmentPages: () => [{ page: sender, environment }] }
+  const { gate, previews } = fileWindow({ files, watcher, editor, services, scopeOf, registry, log, host: 'win32' })
+  onTestFinished(() => {
+    scopes.dispose()
+    services.dispose()
+  })
   const parts: Parameters<typeof routePreview>[1] = {
     files,
-    editor: jsonEditor(appData),
+    editor,
+    gate,
     log,
     settings: createSettings({ store: jsonSettings(appData), broadcast: vi.fn(), log }),
-    scopeOf: createConnectionScopes(log.error).scopeOf,
+    scopeOf,
     host: 'win32',
-    imageNetwork: async () => ({ reason: 'blocked' as const }),
-    previews: { showPreview: vi.fn(), showAgain: vi.fn(), begin: vi.fn(), shownIn: vi.fn() },
     system: {
       dialog: {
         message: vi.fn(),
@@ -51,7 +65,7 @@ async function project(name: string) {
       },
       shell: { openUrl: vi.fn(), openPath: vi.fn(), openFolder: vi.fn(), reveal: vi.fn(), trash: vi.fn() }
     },
-    registry: { environmentOf: () => ({ path: root, name }) }
+    registry
   }
   const route = routeHarness<Page>((router) => routePreview(router, parts))
   const list = async () => {
@@ -71,7 +85,7 @@ async function project(name: string) {
       { action: 'status', id: item.note.id, version: item.version, status: value },
       sender
     )
-  return { folder, list, create, status, route, root }
+  return { folder, list, create, status, route, root, previews }
 }
 
 it('behandelt fremdes done als Prüfauftrag, bestätigt exakt diese Fassung und überschreibt keine fremden Änderungen', async () => {
@@ -145,4 +159,36 @@ it('prüft vor dem Senden die LF-Fassung, den lokalen Entwurf und seine Dateibas
   await writeFile(file, 'Anderer Inhalt')
   expect(await current('Entwurf')).toBe(false)
   expect(await restore()).toBeNull()
+})
+
+it('liefert lokale Bilder als Bytes, die Freigabe und ungültige Pfade als Grund', async () => {
+  const { route, root } = await project('projekt')
+  const data = Buffer.from('<svg></svg>')
+  await writeFile(join(root, 'Bild.svg'), data)
+  const read = (file: string) => route.call(preview.documentImage, entryPath(file), sender)
+  expect(await read('Bild.svg')).toEqual({ mimeType: 'image/svg+xml', data })
+  expect(await read('../Bild.svg')).toEqual({ reason: 'outside' })
+  const address = 'https://example.org/Bild.png'
+  expect(await route.call(preview.externalImage, { address, once: false }, sender)).toEqual({ reason: 'approval' })
+  expect(await route.call(preview.externalImage, { address, once: true }, sender)).toEqual({ reason: 'blocked' })
+})
+
+it('zeigt den Inhalt im eigenen Feld und beendet die Vorschau ohne Pfad', async () => {
+  const { route, root, previews } = await project('projekt')
+  await writeFile(join(root, path), '# Planung')
+  const slot = 'p1'
+  route.send(preview.show, { slot, path: entryPath(path) }, sender)
+  await vi.waitFor(() =>
+    expect(sender.send).toHaveBeenCalledWith(
+      preview.update.channel,
+      expect.objectContaining({
+        slot,
+        path,
+        preview: expect.objectContaining({ kind: 'text', text: '# Planung' })
+      })
+    )
+  )
+  expect(previews.shownIn(sender, slot)).toMatchObject({ root, entry: path })
+  route.send(preview.show, { slot }, sender)
+  await vi.waitFor(() => expect(previews.shownIn(sender, slot)).toBeUndefined())
 })

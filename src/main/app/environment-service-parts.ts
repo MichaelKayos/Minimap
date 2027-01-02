@@ -6,6 +6,14 @@ import { createEnvironmentServices } from '../environment'
 import type { AbsolutePath } from '../../shared/brands'
 import type { ContributedWorkflows } from '../ports/contributed-workflows'
 import type { KernelServices, ServiceDefinitions, ServiceViewer, SharedService } from '../ports/environment-services'
+import type { TextSearch } from '../ports/text-search'
+import {
+  createFileSearches,
+  createTextSearches,
+  createMarkdownIndexes,
+  createFileWatchings,
+  type FileWatchingParts
+} from '../explorer'
 import { createProjectMaps, type ProjectMapParts } from '../project-map'
 import { createProjectKits, type ProjectKitParts } from '../setup'
 import {
@@ -41,6 +49,7 @@ interface ServiceSources {
     BoardSettingsParts &
     Pick<BoardDecisionsParts, 'registry' | 'workflows'> &
     Parameters<typeof createBoardFeeds>[0]
+  explorer: FileWatchingParts & { textSearch: TextSearch }
   projectKit: ProjectKitParts
   projectMap: ProjectMapParts
   reviewReading: ReviewReadingParts
@@ -65,6 +74,7 @@ function kernelServices({
   assistant,
   board,
   contributedWorkflows,
+  explorer,
   projectKit,
   projectMap,
   projectWrites,
@@ -107,6 +117,11 @@ function kernelServices({
     boardLookup: { create: createBoardLookups(board) },
     // Hält nichts; Konfiguration und Vorlagen schreiben je Umgebung nacheinander.
     boardSettings: { create: createBoardSettings(board) },
+    // Hält je beobachtetem Ordner einen Wächter und je Datei einen Zeitgeber, solange jemand folgt.
+    fileWatching: { create: createFileWatchings(explorer) },
+    fileSearch: { create: createFileSearches(explorer) },
+    textSearch: { create: createTextSearches(explorer) },
+    markdownIndex: { create: createMarkdownIndexes(explorer) },
     // Hält nur die Warteschlange der Klicks: Jeder Aufruf liest neu.
     projectKit: { create: createProjectKits(projectKit) },
     projectMap: { create: createProjectMaps(projectMap) },

@@ -185,7 +185,7 @@ export function lazyContributions<O>(
   const facade: MainContributions = {}
   /** Mit `own` der laufenden Erweiterung, sonst die neutrale Antwort. */
   const ifStarted = <R>(own: O | undefined, call: (own: O) => R, neutral: R): R => (own ? call(own) : neutral)
-  if (running) facade.running = () => ifStarted(started(), running, 0)
+  if (running) facade.running = (root) => ifStarted(started(), (own) => running(own, root), 0)
   if (closing) facade.closing = (count) => ifStarted(started(), (own) => closing(own, count), '')
   if (keepsAlive) facade.keepsAlive = () => ifStarted(started(), keepsAlive, false)
   if (tray) facade.tray = () => ifStarted(started(), tray, undefined)

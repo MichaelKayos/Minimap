@@ -55,15 +55,14 @@ describe('useExtensionList: Einstellungen einer Erweiterung speichern (erweiteru
     expect(readSettings({ probeLimit: 7 }).values).toMatchObject({ probeLimit: 7 })
   })
 
-  it('eine Kern-Erweiterung, deren Start fehlschlug: fehlgeschlagen mit Grund; Einschalten versucht es neu (Aus, dann Ein)', async () => {
+  it('eine Kern-Erweiterung, deren Start fehlschlug: fehlgeschlagen mit Grund; Einschalten gibt genau einen Wiederholungsauftrag', async () => {
     api.answer(contract.app.pluginFailures, () => [{ id: 'probe', reason: 'load-failed' }])
     const list = useExtensionList()
     await vi.waitFor(() => expect(list.entries.value[0]?.state).toEqual({ kind: 'failed', reason: 'load-failed' }))
     await list.toggle('probe', true)
-    expect(api.settings.set.mock.calls.map(([change]) => change)).toEqual([
-      { key: 'pluginSwitches', value: { probe: 'off' } },
-      { key: 'pluginSwitches', value: { probe: 'on' } }
-    ])
+    expect(api.app.switchPlugin).toHaveBeenCalledTimes(1)
+    expect(api.app.switchPlugin).toHaveBeenCalledWith({ id: 'probe', action: 'retry' })
+    expect(api.settings.set).not.toHaveBeenCalled()
     api.answer(contract.app.pluginFailures, () => [])
   })
 
@@ -126,8 +125,7 @@ describe('useExtensionList: Nutzer-Erweiterungen (erweiterungen/10)', () => {
     const list = useExtensionList()
     await vi.waitFor(() => expect(list.entries.value[1]?.state).toEqual({ kind: 'on' }))
     await list.toggle('zaehler', false)
-    expect(api.app.mayDisablePlugin).toHaveBeenCalledWith({ id: 'zaehler' })
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { zaehler: 'off' } })
+    expect(api.app.switchPlugin).toHaveBeenLastCalledWith({ id: 'zaehler', action: 'disable' })
     expect(list.entries.value[1]?.state).toEqual({ kind: 'off' })
   })
 })
@@ -135,22 +133,20 @@ describe('useExtensionList: Nutzer-Erweiterungen (erweiterungen/10)', () => {
 describe('useExtensionList: Abschalten nach den Rückfragen aller Fenster (erweiterungen/08)', () => {
   it('fragt erst den Hauptprozess (Felder aller Fenster, laufende Arbeit); nur mit Ja geht sie aus', async () => {
     await useExtensionList().toggle('probe', false)
-    expect(api.app.mayDisablePlugin).toHaveBeenCalledWith({ id: 'probe' })
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { probe: 'off' } })
+    expect(api.app.switchPlugin).toHaveBeenLastCalledWith({ id: 'probe', action: 'disable' })
   })
 
   it('nach „Abbrechen“ in einem Fenster bleibt sie an', async () => {
-    api.answer(contract.app.mayDisablePlugin, () => false)
+    api.answer(contract.app.switchPlugin, () => false)
     await useExtensionList().toggle('probe', false)
     expect(api.settings.set).not.toHaveBeenCalled()
     expect(useSettingsStore().values.pluginSwitches).toEqual({})
   })
 
   it('einschalten fragt nicht', async () => {
-    useSettingsStore().set('pluginSwitches', { probe: 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { probe: 'off' } }
     await useExtensionList().toggle('probe', true)
-    expect(api.app.mayDisablePlugin).not.toHaveBeenCalled()
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { probe: 'on' } })
+    expect(api.app.switchPlugin).toHaveBeenLastCalledWith({ id: 'probe', action: 'enable' })
   })
 })
 

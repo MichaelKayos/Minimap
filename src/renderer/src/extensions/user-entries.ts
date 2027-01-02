@@ -9,6 +9,8 @@
  * `switchedOrder`, erweiterungen/25); Darstellungsdaten (Name, Version, Art und Grenzen der Einstellungen) liest die
  * Liste aus dem Manifest.
  */
+import { instanceKeyOf } from '../../../shared/extension-api/discover'
+import type { PluginLifecycle } from '../../../shared/plugins/lifecycle'
 import type { Language } from '../../../shared/i18n'
 import type { LoadState, ExtensionPlace } from '../../../shared/extension-api/discover'
 import { readManifest, type ExtensionManifest } from '../../../shared/extension-api/manifest'
@@ -40,6 +42,7 @@ export interface LoadedExtension {
   readonly development?: true
   /** Das Statuswort ihres Haupt-Teils, wenn er eins setzte (erweiterungen/28). */
   readonly status?: string
+  readonly lifecycle?: PluginLifecycle
 }
 
 /** Was der Vertrag liefert: das Manifest als Daten. */
@@ -52,17 +55,19 @@ interface Listed {
   readonly scope?: string | undefined
   readonly development?: true | undefined
   readonly status?: string | undefined
+  readonly lifecycle?: PluginLifecycle | undefined
 }
 
 type SettingValue = boolean | string | number
 
 /** Liest die Manifeste noch einmal mit dem Schema (fremde Daten); passt eins nicht, ist die Erweiterung ungültig. */
 export function readUserExtensions(listed: readonly Listed[]): LoadedExtension[] {
-  return listed.map(({ id, place, state, manifest, hash, scope, development, status }) => {
+  return listed.map(({ id, place, state, manifest, hash, scope, development, status, lifecycle }) => {
     const trust = {
       ...(hash !== undefined && { hash }),
       ...(scope !== undefined && { scope }),
       ...(development && { development }),
+      ...(lifecycle && { lifecycle }),
       ...(status !== undefined && { status })
     }
     if (manifest === undefined) return { id, place, state, ...trust }
@@ -166,6 +171,7 @@ interface EntryInput extends Switches {
   readonly taken?: ReadonlyMap<string, readonly string[]>
   /** Die Erweiterungen, deren Bündel dieses Fenster geladen hat (erweiterungen/96). */
   readonly loadedCode?: ReadonlySet<string>
+  readonly active?: ReadonlySet<string>
 }
 
 const partsOf = (manifest: ExtensionManifest | undefined): ExtensionEntry['parts'] =>
@@ -182,6 +188,16 @@ const marksOf = ({ state, development, manifest }: LoadedExtension) => ({
 /** Läuft sie nicht, blieb ihr Code aber im Fenster (erweiterungen/96)? */
 const codeStaysOf = (id: string, state: ExtensionState, loaded: ReadonlySet<string> | undefined) =>
   state.kind !== 'on' && loaded?.has(id) ? { codeStays: true as const } : {}
+
+/** Eine aktive Oberfläche belegt keinen Start im Hauptprozess. Ausgeschaltete und gescheiterte zeigen nur den Grund. */
+function activationOf(one: LoadedExtension, state: ExtensionState, active?: ReadonlySet<string>) {
+  if (state.kind !== 'on') return {}
+  const rendererState: PluginLifecycle = active?.has(one.id) ? 'active' : 'ready'
+  return {
+    ...(one.lifecycle && { mainState: one.lifecycle }),
+    ...(one.manifest?.renderer && { rendererState })
+  }
+}
 
 export function userEntries(list: readonly LoadedExtension[], input: EntryInput): ExtensionEntry[] {
   const order = orderOf(list, input)
@@ -203,6 +219,8 @@ export function userEntries(list: readonly LoadedExtension[], input: EntryInput)
       origin: place,
       state,
       parts: partsOf(manifest),
+      ...(extension.scope && { instance: instanceKeyOf(extension) }),
+      ...activationOf(extension, state, input.active),
       ...marksOf(extension),
       ...(taken?.length && { keysTaken: taken }),
       ...codeStaysOf(id, state, input.loadedCode),

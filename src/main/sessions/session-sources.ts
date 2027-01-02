@@ -9,10 +9,10 @@ import type { GitFiles } from '../ports/git-files'
 import type { WindowRegistry } from '../ports/window-registry'
 import type { EventSink } from '../ports/event-sink'
 import type { Logger } from '../ports/logger'
-import type { SessionRegister } from './session-register'
+import type { SessionService } from './session-service'
 /** Was die Sessions-Daten von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface SessionSources {
-  sessionRegister?: SessionRegister | undefined
+  sessionRegister?: SessionService | undefined
   headlessRoot?: AbsolutePath | undefined
   enabled?(): boolean
   platform: Pick<HostPlatform, 'id'>

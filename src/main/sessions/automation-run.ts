@@ -1,3 +1,4 @@
+import { nativeStarts } from './native-starts'
 import { openRequests } from '../../shared/sessions/native-session'
 import type { AbsolutePath } from '../../shared/brands'
 import type { AutomationReport, AutomationConfig } from '../../shared/sessions/native-automation'
@@ -124,7 +125,7 @@ async function agent(
   const grant = await authorized(sessions, parent, row, allowed)
   if ('reason' in grant) return grant
   const name = messages().nativeAutomation.label + ' · ' + config.instruction.slice(0, 60).replace(/\s+/g, ' ')
-  const opened = await sessions.openLinked(row.root, row.cwd, row.folder, provider, {
+  const opened = await nativeStarts.linked(sessions, row.root, row.cwd, row.folder, provider, {
     accountId: config.accountId,
     name,
     text: '',
@@ -136,17 +137,35 @@ async function agent(
   const linked = { ...run, child }
   const found = sessions.find(row.root, child)
   const refused = () => ({ ...linked, state: 'failed' as const, reason: heldBy(sessions, row) ?? denied.reason })
-  if ('reason' in found || !allowed()) return { value: refused() }
-  const result = await found.value.start(
-    {
-      commandId: run.id,
-      sessionId: child,
-      prompt: config.instruction,
-      references: [],
-      options: { profile: 'read-only', model: config.model, effort: null }
-    },
-    async () => allowed()
+  if ('reason' in found) return { value: refused() }
+  if (!allowed()) {
+    await nativeStarts.discard(sessions, found.value)
+    return { value: { ...run, state: 'failed', reason: refused().reason } }
+  }
+  let removed = false
+  const result = await nativeStarts.first(
+    sessions,
+    found.value,
+    () =>
+      nativeStarts.submit(
+        found.value,
+        {
+          commandId: run.id,
+          sessionId: child,
+          prompt: config.instruction,
+          references: [],
+          options: { profile: 'read-only', model: config.model, effort: null }
+        },
+        async () => allowed()
+      ),
+    () => {
+      removed = true
+    }
   )
+  if ('reason' in result && removed)
+    return {
+      value: { ...run, state: 'failed', reason: result.reason === denied.reason ? refused().reason : result.reason }
+    }
   if ('reason' in result && result.reason === denied.reason) return { value: refused() }
   if ('reason' in result) return { value: { ...linked, state: 'failed', reason: result.reason } }
   return { value: progress(sessions, row, linked) }

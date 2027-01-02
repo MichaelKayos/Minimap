@@ -14,14 +14,14 @@ export function accountTurns(
   source: 'thought' | 'assistant' = 'assistant'
 ): AgentTurns {
   return {
-    async *startTurn(input, signal) {
+    async *startTurn(input, signal, mayStart) {
       const account = accounts.of(input.cwd)
       const turns = account && agentOf(account)?.turns
       if (!turns) yield { kind: 'failure', reason: 'account-missing' }
       else {
         const off = policy.accountStop(input.cwd, account)
         if (off) yield { kind: 'failure', reason: off }
-        else yield* harnessTurn(policy.turns(turns, account, source), input, signal)
+        else yield* harnessTurn(policy.turns(turns, account, source), input, signal, undefined, mayStart)
       }
     }
   }

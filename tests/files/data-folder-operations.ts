@@ -3,6 +3,8 @@
  * mit den echten Handlern, darunter nur Dateien der Welt. Zu jeder Operation steht hier ihre Angabe; die Namen liest der
  * Regeltest aus Katalog und Vertrag.
  */
+import { readingOver } from '../fakes/file-reading'
+import { fileRows } from './data-folder-file-reads'
 import { deviceRows, deviceAnswer, probeDevices, deviceParts } from './data-folder-device'
 import { pathPlatform } from '@src/main/adapters/platform'
 import * as v from 'valibot'
@@ -100,6 +102,7 @@ export function gateOver({ environment, files }: GateWorld, more: Partial<AgentA
     operations: KERNEL_OPERATIONS,
     devices: probeDevices,
     handlers: agentApiHandlers({
+      fileReading: readingOver(files),
       views: view.views,
       capture: fakeWindowCapture({ 1: { width: 100, height: 50, scale: 1 } }).capture,
       files,
@@ -261,6 +264,8 @@ const byPlace = (operation: string, input: object = {}, stored?: Readonly<Record
   files: 'rule',
   probe: () => placed(operation, input, stored)
 })
+const fixedWatch = (id: string, stored: Record<string, string>) => byPlace(id, {}, stored)
+
 /** Eine aufgezeichnete Entscheidung, wie das Studio sie ausgibt. */
 const recorded = recordMarking([95, 64, true], 32)
 export const record = 'value' in recorded ? recorded.value : ''
@@ -302,24 +307,18 @@ export const KERNEL_ROWS: Readonly<Record<string, OperationRow>> = {
   'chat.request-pages': none(),
   // Der Handler reicht die Kennung nur weiter; die Regel prüft `link-places.test.ts`.
   'chat.links': none(),
-  'board.watch-config': byPlace(
-    'board.watch-config',
-    {},
-    {
-      '.minimap/workflow.json': JSON.stringify({ version: 1, root: `.scratch/${SECRET_NAME}` })
-    }
-  ),
-  'board.watch-templates': byPlace(
-    'board.watch-templates',
-    {},
-    {
-      [`.minimap/templates/${SECRET_NAME}.md`]: `---\nname: ${SECRET_TEXT}\nentries: [ticket]\n---\n\n${SECRET_TEXT}\n`
-    }
-  ),
+  'board.watch-config': fixedWatch('board.watch-config', {
+    '.minimap/workflow.json': JSON.stringify({ version: 1, root: `.scratch/${SECRET_NAME}` })
+  }),
+  'board.watch-templates': fixedWatch('board.watch-templates', {
+    [`.minimap/templates/${SECRET_NAME}.md`]: `---\nname: ${SECRET_TEXT}\nentries: [ticket]\n---\n\n${SECRET_TEXT}\n`
+  }),
   ...boardRows((world, more) => gateOver(world, more)),
   ...workflowRows((world) => gateOver(world)),
   ...workflowRunRows((world, more) => gateOver(world, more)),
-  'core.status': none(),
+  ...fileRows((world, more) => gateOver(world, more)),
+  'files.external-image': none({ address: 'https://example.org/a.png', once: false }),
+  ...{ 'core.status': none(), 'plugins.list': none() },
   ...{ 'core.start-recording': none(), 'core.stop-recording': none(), 'core.recording': none() },
   'catalog.list': none(),
   'catalog.describe': none({ operation: 'view.show' }),
@@ -352,6 +351,7 @@ export const KERNEL_ROWS: Readonly<Record<string, OperationRow>> = {
 
 /** Wie das Tor einen Aufruf ohne Dateien annimmt, auch wenn er nichts findet: mit diesen Gründen. */
 export const ANSWERED = [
+  'approval',
   'gone',
   'not-found',
   'missing',

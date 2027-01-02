@@ -110,9 +110,17 @@ export abstract class TurnOutputBase<Schema extends v.GenericSchema> {
   }
 
   /** Ein Ausgabestrom je Aufruf. Auch das Ende der Iteration beendet den Prozess. */
-  streamCliTurn(calls: Pick<CliCalls, 'start'>, request: PerCall, signal: AbortSignal): AsyncGenerator<TurnEvent> {
+  streamCliTurn(
+    calls: Pick<CliCalls, 'start'>,
+    request: PerCall,
+    signal: AbortSignal,
+    mayStart?: AgentCliOptions['mayStart']
+  ): AsyncGenerator<TurnEvent> {
     const { cwd, deadline } = this.input
-    return this.events.stream((stopped) => this.execute(calls, request, { cwd, deadline, signal: stopped }), signal)
+    return this.events.stream(
+      (stopped) => this.execute(calls, request, { cwd, deadline, signal: stopped, ...(mayStart && { mayStart }) }),
+      signal
+    )
   }
 
   protected abstract readonly path: 'claude.turn' | 'antigravity.turn'

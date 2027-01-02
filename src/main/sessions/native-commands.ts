@@ -136,12 +136,15 @@ export function checkCommand(entry: NativeEntry, draft: SubmittedDraft): NativeR
     return { reason: 'wrong-run' }
 }
 
+export function uncertainStart(reason: NativeReason) {
+  return ['unclear', 'timeout', 'connection-lost', 'invalid-result'].includes(reason)
+}
+
 /** Bei einer eindeutigen Ablehnung bleibt nur der Beleg für die Anforderungs-ID zurück. */
 export function refusedStart(entry: NativeEntry, commandId: string, reason: NativeReason): { reason: NativeReason } {
   const { history } = entry.conversation
   const turn = history.find((item) => item.commandId === commandId)
-  if (!turn || turn.events.length || ['unclear', 'timeout', 'connection-lost', 'invalid-result'].includes(reason))
-    return { reason: 'unclear' }
+  if (!turn || turn.events.length || uncertainStart(reason)) return { reason: 'unclear' }
   withdrawPrompt(history, commandId)
   withdrawReceipt(entry, commandId)
   entry.refusals ??= []

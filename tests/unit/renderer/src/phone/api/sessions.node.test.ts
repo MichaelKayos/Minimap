@@ -34,6 +34,7 @@ it('unterscheidet angekommen, veraltet und unbestätigt', async () => {
 it.each([
   ['closed', 'closed'],
   ['busy', 'busy'],
+  ['register', 'register'],
   ['unsuited', 'unsuited'],
   ['command', 'command'],
   ['gone', 'gone'],

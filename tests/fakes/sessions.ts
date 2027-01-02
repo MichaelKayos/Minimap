@@ -14,7 +14,7 @@ export type EnvironmentPage = ReturnType<WindowRegistry['environmentPages']>[num
 
 /** Die Worktrees der Umgebung (worktree-management/08, 11); ohne Angabe keine, wie ohne Git. */
 interface FakeWorktrees {
-  sessionRegister?: import('@src/main/sessions').SessionRegister
+  sessionRegister?: import('@src/main/sessions').SessionService
   headlessRoot?: AbsolutePath
   enabled?: () => boolean
   roots?: string[]

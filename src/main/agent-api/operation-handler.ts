@@ -20,6 +20,7 @@ type CallerFor<Op extends AgentOperation> = Op extends { wholeProfile: true } ? 
 
 export interface OperationRequest<Input extends v.GenericSchema = v.GenericSchema, By extends Caller = Caller> {
   device?: import('./device-entrance').DevicePass | undefined
+  windowStart?: import('../ports/session-turns').WindowStart
   windowTurn?: import('../ports/session-turns').WindowTurn
   caller: By
   input: v.InferOutput<Input>

@@ -59,6 +59,35 @@ function setup() {
   return { access, core, gate, preGrant, status }
 }
 
+it('plugins.list liest erst mit Sehen das Projekt des Aufrufers und nimmt keine fremde Umgebung an', async () => {
+  const { access, core, gate } = setup()
+  const read = vi.spyOn(core, 'listPlugins')
+  const ask = (input = {}) => gate.answer({ caller: codex, operation: 'plugins.list', input })
+  expect(await ask()).toEqual({ reason: 'access-pending' })
+  access.grant(holder, U, 'view')
+  expect(await ask()).toEqual({ reason: 'no-access' })
+  access.grant(holder, U, 'see')
+  expect(await ask({ environment: '/fremd' })).toMatchObject({ reason: 'invalid-input' })
+  expect(read).not.toHaveBeenCalled()
+  expect(await ask()).toMatchObject({ ok: true, value: { plugins: [{ id: 'probe' }] } })
+  expect(read).toHaveBeenCalledExactlyOnceWith(U)
+  access.revoke(holder, U)
+  expect(await ask()).toEqual({ reason: 'access-revoked' })
+  expect(read).toHaveBeenCalledOnce()
+})
+
+it('plugins.list bleibt ohne Projektauswahl gesperrt und meldet einen fehlenden Dienst', async () => {
+  const { access, core, gate } = setup()
+  const read = vi.spyOn(core, 'listPlugins').mockReturnValue(undefined)
+  const request = { operation: 'plugins.list', input: {} }
+  expect(await gate.forWindow.answer({ ...request, caller: { kind: 'owner', environment: undefined } })).toEqual({
+    reason: 'environment-not-open'
+  })
+  expect(read).not.toHaveBeenCalled()
+  access.grant(holder, U, 'see')
+  expect(await gate.answer({ ...request, caller: codex })).toEqual({ reason: 'unavailable' })
+})
+
 describe('core.status (agenten-zugriff/34)', () => {
   it('nennt ohne Fenster die Fassungen, „kein Fenster“ und die Stufe, danach das Fenster', async () => {
     const { access, core, status } = setup()

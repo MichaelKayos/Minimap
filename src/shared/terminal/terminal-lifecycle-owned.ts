@@ -3,6 +3,7 @@
  * Start-Terminal (`claude --bg` im Fenster) und die Shell (terminal/42). Beide
  * gehören ihrem Fenster und enden auf dieselbe Art.
  */
+import { CLOUD_SHELL_PREFIX } from './shell-name'
 import type { ConnectionId } from '../brands'
 import { exitCodeOfPty, type PtyExit, type TerminalSize } from '../terminal'
 import { beginEnding, stepEnding, type KillMode, type EndingEffect, type EndingEvent } from './terminal-ending'
@@ -327,12 +328,12 @@ export const finishShell: Finish = (state, pty, ending) => ({
 /**
  * Endet sie von selbst, erfährt es ihr Fenster, nach dem Neuladen erst beim
  * Wiederöffnen; endet sie mit Code 0, fällt sie weg wie ihre Kachel
- * (Entscheidung 10). Endet sie, weil die App sie beendete, wartet niemand mehr.
+ * (Entscheidung 10). Cloud-Ausgaben bleiben auch nach Erfolg zum Lesen erhalten. Endet sie, weil die App sie beendete, wartet niemand mehr.
  */
 export function shellExit(state: Lifecycle, pty: number, how: PtyExit): LifecycleStep {
   const shell = state.shells[pty]!
   if (shell.ending) return finishShell(state, pty, stepEnding(shell.ending, { type: 'exit' }).effects)
-  const clean = how.kind === 'exited' && exitCodeOfPty(how) === 0
+  const clean = !shell.shellId.startsWith(CLOUD_SHELL_PREFIX) && how.kind === 'exited' && exitCodeOfPty(how) === 0
   return {
     state: clean
       ? { ...state, shells: without(state.shells, pty) }

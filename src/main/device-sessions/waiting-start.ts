@@ -1,10 +1,11 @@
+import { sessionControl } from '../sessions'
 /** Übergibt eine wartende Nachricht vom Handy (`waiting-messages.ts`) an ihren Chat und sagt, was aus ihr wurde. */
 import type { PromptTextOf } from '../../shared/prompts/text-of'
 import { attachmentsOf, type RemoteAttached } from '../../shared/remote/images'
 import { followsAlone } from '../../shared/sessions/native-provider'
 import type { NativeReason } from '../../shared/sessions/native-reason'
 import type { WokenBy } from '../../shared/sessions/woken-by'
-import { startNative, type NativeSessions } from '../sessions'
+import { nativeStarts, type NativeSessions } from '../sessions'
 import type { ContextGate } from '../work-contexts'
 import type { Mentioned, Mentions } from './mentions'
 import { mayOrder } from './order-right'
@@ -76,7 +77,7 @@ export function startWaiting(item: NativeItem, order: Order): StartWaiting {
     if (!current()) return 'refused'
     if (item.snapshot.phase === 'ended') {
       if (!mayReopen(item.snapshot, after) || !mayStart()) return 'refused'
-      if ('reason' in (await item.resume())) return 'refused'
+      if ('reason' in (await sessionControl.resume('native', item))) return 'refused'
     }
     return hand(commandId, after, options, found.value.items)
   }
@@ -91,7 +92,7 @@ export function startWaiting(item: NativeItem, order: Order): StartWaiting {
     const goes = () => authorized() && current() && mayOrder(item, approves)
     const unfit = after === undefined ? undefined : unfitAlone(snapshot, after, options)
     if (unfit) return unfit
-    const started = await startNative(
+    const started = await nativeStarts.send(
       item,
       {
         sessionId,

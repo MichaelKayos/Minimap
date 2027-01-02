@@ -19,7 +19,7 @@ function paired(gate: AgentApiGate, environment: AbsolutePath) {
     projects: () => [{ id: PROJECT, name: 'Probe' }],
     hasWindow: (root) => root === environment,
     seen: () => true,
-    routines: () => ({ rows: [] }),
+    routines: async () => ({ rows: [] }),
     assign: async () => ({}),
     answer: async ({ question }) => ({
       taken: true,

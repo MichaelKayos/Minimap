@@ -121,7 +121,12 @@ export function claudeCli(calls: Calls, platform?: PlatformId): ClaudeCli {
       const { value } = started
       return { ok: true, value: { ...value, copy: announcedCopy(value.output) === value.attachId } }
     },
-    stop: async (attachId) => session(calls, { stop: { value: [checkedAttachId(attachId)] } }, { timing: 'stop' }),
+    stop: async (attachId, beforeRun) =>
+      session(
+        calls,
+        { stop: { value: [checkedAttachId(attachId)] } },
+        { timing: 'stop', ...(beforeRun && { beforeRun }) }
+      ),
     // `rm` ohne Zwang: Es verwirft nichts, was nicht gesichert ist.
     remove: async (attachId) => session(calls, { remove: { value: [checkedAttachId(attachId)] } })
   }

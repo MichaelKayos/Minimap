@@ -513,6 +513,9 @@
         "src/renderer/**",
         "tests/**",
         "scripts/**",
+        // Generierte Offline-Berichte des Typinspektors und der Whiteboards.
+        "Inspector/Typinspektor*.html",
+        "Whiteboards/Typenmodell*.html",
         // Seiten des Studio-Korpus (design-studio/05, 19): HTML, kein Code des Hauptprozesses.
         "fixtures/**",
         "*.*"

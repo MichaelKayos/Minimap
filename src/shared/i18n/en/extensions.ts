@@ -6,7 +6,12 @@ export const extensions: ExtensionMessages = {
   fixedParts: ['Sessions', 'Terminal', 'Files', 'Feature Backlog', 'Window', 'Setup'],
   none: 'No extensions',
   failedCount: (count: number) => `${count} failed`,
+  mainState: (word: string) => `Main process ${word}`,
+  rendererState: (word: string) => `Window ${word}`,
   state: {
+    registered: 'registered',
+    ready: 'ready',
+    active: 'active',
     on: 'on',
     off: 'off',
     fixed: 'fixed',

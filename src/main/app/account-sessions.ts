@@ -210,7 +210,7 @@ export function accountSessions(
       const sessions = sessionId ? holding(sessionId) : of(start.account)
       return sessions ? sessions.checkStart?.(start) : refusalFailure('account-missing')
     },
-    stop: async (attachId) => holding(attachId)?.stop(ids.remoteAttach(attachId)) ?? missing(),
+    stop: async (attachId, ...rest) => holding(attachId)?.stop(ids.remoteAttach(attachId), ...rest) ?? missing(),
     remove: async (attachId) => holding(attachId)?.remove(ids.remoteAttach(attachId)) ?? missing(),
     metadata: {
       ...first.metadata,

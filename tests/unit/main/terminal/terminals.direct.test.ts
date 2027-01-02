@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fakePtyPort } from '@tests/fakes/pty'
 import { sid } from '@tests/fakes/session-id'
 import {
@@ -100,5 +100,45 @@ describe('Direktes PTY-Spawning in createTerminals', () => {
     expect(built.terminals.terminalForInput(id)?.write('gehalten') ?? false).toBe(false)
     expect(slot.write('gehalten')).toBe(false)
     expect(pty.written).toEqual(['vorher'])
+  })
+
+  it.each([true, false])('erzwingt das Ende nur auf Klick und wartet auf einen Beleg (Ende %s)', async (ends) => {
+    vi.useFakeTimers()
+    const fake = fakePtyPort({
+      onKill: (pty, mode) => {
+        if (ends && mode === 'force') pty.exit({ code: 137 })
+      }
+    })
+    try {
+      current = { platform, port: fake.port, log }
+      built = terminalsFor(() => current)
+      const page = window()
+      const id = sid('geduld')
+      const command = { file: 'agent', args: [], env: {}, startMarker: null }
+      const { terminals } = built
+      await terminals.attachSession(id, { cols: 80, rows: 24 }, page, {
+        environment: '/repo',
+        lookUp: async () => undefined,
+        check: async () => ({ id, command, cwd: '/repo' })
+      })
+      const pty = fake.last()
+      pty.start()
+      await vi.advanceTimersByTimeAsync(0)
+      const close = terminals.closeTerminal(id)
+      await vi.advanceTimersByTimeAsync(12000)
+      expect(await close).toMatchObject({ kind: 'busy' })
+      expect(pty.kills).toEqual(['hangup'])
+      expect(terminals.hasTerminalWork(id)).toBe(true)
+      expect(await terminals.closeTerminal(id, async () => false)).toMatchObject({ kind: 'busy' })
+      expect(pty.kills).toEqual(['hangup'])
+      const forced = terminals.closeTerminal(id, async () => true)
+      await vi.advanceTimersByTimeAsync(3000)
+      expect(pty.kills).toEqual(['hangup', 'force'])
+      expect((await forced)?.kind).toBe(ends ? undefined : 'busy')
+      expect(terminals.hasTerminalWork(id)).toBe(!ends)
+      if (!ends) pty.exit()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -9,14 +9,19 @@ import type { Autopilot } from '../../autopilot'
 import type { Disposable } from '../../ports/disposable'
 import type { WindowRegistry } from '../../ports/window-registry'
 import type { AppRouter } from '../sender'
-import { environmentPathIn } from './window'
+import { verifyInterruptedTurns } from './session-decision'
+import type { ScopeOf } from '../../page/connection-scope'
+import type { Quit } from '../../quit'
+import type { SessionService } from '../../sessions'
+import { environmentPathIn, windowStillIn } from './window'
 
 export function routeAutopilot(
   router: AppRouter,
   autopilot: Pick<Autopilot, 'configOf' | 'saveConfig' | 'stateOf' | 'retry' | 'resume' | 'adoptSelection' | 'dialog'> &
     Partial<Pick<Autopilot, 'selectPr'>>,
   registry: Pick<WindowRegistry, 'environmentOf'>,
-  target?: ReturnType<typeof prAutomation>
+  target?: ReturnType<typeof prAutomation>,
+  recovery?: { service: SessionService | undefined; scopeOf: ScopeOf; ask: Quit['askStop'] }
 ): Disposable {
   const environmentPathOf = environmentPathIn(registry)
   const unavailable = { reason: 'unavailable' } as const
@@ -49,6 +54,18 @@ export function routeAutopilot(
     retry: ({ ticket }, sender) => autopilot.retry(environmentPathOf(sender), ticket),
     resume: (_input, sender) => autopilot.resume(environmentPathOf(sender)),
     adoptSelection: (_input, sender) => autopilot.adoptSelection(environmentPathOf(sender)),
-    dialog: ({ open }, sender) => autopilot.dialog(environmentPathOf(sender), sender, open)
+    dialog: ({ open }, sender) => {
+      const root = environmentPathOf(sender)
+      autopilot.dialog(root, sender, open)
+      if (open && recovery?.service)
+        void verifyInterruptedTurns(
+          recovery.service,
+          root,
+          sender,
+          recovery.scopeOf,
+          () => windowStillIn(registry, sender, root),
+          recovery.ask
+        ).catch(() => undefined)
+    }
   })
 }

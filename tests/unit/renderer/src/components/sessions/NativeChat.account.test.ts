@@ -25,11 +25,12 @@ const end = { sessionId, runId: 'run', kind: 'completed' }
 let unmount: (() => void) | undefined
 afterEach(() => unmount?.())
 
-async function open(value = initial) {
+async function open(value = initial, language: 'de' | 'en' = 'de') {
   const models = [{ id: 'm', efforts: [], defaultEffort: null }]
   const offer = { version: '1', models, profiles: ['read-only'], features: { stream: 'confirmed' } }
   const start = vi.fn()
   const result = mountWithApp(NativeChat, {
+    language,
     attach: true,
     props: { sessionId: value.snapshot.sessionId, title: 'Test' },
     api: {
@@ -57,6 +58,49 @@ it('bestätigt den Verlust nur beim ausdrücklichen Fortsetzen einer unklaren Se
   await flushPromises()
   expect(api.native.resume).toHaveBeenCalledExactlyOnceWith({ sessionId, confirmLost: true })
   expect(api.native.start).not.toHaveBeenCalled()
+})
+
+it('setzt nach bestätigtem Start den Chat fort, ohne den laufenden Auftrag zu wiederholen', async () => {
+  const ended = v.parse(conversation, {
+    history: running.history,
+    snapshot: { ...base, phase: 'ended', sequence: 3, lastRun: { runId: 'run', config, result: { kind: 'unknown' } } }
+  })
+  const { wrapper, api, start } = await open(ended)
+  api.native.resume.mockResolvedValue({ value: initial })
+  const button = wrapper.get('footer .resume')
+  expect(button.text()).toBe('Fortsetzen')
+  await button.trigger('click')
+  await flushPromises()
+  expect(start).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['de', 'Unklar', 'Erneut senden'],
+  ['en', 'Unclear', 'Send again']
+] as const)('sendet beim unklaren Erstauftrag erst nach Klick und Freigabe (%s)', async (language, status, action) => {
+  const history = [
+    { commandId: 'erste', prompt: 'Hallo', events: [{ sessionId, sequence: 1, kind: 'connection-lost' }] }
+  ]
+  const ended = v.parse(conversation, { snapshot: { ...base, phase: 'ended', sequence: 1 }, history })
+  const { wrapper, api, start } = await open(ended, language)
+  expect(wrapper.text()).toContain('Hallo')
+  expect(wrapper.text()).toContain(status)
+  const button = wrapper.get('footer .resume')
+  expect(button.text()).toBe(action)
+  expect(start).not.toHaveBeenCalled()
+  api.native.resume.mockResolvedValueOnce({ reason: 'busy' })
+  await button.trigger('click')
+  await flushPromises()
+  expect(start).not.toHaveBeenCalled()
+  expect(api.native.resume).toHaveBeenCalledWith({ sessionId, confirmLost: true })
+  const resumed = v.parse(conversation, { snapshot: { ...base, sequence: 2 }, history })
+  api.native.resume.mockResolvedValueOnce({ value: resumed })
+  start.mockResolvedValue({ value: running })
+  await button.trigger('click')
+  await flushPromises()
+  expect(start).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ prompt: 'Hallo', commandId: expect.not.stringMatching(/^erste$/), expectedSequence: 2 })
+  )
 })
 
 it('zeigt den Kontowechsel beim Fortsetzen und bewahrt den Verlauf', async () => {
@@ -111,4 +155,27 @@ it('nennt den Grund auch, wenn eine wartende Nachricht am geänderten Konto sche
   await flushPromises()
   expect(wrapper.text()).toContain('jetzt anders angemeldet')
   expect(wrapper.text()).toContain('Mit neuer Anmeldung fortsetzen')
+})
+
+it('erklärt nach gescheiterter Freigabe, wie das Register erhalten bleibt', async () => {
+  const ended = v.parse(conversation, { ...initial, snapshot: { ...base, phase: 'ended' } })
+  const { wrapper, api } = await open(ended)
+  useSessionsStore().sessions = [{ id: ended.snapshot.sessionId, unclear: true } as never]
+  api.native.resume.mockResolvedValue({ reason: 'storage', register: true })
+  await wrapper.get('footer button').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).toContain('session-register.json')
+  expect(wrapper.text()).toContain('Minimap danach neu')
+  expect(wrapper.text()).toContain('github.com/MichaelKayos/Minimap/issues')
+  expect(api.native.start).not.toHaveBeenCalled()
+})
+
+it('nennt bei einem Speicherfehler des Verlaufs kein Register', async () => {
+  const ended = v.parse(conversation, { ...initial, snapshot: { ...base, phase: 'ended' } })
+  const { wrapper, api } = await open(ended)
+  api.native.resume.mockResolvedValue({ reason: 'storage' })
+  await wrapper.get('footer button').trigger('click')
+  await flushPromises()
+  expect(wrapper.text()).not.toContain('session-register.json')
+  expect(wrapper.text()).toContain('Session nicht gespeichert')
 })

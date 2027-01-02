@@ -1,6 +1,7 @@
 /** Die Auswahl der Arbeitskopie am Formular: Sie bietet keinen Branch an, für den nichts entstehen kann (E298). */
+import { deferred } from '@tests/support/deferred'
 import { flushPromises } from '@vue/test-utils'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import PrComposer from '@src/renderer/src/components/pull-requests/PrComposer.vue'
 import { requestClient } from '@src/renderer/src/pull-requests/client'
 import { usePrDraftsStore } from '@src/renderer/src/stores/pr-drafts'
@@ -24,6 +25,7 @@ const local = ['main', 'feature/csv', 'frei'].map((name) => ({
 let api: FakeApi
 beforeEach(() => {
   api = createFakeApi()
+  api.answer(contract.native.composerDraft, ({ change }) => ({ value: change?.draft ?? null }))
   api.answer(contract.gitBar.branches, () => ({ ok: true, local, remote: [], defaultRemote: 'main' }))
   const folders = ['/csv', '/frei']
   const link = { contextId, checkoutId: contextId, title: 'CSV', state: 'active', created: 1, here: false } as const
@@ -76,9 +78,76 @@ it.each<[string, Language, branch: string, text: string]>([
   await flushPromises()
   await wrapper.get('form').trigger('submit')
   await flushPromises()
+  expect(api.native.composerDraft).toHaveBeenCalledWith({
+    composer: 'new:' + contextId,
+    change: expect.objectContaining({ draft: expect.objectContaining({ text: 'CSV bauen' }) })
+  })
   expect(requestClient(api).create).toHaveBeenCalledWith(expect.objectContaining({ branch, title: 'CSV' }))
   expect(wrapper.get('[role=alert]').text()).toContain(`${text}, ${file} (`)
   expect(draft).toMatchObject({ prompt: 'CSV bauen', title: 'CSV', branch, base: 'main' })
   expect(draft).toMatchObject({ description: 'Text', tickets: 'a.md' })
   expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('CSV bauen')
+})
+
+it.each<[Language, string]>([
+  ['de', 'Versand unklar'],
+  ['en', 'Delivery uncertain']
+])('blockiert denselben Auftrag bei unklarem Versand, lässt Bearbeiten zu (%s)', async (language, warning) => {
+  const wrapper = await form(undefined, language)
+  const store = usePrDraftsStore()
+  const submit = vi.spyOn(store, 'submit').mockResolvedValue(undefined)
+  const draft = store.get('new:' + contextId)
+  Object.assign(draft, { prompt: 'CSV bauen', unclearPrompt: ' CSV bauen ', error: 'dispatchUnclear' })
+  await flushPromises()
+  const send = () => wrapper.get('button[type="submit"]').attributes('disabled')
+  const input = wrapper.get('textarea')
+  expect(input.attributes('disabled')).toBeUndefined()
+  expect(wrapper.get('[role=alert]').text()).toContain(warning)
+  expect(send()).toBeDefined()
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(submit).not.toHaveBeenCalled()
+  await input.setValue('CSV prüfen')
+  expect(send()).toBeUndefined()
+  expect(wrapper.find('[role=alert]').exists()).toBe(false)
+  await input.setValue('CSV bauen\n')
+  expect(send()).toBeDefined()
+  expect(wrapper.get('[role=alert]').text()).toContain(warning)
+})
+
+it.each<[Language, string, string]>([
+  ['de', 'draftConflict', 'andere Fassung'],
+  ['en', 'draftConflict', 'another version'],
+  ['de', 'alreadySent', 'bereits gesendet'],
+  ['en', 'alreadySent', 'already been sent']
+])('nennt am Formular den konkreten Grund (%s, %s)', async (language, error, text) => {
+  const wrapper = await form(undefined, language)
+  Object.assign(usePrDraftsStore().get('new:' + contextId), { prompt: 'CSV bauen', error })
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text().toLowerCase()).toContain(text.toLowerCase())
+})
+
+it.each<[Language, string]>([
+  ['de', 'Prüfe ihn vor dem erneuten Senden'],
+  ['en', 'Review it before sending again']
+])('zeigt beim frühen Klick den ergänzten Text zur Prüfung (%s)', async (language, hint) => {
+  const gate = deferred<void>()
+  const saved = { text: 'Erster Teil', revision: 'A', quote: '', items: [], references: [] }
+  api.answer(contract.native.composerDraft, async ({ change }) => {
+    await gate.promise
+    return { value: change?.draft ?? saved }
+  })
+  const wrapper = await form(undefined, language)
+  const draft = usePrDraftsStore().get('new:' + contextId)
+  Object.assign(draft, { prompt: 'Zweiter Teil', title: 'CSV', branch: 'feature/neu', base: 'main' })
+  await flushPromises()
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(draft.busy).toBe(true)
+  gate.resolve()
+  await flushPromises()
+  expect(wrapper.get('[role=alert]').text()).toContain(hint)
+  expect(wrapper.get<HTMLTextAreaElement>('textarea').element.value).toBe('Erster Teil\n\nZweiter Teil')
+  expect(requestClient(api).create).not.toHaveBeenCalled()
+  expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
 })

@@ -18,7 +18,13 @@ const containers = (count = vi.fn((_id: string, _own: string) => undefined as ob
   section: (id: string) => ({ section: id }),
   count
 })
-const using = (log = { error: vi.fn() }, invalid = vi.fn()) => ({ log, reactivity, invalid, containers: containers() })
+const using = (log = { error: vi.fn() }, invalid = vi.fn()) => ({
+  current: () => true,
+  log,
+  reactivity,
+  invalid,
+  containers: containers()
+})
 
 describe('Stellvertreter einer Renderer-Fähigkeit (erweiterungen/26)', () => {
   it('sync: vor dem Laden unavailable und lädt einmal; danach die geprüfte Antwort des Bündels', async () => {

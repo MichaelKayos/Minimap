@@ -4,12 +4,14 @@
  * Tests weiter; so sehen auch Stores, die `api` beim Import festhalten, die
  * frische Fake-API jedes Tests.
  */
+import { useSettingsStore } from '../../src/renderer/src/stores/settings'
 import type { MinimapApi } from '../../src/shared/contract'
 import { createFakeApi, type FakeApi } from './fake-api'
 
 export type { FakeApi }
 
-let current: FakeApi = createFakeApi()
+let current: FakeApi
+useFakeApi(createFakeApi())
 
 /** Die Fake-API des laufenden Tests. */
 export function fakeApi(): FakeApi {
@@ -18,6 +20,12 @@ export function fakeApi(): FakeApi {
 
 /** Setzt eine neue Fake-API; `setup-dom.ts` ruft das vor jedem Test. */
 export function useFakeApi(next: FakeApi): FakeApi {
+  // Ohne App.vue folgt der isolierte Store erst beim ersten Schaltauftrag den echten Ereignissen der Fake-API.
+  next.pluginSwitches = () => {
+    const settings = useSettingsStore()
+    settings.follow()
+    return settings.values.pluginSwitches
+  }
   current = next
   return next
 }

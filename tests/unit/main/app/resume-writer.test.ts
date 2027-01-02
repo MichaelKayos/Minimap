@@ -58,6 +58,7 @@ function setup() {
   const stop = vi.fn(async () => ({ exitCode: 0 }))
   const remove = vi.fn(async () => ({ exitCode: 0 }))
   const dependencies = {
+    quit: { askStop: async () => false },
     registry: { environmentOf: () => environment },
     checkout: { nativeSessions },
     scopes,

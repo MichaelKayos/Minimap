@@ -39,3 +39,5 @@ Als erste Nutzer stellt das Ticket zwei Stellen um, die sofort senden: den Entwu
 
 ## Comments
 - 2026-12-29, Architekt: Mit remote-control/375 in #372 heißt „Auftrag in `native-sessions.json`“ in der festen Reihenfolge „in der Datei des Chats“. Die Reihenfolge selbst bleibt.
+
+- 2027-01-02 · In Fork #30 gebaut (`94bdcda451`). Gezielter Vitest-Lauf unter Linux mit 305 bestandenen Tests in 20 Dateien. `first-turns.test.ts` prüft die einmalige Übergabe und den fehlenden Beleg, `native-prepared.test.ts` die Wiederaufnahme nach Neuladen und den Entzug der Rechte. `catalog-session-commands.test.ts` weist einen leeren nativen Start zurück. Offen bleiben die Abnahme mit echten Anbietern, die Anzeige bei unklarer Übergabe in beiden Sprachen und der Vergleich der Startwege nach einem Absturz.

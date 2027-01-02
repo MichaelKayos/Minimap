@@ -1,0 +1,4746 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inspector · Minimap</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --base: #111419;
+      --panel: #15191f;
+      --surface: #1a1f27;
+      --line: #2b333e;
+      --muted: #a4afbf;
+      --accent: #b7ceff;
+      --selected: #23344e;
+      color: #ebeff5;
+      background: var(--base);
+      font:
+        14px/1.45 'Segoe UI',
+        system-ui,
+        sans-serif;
+      scrollbar-color: #45536b transparent;
+      caret-color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    ::selection {
+      background: #39547d;
+    }
+    body,
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    body {
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 7px 10px;
+    }
+    button,
+    select,
+    summary {
+      cursor: pointer;
+    }
+    button:hover:not(:disabled),
+    summary:hover {
+      background: #242c36;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    summary:focus-visible,
+    h1:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    select,
+    input {
+      background: #13171d;
+      border-color: #414c5f;
+    }
+    input::placeholder {
+      color: var(--muted);
+    }
+    small,
+    .muted,
+    time,
+    summary {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    header,
+    .line,
+    .tools,
+    .pager,
+    .title,
+    .identity,
+    .path,
+    .tabs,
+    .result,
+    .target,
+    .entry,
+    .group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header {
+      height: 58px;
+      padding: 0 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      gap: 16px;
+    }
+    .logo {
+      width: 26px;
+      height: 26px;
+      color: var(--accent);
+    }
+    .identity {
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+    .identity span {
+      color: var(--muted);
+      font-weight: 400;
+    }
+    time {
+      margin-left: auto;
+    }
+    svg {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex: none;
+    }
+    .primary {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: #c3d6ff;
+      color: #17233a;
+      font-weight: 600;
+      padding: 7px 14px;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #d7e4ff;
+    }
+    main {
+      display: grid;
+      grid-template-columns: clamp(298px, 24vw, 365px) minmax(0, 1fr);
+    }
+    aside,
+    article,
+    #results {
+      min-height: 0;
+      min-width: 0;
+      overflow: auto;
+    }
+    aside {
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+    }
+    .search {
+      position: relative;
+      margin: 18px 16px 10px;
+    }
+    .search svg {
+      position: absolute;
+      left: 11px;
+      top: 11px;
+      color: var(--muted);
+    }
+    #query {
+      width: 100%;
+      padding: 9px 10px 9px 36px;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 0 16px 14px;
+    }
+    .filters select,
+    .group select {
+      font-size: 13px;
+      width: 100%;
+      padding: 7px 4px;
+    }
+    .group {
+      grid-column: 1/-1;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .group select {
+      flex: 1;
+      color: #ebeff5;
+    }
+    .count {
+      justify-content: space-between;
+      padding: 5px 16px;
+      border-block: 1px solid var(--line);
+      font-size: 13px;
+    }
+    #reset {
+      color: var(--accent);
+      font-size: 12px;
+      padding: 5px;
+    }
+    #results {
+      flex: 1;
+    }
+    #results summary {
+      position: sticky;
+      top: 0;
+      padding: 9px 16px;
+      background: #1a1f27;
+      overflow-wrap: anywhere;
+      font-weight: 600;
+      color: #c4cdda;
+    }
+    summary small {
+      float: right;
+      font-weight: 400;
+    }
+    .result {
+      width: 100%;
+      text-align: left;
+      padding: 9px 16px;
+      border-radius: 0;
+      gap: 11px;
+    }
+    .result[aria-current='true'] {
+      background: var(--selected);
+      box-shadow: inset 3px 0 var(--accent);
+    }
+    .result span,
+    .target span,
+    .entry span {
+      min-width: 0;
+    }
+    .result b,
+    .result small,
+    .target small {
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .result b {
+      font-weight: 500;
+      font-size: 13px;
+    }
+    .result small {
+      margin-top: 2px;
+      direction: rtl;
+      text-align: left;
+      unicode-bidi: plaintext;
+    }
+    i {
+      font:
+        600 13px ui-monospace,
+        monospace;
+      color: #c8b7fa;
+      flex: none;
+    }
+    i[data-kind='Interface'] {
+      color: #9fc6ff;
+    }
+    i[data-kind='Klasse'] {
+      color: #f3c98d;
+    }
+    i[data-kind='Enum'] {
+      color: #92d8c6;
+    }
+    .result i {
+      width: 18px;
+      text-align: center;
+    }
+    .empty {
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .more {
+      margin: 6px 12px;
+      color: var(--accent);
+    }
+    aside footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    article {
+      display: flex;
+      flex-direction: column;
+    }
+    .head {
+      padding: 21px 26px 0;
+    }
+    .title {
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 25px;
+      line-height: 1.3;
+      letter-spacing: -0.03em;
+      overflow-wrap: anywhere;
+    }
+    .path {
+      margin: 6px 0 18px;
+      font:
+        13px/1.5 ui-monospace,
+        monospace;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    #back,
+    .icon {
+      padding: 6px;
+      display: inline-flex;
+      color: var(--muted);
+    }
+    #back {
+      border-color: #414c5f;
+    }
+    .tabs {
+      gap: 20px;
+      overflow: auto;
+    }
+    .tabs button {
+      border-radius: 0;
+      padding: 9px 1px 11px;
+      white-space: nowrap;
+      font-weight: 500;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+    .tabs button[aria-pressed='true'] {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .tools {
+      padding: 14px 26px;
+      flex-wrap: wrap;
+      border-top: 1px solid var(--line);
+    }
+    .segments {
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 7px;
+      background: #0d1014;
+      border: 1px solid var(--line);
+    }
+    .segments button {
+      font-size: 13px;
+      padding: 5px 10px;
+      color: var(--muted);
+    }
+    .segments button[aria-pressed='true'] {
+      background: var(--selected);
+      color: #daebff;
+    }
+    .pager {
+      margin-left: auto;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #graph {
+      position: relative;
+      display: grid;
+      grid-template-columns: 38% 40%;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px 0;
+      background:
+        radial-gradient(#303845 0.85px, transparent 1px) center/20px 20px,
+        #101319;
+      flex: 1 0 auto;
+      padding: 32px 5%;
+      border-block: 1px solid var(--line);
+      min-height: 380px;
+    }
+    #wires {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .node,
+    .target {
+      position: relative;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid #45536b;
+      overflow-wrap: anywhere;
+      min-width: 0;
+      text-align: left;
+    }
+    .node {
+      grid-row: 1/-1;
+      grid-column: 1;
+      background: #192739;
+      border-color: #7896ca;
+    }
+    .node strong {
+      display: block;
+      font-size: 17px;
+      margin-top: 5px;
+    }
+    .node > div {
+      padding: 15px 17px;
+    }
+    .node pre {
+      border-top: 1px solid #364d69;
+      font:
+        12px/1.9 ui-monospace,
+        monospace;
+      white-space: pre-wrap;
+      padding: 12px 17px;
+      color: #c7daf3;
+      margin: 0;
+    }
+    .target {
+      grid-column: 2;
+      padding: 12px 16px;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .target:hover:not(:disabled) {
+      border-color: #7896ca;
+    }
+    .target i {
+      font-size: 11px;
+      display: block;
+      margin-bottom: 3px;
+    }
+    .target b {
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .target code {
+      color: var(--accent);
+      font-size: 12px;
+      text-align: right;
+      max-width: 48%;
+    }
+    .legend {
+      padding: 12px 26px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .legend span:last-child {
+      margin-left: auto;
+    }
+    #listing {
+      padding: 0 26px 24px;
+      overflow-wrap: anywhere;
+    }
+    .entry {
+      width: 100%;
+      text-align: left;
+      justify-content: space-between;
+      border-top: 1px solid var(--line);
+      padding: 13px 6px;
+      border-radius: 0;
+    }
+    .entry small {
+      display: block;
+    }
+    .entry code {
+      color: var(--accent);
+      max-width: 45%;
+    }
+    #listing pre {
+      white-space: pre-wrap;
+      margin: 0;
+      padding: 12px 6px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+      color: #d9e7ff;
+    }
+    dialog {
+      background: var(--surface);
+      color: inherit;
+      border: 1px solid #45536b;
+      border-radius: 10px;
+      width: min(450px, 94%);
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: #07090db3;
+    }
+    dialog .line {
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    dialog button:not(.icon) {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border-top: 1px solid #374151;
+      padding: 14px 6px;
+      border-radius: 0;
+    }
+    dialog small {
+      display: block;
+      margin-top: 4px;
+    }
+    [hidden],
+    #toggle {
+      display: none !important;
+    }
+    @media (max-width: 980px) {
+      #graph {
+        grid-template-columns: 42% 45%;
+        padding: 24px 3%;
+      }
+      .target {
+        display: block;
+      }
+      .target code {
+        display: block;
+        text-align: left;
+        max-width: none;
+        margin-top: 5px;
+      }
+      .head,
+      .tools,
+      .legend {
+        padding-inline: 16px;
+      }
+      .tabs {
+        gap: 14px;
+      }
+    }
+    @media (max-width: 800px) {
+      main {
+        display: block;
+        overflow: hidden;
+      }
+      article,
+      aside {
+        height: 100%;
+      }
+      aside {
+        display: none;
+      }
+      main.browse aside {
+        display: flex;
+      }
+      main.browse article {
+        display: none;
+      }
+      #toggle {
+        display: flex !important;
+      }
+      time,
+      .identity span {
+        display: none;
+      }
+      header {
+        gap: 8px;
+        padding: 0 12px;
+      }
+      .primary {
+        margin-left: auto;
+        font-size: 13px;
+        padding: 7px 9px;
+      }
+      .identity {
+        font-size: 14px;
+        gap: 6px;
+      }
+    }
+    @media (max-width: 560px) {
+      .logo {
+        display: none;
+      }
+      #graph {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        min-height: auto;
+        padding: 16px;
+      }
+      #wires {
+        display: none;
+      }
+      .target {
+        display: flex;
+      }
+      .target code {
+        max-width: 44%;
+        text-align: right;
+      }
+      .target:before {
+        content: '↓';
+        color: var(--accent);
+      }
+      #graph.reverse .target:before {
+        content: '↑';
+      }
+      .pager {
+        gap: 4px;
+      }
+      .segments button {
+        padding: 6px;
+      }
+      .legend {
+        gap: 10px;
+      }
+      .tabs button {
+        font-size: 13px;
+      }
+      h1 {
+        font-size: 21px;
+      }
+    }
+    #overview {
+      padding: 24px 28px;
+      display: block;
+      overflow: auto;
+      min-width: 0;
+    }
+    #overview h1 {
+      font-size: 23px;
+    }
+    #overview h2 {
+      font-size: 16px;
+      margin: 0;
+    }
+    #overview p,
+    .intro {
+      color: var(--muted);
+      margin: 7px 0;
+      font-size: 13px;
+    }
+    #overview summary {
+      color: var(--accent);
+      font-size: 13px;
+    }
+    #overview details p {
+      max-width: 80ch;
+    }
+    #overview .line {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    #overview select {
+      font-size: 13px;
+      padding: 4px 8px;
+    }
+    #overview .block {
+      margin-top: 24px;
+    }
+    #overview .caption {
+      margin-bottom: 10px;
+    }
+    #overview .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+    }
+    #overview .split .line {
+      min-height: 32px;
+    }
+    #overview .check {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1.8fr) minmax(30px, 1fr) auto;
+      align-items: center;
+      text-align: left;
+      gap: 12px;
+      padding: 9px 5px;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .check small,
+    .candidate small {
+      display: block;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .check b {
+      font-weight: 500;
+      min-width: 22px;
+      text-align: right;
+    }
+    .check[aria-pressed='true'] {
+      background: var(--selected);
+    }
+    .track {
+      background: #293340;
+      height: 7px;
+      border-radius: 2px;
+    }
+    .fill {
+      display: block;
+      background: #9ab7eb;
+      height: 100%;
+      border-radius: 2px;
+    }
+    #checks .fill {
+      background: #ebc58b;
+    }
+    .candidate {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+      gap: 10px;
+      width: 100%;
+      align-items: center;
+      border-top: 1px solid var(--line);
+      padding: 12px 4px;
+      border-radius: 0;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 15px;
+      color: #edca96;
+      font-size: 13px;
+      justify-content: flex-end;
+    }
+    .finding {
+      border-top: 1px solid var(--line);
+      padding: 14px 0;
+    }
+    .finding .line {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .finding p,
+    .finding .line span {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 4px 0;
+    }
+    .hit .line span {
+      color: #f0bf78;
+    }
+    .finding .advice {
+      color: inherit;
+      max-width: 75ch;
+      margin: 9px 0;
+    }
+    .cycle {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .cycle button,
+    .jump,
+    #clearGroup,
+    #clearAll {
+      color: var(--accent);
+      font-size: 13px;
+      padding: 5px 2px;
+      overflow-wrap: anywhere;
+    }
+    #rule,
+    #clearGroup {
+      grid-column: 1/-1;
+    }
+    #clearGroup {
+      text-align: left;
+    }
+    #views button {
+      white-space: nowrap;
+    }
+    #overview details {
+      margin-top: 12px;
+    }
+    #overview #active {
+      color: var(--accent);
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 1150px) {
+      #overview .split {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+    }
+    @media (max-width: 800px) {
+      main.browse #overview {
+        display: none;
+      }
+      #overview {
+        height: 100%;
+        padding: 18px;
+      }
+      #overview h1 {
+        font-size: 20px;
+      }
+      .identity strong {
+        display: none;
+      }
+      .candidate {
+        grid-template-columns: 1fr;
+      }
+      .facts {
+        justify-content: flex-start;
+      }
+    }
+    @media (max-width: 560px) {
+      .identity {
+        display: none;
+      }
+      #views button {
+        padding: 5px 7px;
+      }
+      header {
+        gap: 4px;
+      }
+      .primary {
+        padding: 6px;
+      }
+      .tabs {
+        gap: 12px;
+      }
+    }
+
+    .matrixWrap {
+      overflow: auto;
+    }
+    #matrix {
+      width: 100%;
+      border-spacing: 3px;
+      font-size: 13px;
+      table-layout: fixed;
+    }
+    #matrix th {
+      font-weight: 500;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      padding: 6px 2px;
+    }
+    #matrix th:first-child {
+      text-align: left;
+      width: 22%;
+    }
+    #matrix button {
+      width: 100%;
+      padding: 7px 2px;
+    }
+    #matrix button:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+    #pairs {
+      max-height: 300px;
+      overflow: auto;
+    }
+    #pairs .cycle {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 700px) {
+      #matrix {
+        min-width: 540px;
+      }
+    }
+
+    #history[open] {
+      border-block: 1px solid var(--line);
+      padding: 14px 0;
+    }
+    #history .scroll {
+      overflow: auto;
+      max-height: 300px;
+      margin: 12px 0;
+    }
+    #history table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: right;
+    }
+    #history th,
+    #history td {
+      padding: 7px 8px;
+      white-space: nowrap;
+      border-bottom: 1px solid var(--line);
+    }
+    #history th {
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+      font-weight: 500;
+      color: var(--muted);
+    }
+    #history tr > :first-child {
+      text-align: left;
+    }
+    #history .difference,
+    #trend tr:nth-child(2) {
+      color: var(--accent);
+      font-weight: 600;
+    }
+    #history select {
+      max-width: 100%;
+    }
+    #changed button {
+      display: block;
+      text-align: left;
+    }
+    #history {
+      overflow-wrap: anywhere;
+    }
+    .page {
+      overflow: auto;
+      min-width: 0;
+    }
+    .pagebody {
+      margin: 0 auto;
+      width: min(1140px, 94%);
+      padding: 28px 0 50px;
+    }
+    .pagehead,
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 25px 0 12px;
+    }
+    .pagehead:first-child {
+      margin-top: 0;
+    }
+    .page .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-block: 1px solid var(--line);
+      margin: 18px 0 26px;
+    }
+    .metrics > div,
+    .metrics > button {
+      padding: 16px;
+      text-align: left;
+      border-right: 1px solid var(--line);
+      border-radius: 0;
+      min-width: 0;
+    }
+    .metrics > :last-child {
+      border-right: none;
+    }
+    .metrics b {
+      display: block;
+      font-size: 26px;
+      letter-spacing: -0.03em;
+      margin: 4px 0;
+    }
+    .metrics small {
+      display: block;
+    }
+    .page table {
+      border-collapse: collapse;
+      font-size: 13px;
+      width: 100%;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .page th,
+    .page td {
+      border-bottom: 1px solid var(--line);
+      padding: 9px 10px;
+      white-space: nowrap;
+    }
+    .page th {
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .page td:first-child,
+    .page th:first-child {
+      text-align: left;
+    }
+    .page tr:hover {
+      background: #1a222e;
+    }
+    .page td button {
+      padding: 1px 5px;
+      color: var(--accent);
+      font-family: monospace;
+    }
+    .page .tableWrap {
+      overflow: auto;
+      margin: 12px 0;
+    }
+    .page p,
+    .page summary {
+      margin: 10px 0;
+      overflow-wrap: anywhere;
+    }
+    .page summary,
+    .page .jump {
+      color: var(--accent);
+      font-size: 14px;
+    }
+    .page details {
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .page .proof {
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+    .page .proof span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .page .controls {
+      justify-content: flex-start;
+      margin: 12px 0;
+    }
+    .page input,
+    .page select {
+      max-width: 100%;
+    }
+    .page input {
+      flex: 1;
+      min-width: min(100%, 190px);
+    }
+    #plot {
+      padding: 10px 8px;
+      background: var(--panel);
+      border-block: 1px solid var(--line);
+    }
+    #plot svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      stroke: none;
+    }
+    #plot text {
+      fill: var(--muted);
+      font: 13px system-ui;
+    }
+    #plot circle {
+      cursor: pointer;
+      stroke: var(--panel);
+      stroke-width: 2;
+      fill: #b7ceff;
+    }
+    #plot circle:hover {
+      fill: white;
+      stroke: #729fee;
+    }
+    #milestones tbody tr:first-child {
+      color: var(--accent);
+    }
+    #fileList td:first-child {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      min-width: 195px;
+      text-align: left;
+    }
+    #archChecks pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    #mainNav {
+      display: flex;
+      gap: 4px;
+    }
+    #mainNav button {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #mainNav button[aria-pressed='true'] {
+      background: var(--selected);
+      color: var(--accent);
+    }
+    #typeNav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header #export {
+      margin-left: auto;
+    }
+    @media (max-width: 1180px) {
+      header time {
+        display: none;
+      }
+      header .identity span {
+        display: none;
+      }
+      header {
+        gap: 8px;
+      }
+    }
+    @media (max-width: 960px) {
+      header .identity {
+        display: none;
+      }
+    }
+    @media (max-width: 800px) {
+      header {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 9px 12px;
+      }
+      #mainNav {
+        order: 4;
+        flex-basis: 100%;
+        justify-content: space-between;
+      }
+      #mainNav button {
+        padding: 7px 5px;
+      }
+      header .identity {
+        display: flex;
+      }
+      header .identity strong {
+        display: block;
+      }
+      header:has(#typeNav:not([hidden])) .identity {
+        display: none;
+      }
+      .page .metrics {
+        grid-template-columns: 1fr;
+      }
+      .metrics > div,
+      .metrics > button {
+        padding: 10px 4px;
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+      }
+      .metrics b {
+        font-size: 21px;
+        display: inline;
+        margin-left: 12px;
+      }
+      .pagebody {
+        padding-top: 18px;
+      }
+      .pagehead h1 {
+        font-size: 21px;
+      }
+      .pagehead h2 {
+        font-size: 16px;
+      }
+      .pagehead {
+        gap: 6px;
+      }
+      .page #plot {
+        overflow: auto;
+      }
+      .page #plot svg {
+        min-width: 650px;
+      }
+      .page select {
+        font-size: 13px;
+      }
+    }
+    .dist {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 74px 1fr auto;
+      text-align: left;
+      align-items: center;
+      gap: 12px;
+      padding: 7px 2px;
+      font-size: 13px;
+    }
+    .dist span:last-child {
+      text-align: right;
+      min-width: 130px;
+    }
+
+    #brief {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin: -12px 0 16px;
+    }
+    #brief button {
+      text-align: left;
+      padding: 7px 16px;
+    }
+    #brief strong {
+      display: block;
+      color: var(--accent);
+      font-weight: 500;
+      margin-top: 3px;
+    }
+    #reportPage a {
+      color: var(--accent);
+    }
+    #reportPage p {
+      line-height: 1.55;
+    }
+    #reportPage .dist {
+      grid-template-columns: minmax(90px, 1fr) 2fr 55px;
+      overflow-wrap: anywhere;
+    }
+    #reportPage .dist span:last-child {
+      min-width: 0;
+    }
+    #reportPage td:first-child,
+    #cochanges td:nth-child(2) {
+      text-align: left;
+      overflow-wrap: anywhere;
+      white-space: normal;
+      min-width: 160px;
+    }
+    #reportPage td button {
+      overflow-wrap: anywhere;
+      text-align: left;
+      max-width: 100%;
+    }
+    #reportPage .tableWrap {
+      max-height: 490px;
+    }
+    #reportPage th {
+      position: sticky;
+      top: 0;
+    }
+    #sections {
+      width: fit-content;
+      max-width: 100%;
+      overflow: auto;
+    }
+    #sections button {
+      white-space: nowrap;
+    }
+    @media (max-width: 1290px) {
+      header time {
+        display: none;
+      }
+    }
+    @media (max-width: 1080px) {
+      header .identity {
+        display: none;
+      }
+    }
+    @media (max-width: 850px) {
+      #mainNav button {
+        padding-inline: 6px;
+      }
+    }
+    @media (max-width: 800px) {
+      #brief {
+        grid-template-columns: 1fr;
+      }
+      #brief button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 4px;
+      }
+      #brief strong {
+        font-size: 12px;
+        margin: 0;
+      }
+      #mainNav {
+        overflow: auto;
+        gap: 0;
+      }
+      #mainNav button {
+        font-size: 12px;
+        padding: 6px 3px;
+      }
+      #sections button {
+        padding: 6px;
+        font-size: 12px;
+      }
+    }
+    #sections {
+      flex-wrap: wrap;
+    }
+    #tiers {
+      margin: 12px 0;
+    }
+    #tiers button[aria-pressed='true'],
+    #rankList button[aria-pressed='true'] {
+      background: var(--selected);
+      box-shadow: inset 3px 0 var(--accent);
+    }
+    #rankGrid {
+      display: grid;
+      grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
+      gap: 20px;
+      margin-top: 10px;
+      align-items: start;
+    }
+    #rankList {
+      max-height: 58vh;
+      overflow: auto;
+    }
+    #rankList button {
+      width: 100%;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+    }
+    #rankList small {
+      display: block;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+      margin-top: 4px;
+    }
+    #rankList strong {
+      float: right;
+      color: var(--accent);
+      font-weight: 500;
+    }
+    #rankDetail {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 16px 20px;
+      border-radius: 10px;
+      overflow-wrap: anywhere;
+    }
+    #rankDetail .pagehead {
+      margin: 8px 0;
+    }
+    #rankDetail .jump {
+      padding-left: 0;
+    }
+    #rankDetail h3 {
+      margin: 8px 0 0;
+      font-size: 16px;
+    }
+    #rankDetail .action {
+      border-left: 3px solid var(--accent);
+      padding: 10px 14px;
+      background: var(--surface);
+    }
+    #rankDetail .proof {
+      padding: 6px 0;
+    }
+    #rankDetail small,
+    #rankCount,
+    #rankStamp {
+      color: var(--muted);
+    }
+    #rankDetail [data-tier='P1'],
+    #rankList [data-tier='P1'] {
+      color: #ffbf87;
+    }
+    @media (max-width: 760px) {
+      #rankGrid {
+        grid-template-columns: 100%;
+        gap: 10px;
+      }
+      #rankList {
+        max-height: 180px;
+      }
+      #rankDetail {
+        padding: 12px;
+      }
+      #sections button {
+        padding: 5px 7px;
+      }
+    }
+    #sections {
+      margin-bottom: 20px;
+    }
+    #briefingPage .pagebody {
+      max-width: 1000px;
+    }
+    #briefingPage h1 {
+      font-size: clamp(23px, 3vw, 34px);
+      letter-spacing: -0.03em;
+    }
+    #briefingPage h2 {
+      margin: 18px 0 6px;
+    }
+    #briefingPage .proof {
+      padding: 7px 0;
+    }
+    #decision {
+      font-size: 17px;
+      color: var(--accent);
+    }
+    #briefStamp {
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+    .spread {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+    }
+    #layers .proof {
+      position: relative;
+    }
+    #layers i {
+      position: absolute;
+      height: 3px;
+      bottom: 0;
+      background: #80aaf3;
+    }
+    #briefingPage ol {
+      padding-left: 22px;
+    }
+    #briefingPage li {
+      margin: 6px 0;
+    }
+    #briefSource {
+      font-size: 12px;
+    }
+    @media (max-width: 800px) {
+      .spread {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      #mainNav {
+        flex-wrap: wrap;
+      }
+      #mainNav button {
+        padding-inline: 3px;
+        font-size: 11px;
+      }
+    }
+    @media (max-width: 760px) {
+      #tiers {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      #tiers button {
+        font-size: 12px;
+        padding: 8px;
+      }
+      #tiers b {
+        display: block;
+        margin: 4px 0;
+      }
+      #tiers small {
+        display: none;
+      }
+    }
+    @media print {
+      :root:has(#briefingPage:not([hidden])) {
+        background: white;
+        color-scheme: light;
+      }
+      @page {
+        size: A4;
+        margin: 14mm;
+      }
+      body:has(#briefingPage:not([hidden])) {
+        display: block;
+        height: auto;
+        --muted: #465261;
+        --accent: #184682;
+        --line: #c3cfda;
+        color: #152134;
+        background: white;
+        color-scheme: light;
+        font-size: 10pt;
+      }
+      body:has(#briefingPage:not([hidden])) header,
+      #briefingPage button,
+      #briefingPage .controls {
+        display: none;
+      }
+      #briefingPage {
+        overflow: visible;
+      }
+      #briefingPage .pagebody {
+        padding: 0;
+        width: 100%;
+      }
+      #briefingPage h1 {
+        font-size: 22pt;
+      }
+      #briefingPage h2 {
+        font-size: 12pt;
+        margin-top: 12px;
+      }
+      #briefingPage .metrics {
+        grid-template-columns: repeat(3, 1fr);
+        margin: 10px 0;
+      }
+      #briefingPage .metrics > div {
+        padding: 8px;
+      }
+      #briefingPage .metrics b {
+        display: block;
+        margin: 0;
+      }
+      #briefingPage .spread {
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+      }
+      #briefingPage .proof {
+        padding: 4px 0;
+        gap: 4px;
+      }
+      #briefingPage .proof span,
+      #briefSource {
+        font-size: 9pt;
+      }
+      #decision {
+        font-size: 11pt;
+      }
+      #layers i {
+        print-color-adjust: exact;
+      }
+    }
+    #opsPlot svg {
+      height: auto;
+      stroke: none;
+      background: var(--panel);
+      width: 100%;
+      display: block;
+      min-width: 540px;
+    }
+    #opsPlot {
+      overflow: auto;
+    }
+    #opsTrend .tableWrap {
+      max-height: 300px;
+    }
+    #opsError {
+      color: #ffbf87;
+    }
+    #duplicates .dupControls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    #duplicates .dupPair {
+      margin: 0;
+      padding: 10px 0;
+      border: 0;
+      border-top: 1px solid var(--line);
+      overflow-wrap: anywhere;
+    }
+    #duplicates .dupLink {
+      display: block;
+      color: var(--accent);
+      text-align: left;
+      overflow-wrap: anywhere;
+      max-width: 100%;
+    }
+    #duplicates pre {
+      white-space: pre-wrap;
+      padding: 10px;
+      background: var(--base);
+      font: 13px/1.5 monospace;
+    }
+    #duplicates .dupAdvice {
+      color: inherit;
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+    }
+    #dupExport,
+    #dupMore {
+      color: var(--accent);
+    }
+    #network {
+      margin: 20px 0;
+    }
+    #pairFilters:not([hidden]) {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 12px 0;
+    }
+    #pairFilters select,
+    #dupDecision {
+      max-width: 100%;
+    }
+    #netLayout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 248px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--panel);
+    }
+    #netScene {
+      background:
+        radial-gradient(circle, #354050 0.8px, transparent 1px) 0 0 / 19px 19px,
+        #10151d;
+      display: grid;
+      align-items: center;
+    }
+    #netSVG {
+      width: 100%;
+      height: auto;
+      max-height: 62vh;
+      stroke: none;
+      fill: none;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+    #netSVG [role='button'] {
+      cursor: pointer;
+    }
+    #netSVG [role='button']:focus-visible {
+      outline: none;
+    }
+    #netSVG .netNode:is(:focus-visible, :hover) rect {
+      stroke: white;
+      stroke-width: 3;
+    }
+    #netSVG .netEdge:is(:focus-visible, :hover) .netVisible {
+      stroke: white;
+    }
+    #netPanel {
+      border-left: 1px solid var(--line);
+      padding: 14px;
+      min-width: 0;
+      max-height: min(480px, 60vh);
+      overflow: auto;
+    }
+    #netPanel button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      overflow-wrap: anywhere;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+      padding: 9px 3px;
+      color: var(--accent);
+      font-size: 13px;
+    }
+    #netPanel small {
+      display: block;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    #netPanel strong {
+      display: block;
+      font-size: 17px;
+    }
+    #netCounts {
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    #netCrumbs,
+    .netTools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    #netCrumbs {
+      margin: 8px 0;
+    }
+    #netCrumbs button,
+    .netTools button {
+      font-size: 13px;
+      background: var(--surface);
+      padding: 5px 9px;
+    }
+    #netCrumbs button {
+      color: var(--accent);
+      overflow-wrap: anywhere;
+    }
+    #netCrumbs button:last-child {
+      background: var(--selected);
+    }
+    @media (max-width: 1110px) {
+      #netLayout {
+        grid-template-columns: 100%;
+      }
+      #netPanel {
+        border-left: none;
+        border-top: 1px solid var(--line);
+        max-height: 210px;
+      }
+      #netSVG {
+        max-height: 470px;
+      }
+    }
+    #netPanel pre {
+      font-size: 12px;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    #netPanel {
+      overflow-wrap: anywhere;
+    }
+  </style>
+  <body>
+    <header>
+      <div class="identity">
+        <svg class="logo" viewBox="0 0 28 28"><path d="M5 8v12l9 5 9-5V8l-9-5zM5 8l9 5 9-5M14 13v12M10 6l9 5" /></svg
+        ><span>Minimap &nbsp;/</span><strong>Inspector</strong>
+      </div>
+      <nav id="mainNav" aria-label="Inspektor">
+        <button id="home">Dashboard</button><button id="briefing">Briefing</button><button id="typePage">Typen</button
+        ><button id="testing">Tests</button><button id="arch">Architektur</button><button id="reports">Berichte</button>
+      </nav>
+      <div id="typeNav">
+        <button id="toggle" class="icon" aria-label="Typsuche öffnen" aria-expanded="false">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+        </button>
+        <div class="segments" id="views"><button id="system">System</button><button id="single">Typ</button></div>
+      </div>
+      <time id="stamp"></time>
+      <button class="primary" id="export">
+        <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>Exportieren
+      </button>
+    </header>
+    <section id="briefingPage" class="page" hidden>
+      <div class="pagebody">
+        <div class="pagehead">
+          <div>
+            <small id="briefStamp"></small>
+            <h1>Minimap · Systemüberblick</h1>
+          </div>
+          <button class="primary" id="printBrief">Drucken / PDF</button>
+        </div>
+        <p id="decision"></p>
+        <div id="briefNumbers" class="metrics"></div>
+        <div class="spread">
+          <div>
+            <h2>Systembereiche</h2>
+            <p class="muted">Anteil am Typbestand · Typen / davon markiert</p>
+            <div id="layers"></div>
+          </div>
+          <div>
+            <h2>Entwicklung</h2>
+            <p id="since" class="muted"></p>
+            <div id="evolution"></div>
+          </div>
+        </div>
+        <h2>Qualität und Betrieb</h2>
+        <div id="assurance"></div>
+        <h2>Entscheidungen für die nächste Iteration</h2>
+        <ol id="decisions"></ol>
+        <p id="briefSource" class="muted"></p>
+        <div class="controls">
+          <button id="briefRanks" class="jump">Prüfaufträge →</button
+          ><button id="briefCI" class="jump">CI-Auswertung →</button
+          ><button id="briefOps" class="jump">Agentenbetrieb →</button>
+        </div>
+      </div>
+    </section>
+    <section id="reportPage" hidden class="page">
+      <div class="pagebody">
+        <div class="pagehead">
+          <h1>Projektlage</h1>
+          <button class="jump" id="reportExport">Daten als JSON ↓</button>
+        </div>
+        <div class="segments" id="sections">
+          <button id="delivery">Ablauf &amp; CI</button><button id="priority">Prioritäten</button
+          ><button id="agents">Agentenbetrieb</button><button id="maintain">Wartung</button
+          ><button id="measurement">Messbasis</button>
+        </div>
+        <section id="priorityPanel" hidden>
+          <div class="pagehead">
+            <h2>Prüfreihenfolge</h2>
+            <small id="rankStamp"></small>
+          </div>
+          <div id="rankBody">
+            <div id="rankCompare" class="controls">
+              <select id="rankBase" aria-label="Vergleichsstand"></select
+              ><label><input id="newOnly" type="checkbox" /> Nur neue Hinweise</label><small id="rankDelta"></small>
+            </div>
+            <div class="metrics" id="tiers"></div>
+            <details>
+              <summary>Wie entstehen die Prioritäten?</summary>
+              <p id="rankPolicy"></p>
+              <p>
+                Pro Typ je ein Punkt für Größe, Reichweite, Zyklus und Kopplung. Zieltypen und Zielordner zählen
+                zusammen einmal. Der höchste Einzelwert bestimmt den Rang der Datei. Bei Gleichstand entscheiden
+                Commitzahl und dann Pfad. Fan-in dient der Einordnung.
+              </p>
+              <p>
+                Die Commits betreffen die Datei. Ob sich der markierte Typ dabei geändert hat, bleibt offen. Die Stufen
+                steuern die Prüfung und belegen keinen Defekt.
+              </p>
+            </details>
+            <div class="controls">
+              <input
+                type="search"
+                id="rankSearch"
+                aria-label="Schwerpunkt suchen"
+                placeholder="Typ oder Dateipfad suchen …"
+              /><select id="rankTier" aria-label="Priorität">
+                <option value="">Alle Prioritäten</option>
+                <option>P1</option>
+                <option>P2</option>
+                <option>P3</option></select
+              ><select id="rankRule" aria-label="Strukturhinweis">
+                <option value="">Alle Hinweise</option></select
+              ><button class="jump" id="rankReset">Zurücksetzen</button
+              ><button class="jump" id="rankExport">Auswahl als JSON ↓</button>
+            </div>
+            <small id="rankCount" role="status"></small>
+            <div id="rankGrid">
+              <div id="rankList"></div>
+              <div id="rankDetail" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+        <section id="agentsPanel" hidden>
+          <div class="pagehead">
+            <h2>Agentenbetrieb</h2>
+            <button class="jump" id="opsExport" hidden>Messwerte als JSON ↓</button>
+          </div>
+          <p>
+            In Minimap unter Inbox → Aufträge den Messpunkt exportieren. Hier eine oder mehrere Dateien derselben
+            Umgebung öffnen. Die Auswahl bleibt lokal und ändert das gespeicherte Briefing nicht.
+          </p>
+          <div class="controls">
+            <input
+              type="file"
+              id="opsFile"
+              multiple
+              accept=".json,application/json"
+              aria-label="Messpunkte öffnen"
+            /><button id="opsReset" class="jump">Import zurücksetzen</button>
+          </div>
+          <p role="alert" id="opsError"></p>
+          <p id="journalInfo" class="muted"></p>
+          <section id="opsTrend" hidden>
+            <div class="pagehead">
+              <h2>Entwicklung</h2>
+              <select id="opsMeasure" aria-label="Kennzahl im Verlauf">
+                <option value="completed">Abschlussquote (%)</option>
+                <option value="retry">Wiederholungsquote (%)</option>
+                <option value="p95">Dauer P95 (s)</option>
+                <option value="pending">Wartende Zustellungen</option>
+                <option value="uncertain">Unklare Ergebnisse</option>
+                <option value="stuck">Festgefahren</option>
+              </select>
+            </div>
+            <div id="opsPlot"></div>
+            <div class="tableWrap"><table id="opsTable"></table></div>
+            <p class="muted">
+              Zeitpunkt für Details auswählen. Bestände können dieselben Zustellungen enthalten. ¹ Wartend umfasst
+              Warteschlange, offene Freigaben und Blockaden.
+            </p>
+          </section>
+          <p role="status" id="opsStatus"></p>
+          <div id="opsValues"></div>
+          <details>
+            <summary>Messbasis und Grenzen</summary>
+            <p>
+              Eine Zeile pro Zustellung im aktuellen Bestand. Ein Wiederholungsversuch beginnt ab Versuch zwei. Die
+              Dauer reicht vom ersten Start bis zum Abschluss einschließlich möglicher Pausen. Median und P95 verwenden
+              den nächsten Rang nach oben. Fehlende oder negative Zeitspannen entfallen.
+            </p>
+            <p>
+              Bei Rohständen ohne Zeitstempel dient das Änderungsdatum der importierten Datei als Ersatz.
+              „Abgeschlossen“ beschreibt den technischen Zustand. Fachliche Qualität, Tokenverbrauch und Kosten
+              erfordern eigene Nachweise. Eine Revision ist kein Zeitstempel.
+            </p>
+          </details>
+        </section>
+        <section id="deliveryPanel">
+          <div class="pagehead">
+            <h2>Pull Requests und Prüfungen</h2>
+            <small id="ciStamp"></small>
+          </div>
+          <div class="metrics" id="deliveryFacts"></div>
+          <div class="tableWrap"><table id="weeks"></table></div>
+          <p class="muted">
+            Kalenderwochen in UTC, letzte Woche bis zum Messzeitpunkt. PR-Dauer von der Eröffnung bis zum Merge.
+            CI-Dauer nur für grüne Läufe. Abgebrochene Läufe zählen nicht zur Fehlerquote.
+          </p>
+          <div id="ciDetails"></div>
+          <div class="pagehead"><h2>Wo PR-Prüfungen scheitern</h2></div>
+          <p id="jobNote"></p>
+          <div class="tableWrap"><table id="jobs"></table></div>
+          <div class="pagehead">
+            <h2>Offene Abnahmen</h2>
+            <small id="workflowStamp"></small>
+          </div>
+          <div id="waiting"></div>
+        </section>
+        <section id="maintainPanel" hidden>
+          <div class="pagehead">
+            <h2>Änderungsschwerpunkte</h2>
+            <small id="maintStamp"></small>
+          </div>
+          <p id="focusNote"></p>
+          <button class="jump" id="openRanks">Prioritäten prüfen →</button>
+          <div class="controls">
+            <input type="search" id="fileQuery" aria-label="Pfad suchen" placeholder="Pfad suchen …" /><select
+              id="focusFilter"
+              aria-label="Hinweise"
+            >
+              <option value="">Alle Dateien</option>
+              <option value="flagged">Mit Typhinweisen</option></select
+            ><small id="focusCount"></small>
+          </div>
+          <div class="tableWrap"><table id="focusFiles"></table></div>
+          <button class="more" id="nextFocus">Weitere Dateien</button>
+          <p class="muted">
+            Fallow priorisiert häufig veränderte, komplexe Dateien im 30-Tage-Fenster bis HEAD. Fan-in zählt eingehende
+            Dateiabhängigkeiten. Die letzte Spalte zählt aktuell markierte Typen derselben Datei. Ein Treffer allein
+            begründet keinen Umbau.
+          </p>
+          <div class="pagehead"><h2>Gemeinsam geänderte Dateien</h2></div>
+          <p id="pairInfo" class="muted"></p>
+          <div class="tableWrap"><table id="cochanges"></table></div>
+          <div class="pagehead"><h2>Komplexität und Ausnahmen</h2></div>
+          <p id="complexNote"></p>
+          <div class="tableWrap"><table id="complexity"></table></div>
+          <details>
+            <summary id="lintTitle"></summary>
+            <div class="tableWrap"><table id="lintRows"></table></div>
+          </details>
+        </section>
+        <section id="measurementPanel" hidden>
+          <div class="pagehead">
+            <h2>Startbudget der Oberfläche</h2>
+            <small id="buildStamp"></small>
+          </div>
+          <div id="budget"></div>
+          <div class="pagehead"><h2>Planung der E2E-Läufe</h2></div>
+          <div id="testPlan"></div>
+          <details>
+            <summary>Testdateien ohne Zeitwert</summary>
+            <div id="untimed"></div>
+          </details>
+          <div class="pagehead"><h2>Quellen und Grenzen</h2></div>
+          <div id="sources"></div>
+        </section>
+      </div>
+    </section>
+    <section id="dashboard" class="page">
+      <div class="pagebody">
+        <div class="pagehead">
+          <h1>Projektentwicklung</h1>
+          <span id="period" class="muted"></span>
+        </div>
+        <div class="metrics" id="kpis"></div>
+        <div id="brief"></div>
+        <div class="pagehead">
+          <h2>Verlauf im Projekt</h2>
+          <select id="measure" aria-label="Messreihe">
+            <option value="types">Typen</option>
+            <option value="links">Beziehungen</option>
+            <option value="flagged">Typen mit Hinweisen</option>
+            <option value="components">Zyklusverbünde</option>
+            <option value="cases">Testdeklarationen</option>
+            <option value="files">Testdateien</option>
+          </select>
+        </div>
+        <div id="plot"></div>
+        <p class="muted">
+          Die Punkte zeigen einzelne Stände. Mit einem Klick auf einen Git-Stand öffnest du den Vergleich mit dem
+          heutigen Modell.
+        </p>
+        <div class="tableWrap"><table id="milestones"></table></div>
+        <p class="muted">
+          Git-Stände wurden aus dem Quellcode rekonstruiert. Die Zeit entspricht dem Commit in UTC. Frühere Testläufe
+          werden nicht vorausgesetzt. Ein Strich steht für fehlende Daten.
+        </p>
+      </div>
+    </section>
+    <section id="testPage" class="page" hidden>
+      <div class="pagebody">
+        <div class="pagehead">
+          <h1>Testsuite</h1>
+          <button id="suiteExport" class="jump">Auswahl als JSON ↓</button>
+        </div>
+        <div id="testStats" class="metrics"></div>
+        <div class="pagehead">
+          <h2>Messungen und Werkzeuge</h2>
+          <small id="testStamp"></small>
+        </div>
+        <div id="testEvidence"></div>
+        <div class="pagehead"><h2>Verteilung der Deklarationen</h2></div>
+        <div id="distribution"></div>
+        <details>
+          <summary>Umfang und Zählweise</summary>
+          <p>
+            Gezählt werden syntaktisch erkennbare it- und test-Aufrufe in Test-, Spec-, E2E- und Web-Dateien unter
+            tests, packages und src. Parametrisierte Aufrufe zählen einmal. Dynamische Helfer, Bedingungen,
+            übersprungene Gruppen und Namensgleichheiten können abweichen. Die Zeitwerte in Sekunden stammen aus
+            tests/e2e/timings.json und dienen der Aufteilung der E2E-Suite. Sie gehören nicht zum Vitest-Teillauf.
+          </p>
+        </details>
+        <div class="pagehead">
+          <h2>Testdateien</h2>
+          <small id="testCount" role="status"></small>
+        </div>
+        <div class="controls">
+          <input type="search" id="testSearch" aria-label="Testdatei suchen" placeholder="Testdatei suchen …" />
+          <select id="testGroup" aria-label="Tests gruppieren">
+            <option value="">Alle Gruppen</option>
+          </select>
+          <select id="testFilter" aria-label="Testindikator">
+            <option value="">Alle Dateien</option>
+            <option value="time">Mit E2E-Zeit</option>
+            <option value="empty">Keine Deklaration erkannt</option>
+            <option value="marked">Skip, Todo oder Only</option>
+            <option value="each">Parametrisiert</option>
+          </select>
+          <select id="testSort" aria-label="Sortierung">
+            <option value="cases">Meiste Deklarationen</option>
+            <option value="seconds">Längste E2E-Zeit</option>
+            <option value="path">Dateipfad</option>
+          </select>
+        </div>
+        <div id="testHint" class="muted"></div>
+        <div class="tableWrap"><table id="fileList"></table></div>
+        <button id="testMore" class="more">Weitere anzeigen</button>
+      </div>
+    </section>
+    <section id="architecturePage" class="page" hidden>
+      <div class="pagebody">
+        <div class="pagehead">
+          <h1>Architektur</h1>
+          <button id="archExport" class="jump">Bericht als JSON ↓</button>
+        </div>
+        <div class="pagehead">
+          <h2>Automatische Prüfungen</h2>
+          <small id="archStamp"></small>
+        </div>
+        <div id="archChecks"></div>
+        <p class="muted">
+          Fallow prüft Importzyklen und konfigurierte Grenzen mit .fallowrc.jsonc und .fallowrc.main.jsonc. Fachliche
+          Abweichungen und rekursive Typen werden separat bewertet.
+        </p>
+        <div class="pagehead">
+          <h2>Soll und Ist</h2>
+          <select id="archFilter" aria-label="Art des Befunds">
+            <option value="">Alle Befunde</option>
+            <option>Abweichung</option>
+            <option>Fehlt noch</option>
+            <option>Druckstelle</option>
+            <option>Mit Nachprüfung</option>
+          </select>
+        </div>
+        <p id="reportSource" class="muted"></p>
+        <div id="hotzones"></div>
+        <div class="pagehead"><h2>Meistgeänderte Dateien</h2></div>
+        <p class="muted">14 Tage vor dem Bericht vom 23.12.2026 · ohne Merges und Übersetzungen</p>
+        <div class="tableWrap"><table id="churn"></table></div>
+      </div>
+    </section>
+    <main id="workspace">
+      <aside aria-label="Typen durchsuchen">
+        <div class="search">
+          <svg viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" /></svg
+          ><input
+            id="query"
+            type="search"
+            aria-label="Typ oder Dateipfad suchen"
+            placeholder="Typ oder Pfad suchen …"
+            autocomplete="off"
+          />
+        </div>
+        <div class="filters">
+          <select id="kind" aria-label="Typart">
+            <option value="">Alle Typarten</option>
+          </select>
+          <select id="area" aria-label="Bereich">
+            <option value="">Alle Bereiche</option>
+          </select>
+          <select id="rule" aria-label="Prüfregel">
+            <option value="">Alle Typen</option>
+            <option value="any">Mit Prüfhinweisen</option>
+          </select>
+          <button id="clearGroup" hidden></button>
+          <label class="group"
+            >Gruppieren<select id="group">
+              <option value="">Keine Gruppen</option>
+              <option value="kind">Typart</option>
+              <option value="area">Bereich</option>
+              <option value="folder">Ordner</option>
+              <option value="path">Datei</option>
+            </select></label
+          >
+        </div>
+        <div class="count line"><span id="count" role="status"></span><button id="reset">Zurücksetzen</button></div>
+        <div id="results"></div>
+        <footer id="total"></footer>
+      </aside>
+      <section id="overview" aria-label="Systemanalyse">
+        <div class="line">
+          <h1 id="summary" aria-live="polite"></h1>
+          <button id="clearAll">Filter löschen</button>
+        </div>
+        <p id="context"></p>
+        <p id="active"></p>
+        <section id="network" aria-label="Typnetz">
+          <div class="line">
+            <h2>Typnetz</h2>
+            <select id="netMode" aria-label="Kanten im Typnetz">
+              <option value="links">Typbezüge</option>
+              <option value="pairs">Ähnlichkeit</option>
+            </select>
+            <div class="netTools">
+              <button id="netOut" aria-label="Verkleinern">−</button><button id="netFit">Einpassen</button
+              ><button id="netIn" aria-label="Vergrößern">+</button> <button id="netDownload">Graph ↓</button>
+            </div>
+          </div>
+          <div id="pairFilters" hidden>
+            <select id="netDecision" aria-label="Empfehlung im Graphen"></select>
+            <select id="netFamily" aria-label="Typfamilie"></select>
+            <span id="familyCount" class="muted"></span>
+          </div>
+          <div id="netCrumbs"></div>
+          <div id="netLayout">
+            <div id="netScene">
+              <svg id="netSVG" aria-label="Gerichtete Typbeziehungen" viewBox="0 0 820 560"></svg>
+            </div>
+            <div id="netPanel">
+              <div id="netCounts"></div>
+              <div id="netChoices"></div>
+            </div>
+          </div>
+          <p id="netHelp">
+            Knoten öffnen Gruppen oder Typen. Pfeile zeigen vom verwendenden Typ zum Ziel. Die Strichstärke entspricht
+            der Zahl der Bezüge. Ziehen verschiebt die Ansicht.
+          </p>
+        </section>
+        <details id="duplicates">
+          <summary id="duplicateTitle"></summary>
+          <p>
+            Mindestens drei gleiche Signaturen und 65 % Übereinstimmung. Der Anteil entspricht der Schnittmenge geteilt
+            durch die Vereinigungsmenge. Mindestens ein Typ muss zur aktuellen Suche passen. P1 setzt gleiche Signaturen
+            und eine fachliche Empfehlung voraus. P2 prüft gemeinsame Teile oder neue Treffer. P3 bewahrt eigenständige
+            Verträge. Grundlage ist die Architekturprüfung der jeweiligen Signaturen. Innerhalb der Priorität zählen
+            zuerst gemeinsame Mitglieder, dann der Anteil.
+          </p>
+          <div class="dupControls">
+            <select id="dupDecision" aria-label="Empfehlung in der Liste"></select>
+            <select id="dupMode" aria-label="Ähnlichkeit">
+              <option value="">Alle Paare</option>
+              <option value="same">Gleiche Signaturen</option>
+              <option value="near">Ähnliche Signaturen</option>
+            </select>
+            <select id="dupScope" aria-label="Lage im Projekt">
+              <option value="">Alle Bereiche</option>
+              <option value="folder">Gleicher Ordner</option>
+              <option value="cross">Verschiedene Bereiche</option>
+            </select>
+            <button id="dupExport">Paare als JSON ↓</button>
+          </div>
+          <p id="dupCount" role="status"></p>
+          <div id="dupList"></div>
+          <button id="dupMore">Weitere Paare</button>
+          <p id="dupBasis"></p>
+        </details>
+        <details id="history" hidden>
+          <summary id="historyTitle">Zeitverlauf</summary>
+          <p id="now"></p>
+          <p id="excluded"></p>
+          <div id="compare" hidden>
+            <div class="scroll"><table id="trend" aria-label="Messreihe"></table></div>
+            <label
+              >Vergleichen mit
+              <select id="baseline"></select
+            ></label>
+            <div class="scroll"><table id="delta" aria-label="Vergleich mit aktuellem Stand"></table></div>
+            <div id="changed"></div>
+            <p>
+              Zuordnung über Dateipfad und Typname. Umbenennungen und Verschiebungen erscheinen als Entfernung und
+              Neuzugang. Geprüft werden Typart, erfasste Mitglieder, ausgehende Beziehungen und Kennzahlen.
+            </p>
+          </div>
+        </details>
+        <details>
+          <summary>Wie wird gemessen?</summary>
+          <p>
+            Regelwerk 1 · Gemessen werden benannte Deklarationen in src/ (.ts und .tsx, ohne .d.ts). Vue, Laufzeitdaten
+            und implizite Verweise fehlen. Alle Kennzahlen beziehen sich auf den vollständigen Graphen. Filter ändern
+            nur die Auswahl.
+          </p>
+          <p>
+            Jeder andere Typ zählt je Richtung einmal. Mehrere Felder können auf denselben Typ verweisen. Die Ordnerzahl
+            zählt verschiedene Zielordner außerhalb des eigenen Ordners. Mitglieder sind direkt benannte Einträge ohne
+            geerbte Mitglieder. Enums sind von der Größenprüfung ausgenommen.
+          </p>
+          <p>
+            Ein Zyklusverbund umfasst alle Typen, die sich gegenseitig über gerichtete Pfade erreichen. Selbstbezüge
+            allein zählen nicht. Unter „Prüfung“ zeigt der Inspector einen kürzesten geschlossenen Pfad durch den Typ.
+          </p>
+          <p>
+            Die Schwellen sind Startwerte für eine fachliche Prüfung. Sie sind keine Qualitätsnorm. Die Anzahl der
+            Hinweise beschreibt weder Schwere noch Aufwand.
+          </p>
+        </details>
+        <div class="split">
+          <section class="block">
+            <div class="line caption">
+              <h2>Prüfregeln</h2>
+              <small>Typen je Regel · relativ zum Maximum</small>
+            </div>
+            <div id="checks"></div>
+          </section>
+          <section class="block">
+            <div class="line caption">
+              <h2>Gruppen</h2>
+              <select id="by" aria-label="System gruppieren">
+                <option value="area">Bereich</option>
+                <option value="kind">Typart</option>
+                <option value="folder">Ordner</option>
+                <option value="path">Datei</option>
+              </select>
+            </div>
+            <p>Mit Hinweis / Typen der Gruppe</p>
+            <div id="areas"></div>
+          </section>
+        </div>
+        <section class="block">
+          <div class="line">
+            <h2>Abhängigkeiten zwischen Gruppen</h2>
+            <small id="pairCount"></small>
+          </div>
+          <p>
+            Zeilen zeigen die gefilterten Quellen, Spalten alle Zieltypen. Je Achse bis zu sechs Gruppen mit den meisten
+            externen Bezügen. Graue Zellen zählen interne Paare. Zahl wählen, um die Typen zu sehen.
+          </p>
+          <div class="matrixWrap"><table id="matrix" aria-label="Gerichtete Typpaare"></table></div>
+          <div id="pairs" aria-live="polite"></div>
+        </section>
+        <section class="block">
+          <div class="line caption">
+            <h2>Typen zur Prüfung</h2>
+            <small id="ranking"></small>
+          </div>
+          <div id="candidates"></div>
+        </section>
+      </section>
+      <article id="detail" hidden aria-label="Typdetails">
+        <div class="head">
+          <div class="title">
+            <button id="back" aria-label="Vorheriger Typ" title="Vorheriger Typ">
+              <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+            </button>
+            <h1 id="title" tabindex="-1" aria-live="polite"></h1>
+            <i id="category"></i>
+          </div>
+          <div class="path" id="file"></div>
+          <div class="tabs" aria-label="Ansicht">
+            <button id="audit">Prüfung</button><button id="diagram">Graph</button
+            ><button id="relations">Beziehungen</button><button id="members">Mitglieder</button>
+          </div>
+        </div>
+        <div class="tools" id="tools">
+          <div class="segments"><button id="out"></button><button id="in"></button></div>
+          <div class="pager" id="pager">
+            <button class="icon" id="prev" aria-label="Vorige Seite">
+              <svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" /></svg></button
+            ><span id="page" role="status"></span
+            ><button class="icon" id="next" aria-label="Nächste Seite">
+              <svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+            </button>
+          </div>
+        </div>
+        <div id="graph"></div>
+        <div class="legend" id="legend">
+          <span>1 &nbsp; Pflichtfeld</span><span>0..1 &nbsp; Optional</span><span>0..* &nbsp; Liste</span
+          ><span>Typbezug ohne Mengenangabe</span>
+        </div>
+        <div id="listing"></div>
+      </article>
+    </main>
+    <dialog id="menu" aria-labelledby="exportTitle">
+      <div class="line">
+        <h2 id="exportTitle">Exportieren</h2>
+        <form method="dialog">
+          <button class="icon" aria-label="Schließen">
+            <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
+          </button>
+        </form>
+      </div>
+      <button id="snapshot">
+        Vollständiger Snapshot · JSON<small>Alle Typen, Beziehungen und Prüfergebnisse mit UTC-Zeitstempel</small>
+      </button>
+      <button id="canvas">Minimap-Whiteboard · .canvas<small></small></button>
+      <button id="local">Beziehungen des Typs · JSON<small></small></button>
+      <button id="json">Treffer mit Beziehungen · JSON<small></small></button>
+      <button id="csv">Typenliste · CSV<small></small></button>
+    </dialog>
+    <script>
+      /*BOARD*/
+      const { state, timeline } = TYPE_MODEL_DATA
+      const { types, created, report } = state
+      const $ = (id) => document.getElementById(id)
+      const num = (n) => n.toLocaleString('de-DE')
+      const reverse = types.map(() => [])
+      for (const t of types) for (const link of t.links) reverse[link.to].push({ to: t.id, label: link.label })
+      const fields = types.map((t) => ({
+        kind: t.kind,
+        path: t.path,
+        folder: t.path.slice(0, t.path.lastIndexOf('/')),
+        area: t.path.split('/').length > 2 ? t.path.split('/')[1] : 'src',
+        search: (t.name + ' ' + t.path).toLowerCase()
+      }))
+      for (const key of ['kind', 'area']) {
+        for (const value of [...new Set(fields.map((f) => f[key]))].sort()) $(key).add(new Option(value, value))
+      }
+      $('stamp').textContent =
+        'Stand vom ' + new Date(created).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })
+      $('total').textContent =
+        num(types.length) + ' Typen  ·  ' + num(reverse.reduce((n, r) => n + r.length, 0)) + ' Beziehungen'
+      $('total').title =
+        'Benannte Deklarationen in src/ aus .ts und .tsx, ohne .d.ts. Momentaufnahme expliziter Typbezüge.'
+      let id = types.find((t) => t.name === 'WorkflowSnapshot')?.id ?? 0
+      let page = 0,
+        incoming = false,
+        tab = 'diagram',
+        hits = types,
+        current
+      const historyStack = []
+      const { rules, analysis } = report
+      const metric = (t) => analysis[t.id]
+      const flagged = (t) => metric(t).findings.length > 0
+      let selection = '',
+        groupLimit = 6,
+        showSystem = true
+      for (const r of rules) $('rule').add(new Option(r.name, r.key))
+      function accepts(t) {
+        const key = $('rule').value
+        return !key || (key === 'any' ? flagged(t) : metric(t).findings.includes(key))
+      }
+      function changeView(system) {
+        showSystem = system
+        $('overview').hidden = !system
+        $('detail').hidden = system
+        $('system').setAttribute('aria-pressed', system)
+        $('single').setAttribute('aria-pressed', !system)
+        browse(false)
+        if (system) overview()
+        else render()
+      }
+      $('system').onclick = () => changeView(true)
+      $('single').onclick = () => changeView(false)
+      function review(t) {
+        choose(t.id)
+        tab = 'audit'
+        render()
+      }
+      function bar(n, total) {
+        const track = element('span', 'track')
+        const fill = element('span', 'fill')
+        fill.style.width = (total ? (100 * n) / total : 0) + '%'
+        track.append(fill)
+        return track
+      }
+      function scope() {
+        return $('group').value || 'area'
+      }
+      function matrix() {
+        const table = $('matrix')
+        table.replaceChildren()
+        $('pairs').replaceChildren()
+        const sources = new Map(),
+          targets = new Map(),
+          pairs = new Map()
+        const group = (id) => fields[id][scope()]
+        let total = 0
+        for (const t of hits) {
+          const from = group(t.id)
+          const seen = new Set()
+          for (const { to } of t.links) {
+            if (seen.has(to) || t.id === to) continue
+            seen.add(to)
+            const target = group(to)
+            if (!pairs.has(from)) pairs.set(from, new Map())
+            const row = pairs.get(from)
+            if (!row.has(target)) row.set(target, [])
+            row.get(target).push([t.id, to])
+            const weight = from === target ? 0 : 1
+            total += weight
+            sources.set(from, (sources.get(from) || 0) + weight)
+            targets.set(target, (targets.get(target) || 0) + weight)
+          }
+        }
+        const top = (map) =>
+          [...map.keys()].sort((a, b) => map.get(b) - map.get(a) || a.localeCompare(b, 'de')).slice(0, 6)
+        const cols = top(targets)
+        const rows = top(sources)
+        $('pairCount').textContent = num(total) + ' gruppenübergreifende Typpaare'
+        if (!cols.length) return
+        const header = element('tr', '')
+        header.append(element('th', '', 'Quelle ↓ / Ziel →'))
+        for (const col of cols) header.append(element('th', '', col))
+        table.append(header)
+        const peak = Math.max(
+          1,
+          ...rows.flatMap((from) => cols.map((to) => (from === to ? 0 : pairs.get(from).get(to)?.length || 0)))
+        )
+        for (const from of rows) {
+          const tr = element('tr', '')
+          tr.append(element('th', '', from))
+          for (const to of cols) {
+            const links = pairs.get(from).get(to) || []
+            const cell = element('td', '')
+            const button = element('button', '', num(links.length))
+            button.disabled = !links.length
+            button.title = from + ' → ' + to + ' · ' + links.length + ' Typpaare'
+            button.setAttribute('aria-label', button.title)
+            if (links.length)
+              button.style.background =
+                from === to ? '#292f38' : 'rgba(89,139,220,' + (0.15 + 0.45 * Math.sqrt(links.length / peak)) + ')'
+            button.onclick = () => {
+              const list = $('pairs')
+              list.replaceChildren(element('p', '', button.title))
+              function more(start) {
+                for (const [a, b] of links.slice(start, start + 8)) {
+                  const line = element('div', 'cycle')
+                  for (const v of [a, b]) {
+                    const link = element('button', '', types[v].name)
+                    link.title = label(types[v])
+                    link.onclick = () => {
+                      choose(v)
+                      tab = 'diagram'
+                      incoming = false
+                      page = 0
+                      render()
+                    }
+                    line.append(link)
+                    if (v === a)
+                      line.append(element('small', '', '→ ' + types[a].links.find((l) => l.to === b).label + ' →'))
+                  }
+                  list.append(line)
+                }
+                if (start + 8 < links.length) {
+                  const extra = element('button', 'more', 'Weitere Typpaare')
+                  extra.onclick = () => {
+                    extra.remove()
+                    more(start + 8)
+                  }
+                  list.append(extra)
+                }
+              }
+              more(0)
+            }
+            cell.append(button)
+            tr.append(cell)
+          }
+          table.append(tr)
+        }
+      }
+
+      /*NETWORK*/
+      const trail = []
+      let rootIds = []
+      const help = $('netHelp').textContent
+      function decisionFilter(select, all) {
+        const previous = select.value
+        select.replaceChildren(new Option('Alle Empfehlungen · ' + all.length, ''))
+        for (const decision of ['merge', 'core', 'review', 'keep']) {
+          const subset = all.filter((p) => p.decision === decision)
+          if (subset.length)
+            select.add(new Option(subset[0].priority + ' · ' + subset[0].label + ' · ' + subset.length, decision))
+        }
+        select.value = previous
+        if (select.selectedIndex < 0) select.selectedIndex = 0
+        return all.filter((p) => !select.value || p.decision === select.value)
+      }
+      function familyPairs(matched) {
+        const all = report.similarity.pairs.filter((p) => matched.has(p.left) || matched.has(p.right))
+        const filtered = decisionFilter($('netDecision'), all)
+        const families = Map.groupBy(filtered, (p) => p.group)
+        const select = $('netFamily')
+        const previous = select.value
+        select.replaceChildren()
+        for (const [id, rows] of families)
+          select.add(new Option(rows[0].priority + ' · ' + rows[0].family + ' · ' + rows.length, id))
+        select.add(new Option('Alle Familien', 'all'))
+        select.value = previous
+        if (select.selectedIndex < 0) select.selectedIndex = 0
+        $('familyCount').textContent = families.size + ' Familien · ' + filtered.length + ' Paare'
+        return families.get(select.value) ?? filtered
+      }
+      function recommendation(p) {
+        return (
+          p.priority +
+          ' · ' +
+          p.label +
+          ' · ' +
+          p.family +
+          ' · Eingehende Typbezüge ' +
+          p.incoming.join(' / ') +
+          ' · ' +
+          p.action
+        )
+      }
+      $('netFamily').onchange =
+        $('netDecision').onchange =
+        $('netMode').onchange =
+          () => {
+            trail.length = 0
+            explore()
+          }
+      function explore() {
+        const similar = $('netMode').value === 'pairs'
+        const direction = similar ? ' ↔ ' : ' → '
+        const matched = new Set(hits.map((t) => t.id))
+        $('pairFilters').hidden = !similar
+        const pairs = similar ? familyPairs(matched) : null
+        const colorOf = { P1: '#75dfc1', P2: '#e6af81', P3: '#80baff' }
+        const pairOf = (edge) => pairs.find((p) => p.left === edge.links[0].from && p.right === edge.links[0].to)
+        const neighbors = new Set(matched)
+        if (!similar && hits.length === 1) {
+          const t = hits[0]
+          for (const link of [...t.links, ...reverse[t.id]]) neighbors.add(link.to)
+        }
+        const ids = similar ? [...new Set(pairs.flatMap((p) => [p.left, p.right]))] : [...neighbors]
+        $('netHelp').textContent = similar
+          ? 'Grün P1 · Orange P2 · Blau P3. Bei Bündeln zählt die höchste Priorität. Familien verbinden direkte und indirekte Treffer, nur Linien belegen Paare. Mindestens ein Typ passt zur Suche.'
+          : (neighbors.size > matched.size ? 'Ein Treffer mit direkten Nachbarn. ' : '') + help
+        $('netSVG').setAttribute('aria-label', similar ? 'Ähnliche Typen' : 'Gerichtete Typbeziehungen')
+        if (ids.length !== rootIds.length || ids.some((v, i) => rootIds[i] !== v)) trail.length = 0
+        rootIds = ids
+        const currentGroup = trail.at(-1) ?? { ids, depth: 1 }
+        const { nodes, edges } = network(types, currentGroup.ids, currentGroup.depth, 12, pairs)
+        const svg = $('netSVG'),
+          panel = $('netChoices'),
+          crumbs = $('netCrumbs')
+        svg.replaceChildren()
+        crumbs.replaceChildren()
+        const palette = ['#80baff', '#75dfc1', '#e6af81', '#c9a0ff', '#ed97b3']
+        function shape(parent, tag, attrs, text) {
+          const node = document.createElementNS(svg.namespaceURI, tag)
+          for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value)
+          if (text !== undefined) node.textContent = text
+          parent.append(node)
+          return node
+        }
+        function action(el, label, run) {
+          el.setAttribute('role', 'button')
+          el.setAttribute('tabindex', '0')
+          el.setAttribute('aria-label', label)
+          shape(el, 'title', {}, label)
+          el.onclick = () => {
+            if (!moved) run()
+          }
+          el.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              run()
+            }
+          }
+        }
+        function link(parent, label, run) {
+          const b = element('button', '', label)
+          b.onclick = run
+          parent.append(b)
+          return b
+        }
+        function descend(group) {
+          if (group.ids.length === 1) {
+            tab = 'diagram'
+            choose(group.ids[0])
+            return
+          }
+          trail.push(group)
+          explore()
+        }
+        link(crumbs, 'System', () => {
+          trail.length = 0
+          explore()
+        })
+        trail.forEach((group, i) => {
+          crumbs.append(element('span', 'muted', '›'))
+          link(crumbs, group.name, () => {
+            trail.length = i + 1
+            explore()
+          })
+        })
+        const count = edges.reduce((n, e) => n + e.links.length, 0)
+        $('netCounts').replaceChildren(
+          element('strong', '', num(currentGroup.ids.length) + (currentGroup.ids.length === 1 ? ' Typ' : ' Typen')),
+          element('small', '', num(count) + (similar ? ' Paare in der Auswahl' : ' Bezüge in der Auswahl'))
+        )
+        function choices() {
+          panel.replaceChildren(element('p', '', 'Verbindungen'))
+          for (const edge of edges) {
+            const a = nodes[edge.source],
+              b = nodes[edge.target]
+            link(
+              panel,
+              (similar ? pairOf(edge).priority + ' · ' : '') +
+                (a === b ? a.name + ' · intern' : a.name + direction + b.name) +
+                ' · ' +
+                num(edge.links.length),
+              () => showEdge(edge)
+            )
+          }
+          if (similar && pairs.length && pairs.every((p) => p.action === pairs[0].action))
+            panel.append(
+              element(
+                'p',
+                '',
+                pairs[0].priority + ' · ' + pairs[0].label + ' · ' + pairs[0].family + ' · ' + pairs[0].action
+              )
+            )
+          panel.append(element('p', '', 'Knoten'))
+          for (const group of nodes) link(panel, group.name + ' · ' + num(group.ids.length), () => descend(group))
+          $('netPanel').scrollTop = 0
+        }
+        function showEdge(edge) {
+          panel.replaceChildren()
+          link(panel, '← Alle Verbindungen', choices)
+          panel.append(
+            element(
+              'p',
+              '',
+              nodes[edge.source].name + direction + nodes[edge.target].name + ' · ' + num(edge.links.length)
+            )
+          )
+          let start = 0
+          function more() {
+            for (const { from, to, label } of edge.links.slice(start, start + 25)) {
+              const a = types[from],
+                b = types[to]
+              const btn = link(panel, a.name + direction + b.name, () => {
+                if (similar) {
+                  const p = pairs.find((p) => p.left === from && p.right === to)
+                  panel.replaceChildren()
+                  link(panel, '← Paare', () => showEdge(edge))
+                  for (const t of [a, b]) link(panel, t.name + ' · ' + t.path + ' →', () => review(t))
+                  panel.append(element('p', '', recommendation(p)))
+                  for (const [name, items] of [
+                    ['Gemeinsam', p.common],
+                    [a.name, p.leftOnly],
+                    [b.name, p.rightOnly]
+                  ])
+                    if (items.length) panel.append(element('b', '', name), element('pre', '', items.join('\n')))
+                  $('netPanel').scrollTop = 0
+                  return
+                }
+                choose(from, { to, label })
+              })
+              btn.append(element('small', '', label + ' · ' + a.path + ':' + a.line))
+            }
+            start += 25
+            if (start < edge.links.length) {
+              const next = link(panel, 'Weitere Bezüge', () => {
+                next.remove()
+                more()
+              })
+            }
+          }
+          more()
+          $('netPanel').scrollTop = 0
+        }
+        choices()
+        let view = { x: 0, y: 0, w: 820, h: 560 },
+          drag,
+          moved = false
+        const update = () => svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' '))
+        function zoom(k) {
+          const w = Math.min(1640, Math.max(164, view.w * k)),
+            h = (w * 560) / 820
+          view = { x: view.x + (view.w - w) / 2, y: view.y + (view.h - h) / 2, w, h }
+          update()
+        }
+        $('netIn').onclick = () => zoom(0.75)
+        $('netOut').onclick = () => zoom(4 / 3)
+        $('netFit').onclick = () => {
+          view = { x: 0, y: 0, w: 820, h: 560 }
+          update()
+        }
+        update()
+        svg.onpointerdown = (e) => {
+          drag = { x: e.clientX, y: e.clientY, view }
+          moved = false
+        }
+        svg.onpointermove = (e) => {
+          if (!drag || !e.buttons) return
+          const dx = e.clientX - drag.x,
+            dy = e.clientY - drag.y
+          if (!moved && Math.hypot(dx, dy) < 4) return
+          moved = true
+          svg.setPointerCapture(e.pointerId)
+          const scale = svg.getScreenCTM().a
+          view = { ...drag.view, x: drag.view.x - dx / scale, y: drag.view.y - dy / scale }
+          update()
+        }
+        svg.onpointerup = svg.onpointercancel = () => {
+          drag = null
+        }
+        $('netDownload').onclick = () =>
+          save(
+            'Typnetz.json',
+            JSON.stringify(
+              {
+                created,
+                head: state.head,
+                mode: $('netMode').value,
+                nodes,
+                edges,
+                pairs: pairs?.filter((p) => currentGroup.ids.includes(p.left) && currentGroup.ids.includes(p.right)),
+                types: currentGroup.ids.map((i) => ({
+                  id: i,
+                  name: types[i].name,
+                  path: types[i].path,
+                  line: types[i].line
+                }))
+              },
+              null,
+              2
+            ),
+            'application/json'
+          )
+        if (!nodes.length) {
+          shape(
+            svg,
+            'text',
+            { x: 410, y: 280, fill: '#a4afbf', 'text-anchor': 'middle' },
+            'Keine Treffer · Filter ändern'
+          )
+          return
+        }
+        const defs = shape(svg, 'defs', {})
+        const marker = shape(defs, 'marker', {
+          id: 'netTip',
+          viewBox: '0 0 10 10',
+          refX: 9,
+          refY: 5,
+          markerWidth: 12,
+          markerHeight: 12,
+          markerUnits: 'userSpaceOnUse',
+          orient: 'auto'
+        })
+        shape(marker, 'path', { d: 'M0 0 L10 5 L0 10 Z', fill: '#a5bedd' })
+        const size = nodes.length
+        const positions = nodes.map((n, i) => {
+          if (size === 1) return [410, 280]
+          if (similar && size === 8) {
+            const angle = ((2 * i + 1) * Math.PI) / 8
+            return [410 + 310 * Math.cos(angle), 280 + 224 * Math.sin(angle)]
+          }
+          if (size > 7) {
+            const cols = Math.ceil(size / 3)
+            return [110 + ((i % cols) * 600) / (cols - 1), 85 + Math.floor(i / cols) * 195]
+          }
+          const angle = (2 * Math.PI * i) / size - (size === 2 ? 0 : Math.PI / 2)
+          return [410 + 300 * Math.cos(angle), 280 + 209 * Math.sin(angle)]
+        })
+        for (const e of edges.slice().reverse()) {
+          if (e.source === e.target) continue
+          const [x, y] = positions[e.source],
+            [u, v] = positions[e.target]
+          const dx = u - x,
+            dy = v - y,
+            len = Math.hypot(dx, dy)
+          const bend = edges.some((o) => o.target === e.source && o.source === e.target) ? 38 : 14
+          const cx = (x + u) / 2 - (dy / len) * bend,
+            cy = (y + v) / 2 + (dx / len) * bend
+          const end = Math.min(100 / Math.abs(u - cx), 40 / Math.abs(v - cy))
+          const d = 'M' + x + ' ' + y + ' Q' + cx + ' ' + cy + ' ' + (u - (u - cx) * end) + ' ' + (v - (v - cy) * end)
+          const g = shape(svg, 'g', { class: 'netEdge' })
+          shape(g, 'path', {
+            d,
+            stroke: similar ? colorOf[pairOf(e).priority] : '#6f8eae',
+            'stroke-width': similar && pairOf(e).priority === 'P1' ? 4 : 1 + Math.log2(1 + e.links.length) * 0.52,
+            'marker-end': similar ? 'none' : 'url(#netTip)',
+            class: 'netVisible'
+          })
+          shape(g, 'path', { d, stroke: 'transparent', 'stroke-width': 20 })
+          action(g, nodes[e.source].name + direction + nodes[e.target].name + ' · ' + num(e.links.length), () =>
+            showEdge(e)
+          )
+        }
+        nodes.forEach((n, i) => {
+          const [x, y] = positions[i],
+            color = similar
+              ? (colorOf[pairs.find((p) => n.ids.includes(p.left) || n.ids.includes(p.right))?.priority] ?? palette[0])
+              : palette[i % palette.length]
+          const g = shape(svg, 'g', { class: 'netNode', transform: 'translate(' + x + ' ' + y + ')' })
+          const internal = edges.find((e) => e.source === i && e.target === i)?.links.length ?? 0
+          const summary =
+            n.ids.length === 1
+              ? similar
+                ? types[n.ids[0]].path.split('/').at(-1).slice(0, 22)
+                : types[n.ids[0]].kind
+              : num(n.ids.length) + ' Typen · ' + num(internal) + ' intern'
+          shape(g, 'rect', {
+            x: -93,
+            y: -34,
+            width: 186,
+            height: 68,
+            rx: 11,
+            stroke: color,
+            fill: '#1b2635',
+            'stroke-width': 1.7
+          })
+          const title = shape(
+            g,
+            'text',
+            { x: 0, y: -4, fill: color, 'text-anchor': 'middle', 'font-size': 16, 'font-weight': 650 },
+            n.name.length > 21 ? n.name.slice(0, 19) + '…' : n.name
+          )
+          if (n.name.length > 16) {
+            title.setAttribute('textLength', 164)
+            title.setAttribute('lengthAdjust', 'spacingAndGlyphs')
+          }
+          shape(g, 'text', { x: 0, y: 18, fill: '#ced9e7', 'text-anchor': 'middle', 'font-size': 13 }, summary)
+          action(g, n.name + ' · ' + summary, () => descend(n))
+        })
+      }
+      function duplicateView() {
+        const data = report.similarity
+        $('duplicates').hidden = !data
+        if (!data) return
+        const selected = new Set(hits.map((t) => t.id))
+        const all = data.pairs.filter((p) => selected.has(p.left) || selected.has(p.right))
+        const same = all.filter((p) => p.score === 1).length
+        $('duplicateTitle').textContent =
+          'Dubletten prüfen · ' + same + ' gleiche und ' + (all.length - same) + ' ähnliche Paare'
+        $('dupBasis').textContent =
+          num(data.eligible) +
+          ' vergleichbare Interfaces und Objekt-Typaliase im System. Optionalität, readonly, Parameternamen und deklarierte Typen zählen. Reihenfolge der Mitglieder und Kommentare entfallen. Keine generischen oder erweiterten Typen, Klassen oder Überladungen. Gleiche Signaturen garantieren keine fachliche Gleichheit.'
+        const mode = $('dupMode').value,
+          scope = $('dupScope').value
+        const matches = decisionFilter($('dupDecision'), all).filter(
+          (p) =>
+            (!mode || (mode === 'same') === (p.score === 1)) &&
+            (!scope ||
+              (scope === 'folder'
+                ? fields[p.left].folder === fields[p.right].folder
+                : fields[p.left].area !== fields[p.right].area))
+        )
+        $('dupCount').textContent = matches.length + ' Paare in der Auswahl'
+        $('dupExport').disabled = !matches.length
+        $('dupExport').onclick = () => {
+          const locate = (id) => ({ name: types[id].name, path: types[id].path, line: types[id].line })
+          save(
+            'Typvergleich.json',
+            JSON.stringify(
+              {
+                created,
+                head: state.head,
+                minimum: data.minimum,
+                threshold: data.threshold,
+                pairs: matches.map((p) => ({ ...p, left: locate(p.left), right: locate(p.right) }))
+              },
+              null,
+              2
+            ),
+            'application/json'
+          )
+        }
+        const list = $('dupList')
+        list.replaceChildren()
+        let limit = 0
+        function more() {
+          for (const p of matches.slice(limit, limit + 15)) {
+            const a = types[p.left],
+              b = types[p.right]
+            const panel = element('details', 'dupPair')
+            panel.append(
+              element(
+                'summary',
+                '',
+                p.priority +
+                  ' · ' +
+                  p.label +
+                  ' · ' +
+                  p.family +
+                  ' · ' +
+                  Math.round(p.score * 1000) / 10 +
+                  ' % · ' +
+                  a.name +
+                  ' ↔ ' +
+                  b.name +
+                  ' · ' +
+                  p.common.length +
+                  ' / ' +
+                  p.union
+              )
+            )
+            for (const t of [a, b]) {
+              const btn = element('button', 'dupLink', t.name + ' · ' + t.path + ' · ' + t.line + ' →')
+              btn.onclick = () => review(t)
+              panel.append(btn)
+            }
+            panel.append(element('p', 'dupAdvice', recommendation(p)))
+            const open = element('button', '', 'Familie im Graphen →')
+            open.onclick = () => {
+              $('netMode').value = 'pairs'
+              $('netDecision').value = ''
+              trail.length = 0
+              familyPairs(selected)
+              $('netFamily').value = p.group
+              explore()
+              $('network').scrollIntoView()
+            }
+            panel.append(open)
+            for (const [label, items] of [
+              ['Gemeinsam', p.common],
+              ['Nur links', p.leftOnly],
+              ['Nur rechts', p.rightOnly]
+            ])
+              if (items.length) {
+                panel.append(element('b', '', label), element('pre', '', items.join('\n')))
+              }
+            list.append(panel)
+          }
+          limit += 15
+          $('dupMore').hidden = limit >= matches.length
+        }
+        $('dupMore').onclick = more
+        more()
+      }
+      $('dupDecision').onchange = $('dupMode').onchange = $('dupScope').onchange = duplicateView
+      function overview() {
+        explore()
+        duplicateView()
+        matrix()
+        const key = $('rule').value
+        const findings = hits.filter(flagged)
+        const cycles = new Set(hits.map((t) => metric(t).component).filter((v) => v !== null))
+        $('summary').textContent = num(findings.length) + ' von ' + num(hits.length) + ' Typen mit Hinweisen'
+        $('context').textContent =
+          cycles.size + ' Zyklusverbünde in der Auswahl · Ein Typ kann mehrere Regeln erfüllen.'
+        const checks = $('checks')
+        const totals = rules.map((rule) => hits.filter((t) => metric(t).findings.includes(rule.key)).length)
+        checks.replaceChildren()
+        for (const r of rules) {
+          const n = hits.filter((t) => metric(t).findings.includes(r.key)).length
+          const row = element('button', 'check')
+          row.setAttribute('aria-pressed', key === r.key)
+          const text = element('span', '', r.name)
+          text.append(element('small', '', 'ab ' + r.limit + ' · ' + r.unit))
+          row.append(text, bar(n, Math.max(...totals)), element('b', '', num(n)))
+          row.onclick = () => {
+            $('rule').value = key === r.key ? '' : r.key
+            filter()
+          }
+          checks.append(row)
+        }
+        const groups = new Map()
+        for (const t of hits) {
+          const name = fields[t.id][scope()]
+          if (!groups.has(name)) groups.set(name, { name, n: 0, total: 0 })
+          const g = groups.get(name)
+          g.total++
+          if (flagged(t)) g.n++
+        }
+        const sorted = [...groups.values()].sort(
+          (a, b) => b.n - a.n || b.total - a.total || a.name.localeCompare(b.name, 'de')
+        )
+        const area = $('areas')
+        area.replaceChildren()
+        for (const { name, n, total } of sorted.slice(0, groupLimit)) {
+          const row = element('button', 'check')
+          row.append(element('span', '', name), bar(n, total), element('b', '', num(n) + ' / ' + num(total)))
+          row.onclick = () => {
+            selection = selection === name ? '' : name
+            filter()
+          }
+          row.title = selection ? 'Gruppenfilter entfernen' : 'Nur diese Gruppe anzeigen'
+          area.append(row)
+        }
+        if (sorted.length > groupLimit) {
+          const more = element('button', 'more', 'Weitere Gruppen (' + (sorted.length - groupLimit) + ')')
+          more.onclick = () => {
+            groupLimit += 20
+            overview()
+          }
+          area.append(more)
+        }
+        if (!hits.length) area.append(element('p', 'empty', 'Keine Treffer. Filter zurücksetzen oder Suche ändern.'))
+        $('by').value = scope()
+        const candidates = $('candidates')
+        candidates.replaceChildren()
+        const score = (t) => (!key || key === 'any' ? metric(t).findings.length : metric(t).metrics[key])
+        findings.sort(
+          (a, b) => score(b) - score(a) || metric(b).metrics.outgoing - metric(a).metrics.outgoing || a.id - b.id
+        )
+        $('ranking').textContent =
+          key && key !== 'any' ? 'Sortiert nach Messwert' : 'Sortiert nach Anzahl der Hinweise, dann nach Zieltypen'
+        if (!findings.length) candidates.append(element('p', 'empty', 'Keine Hinweise in der Auswahl.'))
+        function batch(start) {
+          for (const t of findings.slice(start, start + 12)) {
+            const row = element('button', 'candidate')
+            const name = element('span', '', t.name)
+            name.append(element('small', '', label(t)))
+            const facts = element('span', 'facts')
+            for (const r of rules)
+              if (metric(t).findings.includes(r.key)) {
+                facts.append(element('span', '', r.name + ' · ' + metric(t).metrics[r.key]))
+              }
+            row.append(name, facts)
+            row.onclick = () => review(t)
+            candidates.append(row)
+          }
+          if (start + 12 < findings.length) {
+            const more = element('button', 'more', 'Weitere Typen (' + (findings.length - start - 12) + ')')
+            more.onclick = () => {
+              more.remove()
+              batch(start + 12)
+            }
+            candidates.append(more)
+          }
+        }
+        batch(0)
+      }
+      $('by').onchange = () => {
+        $('group').value = $('by').value
+        selection = ''
+        groupLimit = 6
+        filter()
+      }
+      $('clearGroup').onclick = () => {
+        selection = ''
+        filter()
+      }
+      $('clearAll').onclick = () => {
+        $('reset').click()
+        browse(false)
+      }
+      function audit(t, list) {
+        const a = metric(t)
+        const related = report.similarity?.pairs.filter((p) => p.left === t.id || p.right === t.id) ?? []
+        if (related.length) {
+          const btn = element('button', '', related.length + ' ähnliche Typen vergleichen →')
+          btn.onclick = () => {
+            $('reset').click()
+            $('query').value = t.path + ' ' + t.name
+            $('netDecision').value =
+              $('netFamily').value =
+              $('dupDecision').value =
+              $('dupMode').value =
+              $('dupScope').value =
+                ''
+            filter()
+            changeView(true)
+            $('duplicates').open = true
+            $('duplicates').scrollIntoView()
+          }
+          list.append(btn)
+        }
+        list.append(
+          element(
+            'p',
+            'intro',
+            flagged(t)
+              ? a.findings.length + ' von ' + rules.length + ' Regeln liefern einen Prüfhinweis.'
+              : 'Keine Regel ausgelöst. Die Messung erfasst nur explizite Typbezüge.'
+          )
+        )
+        for (const r of [...rules].sort(
+          (x, y) => Number(a.findings.includes(y.key)) - Number(a.findings.includes(x.key))
+        )) {
+          const hit = a.findings.includes(r.key)
+          const part = element('section', hit ? 'finding hit' : 'finding')
+          const skip = r.key === 'members' && t.kind === 'Enum'
+          const heading = element('b', '', r.name)
+          const tag = element('span', '', skip ? 'Ausgenommen' : hit ? 'Prüfhinweis' : 'Unter Schwelle')
+          const head = element('div', 'line')
+          head.append(heading, tag)
+          part.append(head, element('p', '', a.metrics[r.key] + ' ' + r.unit + ' · Schwelle ≥ ' + r.limit))
+          if (hit) {
+            part.append(element('p', 'advice', r.advice))
+            if (r.key === 'cycle') {
+              const path = element('div', 'cycle')
+              a.witness.forEach((v, i) => {
+                if (i)
+                  path.append(
+                    element('small', '', '→ ' + types[a.witness[i - 1]].links.find((l) => l.to === v).label + ' →')
+                  )
+                const link = element('button', '', types[v].name)
+                link.title = label(types[v])
+                link.onclick = () => review(types[v])
+                path.append(link)
+              })
+              part.append(path)
+            } else if (r.key === 'folders') {
+              const names = new Set(t.links.map((l) => fields[l.to].folder))
+              names.delete(fields[t.id].folder)
+              part.append(element('small', '', [...names].sort().join(' · ')))
+            } else {
+              const link = element(
+                'button',
+                'jump',
+                r.key === 'members'
+                  ? 'Mitglieder ansehen →'
+                  : r.key === 'incoming'
+                    ? 'Quellen ansehen →'
+                    : 'Ziele ansehen →'
+              )
+              link.onclick = () => {
+                tab = r.key === 'members' ? 'members' : 'relations'
+                incoming = r.key === 'incoming'
+                page = 0
+                render()
+                $('detail').scrollTop = 0
+              }
+              part.append(link)
+            }
+          }
+          list.append(part)
+        }
+      }
+
+      function label(t) {
+        return t.path + ':' + t.line
+      }
+      function element(tag, cls, text) {
+        const el = document.createElement(tag)
+        el.className = cls
+        if (text !== undefined) el.textContent = text
+        return el
+      }
+      function kindBadge(t, short = false) {
+        const el = element('i', '', short ? t.kind[0] : t.kind)
+        el.dataset.kind = t.kind
+        el.title = t.kind
+        el.setAttribute('aria-label', t.kind)
+        return el
+      }
+      function browse(show) {
+        $('workspace').classList.toggle('browse', show)
+        $('toggle').setAttribute('aria-expanded', show)
+        $('toggle').setAttribute('aria-label', show ? 'Zurück zum Typ' : 'Typsuche öffnen')
+        if (show) $('query').focus()
+      }
+      $('toggle').onclick = () => browse(!$('workspace').classList.contains('browse'))
+      function choose(next, focusLink) {
+        if (id !== next) historyStack.push({ id, page, incoming, tab })
+        id = next
+        page = 0
+        if (tab === 'members') tab = 'diagram'
+        if (showSystem && $('rule').value) tab = 'audit'
+        if (focusLink) {
+          incoming = false
+          tab = 'diagram'
+          const position = types[id].links.findIndex((l) => l.to === focusLink.to && l.label === focusLink.label)
+          page = Math.floor(Math.max(position, 0) / 6)
+        }
+        changeView(false)
+        $('title').focus({ preventScroll: true })
+        document.querySelector('article').scrollTop = 0
+      }
+      function rows(parent, items, start = 0) {
+        for (const t of items.slice(start, start + 75)) {
+          const row = element('button', 'result')
+          row.title = t.name + ' · ' + label(t)
+          row.dataset.id = t.id
+          const text = element('span', '')
+          text.append(element('b', '', t.name), element('small', '', label(t)))
+          row.append(kindBadge(t, true), text)
+          row.setAttribute('aria-current', t.id === id)
+          row.onclick = () => choose(t.id)
+          parent.append(row)
+        }
+        if (items.length > start + 75) {
+          const more = element('button', 'more', 'Weitere anzeigen · ' + num(items.length - start - 75) + ' übrig')
+          more.onclick = () => {
+            const before = more.previousElementSibling
+            more.remove()
+            rows(parent, items, start + 75)
+            before.nextElementSibling.focus()
+          }
+          parent.append(more)
+        }
+      }
+      function filter() {
+        const q = $('query').value.trim().toLowerCase(),
+          words = q.split(/\s+/)
+        const by = $('group').value,
+          kind = $('kind').value,
+          area = $('area').value
+        hits = types.filter((t) => {
+          const f = fields[t.id]
+          return (
+            accepts(t) &&
+            (!selection || fields[t.id][scope()] === selection) &&
+            (!kind || kind === t.kind) &&
+            (!area || area === f.area) &&
+            words.every((w) => f.search.includes(w))
+          )
+        })
+        if (q) hits.sort((a, b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q))
+        const list = $('results')
+        list.replaceChildren()
+        list.scrollTop = 0
+        $('count').textContent = num(hits.length) + ' Treffer'
+        $('reset').disabled = !(q || by || area || kind || selection || $('rule').value)
+        $('clearGroup').hidden = !selection
+        $('clearGroup').textContent = '× ' + selection
+        $('active').textContent = [q, kind, area, selection, $('rule').value ? $('rule').selectedOptions[0].text : '']
+          .filter(Boolean)
+          .join(' · ')
+        $('clearAll').hidden = $('reset').disabled
+        if (showSystem) overview()
+        if (!hits.length) {
+          list.append(element('p', 'empty', 'Keine Treffer. Suche ändern oder Filter zurücksetzen.'))
+          return
+        }
+        if (!by) {
+          const selected = types[id]
+          rows(list, !q && hits.includes(selected) ? [selected, ...hits.filter((t) => t !== selected)] : hits)
+          return
+        }
+        const groups = new Map()
+        for (const t of hits) {
+          const key = fields[t.id][by]
+          if (!groups.has(key)) groups.set(key, [])
+          groups.get(key).push(t)
+        }
+        for (const [name, items] of groups) {
+          const details = element('details', '')
+          const summary = element('summary', '', name)
+          summary.append(element('small', '', num(items.length)))
+          details.append(summary)
+          const populate = () => {
+            if (details.childElementCount === 1) rows(details, items)
+          }
+          details.ontoggle = () => {
+            if (details.open) populate()
+          }
+          if (!list.children.length) {
+            populate()
+            details.open = true
+          }
+          list.append(details)
+        }
+      }
+      for (const key of ['area', 'kind', 'group', 'rule'])
+        $(key).onchange = () => {
+          if (key === 'group') selection = ''
+          groupLimit = 6
+          filter()
+        }
+      $('query').oninput = filter
+      $('query').onkeydown = (e) => {
+        if (e.key === 'Enter' && hits.length) choose(hits[0].id)
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          $('results').querySelector('.result')?.focus()
+        }
+      }
+      $('results').onkeydown = (e) => {
+        if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return
+        e.preventDefault()
+        const buttons = [...$('results').querySelectorAll('summary,button')].filter((el) => el.offsetHeight)
+        const next = buttons.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1)
+        if (next < 0) $('query').focus()
+        else buttons[next]?.focus()
+      }
+      $('reset').onclick = () => {
+        selection = ''
+        groupLimit = 6
+        for (const key of ['query', 'kind', 'area', 'group', 'rule']) $(key).value = ''
+        filter()
+        $('query').focus()
+      }
+      document.addEventListener('keydown', (e) => {
+        if ($('menu').open || $('workspace').hidden) return
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault()
+          browse(true)
+          $('query').select()
+        }
+        if (e.key === 'Escape' && $('workspace').classList.contains('browse')) {
+          browse(false)
+          $('title').focus()
+        }
+      })
+      function wires() {
+        const svg = $('wires')
+        if (!svg || !svg.clientWidth) return
+        const box = svg.getBoundingClientRect(),
+          root = $('root').getBoundingClientRect()
+        svg.innerHTML =
+          '<defs><marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#92afe0" stroke="none"/></marker></defs>'
+        for (const el of document.querySelectorAll('.target')) {
+          const r = el.getBoundingClientRect()
+          const x = root.right - box.left,
+            y = root.top + root.height / 2 - box.top
+          const a = r.left - box.left,
+            b = r.top + r.height / 2 - box.top
+          const mid = (x + a) / 2
+          const path = document.createElementNS(svg.namespaceURI, 'path')
+          path.setAttribute(
+            'd',
+            incoming
+              ? 'M' + a + ' ' + b + ' C' + mid + ' ' + b + ' ' + mid + ' ' + y + ' ' + x + ' ' + y
+              : 'M' + x + ' ' + y + ' C' + mid + ' ' + y + ' ' + mid + ' ' + b + ' ' + a + ' ' + b
+          )
+          path.setAttribute('stroke', '#92afe0')
+          path.setAttribute('marker-end', 'url(#tip)')
+          svg.append(path)
+        }
+      }
+      new ResizeObserver(wires).observe($('graph'))
+      function related(link, diagram) {
+        const t = types[link.to]
+        const button = element('button', diagram ? 'target' : 'entry')
+        const text = element('span', '')
+        if (diagram) text.append(kindBadge(t))
+        text.append(element('b', '', t.name))
+        if (!diagram) text.append(element('small', '', label(t)))
+        button.append(text, element('code', '', link.label))
+        button.title = label(t)
+        button.onclick = () => choose(t.id)
+        return button
+      }
+      function render() {
+        const t = types[id],
+          links = incoming ? reverse[id] : t.links
+        current = board(types, id, incoming, page)
+        $('title').textContent = t.name
+        $('file').textContent = label(t)
+        $('category').textContent = $('category').dataset.kind = t.kind
+        $('back').disabled = !historyStack.length
+        $('results').querySelector('[aria-current=true]')?.setAttribute('aria-current', 'false')
+        $('results')
+          .querySelector('[data-id="' + id + '"]')
+          ?.setAttribute('aria-current', 'true')
+        $('relations').textContent = 'Beziehungen (' + (t.links.length + reverse[id].length) + ')'
+        $('members').textContent = 'Mitglieder (' + t.members.length + ')'
+        $('out').textContent = 'Ausgehend · ' + t.links.length
+        $('in').textContent = 'Eingehend · ' + reverse[id].length
+        for (const key of ['diagram', 'relations', 'members', 'audit']) $(key).setAttribute('aria-pressed', tab === key)
+        $('out').setAttribute('aria-pressed', !incoming)
+        $('in').setAttribute('aria-pressed', incoming)
+        $('audit').textContent = 'Prüfung (' + metric(t).findings.length + ')'
+        $('tools').hidden = tab === 'members' || tab === 'audit'
+        $('page').textContent = page + 1 + ' / ' + current.pages
+        $('pager').hidden = tab !== 'diagram' || current.pages === 1
+        $('prev').disabled = !page
+        $('next').disabled = page + 1 >= current.pages
+        const graph = $('graph'),
+          list = $('listing')
+        graph.hidden = $('legend').hidden = tab !== 'diagram'
+        list.hidden = tab === 'diagram'
+        list.replaceChildren()
+        graph.replaceChildren()
+        const empty = incoming ? 'Keine eingehenden Beziehungen.' : 'Keine ausgehenden Beziehungen.'
+        if (tab === 'audit') {
+          audit(t, list)
+        } else if (tab === 'members') {
+          for (const m of t.members) list.append(element('pre', '', m))
+          if (!t.members.length) list.append(element('p', 'empty', 'Keine direkt deklarierten Mitglieder.'))
+        } else if (tab === 'relations') {
+          for (const link of links) list.append(related(link, false))
+          if (!links.length) list.append(element('p', 'empty', empty))
+        } else {
+          graph.innerHTML = '<svg id="wires" aria-hidden="true"></svg>'
+          graph.classList.toggle('reverse', incoming)
+          graph.style.gridTemplateRows = 'repeat(' + Math.max(1, current.edges.length) + ',auto)'
+          const root = element('div', 'node')
+          root.id = 'root'
+          const head = element('div', '')
+          head.append(kindBadge(t), element('strong', '', t.name))
+          root.append(head)
+          if (t.members.length) {
+            const summary = t.members.slice(0, 5).map((m) => (m.length > 38 ? m.slice(0, 37) + '…' : m))
+            if (t.members.length > 5) summary.push('+ ' + (t.members.length - 5) + ' weitere')
+            root.append(element('pre', '', summary.join('\n')))
+          }
+          graph.append(root)
+          for (const link of links.slice(page * 6, page * 6 + 6)) graph.append(related(link, true))
+          if (!links.length) graph.append(element('p', 'empty', empty))
+          wires()
+        }
+      }
+      for (const key of ['diagram', 'relations', 'members', 'audit'])
+        $(key).onclick = () => {
+          tab = key
+          render()
+        }
+      for (const key of ['in', 'out'])
+        $(key).onclick = () => {
+          incoming = key === 'in'
+          page = 0
+          render()
+        }
+      $('prev').onclick = () => {
+        page--
+        render()
+      }
+      $('next').onclick = () => {
+        page++
+        render()
+      }
+      $('back').onclick = () => {
+        ;({ id, page, incoming, tab } = historyStack.pop())
+        render()
+        $('title').focus()
+      }
+      $('export').onclick = () => {
+        const t = types[id]
+        $('local').hidden = $('workspace').hidden || showSystem
+        $('canvas').hidden = $('workspace').hidden || showSystem || tab !== 'diagram'
+        if (!$('canvas').hidden)
+          $('canvas').querySelector('small').textContent =
+            t.name +
+            ' · ' +
+            (incoming ? 'eingehend' : 'ausgehend') +
+            ' · Seite ' +
+            (page + 1) +
+            ' von ' +
+            current.pages +
+            ' · ' +
+            current.edges.length +
+            ' Beziehungen'
+        $('local').querySelector('small').textContent =
+          t.name + ' · ' + t.links.length + ' ausgehend und ' + reverse[id].length + ' eingehend'
+        for (const key of ['json', 'csv']) {
+          $(key).disabled = !hits.length
+          $(key).querySelector('small').textContent = num(hits.length) + ' Treffer aus der aktuellen Suche'
+        }
+        $('menu').showModal()
+      }
+      function save(name, text, mime) {
+        const a = element('a', '')
+        a.href = URL.createObjectURL(new Blob([text], { type: mime }))
+        a.download = name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+        $('menu').close()
+      }
+      function describe(link) {
+        const { id, name, path, line, kind } = types[link.to]
+        return { label: link.label, id, name, path, line, kind }
+      }
+      function record(t) {
+        return {
+          ...t,
+          ...metric(t),
+          cyclePath: metric(t).witness.map((to) => label(types[to]) + ' ' + types[to].name),
+          group: fields[t.id][$('group').value] ?? '',
+          links: t.links.map(describe)
+        }
+      }
+      $('canvas').onclick = () =>
+        save(
+          types[id].name.slice(0, 48) + '-' + id + (incoming ? '-ein-' : '-aus-') + (page + 1) + '.canvas',
+          JSON.stringify(current, null, 2),
+          'application/json'
+        )
+      $('local').onclick = () =>
+        save(
+          types[id].name + '-' + id + '.json',
+          JSON.stringify(
+            { created, rules, version: report.version, type: record(types[id]), incoming: reverse[id].map(describe) },
+            null,
+            2
+          ),
+          'application/json'
+        )
+      $('json').onclick = () =>
+        save(
+          'Typen.json',
+          JSON.stringify({ created, rules, version: report.version, types: hits.map(record) }, null, 2),
+          'application/json'
+        )
+      $('csv').onclick = () => {
+        const quote = (v) =>
+          '"' +
+          String(v)
+            .replace(/^[=+@-]/, "'$&")
+            .replaceAll('"', '""') +
+          '"'
+        const lines = hits.map((t) =>
+          [
+            fields[t.id][$('group').value] ?? '',
+            t.name,
+            t.kind,
+            t.path,
+            t.line,
+            t.links.length,
+            reverse[t.id].length,
+            ...rules.map((r) => metric(t).metrics[r.key]),
+            metric(t).findings.join(' ')
+          ]
+            .map(quote)
+            .join(';')
+        )
+        save(
+          'Typen.csv',
+          '\ufeffGruppe;Name;Typart;Pfad;Zeile;Ausgehend;Eingehend;Zyklusgröße;Zieltypen;Mitglieder;Fremdordner;Quelltypen;Hinweise\r\n' +
+            lines.join('\r\n'),
+          'text/csv;charset=utf-8'
+        )
+      }
+      function renderTimeline() {
+        if (!timeline) return
+        const { now, previous, skipped } = timeline
+        $('history').hidden = false
+        $('historyTitle').textContent =
+          'Zeitverlauf · ' + (previous.length + 1) + (previous.length ? ' Stände' : ' Stand')
+        const stamp = (s) => s.replace('T', ' ').replace('Z', ' UTC')
+        $('now').textContent = 'Gesamtes Projekt · ' + stamp(created) + ' · unabhängig von der Filterung'
+        if (skipped.length)
+          $('excluded').textContent =
+            'Übersprungen wegen Format, Zeitstempel, Typidentität oder Regelversion: ' + skipped.join(', ')
+        if (!previous.length) {
+          $('now').textContent += ' · Beim nächsten Lauf im selben Ausgabeordner erscheint hier der Vergleich.'
+          return
+        }
+        $('compare').hidden = false
+        const labels = {
+          types: 'Typen',
+          links: 'Beziehungen',
+          flagged: 'Typen mit Hinweisen',
+          components: 'Zyklusverbünde',
+          ...Object.fromEntries(rules.map((r) => [r.key, r.name]))
+        }
+        for (const [i, past] of previous.entries())
+          $('baseline').add(new Option(stamp(past.created) + (past.commit ? ' · ' + past.commit.slice(0, 9) : ''), i))
+        const row = (table, items, header = false) => {
+          const tr = element('tr', '')
+          for (const value of items) tr.append(element(header ? 'th' : 'td', '', value))
+          table.append(tr)
+          return tr
+        }
+        const trend = $('trend')
+        row(trend, ['Stand in UTC', 'Typen', 'Bezüge', 'Mit Hinweis', 'Verbünde'], true)
+        for (const point of [now, ...previous]) {
+          const c = point.counts
+          row(trend, [stamp(point.created).slice(0, -4), num(c.types), num(c.links), num(c.flagged), num(c.components)])
+        }
+        function delta() {
+          const { counts, changes, tests } = previous[Number($('baseline').value)]
+          const table = $('delta')
+          table.replaceChildren()
+          row(table, ['Messwert', 'Damals', 'Jetzt', 'Differenz'], true)
+          for (const [key, name] of Object.entries(labels)) {
+            const change = now.counts[key] - counts[key]
+            const tr = row(table, [name, num(counts[key]), num(now.counts[key]), (change > 0 ? '+' : '') + num(change)])
+            if (change) tr.lastChild.className = 'difference'
+          }
+          if (tests && now.tests)
+            for (const [key, name] of [
+              ['files', 'Testdateien'],
+              ['cases', 'Testdeklarationen']
+            ]) {
+              const diff = now.tests[key] - tests[key]
+              row(table, [name, num(tests[key]), num(now.tests[key]), (diff > 0 ? '+' : '') + num(diff)])
+            }
+          const list = $('changed')
+          list.replaceChildren()
+          if (!changes.length)
+            list.append(element('p', '', 'Keine Änderungen an den erfassten Typstrukturen und Messwerten.'))
+          for (const [key, title] of Object.entries({
+            added: 'Hinzugefügt',
+            removed: 'Entfernt',
+            changed: 'Geändert'
+          })) {
+            const entries = changes.filter((c) => c.status === key)
+            if (!entries.length) continue
+            const section = element('details', '')
+            section.append(element('summary', '', title + ' · ' + num(entries.length)))
+            section.ontoggle = () => {
+              if (!section.open || section.childElementCount > 1) return
+              for (const entry of entries) {
+                if (key === 'removed') section.append(element('p', '', entry.name))
+                else {
+                  const t = types[entry.id]
+                  const btn = element('button', 'jump', t.name + ' · ' + label(t))
+                  btn.onclick = () => review(t)
+                  section.append(btn)
+                }
+              }
+            }
+            list.append(section)
+          }
+        }
+        $('baseline').onchange = delta
+        delta()
+      }
+      $('snapshot').onclick = () =>
+        save('Typen-' + created.replaceAll(':', '-') + '.json', JSON.stringify(state), 'application/json')
+      renderTimeline()
+
+      filter()
+      changeView(true)
+      function projectViews() {
+        const { suite, architecture, evidence } = state
+        const checks = evidence?.architecture ?? []
+        const current = timeline?.now ?? {
+          created,
+          counts: {
+            types: types.length,
+            links: types.reduce((s, t) => s + t.links.length, 0),
+            components: new Set(analysis.map((a) => a.component).filter((v) => v !== null)).size,
+            flagged: types.filter(flagged).length
+          },
+          tests: suite.totals
+        }
+        const points = [current, ...(timeline?.previous ?? [])]
+        const pages = {
+          home: 'dashboard',
+          briefing: 'briefingPage',
+          typePage: 'workspace',
+          testing: 'testPage',
+          arch: 'architecturePage',
+          reports: 'reportPage'
+        }
+        function navigate(key) {
+          for (const [name, target] of Object.entries(pages)) {
+            $(target).hidden = name !== key
+            $(name).setAttribute('aria-pressed', name === key)
+          }
+          $('typeNav').hidden = key !== 'typePage'
+          $('json').hidden = $('csv').hidden = key !== 'typePage'
+          if (key === 'typePage') changeView(showSystem)
+          else $(pages[key]).scrollTop = 0
+        }
+        for (const key of Object.keys(pages)) $(key).onclick = () => navigate(key)
+        $('typePage').onclick = () => {
+          navigate('typePage')
+          changeView(true)
+        }
+        function metricRow(parent, title, value, detail, action) {
+          const el = element(action ? 'button' : 'div', '')
+          el.append(
+            element('span', '', title),
+            element('b', '', typeof value === 'number' ? num(value) : value),
+            element('small', '', detail)
+          )
+          if (action) el.onclick = action
+          $(parent).append(el)
+        }
+        function proof(parent, title, detail) {
+          const row = element('div', 'proof')
+          row.append(element('b', '', title), element('span', '', detail))
+          $(parent).append(row)
+        }
+        function table(id, head) {
+          const el = $(id)
+          el.replaceChildren()
+          const tr = el.createTHead().insertRow()
+          for (const label of head) tr.append(element('th', '', label))
+          const body = el.createTBody()
+          return (values) => {
+            const row = body.insertRow()
+            for (const value of values) row.insertCell().append(value ?? '–')
+          }
+        }
+        const count = (n) => (Number.isFinite(n) ? num(n) : '–')
+        const date = (s) => s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4)
+        const complete = checks.length === 3 && checks.every((c) => Number.isInteger(c.count))
+        const stamp = evidence
+          ? date(evidence.stamp) +
+            ' · ' +
+            evidence.stamp.slice(11, 16) +
+            ' UTC · ' +
+            (evidence.head?.slice(0, 9) ?? 'ohne Commit') +
+            (state.head !== evidence.head ? ' · anderer Commit' : '')
+          : 'Noch keine Messung · npm run inspector:measure'
+        $('testStamp').textContent = $('archStamp').textContent = stamp
+        const issues = complete ? checks.reduce((sum, c) => sum + c.count, 0) : '–'
+        metricRow(
+          'kpis',
+          'Typen →',
+          current.counts.types,
+          num(current.counts.flagged) + ' mit Hinweisen · ' + num(current.counts.links) + ' Beziehungen',
+          $('typePage').onclick
+        )
+        metricRow(
+          'kpis',
+          'Testdeklarationen →',
+          suite.totals.cases,
+          num(suite.files.length) + ' Dateien · statisch erfasst',
+          $('testing').onclick
+        )
+        metricRow(
+          'kpis',
+          'Architekturbefunde →',
+          issues,
+          complete ? 'Fallow · 3 Prüfungen vom ' + date(evidence.stamp) : 'Automatische Prüfung unvollständig',
+          $('arch').onclick
+        )
+        $('period').textContent =
+          date(points.at(-1).created) +
+          ' – ' +
+          date(created) +
+          ' · ' +
+          points.filter((p) => p.commit).length +
+          ' Git-Stände'
+        function comparePoint(p) {
+          $('typePage').click()
+          $('history').open = true
+          if (p !== current) {
+            $('baseline').value = timeline.previous.indexOf(p)
+            $('baseline').onchange()
+          }
+          $('overview').scrollTop = 0
+        }
+        const list = table('milestones', [
+          'Stand · UTC',
+          'Quelle',
+          'Typen',
+          'Bezüge',
+          'Mit Hinweis',
+          'Testdateien',
+          'Deklarationen'
+        ])
+        for (const p of points) {
+          const source = element('button', '', p === current ? 'Aktuell' : (p.commit?.slice(0, 9) ?? 'Snapshot'))
+          source.onclick = () => comparePoint(p)
+          source.title = p.commit ?? p.created
+          list([
+            date(p.created) + ' · ' + p.created.slice(11, 16),
+            source,
+            count(p.counts.types),
+            count(p.counts.links),
+            count(p.counts.flagged),
+            count(p.tests?.files),
+            count(p.tests?.cases)
+          ])
+        }
+        function plot() {
+          const key = $('measure').value
+          const val = (p) => p.counts[key] ?? p.tests?.[key]
+          const data = points.filter((p) => Number.isFinite(val(p))).reverse()
+          const ns = 'http://www.w3.org/2000/svg'
+          const svg = document.createElementNS(ns, 'svg')
+          svg.setAttribute('viewBox', '0 0 1060 208')
+          $('plot').replaceChildren(svg)
+          function shape(tag, attrs, text) {
+            const node = document.createElementNS(ns, tag)
+            for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value)
+            if (text !== undefined) node.textContent = text
+            svg.append(node)
+            return node
+          }
+          const start = Date.parse(data[0].created),
+            end = Date.parse(data.at(-1).created)
+          const peak = Math.max(2, ...data.map(val))
+          const x = (p) => 70 + (938 * (Date.parse(p.created) - start)) / (end - start || 1)
+          const y = (p) => 170 - (val(p) * 136) / peak
+          for (const n of [0, Math.round(peak / 2), peak]) {
+            const h = 170 - (n * 136) / peak
+            shape('path', { d: 'M66 ' + h + 'H1010', stroke: '#323e50' })
+            shape('text', { x: 58, y: h + 4, 'text-anchor': 'end' }, num(n))
+          }
+          const path = data.map((p, i) => (i ? 'L' : 'M') + x(p) + ' ' + y(p)).join(' ')
+          shape('path', { d: path + ' L' + x(data.at(-1)) + ' 170 L70 170Z', fill: '#7896ca', opacity: 0.12 })
+          shape('path', { d: path, stroke: '#9dbfff', 'stroke-width': 2.5, fill: 'none' })
+          let last = -100
+          for (const p of data) {
+            const cy = y(p),
+              cx = x(p)
+            const dot = shape('circle', { cx, cy, r: 5 })
+            const title = document.createElementNS(ns, 'title')
+            title.textContent = p.created + ' · ' + num(val(p))
+            dot.append(title)
+            dot.onclick = () => comparePoint(p)
+            if (cx - last > 85 || p === current) {
+              if (cx < 925 || p === current) {
+                shape('text', { x: cx, y: 195, 'text-anchor': 'middle' }, date(p.created).slice(0, 6))
+                shape('text', { x: cx, y: cy - 12, 'text-anchor': 'middle' }, num(val(p)))
+                last = cx
+              }
+            }
+          }
+        }
+        $('measure').onchange = plot
+        plot()
+        const totals = suite.totals
+        const timed = suite.files.filter((f) => f.seconds !== null)
+        metricRow('testStats', 'Deklarationen', totals.cases, num(totals.each) + ' mit .each')
+        metricRow('testStats', 'Dateien', totals.files, num(timed.length) + ' mit hinterlegter E2E-Zeit')
+        metricRow(
+          'testStats',
+          'Markierungen',
+          totals.skip + totals.todo + totals.only,
+          totals.skip + ' skip · ' + totals.todo + ' todo · ' + totals.only + ' only'
+        )
+        proof('testEvidence', 'Vitest · Dateiliste', count(evidence?.vitest) + ' Einträge laut Projektkonfiguration')
+        proof('testEvidence', 'Playwright · Chromium', count(evidence?.web) + ' Webtests aufgelistet')
+        const sample = evidence?.sample
+        proof(
+          'testEvidence',
+          'Vitest · Teillauf',
+          sample
+            ? sample.passed +
+                ' von ' +
+                sample.total +
+                ' bestanden · ' +
+                sample.failed +
+                ' fehlgeschlagen · ' +
+                sample.pending +
+                ' ausstehend'
+            : 'Kein Lauf vorhanden'
+        )
+        if (sample) {
+          const info = element('details', '')
+          info.append(element('summary', '', sample.files.length + ' geprüfte Dateien'))
+          for (const f of sample.files) info.append(element('p', '', f.status + ' · ' + f.name))
+          $('testEvidence').append(info)
+        }
+        const pct = (v) =>
+          Number.isFinite(v) ? (100 * v).toLocaleString('de', { maximumFractionDigits: 1 }) + ' %' : '–'
+        proof(
+          'testEvidence',
+          'Coverage · Istanbul',
+          suite.coverage
+            ? 'Anweisungen ' + pct(suite.coverage.statements) + ' · Verzweigungen ' + pct(suite.coverage.branches)
+            : 'Kein coverage-final.json vorhanden'
+        )
+        const groups = [...new Set(suite.files.map((f) => f.group))].sort()
+        for (const g of groups)
+          $('testGroup').add(new Option(g + ' (' + suite.files.filter((f) => f.group === g).length + ')', g))
+        for (const group of groups) {
+          const members = suite.files.filter((f) => f.group === group)
+          const n = members.reduce((total, f) => total + f.cases, 0)
+          const btn = element('button', 'dist')
+          btn.append(
+            element('span', '', group),
+            bar(n, totals.cases),
+            element('span', '', num(n) + ' in ' + num(members.length) + ' Dateien')
+          )
+          btn.onclick = () => {
+            $('testSearch').value = ''
+            $('testFilter').value = ''
+            $('testGroup').value = group
+            limit = 50
+            testList()
+            $('testGroup').scrollIntoView({ block: 'center' })
+          }
+          $('distribution').append(btn)
+        }
+        let selection = [],
+          limit = 50
+        function testList() {
+          const q = $('testSearch').value.toLowerCase(),
+            group = $('testGroup').value,
+            filter = $('testFilter').value,
+            sort = $('testSort').value
+          selection = suite.files.filter(
+            (f) =>
+              f.path.toLowerCase().includes(q) &&
+              (!group || group === f.group) &&
+              (!filter ||
+                {
+                  time: f.seconds !== null,
+                  empty: f.cases === 0,
+                  marked: f.only + f.skip + f.todo > 0,
+                  each: f.each > 0
+                }[filter])
+          )
+          selection.sort(
+            (a, b) => (sort === 'path' ? 0 : (b[sort] ?? -1) - (a[sort] ?? -1)) || a.path.localeCompare(b.path)
+          )
+          $('testCount').textContent =
+            num(selection.length) + ' Dateien · ' + num(selection.reduce((n, f) => n + f.cases, 0)) + ' Deklarationen'
+          $('testHint').textContent = !selection.length
+            ? 'Keine Treffer. Suche oder Filter ändern.'
+            : filter === 'empty'
+              ? 'Bei indirekten Testregistrierungen die zugehörigen Helfer prüfen.'
+              : filter === 'marked'
+                ? 'Markierungen und Begründungen vor dem nächsten Lauf prüfen.'
+                : filter === 'time' || sort === 'seconds'
+                  ? 'Langsame Dateien in einem neuen Lauf nachmessen, bevor du die Suite aufteilst.'
+                  : ''
+          const add = table('fileList', ['Datei', 'Gruppe', 'Deklarationen', 'Each', 'Skip / Todo / Only', 'Sekunden'])
+          for (const f of selection.slice(0, limit))
+            add([
+              f.path,
+              f.group,
+              num(f.cases),
+              f.each,
+              [f.skip, f.todo, f.only].join(' / '),
+              f.seconds?.toLocaleString('de') ?? '–'
+            ])
+          $('testMore').hidden = selection.length <= limit
+        }
+        for (const key of ['testSearch', 'testGroup', 'testFilter', 'testSort'])
+          $(key).oninput = () => {
+            limit = 50
+            testList()
+          }
+        $('testMore').onclick = () => {
+          limit += 100
+          testList()
+        }
+        testList()
+        $('suiteExport').onclick = () =>
+          save(
+            'Tests.json',
+            JSON.stringify({ created, files: selection, evidence, coverage: suite.coverage }, null, 2),
+            'application/json'
+          )
+        for (const c of checks) {
+          proof(
+            'archChecks',
+            c.name + ' · Fallow ' + (c.version ?? ''),
+            c.count === null ? 'Keine Messung' : num(c.count) + ' Befunde'
+          )
+          if (c.issues?.length) {
+            const details = element('details', '')
+            details.append(
+              element('summary', '', 'Werkzeugdetails und Ausnahmen'),
+              element('pre', '', JSON.stringify(c.issues, null, 2))
+            )
+            $('archChecks').append(details)
+          }
+        }
+        $('archExport').onclick = () =>
+          save(
+            'Architektur.json',
+            JSON.stringify({ created, architecture, checks, stamp }, null, 2),
+            'application/json'
+          )
+        if (architecture) {
+          const churn = table('churn', ['Datei', 'Commits', 'Befund'])
+          for (const item of architecture.churn) churn([item.file, item.commits, item.zone])
+          $('reportSource').textContent =
+            architecture.path +
+            ' · ' +
+            architecture.commit +
+            ' · ' +
+            architecture.date +
+            ' · Ergänzungen vom ' +
+            architecture.update +
+            '. Historische Befunde, kein aktueller Ticketstatus.'
+          $('archFilter').onchange = () => {
+            const key = $('archFilter').value
+            $('hotzones').replaceChildren()
+            for (const f of architecture.findings.filter(
+              (f) => !key || f.kind === key || (key === 'Mit Nachprüfung' && f.update)
+            )) {
+              const panel = element('details', '')
+              panel.append(element('summary', '', f.id + ' · ' + f.kind + ' · ' + f.goal), element('p', '', f.actual))
+              if (f.update)
+                panel.append(
+                  element('p', '', 'Nachprüfung vom ' + architecture.update + ' · ' + f.update),
+                  element('p', '', 'Offen · ' + f.open)
+                )
+              panel.append(element('small', '', f.tickets))
+              $('hotzones').append(panel)
+            }
+          }
+          $('archFilter').onchange()
+        } else $('reportSource').textContent = 'Kein Soll-Ist-Bericht gefunden.'
+        function reportPage() {
+          const { measured, metrics, build, plan, suppressions, jobs } = state.facts
+          const health = measured?.health
+          const m = metrics?.total.metrics
+          const rate = (v) => (v ? num(v.failed) + ' / ' + num(v.total) + ' · ' + pct(v.rate) : '–')
+          const median = (v) => (v ? num(Math.round(v.median * 10) / 10) : '–')
+          const approvals = measured?.approvals
+          const total = approvals?.reduce((n, f) => n + f.count, 0)
+          const sections = ['delivery', 'priority', 'agents', 'maintain', 'measurement']
+          function selectSection(key) {
+            for (const name of sections) {
+              $(name + 'Panel').hidden = key !== name
+              $(name).setAttribute('aria-pressed', name === key)
+            }
+            $('reportPage').scrollTop = 0
+          }
+          const jump = (key) => () => {
+            navigate('reports')
+            selectSection(key)
+          }
+          for (const key of sections) $(key).onclick = () => selectSection(key)
+          selectSection('delivery')
+          $('reportExport').onclick = () =>
+            save(
+              'Projektlage-' + created.slice(0, 10) + '.json',
+              JSON.stringify(state.facts, null, 2),
+              'application/json'
+            )
+          const previous = timeline?.previous ?? []
+          const reference =
+            previous.find(
+              (p) => p.commit && p.commit !== state.head && Date.parse(p.created) <= Date.parse(created) - 7 * 86400000
+            ) ?? previous[0]
+          function briefing() {
+            const { counts } = current
+            const high = state.facts.priorities?.items.filter((f) => f.tier === 'P1')
+            const failures = m?.pullBuildFailures
+            $('briefStamp').textContent =
+              'STAKEHOLDER-BRIEFING   /   ' + date(created) + '   /   ' + (state.head?.slice(0, 9) || 'Arbeitsstand')
+            $('printBrief').onclick = () => window.print()
+            $('briefRanks').onclick = jump('priority')
+            $('briefCI').onclick = jump('delivery')
+            $('briefOps').onclick = jump('agents')
+            $('decision').textContent =
+              (high ? high.length + ' Dateien mit höchster Prüfpriorität. ' : 'Wartungsmessung fehlt. ') +
+              (failures
+                ? failures.failed + ' von ' + failures.total + ' PR-Prüfläufen sind fehlgeschlagen.'
+                : 'Keine CI-Messung verfügbar.')
+            metricRow('briefNumbers', 'Typen', counts.types, num(counts.links) + ' explizite Bezüge')
+            metricRow(
+              'briefNumbers',
+              'Mit Strukturhinweis',
+              pct(counts.flagged / counts.types),
+              num(counts.flagged) + ' Typen · Prüfbedarf offen'
+            )
+            metricRow('briefNumbers', 'Testdeklarationen', suite.totals.cases, num(suite.totals.files) + ' Testdateien')
+            const areas = [...new Set(fields.map((f) => f.area))]
+              .map((area) => ({ area, group: types.filter((t) => fields[t.id].area === area) }))
+              .sort((a, b) => b.group.length - a.group.length)
+            for (const { area, group } of areas) {
+              proof('layers', area, num(group.length) + ' / ' + num(group.filter(flagged).length))
+              const bar = element('i', '')
+              bar.style.width = (100 * group.length) / counts.types + '%'
+              $('layers').lastChild.append(bar)
+            }
+            const ref = reference
+            $('since').textContent = ref
+              ? 'Vergleich mit ' + date(ref.created) + ' · ' + (ref.commit?.slice(0, 9) ?? 'Snapshot')
+              : 'Kein Vergleichsstand'
+            if (ref)
+              for (const [name, now, old] of [
+                ['Typen', counts.types, ref.counts.types],
+                ['Beziehungen', counts.links, ref.counts.links],
+                ['Markierte Typen', counts.flagged, ref.counts.flagged],
+                ['Zyklusverbünde', counts.components, ref.counts.components],
+                ['Testdeklarationen', suite.totals.cases, ref.tests?.cases]
+              ]) {
+                proof(
+                  'evolution',
+                  name,
+                  old == null ? '–' : num(old) + ' → ' + num(now) + ' (' + (now > old ? '+' : '') + num(now - old) + ')'
+                )
+              }
+            proof(
+              'assurance',
+              'Architektur',
+              complete ? issues + ' Befunde in drei automatischen Prüfungen' : 'Prüfung unvollständig'
+            )
+            proof(
+              'assurance',
+              'Vitest-Stichprobe',
+              sample
+                ? sample.passed + ' von ' + sample.total + ' bestanden · ' + sample.files.length + ' Dateien'
+                : 'Keine Messung'
+            )
+            proof(
+              'assurance',
+              'Lieferfähigkeit',
+              m ? count(m.throughput) + ' PRs integriert · ' + pct(failures?.rate) + ' rote PR-Läufe' : 'Keine Messung'
+            )
+            proof(
+              'assurance',
+              'Renderer-Budget',
+              Number.isFinite(build?.remaining)
+                ? num(build.remaining) + ' Byte Rest von ' + num(build.limit)
+                : 'Keine Messung'
+            )
+            const ops = state.facts.operations
+            proof(
+              'assurance',
+              'Agentenbetrieb',
+              ops
+                ? (ops.source === 'journal' ? 'Journal · ' : '') +
+                    date(ops.capturedAt) +
+                    ' · ' +
+                    ops.total +
+                    ' Zustellungen · ' +
+                    ops.counts.blocked +
+                    ' blockiert · ' +
+                    ops.counts.uncertain +
+                    ' unklar'
+                : 'Keine Zustellungsdaten im Snapshot'
+            )
+            const actions = []
+            if (high?.length)
+              actions.push(
+                'Prüfzeit für ' +
+                  high
+                    .slice(0, 3)
+                    .map((f) => f.checks[0].name)
+                    .join(', ') +
+                  ' einplanen. Vor einem Umbau das erwartete Verhalten mit Tests absichern.'
+              )
+            if (failures?.failed)
+              actions.push(
+                'Fehlgeschlagene PR-Läufe nach Job untersuchen. Nach der Korrektur die Fehlerquote im nächsten gleich langen Zeitraum vergleichen.'
+              )
+            if (!ops)
+              actions.push('Einen Zustellungsstand erfassen, um Wiederholungen und lange Laufzeiten zu beurteilen.')
+            else if (ops.counts.uncertain || ops.counts.blocked)
+              actions.push('Unklare Ergebnisse abgleichen und Blockaden vor weiteren Starts klären.')
+            if (!actions.length) actions.push('Messbasis prüfen und beim nächsten Stand Änderungen vergleichen.')
+            for (const a of actions) $('decisions').append(element('li', '', a))
+            $('briefSource').textContent = [
+              'Typen aus TS/TSX unter src. Hinweise sind keine Defekte. Testzahlen beschreiben den Bestand.',
+              'Tests und Architektur · ' + stamp,
+              measured ? 'Fallow · ' + date(measured.stamp) + ' · ' + (measured.commit ?? 'ohne Commit') : '',
+              build?.stamp ? 'Build · ' + date(build.stamp) : '',
+              m
+                ? metrics.repo +
+                  ' · CI ' +
+                  date(metrics.total.from) +
+                  ' – ' +
+                  date(metrics.total.to) +
+                  ' · unabhängig vom lokalen Stand'
+                : ''
+            ]
+              .filter(Boolean)
+              .join('  ·  ')
+          }
+          briefing()
+
+          function priorityView() {
+            const data = state.facts.priorities
+            $('rankBody').hidden = !data
+            if (!data) {
+              $('rankStamp').textContent = 'Fallow fehlt · npm run inspector:reports'
+              return
+            }
+            const { items, policy } = data
+            $('rankStamp').textContent =
+              'Fallow · ' +
+              date(measured.stamp) +
+              ' · ' +
+              (measured.commit ?? 'Commit unbekannt') +
+              (state.head?.startsWith(measured.commit) ? '' : ' · Stand prüfen')
+            $('rankPolicy').textContent =
+              'Regelwerk ' +
+              policy.version +
+              ' · Je ein Punkt ab ' +
+              policy.commits.join(' und ab ') +
+              ' Commits im 30-Tage-Fenster. P1 ab ' +
+              policy.high +
+              ' Punkten, P2 ab ' +
+              policy.medium +
+              ', sonst P3.'
+            const tier = $('rankTier'),
+              rule = $('rankRule'),
+              search = $('rankSearch'),
+              list = $('rankList'),
+              detail = $('rankDetail')
+            const baseline = $('rankBase'),
+              fresh = $('newOnly')
+            $('rankCompare').hidden = !reference
+            previous.forEach((p, i) =>
+              baseline.add(
+                new Option(
+                  'Vergleich · ' + date(p.created) + ' · ' + p.created.slice(11, 16) + ' UTC',
+                  i,
+                  false,
+                  p === reference
+                )
+              )
+            )
+            const isNew = (c, key) =>
+              reference && !previous[baseline.value].flaggedRules[types[c.id].path + '#' + c.name]?.includes(key)
+            const levels = ['P1', 'P2', 'P3']
+            for (const r of rules) rule.add(new Option(r.name, r.key))
+            levels.forEach((key, i) =>
+              metricRow(
+                'tiers',
+                key + ' · ' + ['Zuerst prüfen', 'Einplanen', 'Beobachten'][i],
+                items.filter((f) => f.tier === key).length,
+                'Dateien',
+                () => {
+                  tier.value = tier.value === key ? '' : key
+                  filterRanks()
+                }
+              )
+            )
+            function inspect(file, button) {
+              for (const b of list.children) b.setAttribute('aria-pressed', b === button)
+              detail.replaceChildren()
+              const label = element('b', '', file.tier + ' · ' + file.score + (file.score === 1 ? ' Punkt' : ' Punkte'))
+              label.dataset.tier = file.tier
+              detail.append(
+                label,
+                element('h3', '', file.path),
+                element(
+                  'p',
+                  'muted',
+                  file.commits +
+                    ' Commits (+' +
+                    file.activity +
+                    ') · Fan-in ' +
+                    file.fan_in +
+                    ' · ' +
+                    file.checks.length +
+                    (file.checks.length === 1 ? ' markierter Typ' : ' markierte Typen')
+                )
+              )
+              for (const check of file.checks) {
+                const t = types[check.id]
+                const link = element('button', 'jump', check.name + ' · Zeile ' + check.line + ' →')
+                link.onclick = () => {
+                  $('typePage').click()
+                  review(t)
+                }
+                const head = element('div', 'pagehead')
+                head.append(
+                  link,
+                  element(
+                    'small',
+                    '',
+                    (check === file.checks[0] ? 'Rangbestimmend · ' : '') +
+                      '+' +
+                      check.groups.length +
+                      (check.groups.length === 1 ? ' Strukturpunkt' : ' Strukturpunkte')
+                  )
+                )
+                detail.append(head)
+                for (const key of check.findings) {
+                  const r = rules.find((r) => r.key === key)
+                  const line = element('div', 'proof')
+                  line.append(
+                    element('div', '', r.name + (isNew(check, key) ? ' · neu' : '')),
+                    element('span', '', check.metrics[key] + ' ' + r.unit + ' · ab ' + r.limit)
+                  )
+                  detail.append(line)
+                }
+                if (check.cycle.length) detail.append(element('p', '', check.cycle.join(' → ')))
+                detail.append(element('p', 'action', check.action))
+                const more = element('details', '')
+                more.append(element('summary', '', 'Beziehungen und Mitglieder'))
+                for (const [title, values] of [
+                  ['Ziele', check.targets],
+                  ['Quellen', check.sources],
+                  ['Mitglieder', t.members]
+                ])
+                  if (values.length) more.append(element('p', 'muted', title + ' · ' + values.join(', ')))
+                detail.append(more)
+              }
+            }
+            function filterRanks() {
+              const q = search.value.trim().toLowerCase()
+              const changed = items.filter((f) => f.checks.some((c) => c.findings.some((k) => isNew(c, k))))
+              $('rankDelta').textContent =
+                changed.length + ' Dateien mit neuen Hinweisen · Abgleich nach Pfad und Typname'
+              const shown = items.filter(
+                (f) =>
+                  (!tier.value || tier.value === f.tier) &&
+                  f.checks.some(
+                    (c) =>
+                      c.findings.some((k) => (!rule.value || k === rule.value) && (!fresh.checked || isNew(c, k))) &&
+                      fields[c.id].search.includes(q)
+                  )
+              )
+              levels.forEach((key, i) => $('tiers').children[i].setAttribute('aria-pressed', tier.value === key))
+              $('rankCount').textContent =
+                shown.length +
+                ' von ' +
+                items.length +
+                ' Dateien · ' +
+                shown.reduce((n, f) => n + f.checks.length, 0) +
+                ' markierte Typen in der Auswahl'
+              $('rankExport').disabled = !shown.length
+              $('rankExport').onclick = () =>
+                save(
+                  'Pruefauftraege.json',
+                  JSON.stringify(
+                    {
+                      created,
+                      head: state.head,
+                      measurement: measured.stamp,
+                      commit: measured.commit,
+                      policy,
+                      comparison: previous[baseline.value]?.created,
+                      items: shown.map((f) => ({
+                        ...f,
+                        checks: f.checks.map((c) => ({
+                          ...c,
+                          added: reference ? c.findings.filter((k) => isNew(c, k)) : null
+                        }))
+                      }))
+                    },
+                    null,
+                    2
+                  ),
+                  'application/json'
+                )
+              list.replaceChildren()
+              detail.replaceChildren()
+              $('rankGrid').hidden = !shown.length
+              for (const f of shown) {
+                const b = element('button', '')
+                const tag = element('strong', '', f.tier + ' · ' + f.score)
+                tag.dataset.tier = f.tier
+                b.append(
+                  tag,
+                  element('b', '', f.path.split('/').pop()),
+                  element('small', '', f.path.slice(4, f.path.lastIndexOf('/')) + ' · ' + f.commits + ' Commits'),
+                  element('small', '', f.checks.map((c) => c.name).join(', '))
+                )
+                b.onclick = (event) => {
+                  inspect(f, b)
+                  if (event.isTrusted && innerWidth <= 760) detail.scrollIntoView({ block: 'start' })
+                }
+                list.append(b)
+              }
+              list.scrollTop = 0
+              list.firstChild?.click()
+            }
+            baseline.onchange = fresh.onchange = search.oninput = rule.onchange = tier.onchange = filterRanks
+            $('rankReset').onclick = () => {
+              fresh.checked = false
+              search.value = tier.value = rule.value = ''
+              filterRanks()
+            }
+            filterRanks()
+          }
+          priorityView()
+          $('openRanks').onclick = jump('priority')
+          /*OPERATIONS*/
+          function showOperations(data, source) {
+            const box = $('opsValues')
+            box.replaceChildren()
+            $('opsExport').hidden = !data
+            if (!data) {
+              $('opsStatus').textContent =
+                'Noch keine Messung. Für einen dauerhaften Verlauf die Exporte unter Inspector/Agentenbetrieb ablegen und npm run inspector ausführen.'
+              return
+            }
+            $('opsStatus').textContent =
+              source +
+              (data.source === 'journal' ? ' · Journalrekonstruktion' : ' · Revision ' + data.revision) +
+              ' · ' +
+              data.total +
+              ' Zustellungen'
+            $('opsExport').onclick = () =>
+              save(
+                'Minimap-Delivery-' + data.capturedAt.replaceAll(':', '-') + '.json',
+                JSON.stringify(data, null, 2),
+                'application/json'
+              )
+            const grid = element('div', 'metrics')
+            grid.id = 'opsMetrics'
+            box.append(grid)
+            const c = data.counts
+            const closed = c.completed + c.failed
+            const seconds = (ms) => (ms == null ? '–' : num(Math.round(ms / 100) / 10) + ' s')
+            metricRow(
+              grid.id,
+              'Abschlussquote',
+              pct(c.completed / closed),
+              c.completed + ' von ' + closed + ' abgeschlossen oder fehlgeschlagen'
+            )
+            metricRow(
+              grid.id,
+              'Wiederholungsquote',
+              pct(data.retried / data.started),
+              data.retried + ' von ' + data.started + ' gestarteten Zustellungen'
+            )
+            metricRow(
+              grid.id,
+              'Dauer · P95',
+              seconds(data.p95),
+              'Median ' + seconds(data.median) + ' · ' + data.timed + ' Zeitwerte'
+            )
+            const signals = [
+              [c.uncertain, 'Unklar', 'Vor einem erneuten Start bereits ausgeführte Aktionen abgleichen.'],
+              [
+                c.blocked,
+                'Blockiert',
+                'Blockiergrund und belegte Empfänger vor einer Erhöhung der Parallelität prüfen.'
+              ],
+              [c.failed, 'Fehlgeschlagen', 'Fehlerursache am ersten Versuch prüfen und Wiederholungen begrenzen.'],
+              [c.awaiting_approval, 'Freigabe offen', 'Offene Entscheidungen mit der zuständigen Person klären.'],
+              [c.queued, 'In Warteschlange', 'Bei anhaltendem Rückstau verfügbare Plätze und Limits prüfen.'],
+              [c.running, 'Aktiv', ''],
+              [c.completed, 'Abgeschlossen', ''],
+              [c.canceled, 'Abgebrochen', ''],
+              [data.stuck, 'Davon als festgefahren markiert', 'Wartezeit und ausstehende Freigaben prüfen.']
+            ]
+            for (const [value, name, advice] of signals)
+              proof(box.id, name + ' · ' + (value ?? '–'), value ? advice : '')
+          }
+          const saved = mergeMeasurements([
+            ...(state.facts.measurements ?? []),
+            ...points.flatMap(
+              (p) =>
+                p.measurements ??
+                (p.operations ? [{ format: 'minimap-delivery/1', capturedAt: p.created, ...p.operations }] : [])
+            )
+          ])
+          let samples = saved
+          const stampOf = (o) => date(o.capturedAt) + ' ' + o.capturedAt.slice(11, 19) + ' UTC'
+          const series = {
+            completed: (o) => (o.counts.completed / (o.counts.completed + o.counts.failed)) * 100,
+            retry: (o) => (o.retried / o.started) * 100,
+            p95: (o) => (o.p95 == null ? NaN : o.p95 / 1000),
+            pending: (o) => o.counts.queued + o.counts.awaiting_approval + o.counts.blocked,
+            uncertain: (o) => o.counts.uncertain,
+            stuck: (o) => o.stuck ?? NaN
+          }
+          function drawOperations() {
+            const plot = $('opsPlot')
+            plot.replaceChildren()
+            const key = $('opsMeasure').value
+            const values = samples.map(series[key])
+            const valid = values.filter(Number.isFinite)
+            if (!valid.length) {
+              plot.textContent = 'Keine auswertbaren Werte für diese Kennzahl.'
+              return
+            }
+            const maximum = ['retry', 'completed'].includes(key) ? 100 : Math.max(1, ...valid)
+            const times = samples.map((o) => Date.parse(o.capturedAt))
+            const span = times[0] - times.at(-1)
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+            svg.setAttribute('viewBox', '0 0 960 164')
+            svg.setAttribute('aria-hidden', 'true')
+            function shape(tag, attrs, title) {
+              const el = document.createElementNS(svg.namespaceURI, tag)
+              for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+              if (title) el.textContent = title
+              svg.append(el)
+              return el
+            }
+            const fmt = (v) => num(Math.round(v * 100) / 100)
+            for (const v of [0, maximum / 2, maximum]) {
+              const y = 144 - (124 * v) / maximum
+              shape('line', { x1: 80, x2: 946, y1: y, y2: y, stroke: 'var(--line)' })
+              shape('text', { x: 68, y: y + 5, 'text-anchor': 'end', fill: 'var(--muted)' }, fmt(v))
+            }
+            let previousPoint
+            values.forEach((v, i) => {
+              if (!Number.isFinite(v)) {
+                previousPoint = null
+                return
+              }
+              const x = span ? 80 + (866 * (times[i] - times.at(-1))) / span : 513
+              const y = 144 - (124 * v) / maximum
+              if (previousPoint)
+                shape('line', {
+                  x1: previousPoint.x,
+                  y1: previousPoint.y,
+                  x2: x,
+                  y2: y,
+                  stroke: 'var(--accent)',
+                  'stroke-width': 3
+                })
+              const dot = shape('circle', { cx: x, cy: y, r: 5, fill: 'var(--accent)' })
+              const tip = document.createElementNS(svg.namespaceURI, 'title')
+              tip.textContent = stampOf(samples[i]) + ' · ' + fmt(v)
+              dot.append(tip)
+              previousPoint = { x, y }
+            })
+            plot.append(svg)
+            const range = element('div', 'proof')
+            range.append(
+              element('span', '', stampOf(samples.at(-1))),
+              element('span', '', samples.length > 1 ? stampOf(samples[0]) : 'Ein Messpunkt')
+            )
+            plot.append(range)
+          }
+          function renderOperations() {
+            const journal = state.facts.journal
+            const days = samples.filter((o) => o.source === 'journal').length
+            $('journalInfo').textContent = days
+              ? days +
+                ' rekonstruierte UTC-Tage · Letzte Zustellungsänderung je aktivem Tag. Tage ohne Änderung haben keinen Messpunkt. Revision, Live-Freigaben und festgefahrene Aufträge sind rückwirkend nicht sicher bestimmbar.' +
+                (journal?.partial ? ' Unvollständige Schlusszeile ausgelassen.' : '') +
+                (journal?.delayed
+                  ? ' ' + journal.delayed + ' rückdatierte Zeilen in Schreibreihenfolge berücksichtigt.'
+                  : '')
+              : 'Rückblick aus dem lokalen Journal mit npm run inspector:journal -- /pfad/zur/datei.jsonl'
+            $('opsTrend').hidden = !samples.length
+            showOperations(samples[0], samples.length ? 'Messpunkt vom ' + stampOf(samples[0]) : '')
+            if (!samples.length) return
+            drawOperations()
+            const row = table('opsTable', [
+              'Messzeit · UTC',
+              'Quelle · Revision',
+              'Zustellungen',
+              'Abschluss',
+              'Wiederholung',
+              'P95 in s',
+              'Wartend¹',
+              'Unklar',
+              'Festgefahren'
+            ])
+            for (const o of samples) {
+              const button = element('button', '', stampOf(o))
+              button.onclick = () => showOperations(o, 'Messpunkt vom ' + stampOf(o))
+              row([
+                button,
+                o.source === 'journal' ? 'Journal' : 'Live · ' + o.revision,
+                o.total,
+                pct(series.completed(o) / 100),
+                pct(series.retry(o) / 100),
+                o.p95 == null ? '–' : num(o.p95 / 1000),
+                series.pending(o),
+                series.uncertain(o),
+                o.stuck ?? '–'
+              ])
+            }
+          }
+          $('opsMeasure').onchange = drawOperations
+          $('opsReset').onclick = () => {
+            samples = saved
+            $('opsError').textContent = ''
+            renderOperations()
+          }
+          renderOperations()
+          $('opsFile').onchange = async (e) => {
+            const files = Array.from(e.target.files)
+            e.target.value = ''
+            if (!files.length) return
+            try {
+              const added = await Promise.all(
+                files.map(async (file) =>
+                  operations(JSON.parse(await file.text()), new Date(file.lastModified).toISOString())
+                )
+              )
+              samples = mergeMeasurements([...samples, ...added])
+              $('opsError').textContent = ''
+              renderOperations()
+            } catch {
+              $('opsError').textContent =
+                'Import verworfen. Formate, Journal und widersprüchliche Zeitstempel prüfen. Vorhandene Messungen bleiben erhalten.'
+            }
+          }
+          const intersections = health?.files.filter((f) => f.flagged)
+          const links = [
+            ['delivery', 'PR-Prüfungen rot', m?.pullBuildFailures ? rate(m.pullBuildFailures) : 'Keine Messung'],
+            ['priority', 'Änderungsschwerpunkte mit Typhinweisen', count(intersections?.length)],
+            ['measurement', 'E2E-Dateien ohne Zeitwert', plan.missing.length + ' / ' + plan.files]
+          ]
+          for (const [key, name, value] of links) {
+            const link = element('button', '')
+            link.append(element('small', '', name), element('strong', '', value + ' →'))
+            link.onclick = jump(key)
+            $('brief').append(link)
+          }
+          if (m) {
+            $('ciStamp').textContent = metrics.repo + ' · ' + date(metrics.total.from) + ' – ' + date(metrics.total.to)
+            metricRow(
+              'deliveryFacts',
+              'Gemergte PRs',
+              m.throughput,
+              'PR-Dauer im Median · ' + median(m.pullHours) + ' h'
+            )
+            metricRow('deliveryFacts', 'Rote PR-Prüfungen', pct(m.pullBuildFailures?.rate), rate(m.pullBuildFailures))
+            metricRow(
+              'deliveryFacts',
+              'Grüne PR-Läufe',
+              median(m.pullBuildMinutes) + ' min',
+              'Median aus ' + count(m.pullBuildMinutes?.count) + ' Läufen'
+            )
+            const week = table('weeks', ['Ab', 'Merges', 'PR-Dauer · h', 'CI · min', 'PR rot', 'Main rot'])
+            for (const w of metrics.weeks) {
+              const v = w.metrics
+              week([
+                date(w.from),
+                v.throughput,
+                median(v.pullHours),
+                median(v.pullBuildMinutes),
+                rate(v.pullBuildFailures),
+                rate(v.changeFailures)
+              ])
+            }
+            proof(
+              'ciDetails',
+              'Review bis Merge',
+              median(m.reviewHours) + ' h Median · ' + count(m.reviewHours?.count) + ' PRs mit Zeitmarke'
+            )
+            proof('ciDetails', 'Main · fehlgeschlagene Push-Prüfungen', rate(m.changeFailures))
+            proof('ciDetails', 'Veröffentlichungen', count(m.deployments))
+          } else $('ciStamp').textContent = 'Kein Entwicklungsbericht · npm run metriken'
+          const buckets = new Map()
+          for (const run of jobs?.runs ?? [])
+            for (const { job, step } of run.steps) {
+              const key = job + ' · ' + step
+              if (!buckets.has(key)) buckets.set(key, new Set())
+              buckets.get(key).add(run.id)
+            }
+          const sorted = [...buckets].sort((a, b) => b[1].size - a[1].size)
+          $('jobNote').textContent = jobs
+            ? jobs.runs.length +
+              ' Jobberichte für ' +
+              count(m.pullBuildFailures?.failed) +
+              ' rote Läufe. Ein Lauf kann mehrere Schritte betreffen. Sammeljobs sind ausgeschlossen. Die Tabelle zeigt die Fehlerstelle. Prüfe die Ursache im verlinkten Lauf.'
+            : 'Keine zugehörigen Jobberichte. Mit npm run inspector:jobs abrufen.'
+          if (jobs) {
+            const fast = jobs.runs.filter((r) => r.steps.some((s) => s.job.startsWith('Schnellprüfung'))).length
+            const e2e = jobs.runs.filter((r) => r.steps.some((s) => s.job.includes('E2E'))).length
+            proof(
+              'ciDetails',
+              'Fehler in der Schnellprüfung',
+              fast + ' von ' + jobs.runs.length + ' untersuchten roten Läufen'
+            )
+            proof('ciDetails', 'Fehler in E2E-Jobs', e2e + ' von ' + jobs.runs.length + ' untersuchten roten Läufen')
+          }
+          const jobRow = table('jobs', ['Job und erster roter Schritt', 'Läufe', 'Beispiellauf'])
+          for (const [label, ids] of sorted) {
+            const a = element('a', '', String([...ids][0]))
+            a.href = 'https://github.com/' + jobs.repo + '/actions/runs/' + a.textContent
+            a.target = '_blank'
+            a.rel = 'noreferrer'
+            jobRow([label, ids.size, a])
+          }
+          $('workflowStamp').textContent = measured?.commit ? 'Projektüberblick · ' + measured.commit : 'Keine Messung'
+          if (approvals) {
+            $('waiting').append(
+              element(
+                'p',
+                '',
+                num(total) +
+                  ' Tickets in ' +
+                  approvals.length +
+                  ' Bereichen warten laut lokalem Board auf Abnahme. Die Zahl sagt nichts über das Alter der Tickets aus.'
+              )
+            )
+            for (const item of approvals.slice(0, 8)) {
+              const r = element('div', 'dist')
+              r.append(
+                element('span', '', item.area),
+                bar(item.count, approvals[0].count),
+                element('span', '', num(item.count))
+              )
+              $('waiting').append(r)
+            }
+          }
+          if (health) {
+            $('maintStamp').textContent =
+              'Fallow ' + health.version + ' · ' + date(measured.stamp) + ' · ' + measured.commit
+            $('focusNote').textContent =
+              num(intersections.length) +
+              ' von ' +
+              num(health.files.length) +
+              ' Dateien unter src mit mindestens drei Änderungen enthalten markierte Typen. Prüfe zuerst die Verantwortlichkeiten und die Zahl der betroffenen Aufrufer.'
+            let limit = 15
+            function showFiles() {
+              const q = $('fileQuery').value.toLowerCase()
+              const hits = ($('focusFilter').value ? intersections : health.files).filter((f) =>
+                f.path.toLowerCase().includes(q)
+              )
+              const row = table('focusFiles', ['Datei', 'Fallow-Wert', 'Commits', 'Fan-in', 'Markierte Typen'])
+              $('focusCount').textContent = num(hits.length) + ' Treffer'
+              $('nextFocus').hidden = limit >= hits.length
+              for (const file of hits.slice(0, limit)) {
+                const btn = element('button', '', file.path)
+                btn.onclick = () => {
+                  $('reset').click()
+                  $('query').value = file.path
+                  filter()
+                  $('typePage').click()
+                  browse(true)
+                }
+                row([btn, num(file.score), num(file.commits), num(file.fan_in), num(file.flagged)])
+              }
+            }
+            $('nextFocus').onclick = () => {
+              limit += 50
+              showFiles()
+            }
+            $('fileQuery').oninput = $('focusFilter').onchange = () => {
+              limit = 15
+              showFiles()
+            }
+            showFiles()
+            $('pairInfo').textContent =
+              'Die zehn häufigsten von ' +
+              num(health.pairs.length) +
+              ' Paaren unter src ohne i18n. Fallow wertete ' +
+              num(health.commits) +
+              ' Commits aus und ließ ' +
+              num(health.skipped) +
+              ' aus. Gemeinsam geändert bedeutet nicht zwingend technisch abhängig.'
+            const pair = table('cochanges', ['Datei A', 'Datei B', 'Gemeinsame Commits', 'Kopplung'])
+            for (const p of health.pairs.slice(0, 10)) pair([p.path_a, p.path_b, p.shared_revisions, pct(p.degree)])
+            $('complexNote').textContent =
+              health.complex.length +
+              ' Funktionen überschreiten die kognitive Schwelle von ' +
+              health.cognitive +
+              ' oder die zyklomatische Schwelle von ' +
+              health.cyclomatic +
+              '. ' +
+              health.estimated +
+              ' weitere Hinweise beruhen nur auf einem Risikowert mit geschätzter Testabdeckung. Sie zählen hier nicht als gemessene Komplexitätsüberschreitungen.'
+            const fn = table('complexity', ['Datei', 'Funktion', 'Kognitiv', 'Zyklomatisch'])
+            for (const f of health.complex) fn([f.path + ':' + f.line, f.name, f.cognitive, f.cyclomatic])
+          } else $('focusNote').textContent = 'Messung fehlt. npm run inspector:reports ausführen.'
+          $('lintTitle').textContent = suppressions
+            ? num(suppressions.reduce((n, r) => n + r.count, 0)) + ' dokumentierte ESLint-Ausnahmen'
+            : 'Keine Ausnahmeliste'
+          const lint = table('lintRows', ['Datei', 'Regel', 'Anzahl'])
+          for (const f of suppressions ?? []) lint([f.path, f.rule, f.count])
+          if (build) {
+            $('buildStamp').textContent =
+              'Buildbericht · ' + date(build.stamp) + ' · ' + build.stamp.slice(11, 16) + ' UTC'
+            proof(
+              'budget',
+              'Einstieg samt statischen Importen',
+              num(build.bytes) + ' von ' + num(build.limit) + ' Bytes · ' + pct(build.bytes / build.limit)
+            )
+            proof(
+              'budget',
+              build.problems.length ? 'Budget prüfen' : 'Budget eingehalten',
+              num(Math.abs(build.remaining)) +
+                ' Bytes ' +
+                (build.remaining < 0 ? 'über der Grenze' : 'Spielraum einschließlich Toleranz')
+            )
+            for (const p of build.problems) $('budget').append(element('p', '', p))
+          } else $('budget').textContent = 'Buildbericht fehlt. npm run build ausführen.'
+          proof('testPlan', 'Erste Stufe · fake', plan.measured + ' von ' + plan.files + ' Dateien mit Zeitwert')
+          proof(
+            'testPlan',
+            'Geplante Zeiten der drei Teile',
+            plan.groups.map((g) => g.seconds + ' s').join(' / ') || 'Kein Plan'
+          )
+          $('testPlan').append(
+            element(
+              'p',
+              'muted',
+              'Für ' +
+                plan.missing.length +
+                ' Dateien fehlt ein Zeitwert. Die Planung verwendet dafür den Median, keine gemessene Laufzeit. Vor einer Neuaufteilung die Zeiten aus einem vollständigen Lauf aktualisieren.'
+            )
+          )
+          for (const path of plan.missing) $('untimed').append(element('p', 'muted', path))
+          for (const [name, value] of [
+            ['Fallow und Projektüberblick', measured?.stamp],
+            ['Entwicklungsmetriken · GitHub', metrics?.generatedAt],
+            ['Renderer-Build', build?.path],
+            ['E2E-Zeitwerte', 'tests/e2e/timings.json'],
+            ['Lokale Testabdeckung', state.suite.coverage ? 'coverage/coverage-final.json' : null],
+            ['CI-Abdeckung', m?.coverage?.at],
+            ['Flakes und Mutationstests', 'Keine Auswertung in diesem Stand']
+          ])
+            proof('sources', name, value ?? 'Keine Messung')
+        }
+        reportPage()
+
+        navigate('home')
+      }
+      projectViews()
+    </script>
+  </body>
+</html>

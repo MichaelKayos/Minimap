@@ -81,6 +81,7 @@ function built(
   const register = capabilities ?? createCapabilities(() => ['extension-development'])
   let slow: Parameters<Parameters<typeof extensionHostParts>[0]['liveEvents']['onSlowConsumer']>[0] = () => {}
   const operations = createContributedOperations([])
+  const pages = open.map((path, i) => ({ environment: { path }, page: fakePage(i + 1) }))
   const made = extensionHostParts({
     parts: withParts ? parts : undefined,
     capabilities: register,
@@ -94,10 +95,8 @@ function built(
     platform: { id: 'linux' },
     language: { chosenLanguage: () => 'de' },
     scopes: { endScopeOf: vi.fn() },
-    registry: {
-      focusedPage: () => page,
-      environmentPages: () => open.map((path) => ({ environment: { path } })) as never
-    },
+    registry: { focusedPage: () => page, environmentPages: () => pages as never },
+    openEnvironments: () => pages.map(({ environment }) => absolutePath(environment.path)),
     userExtensions,
     settings: {
       get: ((key: string) => (key === 'pluginSwitches' ? switchesOff(switchList.off) : [])) as never,
@@ -121,6 +120,7 @@ function built(
   })
   return {
     made,
+    pages,
     operations,
     serve,
     start,
@@ -156,6 +156,26 @@ describe('Server „extensions“ am MCP-Endpunkt im Zusammenbau (mcp-server/04)
 })
 
 describe('Erweiterungs-Host im Zusammenbau (erweiterungen/12)', () => {
+  it('meldet den Aktivierungsstand nur aus der aktuellen Verbindung und für den passenden Ordner', async () => {
+    const { made, pages, userExtensions } = built(true, ['/projekt', '/fremd'])
+    const [main] = await userExtensions.mainParts()
+    const key = 'zaehler.f1'
+    if (!main) throw new Error('Probe fehlt')
+    userExtensions.mainParts.mockResolvedValue([{ ...main, key }])
+    userExtensions.keyOf = () => key
+    const host = made.host
+    const current = fakeConnection('neu', 'extension-host')
+    await host.refresh()
+    host.opened(current)
+    host.activated?.(key, fakeConnection('alt', 'extension-host'))
+    expect(host.lifecycleOf?.(key)).toBe('ready')
+    host.activated?.(key, current)
+    expect(host.lifecycleOf?.(key)).toBe('active')
+    expect(pages[0]?.page.send).toHaveBeenCalledWith('user-extensions.lifecycle', { key, lifecycle: 'active' })
+    expect(pages[1]?.page.send).not.toHaveBeenCalled()
+    made.dispose()
+  })
+
   it('eine fehlgeschlagene Liste blockiert den Start nicht', async () => {
     const { made, userExtensions } = built(true)
     userExtensions.list.mockRejectedValue(new Error('Liste fehlt'))

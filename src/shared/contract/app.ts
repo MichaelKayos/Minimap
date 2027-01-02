@@ -15,6 +15,7 @@ import { event, message, none, nothing, request, schemaOf } from './define'
 import { MAX_STORED_PANES, storedSidebarContent } from './stored-layout'
 import { storedTabs } from './stored-tabs'
 import { MAX_QUIT_SANDBOXES, quitSandboxAnswerSchema, quitSandboxSchema, type QuitSandbox } from '../sandbox/quitting'
+import { PLUGIN_LIFECYCLE } from '../plugins/lifecycle'
 import { CLI_NAME } from '../plugins/define'
 import { FAILURE_REASONS } from '../plugins/failure'
 import { entry, MAX_PATH, requestId } from './values'
@@ -102,6 +103,10 @@ const quitQuestion = schemaOf<QuitQuestion>()(
 
 const layoutWriteOutcome = v.picklist(['stored', 'superseded', 'failed'])
 export type LayoutWriteOutcome = v.InferOutput<typeof layoutWriteOutcome>
+
+const pluginLifecycle = v.array(
+  v.object({ id: v.pipe(v.string(), v.maxLength(200)), lifecycle: v.picklist(PLUGIN_LIFECYCLE) })
+)
 
 export const app = {
   /**
@@ -272,17 +277,17 @@ export const app = {
    */
   unsavedQuestion: event('app.unsaved-question', v.number(), { role: 'command' }),
   answerUnsaved: message('app.answer-unsaved', { in: v.object({ requestId, unsaved: v.boolean() }) }),
-  /**
-   * Vor dem Abschalten einer Kern-Erweiterung (erweiterungen/07, 08): Jedes Fenster eines Ordners schließt erst
-   * ihre Felder, wie beim Schließen einer geänderten Datei, eines nach dem anderen; dann fragt das schaltende Fenster
-   * nach ihrer laufenden Arbeit wie beim Beenden (`quitQuestion`). `true`: Sie darf aus. Ändert selbst nichts
-   * (`reads`): Abgeschaltet wird danach über `settings.set`, gespeichert in den Fenstern über ihre eigenen Anfragen.
-   */
-  mayDisablePlugin: request('app.may-disable-plugin', {
-    in: v.object({ id: v.pipe(v.string(), v.maxLength(200), v.regex(CLI_NAME)) }),
-    out: v.boolean(),
-    reads: true
+  /** Der Dienst prüft laufende Arbeit und schreibt die Wahl für eine einzelne Erweiterung. */
+  switchPlugin: request('app.switch-plugin', {
+    in: v.object({
+      id: v.pipe(v.string(), v.maxLength(200), v.regex(CLI_NAME)),
+      action: v.picklist(['enable', 'disable', 'retry'])
+    }),
+    out: v.boolean()
   }),
+  /** Verfügbare Kern-Hauptteile im Profil. Lesen startet keine Erweiterung. */
+  pluginLifecycle: request('app.plugin-lifecycle', { in: none, out: pluginLifecycle, reads: true }),
+  pluginLifecycleChanged: event('app.plugin-lifecycle-changed', pluginLifecycle, { role: 'state' }),
   /**
    * Die Kern-Erweiterungen, deren Start im Hauptprozess fehlschlug, mit Grund (erweiterungen/07, `switchMainPlugins`):
    * Die Liste zeigt sie als „fehlgeschlagen“; wer sie nutzt, als „braucht X“. Aus und wieder ein versucht es neu.

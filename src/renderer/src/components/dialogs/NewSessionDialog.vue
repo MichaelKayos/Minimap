@@ -25,13 +25,13 @@ import NewAgentOptions from './NewAgentOptions.vue'
 import SessionStartApproval from './SessionStartApproval.vue'
 import AccountChoice from './AccountChoice.vue'
 import SessionTargetChoice from './SessionTargetChoice.vue'
+import CloudSessionButton from './CloudSessionButton.vue'
 import NewSessionSummary from './NewSessionSummary.vue'
 import NewSessionSettings from './NewSessionSettings.vue'
 import NewSessionActions from './NewSessionActions.vue'
 import NewSessionWorkContexts from './NewSessionWorkContexts.vue'
 import NewSessionCaption from './NewSessionCaption.vue'
-import { ticketSubtitle } from '../../sessions/dialog-preset'
-import type { DialogPreset, SessionLink } from '../../sessions/dialog-preset'
+import { ticketSubtitle, type DialogPreset, type SessionLink } from '../../sessions/dialog-preset'
 import { useDialogTicket } from '../../composables/use-dialog-ticket'
 import { useNewSessionWorktree } from '../../composables/use-new-session-worktree'
 import { useDesignSystemRequest } from '../../composables/use-design-system-request'
@@ -51,7 +51,7 @@ const { accounts, missingName, id: accountId, visible: severalAccounts, signingI
 const providers = useProviderSettingsStore()
 const sidebar = useSidebarActions()
 const launchDirect = useDirectStart()
-const agent = useTemplateRef('agent')
+const agent = useTemplateRef<InstanceType<typeof NewAgentOptions>>('agent')
 const folderSearch = useTemplateRef('folderSearch')
 const linkSearch = useTemplateRef('linkSearch')
 
@@ -175,6 +175,14 @@ function openProviderSettings() {
         <!-- Was die Session mit dem Ticket tut: „Triagieren · #02“ (workflow-board/32), oder woraus das Designsystem entsteht. -->
         <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
       </div>
+      <CloudSessionButton
+        :available="!preset"
+        :disabled="busy"
+        :confirming="fullPending"
+        :named="!!input.name"
+        :draft="!!input.prompt"
+        @opened="$emit('cancel')"
+      />
       <button
         type="button"
         class="button quiet close"

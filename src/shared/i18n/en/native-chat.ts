@@ -55,6 +55,8 @@ export const nativeChat = {
     corrupt: (chat: string) => `${chat} is damaged. The file stays as it is.`,
     'unsupported-version': (chat: string) => `${chat} needs a newer version of Minimap.`,
     incomplete: (chat: string) => `${chat}: messages are missing at the end.`,
+    'draft-versions': (chat: string) =>
+      `An older version also has a draft for ${chat}. Both versions are saved. Check the text and permissions before sending.`,
     'two-versions': (chat: string) =>
       `${chat} was also continued in an older version. That version is kept as a separate file.`,
     'older-state': (chat: string) =>
@@ -207,6 +209,7 @@ export const nativeChat = {
   },
   claudeExpired: 'Claude Code sign-in expired. Sign in to the account under Settings → Accounts, then retry the task.',
   closed: 'Session ended',
+  sendAgain: 'Send again',
   lost: 'Connection lost · outcome unknown',
   proposal: 'Proposal',
   observed: 'Observed change',

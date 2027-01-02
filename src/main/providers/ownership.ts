@@ -14,8 +14,7 @@ export interface WriterLease {
 interface Book {
   fenceFloor?(): number
   get(id: SessionId): SessionRecord | undefined
-  finish(id: SessionId, reason: 'closed'): unknown
-  markWriter(id: SessionId, patch: Pick<SessionRecord, 'writer' | 'fence'>): void
+  writerChanged(id: SessionId, patch: Pick<SessionRecord, 'writer' | 'fence'>): void
 }
 interface Slot {
   fence: number
@@ -40,7 +39,7 @@ export function createSessionOwnership(
     const slot = { fence, by, waiting, key }
     sessions.set(id, slot)
     if (key) threads.add(key)
-    book?.markWriter(id, { fence, writer: { fence, by } })
+    book?.writerChanged(id, { fence, writer: { fence, by } })
     const current = () => sessions.get(id) === slot
     return {
       fence,
@@ -51,7 +50,7 @@ export function createSessionOwnership(
         if (slot.key) threads.delete(slot.key)
         const next = waiting.shift()
         if (next) next.accept(grant(id, next.by, waiting, slot.key))
-        else book?.markWriter(id, { fence, writer: null })
+        else book?.writerChanged(id, { fence, writer: null })
       }
     }
   }
@@ -104,11 +103,7 @@ export function createSessionOwnership(
   }
   return {
     sameSession: (a: SessionId, b: SessionId) => localOf(a) === localOf(b),
-    confirmLost(id: SessionId) {
-      const row = book?.get(id)
-      if (row?.kind === 'native' && row.lifecycle === 'unclear' && !row.writer && !sessions.has(row.id))
-        book?.finish(row.id, 'closed')
-    },
+    occupied: (id: SessionId) => sessions.has(localOf(id)),
     reserve,
     bind,
     request,

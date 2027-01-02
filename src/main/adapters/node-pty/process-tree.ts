@@ -150,8 +150,8 @@ export interface UnixProcesses {
   snapshot(): Promise<ProcessTable | undefined>
   /** Dasselbe sofort, beim Beenden der App: eine für alle Terminals. */
   snapshotNow(): ProcessTable | undefined
-  /** SIGKILL an jede Gruppe und jede PID; was schon weg ist, zählt nicht. */
-  kill(targets: KillTargets): void
+  /** Signal an jede Gruppe und jede PID; was schon weg ist, zählt nicht. */
+  kill(targets: KillTargets, signal?: 'SIGHUP' | 'SIGKILL'): void
 }
 
 /**
@@ -163,10 +163,10 @@ const SNAPSHOT_ARGS = ['-A', '-o', 'pid=', '-o', 'ppid=', '-o', 'pgid=', '-o', '
 /** So lange darf `ps` vor dem Beenden brauchen; danach gilt nur die Wurzel. */
 const SNAPSHOT_LIMIT_MS = 1_000
 
-function signalAll(ids: readonly number[]): void {
+function signalAll(ids: readonly number[], signal: 'SIGHUP' | 'SIGKILL'): void {
   for (const id of ids) {
     try {
-      process.kill(id, 'SIGKILL')
+      process.kill(id, signal)
     } catch {
       // Schon beendet.
     }
@@ -190,9 +190,12 @@ export function psProcesses(self = process.pid): UnixProcesses {
         return undefined
       }
     },
-    kill({ groups, pids }) {
-      signalAll(groups.map((group) => -group))
-      signalAll(pids)
+    kill({ groups, pids }, signal = 'SIGKILL') {
+      signalAll(
+        groups.map((group) => -group),
+        signal
+      )
+      signalAll(pids, signal)
     }
   }
 }

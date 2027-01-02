@@ -43,6 +43,7 @@ export const APP_FILES = {
   /** Was seit der letzten Fassung davon dazukam (remote-control/313). */
   nativeSessionsTail: 'native-sessions-tail.json',
   /** Die letzte Wahl des Besitzers je nativer Session (E329), getrennt, damit eine ältere App ihre Chats weiter liest. */
+  nativeDrafts: 'native-drafts.json',
   nativeOwnerOptions: 'native-owner-options.json',
   /** Welches Gerät „Alles erlauben“ an einer nativen Session einschaltete (remote-control/368), getrennt aus demselben Grund. */
   nativeAllowedBy: 'native-allowed-by.json',

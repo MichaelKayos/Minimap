@@ -2,7 +2,6 @@ import { expect, it, vi } from 'vitest'
 import { createAgentApiGate } from '@src/main/agent-api'
 import { preflightHandlers } from '@src/main/agent-api/sessions/preflight'
 import * as ops from '@src/shared/agent-api/operations/native-preflight'
-import { createSessionOwnership } from '@src/main/providers'
 import { nativeAppData, testSessions } from '@tests/fakes/native-app-data'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
@@ -22,7 +21,7 @@ it('bindet Verlauf, Kontostand und Optionen an den Ordner und prüft die Richtli
     fakeNativeFolders(),
     undefined,
     (root, use) => allowed && root === U && use.profile !== 'approval',
-    createSessionOwnership(readers.register)
+    readers.register.ownership
   )
   try {
     const opened = await native.open(U)

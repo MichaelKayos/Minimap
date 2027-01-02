@@ -1,4 +1,5 @@
 /** Lädt alle Chats aus ihren Dateien (remote-control/375). Eine kaputte betrifft nur ihren Chat und bleibt, wie sie ist. */
+import { teamFileIn } from './chat-team-failures'
 import { createHash } from 'node:crypto'
 import type { ChatFiles } from '../../ports/chat-files'
 import type { Logger } from '../../ports/logger'
@@ -87,6 +88,7 @@ export function readChats(
       reading.cut.push(cutOf(entry))
       log?.error('native-chats.incomplete', chat)
     }
+    if (teamFileIn(present, chat)) read.value.hasTeamFile = true
     reading.chats.set(idOf(entry), read.value)
   }
   return { value: reading }

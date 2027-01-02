@@ -51,10 +51,13 @@ describe('KeyOverviewDialog (hotkeys-anzeigen/03)', () => {
     const mounted = mountOverview()
     const monitor = (): string | undefined => mounted.rows().find((row) => row.startsWith('Systemmonitor'))
     expect(monitor()).toBeDefined()
-    useSettingsStore(mounted.pinia).set('pluginSwitches', { 'system-monitor': 'off' })
+    useSettingsStore(mounted.pinia).values = {
+      ...useSettingsStore(mounted.pinia).values,
+      pluginSwitches: { 'system-monitor': 'off' }
+    }
     await mounted.wrapper.vm.$nextTick()
     expect(monitor()).toBeUndefined()
-    useSettingsStore(mounted.pinia).set('pluginSwitches', {})
+    useSettingsStore(mounted.pinia).values = { ...useSettingsStore(mounted.pinia).values, pluginSwitches: {} }
     await mounted.wrapper.vm.$nextTick()
     expect(monitor()).toBeDefined()
   })

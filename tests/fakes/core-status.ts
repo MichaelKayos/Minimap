@@ -11,6 +11,7 @@ const recorded = (state: PerformanceRecording['state'], minutes = 3): Performanc
 /** Ein Kern ohne Fenster für `core.status` (agenten-zugriff/34), mit der Uhr der Tests; `records` aus deren Register. */
 export const windowlessCore = (records: () => readonly AccessRecord[] = () => []): AgentApiHandlerParts['core'] => ({
   appVersion: () => '1.2.3',
+  listPlugins: async () => ({ plugins: [{ id: 'probe', scope: 'project', lifecycle: 'ready' }] }),
   recording: {
     start: (minutes) => recorded('recording', minutes),
     stop: () => recorded('ended'),

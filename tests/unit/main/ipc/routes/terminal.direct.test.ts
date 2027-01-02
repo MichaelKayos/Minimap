@@ -166,3 +166,19 @@ describe('Ein direktes Terminal zeigt nach dem Neuladen den letzten Bildschirm (
     })
   })
 })
+
+it('gibt einen vorbereiteten Start frei, wenn vor dem Anhängen das Recht entfällt', async () => {
+  const app = world(() => false)
+  const page = fakePage(7)
+  const id = sid('gesperrt')
+  const abandon = vi.fn()
+  const command = { file: 'agent', args: [], env: {}, startMarker: null }
+  app.terminals.beginStart(
+    page,
+    ENVIRONMENT,
+    'posix'
+  )({ id, direct: true, directCommand: { command, cwd: ENVIRONMENT, abandon } })
+  expect(await app.attach(id, page)).toMatchObject({ ok: false })
+  expect(abandon).toHaveBeenCalledOnce()
+  expect(app.ptys.spawned).toHaveLength(0)
+})

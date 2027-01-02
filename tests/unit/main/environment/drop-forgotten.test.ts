@@ -1,4 +1,5 @@
 // sandbox-projekt/08: Ist der Ordner eines entfernten Eintrags gelöscht, holt „Rückgängig“ ihn nicht zurück.
+import { pathPlatformFor } from '@src/shared/path-containment'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +19,7 @@ it('holt nur zurück, was es noch gibt', () => {
   for (const path of paths) mkdirSync(path)
   writeFileSync(join(root, 'environments.json'), JSON.stringify(paths.map((path) => ({ path, openedAt: 1 }))))
   const opener = createEnvironmentOpener({
+    lifecycle: { pathPlatform: pathPlatformFor(process.platform) },
     recents: jsonRecents(createAppData((name) => join(root, name))).environments,
     dialog: fakeSystemHost().dialog,
     registry: { closePage: () => {}, environmentOf: () => null, environmentPages: () => [] },

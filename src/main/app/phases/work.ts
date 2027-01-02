@@ -8,7 +8,7 @@ import { targets } from '../../../shared/provider-settings'
 import { assembleGit } from '../../ipc/plugins/git-assembly'
 import { autopilotWiring, incrementsOf } from '../autopilot-parts'
 import { nativeOccupancy, nativeRegistry } from '../native-lifecycle'
-import { stopRunning } from '../../quit'
+import { sessionControl } from '../../sessions'
 import { createRemovalProtection } from '../pr-removal'
 import { namedChats } from '../named-chats'
 import { automaticTurns, composeStartupStatus, registeredChat } from '../provider-registry'
@@ -160,7 +160,7 @@ export function composeWorkPhase(
     sessionCommands: catalogSessionCommands({
       dependencies: sessionStart,
       needsApproval: (root) => git.worktrees.needsApproval(root),
-      stop: (id) => stopRunning(actions.stop, id),
+      stop: (id) => sessionControl.stop('terminal', actions.stop, id),
       native: nativeSessions,
       sessions,
       book: core.sessionRegister,

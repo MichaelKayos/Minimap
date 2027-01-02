@@ -11,6 +11,8 @@
  * jeder wissen, dass es sie gibt; nur ihr Inhalt bleibt dem Besitzer. Der Grund heißt darum `credential-file`.
  */
 import type { Caller } from '../../shared/agent-api/caller'
+import type { AbsolutePath } from '../../shared/brands'
+import type { EnvironmentFiles } from './environment-files'
 import type { CREDENTIAL_FILE } from '../../shared/credential-files'
 
 /**
@@ -65,6 +67,15 @@ export interface NamesFrom {
 }
 
 export interface DataFolder {
+  /** Die Sicht für allgemeine Dateioperationen. Git-Metadaten bleiben dabei geschlossen (E330). */
+  explorer?: DataFolder
+  /** Prüft Treffer fremder Prozesse noch einmal mit der geschützten Sicht des Aufrufers. */
+  confirmedFinds<T extends { path: string; text?: string }>(
+    files: Pick<EnvironmentFiles, 'list' | 'readBytes'>,
+    folder: AbsolutePath,
+    finds: readonly T[],
+    signal?: AbortSignal
+  ): Promise<T[]>
   /**
    * Ist `path` (voller Pfad) für `caller` zu? Es zählt das aufgelöste Ziel; gibt es das noch nicht, sein tiefster
    * vorhandener Ordner. Lässt sich nicht feststellen, wohin der Pfad führt, ist er zu. Wirft nie.
@@ -185,3 +196,9 @@ type Guards<F> = 'dataFolder' extends keyof F ? ('guarded' extends keyof F ? unk
 /** `files`, wie ein anderer als der Besitzer sie sieht: Der Datenordner liegt außerhalb. */
 export const agentView = <F extends KnowsDataFolder>(files: F & Guards<F>, caller: PathCaller = RECIPIENT): F =>
   files.dataFolder?.view<F>(files, caller) ?? files
+
+/** Wie `agentView`, für Dateien des Projekts einschließlich der Listen und Verweise (E330). */
+export function projectFileView<F extends KnowsDataFolder>(files: F & Guards<F>, caller: PathCaller): F {
+  const rule = files.dataFolder?.explorer
+  return rule ? rule.view<F>({ ...files, dataFolder: rule }, caller) : agentView<F>(files, caller)
+}

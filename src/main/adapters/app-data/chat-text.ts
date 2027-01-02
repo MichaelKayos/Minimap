@@ -76,6 +76,7 @@ export function wholeParts(entry: NativeEntry, through: number): () => Generator
 }
 
 export interface ReadChat {
+  hasTeamFile?: boolean
   entry: NativeEntry
   /** Die höchste Nummer, die irgendwo vergeben ist. */
   last: number

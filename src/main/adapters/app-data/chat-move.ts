@@ -2,6 +2,7 @@
  * Der Umzug der Chats aus der gemeinsamen Datei in je eine eigene (remote-control/375). Umgezogen ist erst, was
  * zurückgelesen und verglichen ist; bis der Stand geschrieben ist, gilt der alte Bestand. Er bleibt danach als Sicherung.
  */
+import { teamFileIn } from './chat-team-failures'
 import { createHash } from 'node:crypto'
 import { isUnattended } from '../../../shared/sessions/native-values'
 import type { ChatFiles } from '../../ports/chat-files'
@@ -94,10 +95,23 @@ export function moveChats(
   // Reste eines abgebrochenen Umzugs: Ihr Chat kann inzwischen gelöscht sein und käme sonst zurück.
   const names = files.names()
   if ('reason' in names) return names
-  const kept = new Set([...chats.keys()].map((id) => wholeName(chatName(id))))
+  const present = new Set(names.value)
+  const kept = new Set<string>()
+  for (const [id, chat] of chats) {
+    const name = chatName(id)
+    kept.add(wholeName(name))
+    if (teamFileIn(present, name)) chat.hasTeamFile = true
+  }
   // Die Startbelege sind vom Journal getrennt. Auch ein neuer Anlauf muss sie noch lesen können.
   for (const name of names.value)
-    if (isOwnName(name) && !name.endsWith('.receipts.json') && !kept.has(name) && 'reason' in files.remove(name))
+    if (
+      isOwnName(name) &&
+      !name.endsWith('.receipts.json') &&
+      !name.endsWith('.team.json') &&
+      !name.endsWith('.team.json.pending') &&
+      !kept.has(name) &&
+      'reason' in files.remove(name)
+    )
       return FAILED
   const stand = { old: stamp, seen, gone: [], leaving: [] }
   const written = writeStand(files, stand)
@@ -174,8 +188,10 @@ export function takeOver(
   /** Ersetzt den Chat von hier. Die Nummern seiner Enden stehen schon im neuen; bleibt eine Datei liegen, zählt sie nicht. */
   function replaced(mine: ReadChat, entry: NativeEntry, isNew: boolean): NativeReply<ReadChat> {
     const written = placed(entry, mine.last + 1, isNew)
-    if ('value' in written)
+    if ('value' in written) {
+      if (mine.hasTeamFile) written.value.hasTeamFile = true
       for (const slot of SLOTS) if (mine.ends[slot]) files.remove(endName(chatName(idOf(entry)), slot))
+    }
     return written
   }
   /** Der Chat, der danach hier gilt. */

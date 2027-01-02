@@ -13,9 +13,11 @@ export interface TerminalObserver {
     kind: 'shell' | 'terminal'
     owner: string
   }): {
-    live(): void
+    live(pid?: number): void
+    identified?(pid: number): void
     end(result: 'ended' | 'unknown'): void
   }
+  discovered?(id: SessionId, handle: SessionId): void
   sessionStarted?(id: SessionId, environment: string, cwd: string, provider?: string): void
   runtime?: RuntimeObserver | undefined
   runtimeEnvironment?(owner: WindowConnection): AbsolutePath | undefined
@@ -35,7 +37,12 @@ export function observeTerminal(
   let finish: ReturnType<RuntimeObserver> | undefined
   return {
     started(instanceId?: string) {
-      registration?.live()
+      const pid = parts?.pty.pid?.()
+      registration?.live(pid)
+      if (!pid && !outcome && registration?.identified)
+        parts?.pty.onPid?.((late) => {
+          if (!outcome) registration.identified?.(late)
+        })
       finish = observer.runtime?.(id, environment, instanceId)
       if (outcome) finish?.(outcome)
     },
@@ -54,13 +61,18 @@ function registerTerminal(observer: TerminalObserver, parts: RuntimeParts, termi
   const environment = observer.runtimeEnvironment?.(parts.owner)
   const cwd = parts.direct?.cwd ?? parts.shellInfo?.folder
   if (!environment || !cwd) return
+  const handle = parts.direct?.id ?? parts.shellInfo?.sessionId
   return observer.trackSession({
     terminalId,
     environment,
     cwd,
     owner: parts.owner.id,
     kind: parts.direct || parts.shellInfo?.agent ? 'terminal' : 'shell',
-    provider: parts.direct?.instanceId ?? parts.shellInfo?.agent ?? parts.shellInfo?.shell ?? 'terminal',
-    ...(parts.direct && { handle: parts.direct.id })
+    provider: terminalProvider(parts),
+    ...(handle ? { handle } : {})
   })
+}
+
+function terminalProvider({ direct, shellInfo }: RuntimeParts) {
+  return direct?.instanceId ?? shellInfo?.agent ?? shellInfo?.shell ?? 'terminal'
 }

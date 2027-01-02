@@ -62,8 +62,8 @@ export declare const kernelEvents: readonly [CoreEventEntry<"session.status-chan
     environment: string & v.Brand<"AbsolutePath">;
 }>, CoreEventEntry<"terminal.ended", {
     terminalId: string & v.Brand<"TerminalId">;
-    kind: "shell" | "start" | "attach" | "direct";
-    end: "exited" | "killed" | "open-failed" | "start-timeout" | "host-lost";
+    kind: "attach" | "start" | "direct" | "shell";
+    end: "exited" | "open-failed" | "start-timeout" | "host-lost" | "killed";
 }>, CoreEventEntry<"files.changed", {
     environment: string & v.Brand<"AbsolutePath">;
     folder: string & v.Brand<"EntryPath">;
@@ -89,7 +89,7 @@ export declare const kernelEvents: readonly [CoreEventEntry<"session.status-chan
     trigger: "event" | "schedule" | "manual" | "completion";
     source?: (string & v.Brand<"RunId">) | undefined;
 }>, CoreEventEntry<"workflow.run-waiting", {
-    for: "human" | "event" | "agent" | "timer" | "limit" | "interceptor";
+    for: "event" | "human" | "agent" | "timer" | "limit" | "interceptor";
     limit?: "steps" | "budget" | undefined;
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     run: string & v.Brand<"RunId">;
@@ -213,8 +213,8 @@ export declare const coreEvents: (CoreEventEntry<"session.status-changed", {
     environment: string & v.Brand<"AbsolutePath">;
 }> | CoreEventEntry<"terminal.ended", {
     terminalId: string & v.Brand<"TerminalId">;
-    kind: "shell" | "start" | "attach" | "direct";
-    end: "exited" | "killed" | "open-failed" | "start-timeout" | "host-lost";
+    kind: "attach" | "start" | "direct" | "shell";
+    end: "exited" | "open-failed" | "start-timeout" | "host-lost" | "killed";
 }> | CoreEventEntry<"files.changed", {
     environment: string & v.Brand<"AbsolutePath">;
     folder: string & v.Brand<"EntryPath">;
@@ -240,7 +240,7 @@ export declare const coreEvents: (CoreEventEntry<"session.status-changed", {
     trigger: "event" | "schedule" | "manual" | "completion";
     source?: (string & v.Brand<"RunId">) | undefined;
 }> | CoreEventEntry<"workflow.run-waiting", {
-    for: "human" | "event" | "agent" | "timer" | "limit" | "interceptor";
+    for: "event" | "human" | "agent" | "timer" | "limit" | "interceptor";
     limit?: "steps" | "budget" | undefined;
     environment?: (string & v.Brand<"AbsolutePath">) | undefined;
     run: string & v.Brand<"RunId">;

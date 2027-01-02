@@ -1,84 +1,8 @@
 /** Beenden und der Stopp aus dem Fenster teilen die echte Reservierung der Terminalverwaltung. */
 import { describe, expect, it, vi } from 'vitest'
-import { checkedAttachId } from '@src/main/adapters/claude-cli'
-import { createConnectionScopes } from '@src/main/page/connection-scope'
-import { mayQuit, type QuitDependencies } from '@src/main/quit/quit'
-import { createStopFromWindow } from '@src/main/quit/stop-from-window'
-import { absolutePath } from '@src/shared/brands'
-import { fakePage } from '@tests/fakes/connection'
-import { fakePtyPort } from '@tests/fakes/pty'
-import { testTerminals } from '@tests/fakes/terminal-registry'
+import { Failed } from '@src/shared/failure'
 import { deferred } from '@tests/support/deferred'
-import { session } from '@tests/unit/builders'
-
-const attachId = checkedAttachId('1234abcd')
-
-function setup(direct = false) {
-  const page = fakePage(1)
-  const environment = { name: 'Repo', path: absolutePath('/repo') }
-  const running = session({ status: 'running', location: direct ? 'app' : 'background' })
-  const background = { location: 'background' as const, attachId }
-  const { scopeOf } = createConnectionScopes(vi.fn())
-  const registry = testTerminals({
-    attachSession: () => ({ file: 'claude', args: [], env: {}, startMarker: null }),
-    pty: fakePtyPort().port,
-    log: { info: vi.fn() },
-    scopeOf
-  })
-  const stopSession = vi.fn(registry.stopSession)
-  const closeTerminal = vi.fn(async () => undefined)
-  const cliStop = vi.fn(async (_id: typeof attachId) => ({ stdout: '', stderr: '', exitCode: 0 }))
-  const pushNow = vi.fn(async () => {})
-  const listedAfresh = vi.fn(async () => background)
-  const stillAllowed = vi.fn(() => true)
-  const askQuit = vi.fn(async () => ({ choice: 'stop' as const }))
-  const deps = {
-    platform: { id: 'win32' },
-    cli: { stop: cliStop },
-    listedNow: async () => background,
-    listedAfresh,
-    continuationOf: async () => undefined,
-    pushNow,
-    forgetLocation: vi.fn(),
-    schedulePush: vi.fn(),
-    terminals: {
-      ...registry,
-      stopSession,
-      closeTerminal,
-      isDirectTerminal: () => direct,
-      hasTerminalWork: () => true
-    },
-    dialog: { message: vi.fn(async () => 0) },
-    scopeOf,
-    windows: {
-      environmentPages: () => [{ page, environment }],
-      focusedPage: () => page,
-      pages: () => [page],
-      focusPage: vi.fn(),
-      environmentOf: () => environment,
-      setProgress: vi.fn()
-    },
-    openSessions: async () => [running],
-    runningShells: async () => 0,
-    leave: { askToLeave: async () => true, stillAllowed, registration: () => undefined },
-    quitQuestion: { askQuit },
-    log: { error: vi.fn() }
-  } satisfies QuitDependencies
-  const stopFromWindow = createStopFromWindow({ askStop: async () => true })
-  return {
-    quit: () => mayQuit(deps),
-    registry,
-    id: running.id,
-    manual: () => stopFromWindow(deps, running.id, 'Entwurf', page, vi.fn()),
-    revoke: () => stillAllowed.mockReturnValue(false),
-    askQuit,
-    stopSession,
-    pushNow,
-    closeTerminal,
-    listedAfresh,
-    cliStop
-  }
-}
+import { attachId, setup } from './quit-stop-fixture'
 
 /** Erst wenn der betreffende Aufruf wirklich läuft, widerruft das Fenster seine Zustimmung. */
 function hold(target: ReturnType<typeof setup>, step: 'pushNow' | 'closeTerminal' | 'listedAfresh') {
@@ -130,6 +54,27 @@ describe('Widerruf während eines Stopps beim Beenden', () => {
     await expect(target.stopSession.mock.results[0]!.value).resolves.toEqual({ ok: true, stopped: false })
   })
 
+  it('meldet einen tatsächlichen Startfehler auch nach dem Widerruf', async () => {
+    const entered = deferred<void>()
+    const release = deferred<void>()
+    const target = setup(false, {
+      async stop() {
+        entered.resolve()
+        await release.promise
+        throw new Failed('not-started', 'Start gescheitert')
+      }
+    })
+    const quit = target.quit()
+    await entered.promise
+    target.revoke()
+    release.resolve()
+    expect(await quit).toBe(false)
+    await expect(target.stopSession.mock.results[0]!.value).resolves.toEqual({
+      ok: false,
+      failure: { kind: 'not-started', message: 'Start gescheitert' }
+    })
+  })
+
   it.each(['Fenster', 'Beenden'])('führt einen geteilten manuellen Stopp einmal aus, zuerst %s', async (first) => {
     const target = setup()
     const blocked = hold(target, 'pushNow')
@@ -153,7 +98,7 @@ describe('Widerruf während eines Stopps beim Beenden', () => {
     expect(await quit).toBe(false)
     expect(await manual).toEqual({ ok: true, stopped: true })
     expect(target.closeTerminal).toHaveBeenCalledOnce()
-    expect(target.cliStop).toHaveBeenCalledExactlyOnceWith(attachId)
+    expect(target.cliStop).toHaveBeenCalledExactlyOnceWith(attachId, expect.any(Function))
   })
 })
 

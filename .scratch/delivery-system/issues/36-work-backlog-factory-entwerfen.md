@@ -1,6 +1,6 @@
 # 36: Vom Wunsch in der Factory-Inbox bis zur lokalen Abnahme
 
-**What to build:** Entwirf das erste Inkrement der Work Backlog Factory. Zeige an einem Auftrag, wie ein Orchestrator mit einer Worker-Vorlage die priorisierte Arbeit verteilt, eine Blockade überbrückt und ein belegtes Ergebnis zur Abnahme vorlegt.
+**What to build:** Entwirf das erste Inkrement der Work Backlog Factory. Vergleiche [denselben Auftrag in beiden Betriebsarten](../specs/work-backlog-factory-uebergaben.md). Zeige lokal, wie ein Orchestrator mit einer Worker-Vorlage die priorisierte Arbeit verteilt, eine Blockade überbrückt und ein belegtes Ergebnis zur Abnahme vorlegt.
 
 **Type:** grilling
 
@@ -10,11 +10,11 @@ Plan: [Work Backlog Factory](../specs/work-backlog-factory.md)
 
 [Einrichtung und Vorschau](../specs/work-backlog-factory-konfiguration.md) · [Ablauf](../specs/work-backlog-factory-ablauf.md) · [Software-Design](../specs/work-backlog-factory-architektur.md)
 
-**Anforderungen:** A1, A2, A3, A4, A5, A6, A7, A8, A9, A10
+**Anforderungen:** A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11
 
 **Zuordnung:** [Delivery System](../spec.md) · [lokaler Draft-PR](../../../.minimap/pull-requests/pr-delivery-system-s-work-backlog-a62e594.md) · Stufe `design`
 
-**Grenze:** Gegenstand des Tickets ist der Entwurf. Der Branch wird im Fork gesichert. Die Implementierung, der Start einer Factory und ein Merge sind nicht beauftragt. Der mobile Clickdummy bleibt [Ticket 14](14-clickdummy-factory.md).
+**Grenze:** Gegenstand des Tickets ist der Entwurf. Der Branch wird im Fork gesichert. Der Entwurf wird in [PR 30](https://github.com/Luis85/Minimap-Fork/pull/30) zusammengeführt. Implementierung, Betrieb und Übernahme nach `main` bleiben offen. Der mobile Clickdummy bleibt [Ticket 14](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/issues/14-clickdummy-factory.md).
 
 ## Abnahmekriterien
 
@@ -28,6 +28,8 @@ Plan: [Work Backlog Factory](../specs/work-backlog-factory.md)
   - Prüfung: review · Einen Befund bis E2 verfolgen. Beim zweiten Befund gehen E2 und beide Befunde an den Menschen. Es gibt keine zweite automatische Korrektur · manual
 - [ ] Rückfragen, Pause, Übernahme, ein unbekannter Startausgang und die Wiederholung eines Ereignisses sind ohne zweite Beauftragung durchgespielt.
   - Prüfung: critical · Gegenproben aus dem Ablauf am Entwurf nachvollziehen · manual
+- [ ] Lokal und im Verbund sind Übernahme, Rückfrage und Ergebnis zum selben Auftrag nachvollziehbar. Im Verbund braucht die Main-Factory keinen eigenen Worker.
+  - Prüfung: review · Den [CSV-Auftrag](../specs/work-backlog-factory-uebergaben.md#derselbe-csv-auftrag-in-beiden-betriebsarten) lokal und mit zwei Subfactories vergleichen. Doppelte Antwort und verspätete Lieferung wie in [49](49-dieselben-uebergaben-lokal-und-zwischen-factories.md) durchspielen · manual
 - [ ] Nutzerentscheidungen, Vorschläge und offene Grenzen für den späteren Bau sind erkennbar.
   - Prüfung: critical · Fachlichen Schnitt und offene Entscheidungen mit dem Nutzer besprechen · manual
 
@@ -61,3 +63,4 @@ Plan: [Work Backlog Factory](../specs/work-backlog-factory.md)
   ```
 
 - 2027-01-01 · Beide betroffenen Testdateien vollständig mit `vitest run --maxWorkers=1 tests/unit/scripts/typecheck-vue.test.ts tests/unit/scripts/ueberblick.test.ts` wiederholt. Alle 27 Tests bestanden mit unveränderten Zeitgrenzen. `quality:change` hat die Codeanalyse für die reine Dokumentationsänderung ausgelassen.
+- 2027-01-01 · Der Nutzer hat beide Betriebsarten gleichgestellt. Die zusätzliche Anforderung A11 und ein weiteres Prüfkriterium verbinden das Beispiel mit den gemeinsamen Übergaben aus Ticket 49. Die fachliche Abnahme und der Nachweis der gemeinsamen Reservierung stehen aus.

@@ -395,7 +395,8 @@ export function createInboxDelivery(parts: DeliveryServiceParts) {
     async ownsSession(root: AbsolutePath, id: SessionId): Promise<boolean> {
       return (await environments.get(root)?.ownsSession(id)) ?? false
     },
-    runningCount(): number {
+    runningCount(root?: AbsolutePath): number {
+      if (root !== undefined) return environments.get(root)?.runningCount() ?? 0
       let count = 0
       for (const environment of environments.values()) count += environment.runningCount()
       return count

@@ -14,7 +14,12 @@ export const extensions = {
   /** Die ruhige Summenzeile über der Liste, wenn welche fehlgeschlagen sind (Abnahme 06). */
   failedCount: (count: number) => `${count} fehlgeschlagen`,
   /** Status als Wort (Q11, Q22, Q23, Q7). */
+  mainState: (word: string) => `Hauptteil ${word}`,
+  rendererState: (word: string) => `Fenster ${word}`,
   state: {
+    registered: 'registriert',
+    ready: 'startbereit',
+    active: 'aktiv',
     on: 'an',
     off: 'aus',
     fixed: 'fest',

@@ -37,8 +37,8 @@ describe('Ein Helfer für viele Terminals', () => {
       { kind: 'data', id: 1, data: 'eins' }
     ])
     expect(sent.filter(({ kind }) => kind === 'started')).toEqual([
-      { kind: 'started', id: 1 },
-      { kind: 'started', id: 2 }
+      { kind: 'started', id: 1, pid: 100 },
+      { kind: 'started', id: 2, pid: 101 }
     ])
   })
 

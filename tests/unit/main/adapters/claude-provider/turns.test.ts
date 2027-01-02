@@ -331,3 +331,14 @@ describe('Studio-Werkzeug im Turn (design-studio/24)', () => {
     expect(args).not.toContain('--disallowedTools')
   })
 })
+
+it('reicht die Freigabe über den Ausgabestrom bis zum Startdienst nach der Anmeldeprobe', async () => {
+  const print = vi.fn<NonNullable<ClaudeProcess['printClaude']>>(async () => ({ reason: 'failed' }))
+  const turns = claudeTurns(cliCallsOver(print), policy)
+  const mayStart = vi.fn(async () => print.mock.calls.length === 0)
+  const values: TurnEvent[] = []
+  for await (const event of turns.startTurn(input, new AbortController().signal, mayStart)) values.push(event)
+  expect(print).toHaveBeenCalledOnce()
+  expect(mayStart).toHaveBeenCalledOnce()
+  expect(values.at(-1)).toEqual({ kind: 'failure', reason: 'canceled' })
+})

@@ -70,11 +70,22 @@ export function collectEvidence(entry: NativeEntry, query: ChangeQuery, files: C
   return result
 }
 
+// Beim Abbruch zwischen Startbeleg und Löschen bleibt das leere Kind ohne eigenen Fehler zurück.
+function unstarted({ parentLink, conversation }: NativeEntry, failures: NativeEntry['failedTeam']) {
+  if (!parentLink || parentLink.failure || conversation.history.length || conversation.snapshot.phase === 'active')
+    return
+  return failures?.find(
+    (row) => row.unstarted && row.id === parentLink.id && row.sessionId === conversation.snapshot.sessionId
+  )
+}
+
 // Nur der beauftragte Lauf darf Ergebnisse liefern. Weitere Gespräche im Kind bleiben privat.
-export function member(entry: NativeEntry): TeamMember | undefined {
+export function member(entry: NativeEntry, failures?: NativeEntry['failedTeam']): TeamMember | undefined {
   const link = entry.parentLink
   if (!link || !(link.kind === 'task' || link.kind === 'review')) return
   const { snapshot, history } = entry.conversation
+  const rejected = unstarted(entry, failures)
+  if (rejected) return rejected
   const turn = history.find((row) => row.commandId === link.id)
   const started = turn?.events.find((event) => event.kind === 'started')
   const active = snapshot.phase === 'active' && snapshot.runId === started?.runId ? snapshot : undefined

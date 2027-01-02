@@ -154,7 +154,7 @@ export function createAppData(pathOf: (file: AppFile) => string, log?: WatchedLo
       const bytes = writeJsonFile(
         path,
         { version: VERSION, ...value },
-        { ...retry, compact: storeOf(file).compact === true }
+        { ...retry, compact: storeOf(file).compact === true, privateFile: file === APP_FILES.nativeDrafts }
       )
       watch.size(file, 'write', bytes)
       return { ok: true }

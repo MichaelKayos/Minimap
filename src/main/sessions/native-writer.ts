@@ -57,7 +57,11 @@ export function nativeWriter(ownership: SessionOwnership, current: () => NativeS
       thread: threadId
     }
   }
-  function reserve() {
+  function reserve(pending?: WriterLease) {
+    if (pending) {
+      if (lease || !ownership.follow(sessionId, pending, alias())) return false
+      lease = pending
+    }
     lease ??= ownership.reserve(sessionId, 'native', alias())
     return !!lease
   }

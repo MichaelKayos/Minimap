@@ -38,6 +38,18 @@ for (const file of ['conpty.node', join('conpty', 'conpty.dll'), join('conpty', 
   if (!existsSync(join(prebuilds, file))) problems.push(`Im Paket fehlt ${file} in ${prebuilds}`)
 }
 
+const koffi = join(
+  unpacked,
+  'resources',
+  'app.asar.unpacked',
+  'node_modules',
+  '@koromix',
+  'koffi-win32-x64',
+  'win32_x64',
+  'koffi.node'
+)
+if (!existsSync(koffi)) problems.push(`Im Paket fehlt ${koffi}`)
+
 const jobObject = join(unpacked, 'resources', 'job-object', 'job_object.node')
 const addon = join(root, 'native', 'job-object')
 const expected =

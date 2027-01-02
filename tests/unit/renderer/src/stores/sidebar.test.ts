@@ -174,9 +174,9 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     await vi.advanceTimersByTimeAsync(0)
     expect(restarted.areaOf('/projekte/b')).toBe('inbox')
     // Ist die Inbox abgeschaltet, zeigt der Ordner Workspace; gemerkt bleibt ihr Bereich (erweiterungen/08).
-    useSettingsStore().set('pluginSwitches', { inbox: 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { inbox: 'off' } }
     expect(restarted.areaOf('/projekte/b')).toBe('workspace')
-    useSettingsStore().set('pluginSwitches', {})
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: {} }
     expect(restarted.areaOf('/projekte/b')).toBe('inbox')
     // Wählt man im Ordner mit dem früheren „sessions“ den Workspace, wird er so gemerkt.
     restarted.setArea('/projekte/a', 'workspace')
@@ -192,7 +192,7 @@ describe('Breite der Seitenleiste im Speicher der Oberfläche (session-baum-seit
     await vi.advanceTimersByTimeAsync(0)
     expect(sidebar.setArea('/projekte/a', registeredArea('studio').id)).toBe(true)
     expect(sidebar.areaOf('/projekte/a')).toBe('studio')
-    useSettingsStore().set('pluginSwitches', { 'design-studio': 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { 'design-studio': 'off' } }
     expect(sidebar.setArea('/projekte/b', registeredArea('studio').id)).toBe(false)
     expect(sidebar.setArea('/projekte/b', 'gibt-es-nicht')).toBe(false)
     expect(sidebar.areaOf('/projekte/b')).toBe('workspace')

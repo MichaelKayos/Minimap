@@ -8,7 +8,10 @@ const [agentsFile, ...call] = process.argv.slice(2)
 writeFileSync(join(dirname(agentsFile), 'start-args.json'), JSON.stringify(call))
 // Die App startet das Terminal im Startordner der Session.
 const cwd = process.cwd()
-const attachId = 'vertraut1'
+// Bei gleicher Attach-ID mit neuer Session-ID erkennt die App ein /clear, auch über eine leere Liste hinweg.
+// Zwei unabhängige Starts im selben Testprozess brauchen darum auch zwei verschiedene kurze Kennungen.
+const sessionId = require('node:crypto').randomUUID()
+const attachId = `vertraut-${sessionId.slice(0, 8)}`
 
 process.stdout.write('\x1b]0;C:\\demo\\claude.exe\x07Vertraust du diesem Ordner? (j/n)')
 process.stdin.setRawMode(true)
@@ -21,7 +24,7 @@ process.stdin.on('data', (data) => {
   if (key !== 'j') return
   const agents = JSON.parse(readFileSync(agentsFile, 'utf8'))
   agents.push({
-    sessionId: '00000000-0000-4000-8000-000000000009', id: attachId, kind: 'background',
+    sessionId, id: attachId, kind: 'background',
     status: 'idle', cwd, startedAt: Date.now()
   })
   writeFileSync(agentsFile, JSON.stringify(agents))

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { spawn } from 'node-pty'
 import { withSocketErrors } from './socket-errors'
+import { previousTerminal } from './previous'
 import { bundledConpty } from './conpty'
 import { OUTPUT_BATCH_MS } from '../../../../shared/terminal/terminal-output'
 import { fatalExit, ptyHost, type PtyMessage, type PtyRequest } from './host'
@@ -50,6 +51,7 @@ if (port) {
       return withSocketErrors(spawn(file, args, options))
     },
     conpty,
+    previousTerminal,
     ...('jobs' in loaded && { jobs: loaded.jobs }),
     killProcess(pid) {
       try {

@@ -167,13 +167,27 @@ describe('Native Verdichtung: Beobachtung, Auftrag und Abschluss', () => {
     const restored = restoredCompactions(requestCompaction([], 'c1', undefined, 1), 7)
     expect(restored?.[0]).toMatchObject({ state: 'uncertain', settled: 7 })
     expect(restoredCompactions(undefined, 7)).toBeUndefined()
-    // Eine späte Meldung zum unklaren Auftrag ist kein Abschluss mehr, aber eine Beobachtung mit Prüfung.
-    const late = play([{ kind: 'compacted', requestId: 'c1', outcome: 'completed' }], { log: restored ?? [] })
+    // Eine späte Meldung mit fremder Kennung ist nur eine Beobachtung.
+    const late = play([{ kind: 'compacted', requestId: 'c2', outcome: 'completed' }], { log: restored ?? [] })
     expect(late.log.map(({ trigger, state }) => [trigger, state])).toEqual([
       ['requested', 'uncertain'],
       ['provider', 'completed']
     ])
     expect(late.done).toEqual([{ kind: 'compaction', sessionId, compactionId: 'observed-1', trigger: 'provider' }])
+  })
+
+  it.each(['completed', 'failed', 'interrupted'])('ordnet den späten Beleg genau einmal zu (%s)', (outcome) => {
+    const log = refuseCompaction(requestCompaction([], 'c1', undefined, 1), 'c1', 'unclear', 2)
+    const event = { kind: 'compacted', requestId: 'c1', outcome }
+    const result = play([event], { log })
+    expect(result.log).toEqual([{ id: 'c1', trigger: 'requested', state: outcome, at: 1, settled: 100 }])
+    expect(
+      compactionBlock({ snapshot: result.state, capabilities: proven, observing: false, log: result.log })
+    ).toBeUndefined()
+    if (outcome === 'completed') {
+      expect(result.done).toEqual([{ kind: 'compaction', sessionId, compactionId: 'c1', trigger: 'requested' }])
+      expect(play([event], result).done).toEqual([])
+    } else expect(result.done).toEqual([])
   })
 
   it('sperrt nach unklarem Ausgang, auch nach einem späteren Lauf, bis der Nutzer entscheidet (S-53)', () => {
@@ -222,4 +236,17 @@ describe('Native Verdichtung: Beobachtung, Auftrag und Abschluss', () => {
     expect(result.log).toEqual([])
     expect(result.done).toEqual([])
   })
+})
+
+it('behält den ungeklärten Auftrag auch bei vollem Protokoll bis zur Entscheidung', () => {
+  const request = requestCompaction([], 'mine', undefined, 1)
+  const log = refuseCompaction(request, 'mine', 'unclear', 2)
+  const events = Array.from({ length: COMPACTION_LOG_LIMIT + 1 }, () => ({ kind: 'compacted', outcome: 'interrupted' }))
+  const after = play(events, { log })
+  expect(after.log).toHaveLength(COMPACTION_LOG_LIMIT)
+  expect(after.log[0]?.id).toBe('mine')
+  const gate = (entries: CompactionLog) =>
+    compactionBlock({ snapshot: after.state, capabilities: proven, observing: false, log: entries })
+  expect(gate(after.log)).toBe('unclear')
+  expect(gate(settleUnclear(after.log))).toBeUndefined()
 })

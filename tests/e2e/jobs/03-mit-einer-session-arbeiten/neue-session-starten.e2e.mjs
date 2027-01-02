@@ -3,9 +3,8 @@
 // Start am Vertrauen, und das Terminal im Rahmen fragt wie Claude Code (tests/e2e/fixtures/fake-claude-bg.cjs).
 // Neben den laufenden Sessions der Vorlage startet die App ohne Rückfrage; die Wahl „Worktree“ nennt
 // ihre Zahl (ADR 0024).
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { byRole, e2eRoot, expect, find, inPage, keys, test } from '../../support/harness.mjs'
+import { trustedStartFolder } from '../../support/start-state.mjs'
+import { byRole, expect, find, inPage, keys, test } from '../../support/harness.mjs'
 import { backToGrid, expectLive, liveText, readmeShot, timesAnnounced } from '../../support/shared.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
 import { useStartState, pasted, received, startSteps, terminalInput } from './ausgangslage.mjs'
@@ -111,7 +110,7 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('agents.json: Claude Code hat die Session angelegt', async () => {
-        await expect.poll(() => readFile(join(e2eRoot, 'agents.json'), 'utf8')).toContain('vertraut1')
+        await expect.poll(trustedStartFolder).toBeTruthy()
       })
     })
   })

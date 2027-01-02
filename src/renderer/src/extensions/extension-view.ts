@@ -4,6 +4,7 @@
  * der Nutzer-Erweiterungen `./user-entries.ts` (Lader, erweiterungen/10); die Vertrauensfrage stellt der Store
  * `extension-trust` (erweiterungen/11).
  */
+import type { PluginLifecycle } from '../../../shared/plugins/lifecycle'
 import type { Language } from '../../../shared/i18n'
 import type { ExtensionPlace } from '../../../shared/extension-api/discover'
 import type { FailureReason } from '../../../shared/plugins/failure'
@@ -50,6 +51,10 @@ export interface ExtensionEntry {
   origin: ExtensionOrigin
   state: ExtensionState
   parts: ExtensionParts
+  /** Kennung der Ordnerinstanz und getrennte Startzustände ihrer beiden Teile (erweiterungen/49). */
+  instance?: string
+  mainState?: PluginLifecycle
+  rendererState?: PluginLifecycle
   /** Für die Vertrauensfrage: seit dem letzten Vertrauen neu am Ort oder geändert (Q7). */
   change?: 'new' | 'changed'
   settings?: SettingField[]

@@ -412,7 +412,7 @@ describe('Ort eines neuen Worktrees beim Start (worktree-management/05)', () => 
     await startNewSession(
       {
         ...dependencies(vi.fn()),
-        terminals: { beginStart },
+        terminals: { beginStart, prepareSession: terminals.prepareSession },
         worktrees: { ...noWorktrees(), locationFolderOf: () => '/ssd/worktrees' }
       },
       absolutePath('/repo'),

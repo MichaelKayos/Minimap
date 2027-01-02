@@ -1,3 +1,4 @@
+import { nativeStarts } from './native-starts'
 import { nativeName } from '../../shared/sessions/native-name'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import {
@@ -127,7 +128,7 @@ export function createHandoffs(sessions: NativeSessions) {
   async function chat(root: AbsolutePath, input: HandoffRequest, checks: Checks): Promise<NativeReply<SessionId>> {
     const provider = sessions.providerFor(input.providerId)
     if (!provider || !input.accountId) return { reason: 'unsupported' }
-    const result = await sessions.openLinked(root, input.folder.path, input.folder.key, provider, {
+    const result = await nativeStarts.linked(sessions, root, input.folder.path, input.folder.key, provider, {
       ...checks,
       accountId: input.accountId,
       text: input.text,

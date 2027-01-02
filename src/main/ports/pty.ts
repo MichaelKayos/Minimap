@@ -83,6 +83,9 @@ export type TreeAge = 'fresh' | 'recent'
 export type PtyProcessEnd = 'root-exited' | 'never-started'
 
 export interface PtyHandle {
+  pid?(): number | undefined
+  /** Einmalige Nachmeldung, falls die Prozessnummer beim Start noch unbekannt ist. */
+  onPid?(report: (pid: number) => void): void
   /**
    * true: Der Adapter hat den Prozess angelegt; Eingabe, Größe und `force`
    * erreichen ihn. Scheitert das Programm danach noch (etwa weil es fehlt),
@@ -108,7 +111,8 @@ export interface PtyHandle {
    * Der erste Aufruf je Art gilt, jeder weitere ist ohne Wirkung; force wartet
    * auf `started`.
    *
-   * Zusage über den Prozessbaum (terminal/25, ADR 0018): Hat die App ein
+   * Mit manual bleibt die Eskalation beim Nutzer. Erst force beendet den Baum.
+   * Sonst gilt die Zusage über den Prozessbaum (terminal/25, ADR 0018): Hat die App ein
    * Terminal beendet, lebt spätestens 1 s nach dem ersten `kill` kein Prozess
    * mehr, den das Beenden trifft (`PtySpawnRequest.tree`), auch wenn das
    * Terminal selbst schon geendet hat; nach `force` sofort. Das harte Ende trifft
@@ -129,7 +133,7 @@ export interface PtyHandle {
    * Terminal lässt, prüft `terminal/57` von Hand.
    * Endet ein Terminal von selbst, bleibt, was es gestartet hat.
    */
-  kill(mode: 'hangup' | 'terminate' | 'force'): void
+  kill(mode: 'hangup' | 'terminate' | 'force', manual?: boolean): void
   /**
    * Der Prozessbaum unter dem Prozess des Terminals, nur auf Anfrage, nie
    * laufend (terminal/49, terminal/74): was das Beenden träfe

@@ -70,6 +70,7 @@ interface Parts extends ReturnType<typeof conversationAccess> {
   resume(): Promise<NativeReply<Conversation>>
   claim(write: boolean, attended: boolean): Promise<NativeReply<Disposable>>
   release(): void
+  markFirst?: ((id: NativeDraft['sessionId'], revision?: string) => boolean) | undefined
   save(): NativeReply<true>
   lost(): void
   persist(): NativeReply<Conversation>
@@ -106,6 +107,7 @@ export function nativeTurns({
   claim,
   release,
   save,
+  markFirst,
   lost,
   persist,
   blocked,
@@ -192,6 +194,13 @@ export function nativeTurns({
       starting(false)
     }
   }
+  function saveBeforeStart(sessionId: NativeDraft['sessionId']): NativeReply<true> {
+    const saved = save()
+    if ('reason' in saved) return saved
+    if (entry.conversation.history.length === 1 && markFirst && !markFirst(sessionId, entry.draft?.revision))
+      return { reason: 'storage' }
+    return saved
+  }
   async function send(
     draft: FramedDraft,
     { fence, owner }: Turn,
@@ -227,7 +236,7 @@ export function nativeTurns({
     entry.ownerOptions = owner
     // `save` ist synchron: Zwischen der Prüfung oben und dem Start kommt nichts dazwischen, auch kein Beenden. Wer es
     // je warten lässt, muss danach Schreibrecht, Verbindung und Beenden noch einmal prüfen.
-    const saved = save()
+    const saved = saveBeforeStart(sessionId)
     if ('reason' in saved) {
       entry.ownerOptions = previous
       withdrawPrompt(history, draft.commandId)

@@ -103,7 +103,7 @@ export function routeInterviews(router: AppRouter, parts: Parts, data: ResearchP
       const stop = new AbortController()
       const current = () => scope.alive && !stop.signal.aborted && match(page, environment) === path
       running.set(id, stop)
-      const untrack = parts.turns?.track(stop)
+      const untrack = parts.turns?.track(stop, path)
       try {
         return await ask(parts, data, { path, page, id, revision, critique, signal: stop.signal, current })
       } finally {

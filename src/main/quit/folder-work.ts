@@ -1,9 +1,7 @@
 /**
- * Ob in einem Ordner noch etwas arbeitet, bevor der Kern ihn als nicht mehr offen führt (agenten-zugriff/47): Fehlt ein
- * ohne Fenster geöffneter Ordner, bleibt er offen, solange dort eine Session, eine Shell, eine Erweiterung oder
- * ein Auftrag eines Workflows läuft.
- * Gezählt wird wie beim Halten des Kerns (`held.ts`), nur für einen Ordner. Was sich nicht feststellen lässt, zählt als
- * Arbeit.
+ * Ob nach dem letzten Fenster oder Client noch Arbeit an die Umgebung gebunden ist (ADR 0073). Es zählen
+ * ihre Sessions einschließlich laufender Stopps, ihre Shells, Erweiterungen und Workflow-Aufträge. Unsichere
+ * Session-Zustände schützen laufende Arbeit wie beim Halten des Kerns (`held.ts`).
  */
 import type { AbsolutePath } from '../../shared/brands'
 import { containsPath, type PathPlatform } from '../../shared/path-containment'
@@ -16,22 +14,27 @@ interface FolderWorkParts extends Pick<SessionParts, 'claudeOn' | 'log'> {
     environmentSessions(environment: AbsolutePath, options: { fresh: boolean }): Promise<Session[]>
   }
   terminals: SessionParts['terminals'] &
-    Pick<Terminals, 'anyStopping' | 'isStartingAt' | 'directTerminalsIn' | 'hasShellsIn'>
+    Pick<Terminals, 'isStopping' | 'isStartingAt' | 'directTerminalsIn' | 'hasShellsIn'>
   nativeSessions: { inFolders: { runningIn(inside: (path: string) => boolean): number } }
-  /** Die laufende Arbeit der Erweiterungen; sie nennt keinen Ordner und zählt darum für jeden. */
-  contributions: { running(): number }
-  /** Die Aufträge der Workflow-Läufe unterwegs; auch sie zählen für jeden Ordner. */
-  workflowJobs(): number
+  contributions: { running(root: AbsolutePath): number }
+  workflowJobs(root: AbsolutePath): number
   pathPlatform: PathPlatform
 }
 
 /** Arbeitet in diesem Ordner oder in einem Worktree seiner Umgebung noch etwas? */
 export async function worksInFolder(parts: FolderWorkParts, folder: AbsolutePath): Promise<boolean> {
   const { sessions, terminals, nativeSessions, contributions, claudeOn, log } = parts
+  let listed: Session[] = []
   const running = await sessionsRun(
     {
       ...{ terminals, claudeOn, log },
-      sessions: { ...sessions, openWindowSessions: (options) => sessions.environmentSessions(folder, options) },
+      sessions: {
+        ...sessions,
+        async openWindowSessions(options) {
+          listed = await sessions.environmentSessions(folder, options)
+          return listed
+        }
+      },
       environmentOpen: () => true
     },
     true
@@ -40,12 +43,12 @@ export async function worksInFolder(parts: FolderWorkParts, folder: AbsolutePath
   // Erst nach dem Warten: Inzwischen kann etwas begonnen haben.
   const inside = (path: string): boolean => containsPath(folder, path, parts.pathPlatform)
   return (
-    terminals.anyStopping() ||
+    listed.some(({ id }) => terminals.isStopping(id)) ||
     terminals.isStartingAt(inside) ||
     terminals.hasShellsIn(inside) ||
     terminals.directTerminalsIn(inside).length > 0 ||
     nativeSessions.inFolders.runningIn(inside) > 0 ||
-    contributions.running() > 0 ||
-    parts.workflowJobs() > 0
+    contributions.running(folder) > 0 ||
+    parts.workflowJobs(folder) > 0
   )
 }

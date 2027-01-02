@@ -31,7 +31,7 @@ import { inboxServerEntry } from '../../../shared/mcp/inbox-server'
 import { CODEX_DECISION_SCHEMA, composeTurnPrompt, turnRefusal } from '../../../shared/prompts/compose'
 import { catalogueTexts, fillPlaceholders, type PromptTextOf } from '../../../shared/prompts/text-of'
 import type { CliCalls } from '../../ports/agent-cli'
-import type { AgentTurns } from '../../ports/agent-provider'
+import type { AgentTurns, TurnGuard } from '../../ports/agent-provider'
 import type { PlatformId } from '../../ports/host-platform'
 import type { HooksFolders } from '../../ports/local-tools'
 import { failure, refusal, turnEvents, type TurnEvents } from '../turn-events'
@@ -67,6 +67,7 @@ const EXIT_MS = 3000
 const SEARCHED = { ...SEARCH_REASONS, unsupported: 'path-unsupported' } as const
 
 interface Prepared {
+  mayStart?: TurnGuard | undefined
   input: TurnInput
   /** Entscheidung und Prompt aus dem Prompt-Modul. */
   text: string
@@ -134,6 +135,7 @@ async function runTurn(
     if ('reason' in thread) return failure(thread.reason)
     const { threadId, folderServer } = thread
     watch.follow(threadId, rpc, folderServer)
+    if (prepared.mayStart && !(await prepared.mayStart())) return failure('permission-required')
     if (stopped) return failure(stopped)
     events.emit({ kind: 'session-bound', sessionId: threadId })
     const sent = await sendTurn(rpc, prepared, threadId)
@@ -230,12 +232,17 @@ export function codexTurns(deps: CodexTurnsDeps): AgentTurns {
   }
 
   return {
-    async *startTurn(candidate, signal) {
+    async *startTurn(candidate, signal, mayStart) {
       const prepared = await prepare(candidate)
       if (signal.aborted || 'reason' in prepared) {
         yield refusal('reason' in prepared ? prepared.reason : 'canceled', signal)
         return
       }
+      if (mayStart && !(await mayStart())) {
+        yield refusal('permission-required', signal)
+        return
+      }
+      prepared.mayStart = mayStart
       const events = turnEvents()
       yield* events.stream((stopped) => runTurn(prepared, { events, open, now }, stopped), signal)
     }

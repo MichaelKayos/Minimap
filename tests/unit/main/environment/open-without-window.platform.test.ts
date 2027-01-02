@@ -1,4 +1,5 @@
 /** Eine Umgebung ohne Fenster öffnen (agenten-zugriff/47): `openWithoutWindow` und `openEnvironments` auf echten Ordnern. */
+import { pathPlatformFor } from '@src/shared/path-containment'
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +18,7 @@ const remember = vi.fn()
 const dialog = { message: vi.fn(), chooseFolder: vi.fn() }
 
 let root: string
+let windowOpened: ReturnType<typeof createEnvironmentOpener>['windowOpened']
 let openWithoutWindow: ReturnType<typeof createEnvironmentOpener>['openWithoutWindow']
 let openEnvironments: ReturnType<typeof createEnvironmentOpener>['openEnvironments']
 let chosenEnvironments: typeof openEnvironments
@@ -38,11 +40,14 @@ beforeEach(() => {
     windows: { show, showRecent: vi.fn() },
     mayCloseShells: async () => true,
     beforeOpen,
-    openedWithoutWindow,
-    closedWithoutWindow,
-    worksIn
+    lifecycle: {
+      pathPlatform: pathPlatformFor(process.platform),
+      opened: openedWithoutWindow,
+      closed: closedWithoutWindow,
+      worksIn
+    }
   } as unknown as Parameters<typeof createEnvironmentOpener>[0])
-  ;({ openWithoutWindow, openEnvironments, chosenEnvironments } = opener)
+  ;({ windowOpened, openWithoutWindow, openEnvironments, chosenEnvironments } = opener)
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -64,7 +69,7 @@ describe('ohne Fenster (agenten-zugriff/47)', () => {
   it('nennt jede offene Umgebung einmal, auch wenn ein Fenster sie zeigt', async () => {
     const real = folder('beides')
     await openWithoutWindow(real)
-    environmentPages.mockReturnValueOnce([{ environment: { path: real } }])
+    windowOpened(absolutePath(real))
     expect(openEnvironments().filter((path) => path === real)).toEqual([real])
   })
 
@@ -73,20 +78,20 @@ describe('ohne Fenster (agenten-zugriff/47)', () => {
     const link = join(root, 'verweis-token')
     symlinkSync(real, link, 'junction')
     // Zeigt der Pfad des Tokens inzwischen woandershin, zählt der Ordner, der wirklich offen ist.
-    await openWithoutWindow(link, () => true, 'client')
+    await openWithoutWindow(link, () => true, { clientId: 'A' })
     expect([openEnvironments().includes(absolutePath(real)), chosenEnvironments()]).toEqual([true, []])
-    environmentPages.mockReturnValue([{ environment: { path: real } }])
+    const shown = windowOpened(absolutePath(real))
     expect(chosenEnvironments()).toEqual([real])
-    environmentPages.mockReturnValue([])
+    shown.dispose()
     openedWithoutWindow.mockClear()
     await openWithoutWindow(real)
     expect(chosenEnvironments()).toEqual([real])
-    expect(openedWithoutWindow).toHaveBeenCalledOnce()
+    expect(openedWithoutWindow).not.toHaveBeenCalled()
     // Fragt danach wieder das Token, bleibt er gewählt.
-    await openWithoutWindow(link, () => true, 'client')
+    await openWithoutWindow(link, () => true, { clientId: 'A' })
     await openWithoutWindow(real)
     expect(chosenEnvironments()).toEqual([real])
-    expect(openedWithoutWindow).toHaveBeenCalledOnce()
+    expect(openedWithoutWindow).not.toHaveBeenCalled()
   })
 
   it('kein Ordner, eine Datei, oder nicht mehr gewollt: nichts ist offen', async () => {
@@ -165,7 +170,7 @@ describe('ein ohne Fenster offener Ordner ist fort (Freigabe P2-1)', () => {
   it('zeigt ihn ein Fenster, auch eins, das erst während der Prüfung aufging, bleibt er offen', async () => {
     const gone = await openedAndGone('im-fenster')
     worksIn.mockImplementationOnce(async () => {
-      environmentPages.mockReturnValueOnce([{ environment: { path: gone } }])
+      windowOpened(absolutePath(gone))
       return false
     })
     expect(await openWithoutWindow(gone)).toEqual({ ok: true })

@@ -30,6 +30,7 @@ export function denied(
   caller: Caller,
   scope: AccessScope<AbsolutePath | undefined>
 ): AgentApiReason | undefined {
+  if (caller.kind === 'starter') return 'no-access'
   const { environment } = scope
   if (!hasHolder(caller)) return caller.environment === environment ? undefined : 'outside-scope'
   if (environment === undefined) return 'outside-scope'

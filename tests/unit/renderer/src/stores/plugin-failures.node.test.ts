@@ -30,7 +30,7 @@ describe('Fehlgeschlagene Kern-Erweiterungen im Fenster (erweiterungen/07)', () 
     expect(running.value.has('inbox')).toBe(false)
 
     failed = []
-    useSettingsStore().set('pluginSwitches', { canvas: 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { canvas: 'off' } }
     await flushPromises()
     expect(store.failures.size).toBe(0)
   })

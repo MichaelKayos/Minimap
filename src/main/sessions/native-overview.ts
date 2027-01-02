@@ -53,8 +53,11 @@ interface Held {
 
 function summary(entry: NativeEntry, accountNumber: number, held: Held): Session {
   const { snapshot, history } = entry.conversation
-  const uncertain = snapshot.phase === 'ended' && snapshot.lastRun?.result.kind === 'unknown'
   const turn = history.at(-1)
+  const uncertain =
+    snapshot.phase === 'ended' &&
+    (snapshot.lastRun?.result.kind === 'unknown' ||
+      (!snapshot.lastRun && turn?.events.at(-1)?.kind === 'connection-lost'))
   const model = snapshot.phase === 'active' ? snapshot.config.model : snapshot.lastRun?.config.model
   const lastMessage = turn?.prompt.slice(0, 500)
   return {
@@ -62,6 +65,7 @@ function summary(entry: NativeEntry, accountNumber: number, held: Held): Session
     kind: 'native',
     providerId: snapshot.providerId,
     accountNumber,
+    ...(uncertain && { unclear: true as const }),
     hasNativeDraft: hasDraft(entry),
     cwd: entry.cwd,
     worktree: entry.cwd === entry.environment ? undefined : entry.cwd,
@@ -106,7 +110,7 @@ function hasDraft({ draft }: NativeEntry) {
 interface Attempts {
   entry: NativeEntry
   start(...args: never[]): Promise<NativeReply<unknown>>
-  resume(confirmLost?: boolean): Promise<NativeReply<unknown>>
+  resume(decision?: import('./session-service').SessionDecision): Promise<NativeReply<unknown>>
 }
 type Overview = SessionList & { reason?: NativeReason; notices?: ChatNotice[] }
 type Listener = (list: Overview) => void
@@ -114,7 +118,7 @@ export function nativeOverview(
   entries: () => NativeReply<NativeEntry[]>,
   save: (only: NativeEntry) => NativeReply<true>,
   unsaved?: (entry: NativeEntry) => boolean,
-  sessionRegister?: import('./session-register').SessionRegister,
+  sessionRegister?: Pick<import('./session-service').SessionService, 'reports'>,
   noticesOf?: (root: AbsolutePath) => ChatNotice[]
 ) {
   let revision = 0
@@ -129,7 +133,13 @@ export function nativeOverview(
     accounts.set(key, number)
     const row = summary(entry, number, { denied: denied.get(entry), settled: settled.get(entry) })
     if (unsaved?.(entry)) row.historyUnsaved = true
-    return sessionRegister?.project(entry.environment, row) ?? row
+    const listed = sessionRegister?.reports.listed(entry.environment, row) ?? row
+    // Der Verlauf bewahrt den Abbruch auch nach einer bestätigten Klärung im Register.
+    if (listed.status === 'ended' && listed.unclear) {
+      const { unclear: _resolved, ...resolved } = listed
+      return { ...resolved, location: 'nowhere' as const }
+    }
+    return listed
   }
   const listeners = new Map<Listener, AbsolutePath>()
   const changes = createStateSource<[root: AbsolutePath]>()
@@ -201,8 +211,8 @@ export function nativeOverview(
         noteAccess(entry, result)
         return result
       },
-      async resume(confirmLost?: boolean) {
-        const result = await resume(confirmLost)
+      async resume(decision?: import('./session-service').SessionDecision) {
+        const result = await resume(decision)
         noteAccess(entry, result)
         return result
       }

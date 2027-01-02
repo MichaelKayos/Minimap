@@ -6,10 +6,11 @@ import electron from 'electron'
 import { build } from 'electron-vite'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { skipAllIf } from '@tests/support/skip'
+import { checkWindowsJob } from '@tests/pty/windows-crash'
 import { windowsCases } from '@tests/pty/windows-cases'
 
 // Ein Bau nur des Hauptprozesses mit seinem echten ?modulePath, ohne App-Fenster.
-// Alle Fälle nacheinander in derselben Electron-Instanz, je Fall ein eigener Arbeitsordner.
+// Die regulären Fälle teilen sich die Instanz. Die beiden Job-Tests laufen separat.
 const suite = describe('PtyPort-Konformität: ConPTY unter Windows', () => {
   const skipped = skipAllIf(process.platform !== 'win32', 'nur unter Windows: echtes ConPTY in Electron')
   let directory: string
@@ -23,7 +24,10 @@ const suite = describe('PtyPort-Konformität: ConPTY unter Windows', () => {
       ignoreConfigWarning: true
     })
     const entry = join(directory, 'main', 'index.js')
-    const selected = suite.tasks.flatMap((task, index) => (task.mode === 'run' ? [String(index)] : []))
+    const selected = suite.tasks
+      .slice(0, windowsCases.length)
+      .flatMap((task, index) => (task.mode === 'run' ? [String(index)] : []))
+    if (!selected.length) return
     const args = ['--user-data-dir=' + join(directory, 'profile'), entry, process.execPath, ...selected]
     await promisify(execFile)(String(electron), args, { windowsHide: true, timeout: 500_000 })
   }, 520_000)
@@ -38,4 +42,12 @@ const suite = describe('PtyPort-Konformität: ConPTY unter Windows', () => {
       if (result !== 'ok') throw new Error(result)
     })
   }
+
+  it('verliert nach einem harten Kernabsturz keinen laufenden Agenten aus der Kontrolle', async () => {
+    await checkWindowsJob(String(electron), directory, 'crash')
+  }, 80000)
+
+  it('stoppt bei laufendem Kern den Agenten aus einem zweiten Prozess über Strg+C und Eskalation', async () => {
+    await checkWindowsJob(String(electron), directory, 'helper')
+  }, 80000)
 })

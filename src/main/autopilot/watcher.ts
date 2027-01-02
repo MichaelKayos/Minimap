@@ -195,7 +195,10 @@ export function createAutopilot(deps: AutopilotDependencies) {
     const before = deps.runs.runs(environmentPath)
     const all = holdAtLimit(queueFor(found, config), before)
     const lane = laneOf(environmentPath, found)
-    const queue = lane.limit(all, lane.leads(all, { ...starts, memory }), { runs: before, starting })
+    const queue = lane.limit(all, lane.leads(all, { ...starts, memory, pendingStarts: found.pendingStarts }), {
+      runs: before,
+      starting
+    })
     const settling = stillSettling(starts.settling, queue, now(), { sessions, gone: [...starts.gone] })
     starts.settling = settling
     const waiting = stillWaiting(starts.waiting, queue, now())
@@ -237,7 +240,7 @@ export function createAutopilot(deps: AutopilotDependencies) {
       store.saveMemory(environmentPath, memory)
     }
     const holds = { limitReading: store.reading(environmentPath), account: accounts.need(environmentPath) }
-    const claims = { settling, waiting, held: starts.held }
+    const claims = { settling, waiting, held: starts.held, pendingStarts: found.pendingStarts }
     const facts = { queue, config, memory, starting, ...claims, running, reserved, ...holds }
     const next = lane.next(facts, { sessions, runs: deps.runs.runs(environmentPath) })
     const candidates = next.starts.filter((ticket) => !handed?.holds(environmentPath, ticket))

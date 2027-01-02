@@ -52,6 +52,7 @@ let drafts = 0
 interface WriteOptions {
   retryBusy?: boolean
   compact?: boolean
+  privateFile?: boolean
   beforeReplace?: () => void
 }
 
@@ -75,7 +76,7 @@ export function writeJsonFile(file: string, value: unknown, options?: WriteOptio
  */
 export function writeJsonFiles(
   files: readonly (readonly [file: string, value: unknown])[],
-  { retryBusy = false, compact = false, beforeReplace }: WriteOptions = {}
+  { retryBusy = false, compact = false, privateFile = false, beforeReplace }: WriteOptions = {}
 ): number {
   // Erst daneben schreiben: Ein Abbruch lässt die alte Datei heil. Der Name ist
   // je Prozess und Aufruf eindeutig, damit zwei Schreiber sich den Entwurf
@@ -88,7 +89,7 @@ export function writeJsonFiles(
     for (const { file, value, draft } of all) {
       mkdirSync(dirname(file), { recursive: true })
       const content = Buffer.from(compact ? JSON.stringify(value) : JSON.stringify(value, null, 2))
-      writeFileSync(draft, content, { flush: true })
+      writeFileSync(draft, content, { flush: true, ...(privateFile && { mode: 0o600, flag: 'wx' }) })
       size += content.length
     }
     beforeReplace?.()

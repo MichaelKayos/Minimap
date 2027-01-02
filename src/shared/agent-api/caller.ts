@@ -60,7 +60,17 @@ export interface DeviceCaller {
   environment?: AbsolutePath | undefined
 }
 
+export const starterIds = ['autopilot', 'workflow', 'automation', 'inbox'] as const
+export type StarterId = (typeof starterIds)[number]
+/** Interne Identität ohne Token, Erteilung oder Weiterruf. */
+export interface StarterCaller {
+  kind: 'starter'
+  id: StarterId
+  environment: AbsolutePath
+}
+
 export type Caller =
+  | StarterCaller
   | DeviceCaller
   | { kind: 'minimap-agent'; agentId: AgentId; sessionId?: SessionId; environment: AbsolutePath; run?: CallerRun }
   | { kind: 'external'; client: ClientId; connection: string; environment: AbsolutePath }

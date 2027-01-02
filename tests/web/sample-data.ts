@@ -351,13 +351,19 @@ export function createSampleTransport(view: WebView, language: 'de' | 'en' = 'de
   answer(contract.updates.state, same({ status: 'off' }))
   answer(contract.updates.check, same({ status: 'off' }))
   // Ohne Hauptprozess hat keine Erweiterung laufende Arbeit: Abschalten geht ohne Rückfrage (erweiterungen/08).
-  answer(app.mayDisablePlugin, same(true))
+  let pluginSwitches = sampleSettings().pluginSwitches
+  answer(app.switchPlugin, ({ id, action }) => {
+    pluginSwitches = { ...pluginSwitches, [id]: action === 'disable' ? 'off' : 'on' }
+    emit(settings.changed, { key: 'pluginSwitches', value: pluginSwitches })
+    return true
+  })
+  answer(app.pluginLifecycle, same([]))
   answer(app.pluginFailures, same([]))
   // Die Gruppe „Erweiterungen“ der Einstellungen: keine Nutzer-Erweiterungen, kein abgesicherter Start.
   answer(contract.userExtensions.list, same([]))
   answer(contract.userExtensions.mode, same({ safeMode: false, announce: false }))
   answer(app.language, same(language))
-  answer(settings.all, sampleSettings)
+  answer(settings.all, () => ({ ...sampleSettings(), pluginSwitches }))
   answer(settings.standing, () => ({ unreadable: [], secrets: { moved: true } }))
   answer(environments.recent, same(recent))
   answer(contract.accounts.list, same([]))

@@ -126,6 +126,8 @@ function fillShapes({ data }: Stores, root: AbsolutePath, name: string) {
   list(f.workflowPolicy, 'projects', { environment: root })
   list(f.workflowRuns, 'runs', { environment: root, run: {} })
   list(f.routines, 'rows', { root })
+  for (const id of [tuple('new:'), sid('chat-' + name)])
+    data.setKey(f.nativeDrafts, id, { environment: root, cwd: root, draft: { text: name } })
   list(f.nativeAutomations, 'jobs', { root, cwd: root })
   list(f.personaEvidence, 'entries', { path: root, persona: name })
   list(f.personaDrafts, 'entries', { path: join(root, 'personas', 'a.md') })

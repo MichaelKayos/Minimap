@@ -5,6 +5,7 @@
  * Aufrufe des eigenen Vertrags reicht sie an den Host und wartet höchstens eine Frist. Im abgesicherten Start startet
  * sie nichts. Prozess und Verbindung sind Ersatzteile; den echten Port prüft `extension-host-port.test.ts`.
  */
+import * as v from 'valibot'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { extensionHost as contract, MAIN_PART_CHARS } from '@src/shared/contract/extension-host'
 import { SLOW_CONSUMER_EXIT } from '@src/shared/extension-api/host-process'
@@ -27,6 +28,30 @@ describe('Start des Erweiterungs-Hosts (erweiterungen/12)', () => {
     host.dispose()
     host.dispose()
     expect(finish.mock.calls).toEqual([['unknown'], ['ended']])
+  })
+
+  it('hält über zehn Codewechsel nur den aktuellen Host und dessen Aufrufe am Leben', async () => {
+    const { host, hosts, connect, setCode } = supervised(['probe'])
+    await host.refresh()
+    let current = connect()
+    for (let generation = 1; generation <= 10; generation++) {
+      const previous = current
+      const pending = host.call('probe', 'lesen', null)
+      setCode('probe', String(generation))
+      await host.refresh()
+      expect(await pending).toEqual({ reason: 'not-running' })
+      expect(hosts.started[generation - 1]?.dispose).toHaveBeenCalledOnce()
+      current = connect()
+      const answer = host.call('probe', 'lesen', null)
+      const { call } = v.parse(contract.called.value, current.send.mock.calls[0]?.[1])
+      host.reply(call, { output: 'alt' }, previous)
+      host.reply(call, { output: generation }, current)
+      expect(await answer).toEqual({ output: generation })
+      // Nur das Lebenszeichen des aktuellen Hosts bleibt angemeldet.
+      expect(vi.getTimerCount()).toBe(1)
+    }
+    host.dispose()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('startet ihn nur mit Haupt-Teilen; der Host holt genau diese', async () => {

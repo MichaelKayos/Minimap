@@ -70,12 +70,14 @@ interface Parts {
 function current(parts: Parts, env: AbsolutePath, found: Look): WatchFacts {
   const config = parts.store.config(env)
   const memory = parts.store.memory(env)
+  const running = occupyingSessions(found.sessions, { failures: memory.failures, runs: parts.runs.runs(env) })
   return {
     ...parts.startsOf(env),
     config,
     memory,
     queue: queueFor(found, config),
-    running: occupyingSessions(found.sessions, { failures: memory.failures, runs: parts.runs.runs(env) }),
+    running,
+    pendingStarts: found.pendingStarts,
     reserved: reservedSlots(memory.failures, parts.now())
   }
 }

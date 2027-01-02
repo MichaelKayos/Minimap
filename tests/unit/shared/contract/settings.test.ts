@@ -4,11 +4,17 @@ import { settings } from '@src/shared/contract/settings'
 import { isWindowKey, SETTING_KEYS, settingDefaults } from '@src/shared/settings'
 
 describe('Vertrag der Einstellungen (app-rahmen/50)', () => {
-  it('nimmt für jeden Schlüssel der Liste seine Vorgabe an, außer dem Zugriff und den MCP-Servern mit eigenem Weg', () => {
+  it('nimmt für jeden Schlüssel der Liste seine Vorgabe an, außer den Schlüsseln mit eigenem Weg', () => {
     const defaults = settingDefaults()
     for (const key of SETTING_KEYS.filter(isWindowKey)) {
       expect.soft(v.is(settings.set.input, { key, value: defaults[key] }), key).toBe(true)
     }
+  })
+
+  it('meldet Schalter an alle Fenster, nimmt aber keine ganze Schalterliste entgegen', () => {
+    const change = { key: 'pluginSwitches', value: { monitor: 'off' } }
+    expect(v.is(settings.set.input, change)).toBe(false)
+    expect(v.is(settings.changed.value, change)).toBe(true)
   })
 
   it('Zugriff setzt dieser Kanal nie, die Meldung darüber geht weiter an alle Fenster (agenten-zugriff/44)', () => {
@@ -21,7 +27,12 @@ describe('Vertrag der Einstellungen (app-rahmen/50)', () => {
   it('lässt Variablen der MCP-Server nur herein, nie hinaus (app-rahmen/133)', () => {
     const list = (value: unknown) => [{ name: 'a', transport: { type: 'stdio', command: 'x', args: [], env: { KEY: value } } }] // prettier-ignore
     const ref = { secret: '0b0e7a3c-6f0e-4d0b-9f43-2f6f1c1f0a11' }
-    expect(SETTING_KEYS.filter((key) => !isWindowKey(key))).toEqual(['agentApiAccess', 'ollamaMcpServers', 'ollamaFolderMcpServers']) // prettier-ignore
+    expect(SETTING_KEYS.filter((key) => !isWindowKey(key)).sort()).toEqual([
+      'agentApiAccess',
+      'ollamaFolderMcpServers',
+      'ollamaMcpServers',
+      'pluginSwitches'
+    ])
     expect(v.is(settings.set.input, { key: 'ollamaMcpServers', value: list(ref) })).toBe(false)
     const [plain, kept] = [list('geheim')[0], list(ref)[0]]
     expect(v.is(settings.saveServers.input, { all: { set: plain }, folder: { set: kept, replaces: 'x' } })).toBe(true)

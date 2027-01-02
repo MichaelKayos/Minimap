@@ -6,12 +6,13 @@
 // hält ein Archiveintrag sie aus dem Raster, damit sich kein Terminal an sie hängt.
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { registerAutopilotRun, removeAutopilotRun } from '../../support/autopilot-session.mjs'
 import { host } from '../../support/driver.mjs'
 import { folderKey } from '../../support/folders.mjs'
-import { byRole, e2eRoot, expect, inPage, test, waitUntil } from '../../support/harness.mjs'
+import { byRole, e2eRoot, expect, inPage, page, restartApp, test, waitUntil } from '../../support/harness.mjs'
 import { publish } from '../../support/inbox-fixture.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { project } from '../../support/shared.mjs'
+import { project, showStartPage, startTitle, expectWindows } from '../../support/shared.mjs'
 import { agentsFile, conversation, useStartState } from './ausgangslage.mjs'
 
 const sessionId = '13a70caf-0000-4000-8000-000000000415'
@@ -68,6 +69,7 @@ async function workingOrchestrator(cwd, archived) {
 /** Der Lauf im Verlauf des Autopiloten, wie ihn ein früherer Start hinterließ. */
 async function knownRun(runsFile, cwd) {
   const run = { ticket, title, sessionId, worktree: cwd, start: Date.now() - 20_000, result: 'running' }
+  await registerAutopilotRun(runsFile, cwd, run, attachId)
   await writeFile(runsFile, JSON.stringify({ [folderKey(cwd)]: [run] }))
 }
 
@@ -93,9 +95,18 @@ async function askInTicket(cwd, state) {
   )
 }
 
-nordlicht(({ restartAndOpenProject }) => {
+nordlicht(({ restartAndOpenProject, start }) => {
   test.describe('Agenten koordinieren › Dem Autopilot antworten', () => {
     const state = useStartState()
+
+    // Nach den Anbieterdateien auch den dauerhaften Startbeleg entfernen. Sonst versucht
+    // das nächste Raster, sich an eine Session ohne Anbieter anzuhängen.
+    test.afterEach(async () => {
+      const file = await appFile('autopilot-runs.json')
+      const cwd = await realpath(project)
+      await restartApp({ whileClosed: () => removeAutopilotRun(file, cwd, sessionId) })
+      start.window = page()
+    })
 
     /** Der Weg von der Frage im Ticket bis zur fortgesetzten Session; `archived`: ohne Terminal der App. */
     async function answerRun({ archived }) {
@@ -163,6 +174,10 @@ nordlicht(({ restartAndOpenProject }) => {
       await test.step('Das Raster hängt das Terminal wieder an die fortgesetzte Session (attach)', async () => {
         await expect.poll(attachStarts, { timeout: 20_000 }).toBe(2)
       })
+      // Erst das aktive Attach lösen, dann darf useStartState den Testanbieter zurücksetzen.
+      start.window = await showStartPage()
+      await host.window.closeAllExcept(startTitle)
+      await expectWindows(startTitle)
     }
 
     test('Die Antwort aus der Inbox setzt den angehaltenen Autopilot-Lauf mit genau diesem Text fort', () =>

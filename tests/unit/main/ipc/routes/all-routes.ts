@@ -104,6 +104,7 @@ export function allRoutes(parts: Record<string, unknown> = {}) {
       // Keine Nutzer-Erweiterungen in der Grundprobe. Einzelne Fälle können die Aufsicht einsetzen.
       extensionHost: { interceptors: () => [], checksReady: async () => {} },
       extensionToolAnswers: { connectEvents: () => {} },
+      quit: { askStop: async () => false },
       quitting: () => false,
       sessionTools: { all: () => [] },
       ...parts

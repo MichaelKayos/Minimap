@@ -37,7 +37,7 @@ export function laneSeat(
   environment: AbsolutePath
 ): Seat {
   const { workflowActors: actors, autopilot } = parts
-  const halting = actors?.haltSessions
+  const halting = actors?.haltTickets
   return fastlane.seat({
     ...sourcesOf(parts),
     environment,

@@ -7,6 +7,7 @@ import { failureHint } from '../../sessions/provider-diagnostics'
 import { useMessages } from '../../composables/use-i18n'
 
 const props = defineProps<{
+  resend?: boolean
   snapshot: NativeSnapshot | undefined
   reason: NativeReason | undefined
   busy: boolean
@@ -21,6 +22,7 @@ const problem = computed(() => {
   const text = t.value
   if (props.disconnected) return text.error
   if (!props.refused) return undefined
+  if (props.reason === 'storage') return messages.value.failures.newSession.storage
   if (props.reason === 'wrong-account') return text.loginChanged
   if (props.reason === 'signed-out') return text.accountChanged
   if (props.reason === 'missing-folder') return text.folderMissing
@@ -45,9 +47,10 @@ const problem = computed(() => {
   </div>
   <p v-if="snapshot?.phase === 'active' && snapshot.control" role="status">{{ t[snapshot.control] }}</p>
   <template v-if="snapshot?.phase === 'ended'">
-    <p v-if="snapshot.lastRun?.result.kind === 'unknown'" role="status">{{ t.lost }}</p>
+    <p v-if="resend" role="status">{{ messages.status.unclearSession }}</p>
+    <p v-else-if="snapshot.lastRun?.result.kind === 'unknown'" role="status">{{ t.lost }}</p>
     <button class="button resume" type="button" :disabled="busy" @click="emit('resume')">
-      {{ messages.sessionDialogs.resume.resume }}
+      {{ resend ? t.sendAgain : messages.sessionDialogs.resume.resume }}
     </button>
   </template>
 </template>

@@ -193,3 +193,124 @@ describe('Prozesse unter dem Terminal aus dem Job-Objekt (terminal/25, für Tick
     expect(without.sent.at(-1)).toEqual({ kind: 'processes', request: 8 })
   })
 })
+
+it('bei einer direkten Session bleibt der Job bis zur ausdrücklichen Bestätigung bestehen', () => {
+  vi.useFakeTimers()
+  try {
+    const { jobs, events } = fakeJobs()
+    const { host, start, ptys } = setup(() => 200, jobs)
+    start(1)
+    host.handle({ kind: 'kill', id: 1, manual: true })
+    expect(ptys[0]!.write).toHaveBeenCalledWith('\x03')
+    expect(ptys[0]!.kill).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(10000)
+    expect(events).toEqual([])
+    host.handle({ kind: 'force', id: 1 })
+    expect(events).toEqual(['signal 200'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('behält nach Strg+C einen laufenden Job auch nach dem Ende der Wurzel bis zur Entscheidung', () => {
+  vi.useFakeTimers()
+  try {
+    const children = [{ pid: 201, name: 'kind' }]
+    const { jobs, events } = fakeJobs(false, children)
+    const { host, start, ptys, sent, killProcess } = setup(() => 200, jobs)
+    start(1)
+    host.handle({ kind: 'kill', id: 1, manual: true })
+    ptys[0]!.end(0)
+    vi.advanceTimersByTime(6000)
+    expect(events).toEqual([])
+    expect(sent.some((item) => item.kind === 'exit')).toBe(false)
+    host.handle({ kind: 'force', id: 1 })
+    expect(events).toEqual(['signal 200'])
+    expect(killProcess).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(3000)
+    expect(sent.some((item) => item.kind === 'exit')).toBe(false)
+    children.length = 0
+    vi.advanceTimersByTime(300)
+    expect(events).toEqual(['signal 200', 'release 200'])
+    expect(sent.at(-1)).toMatchObject({ kind: 'exit', id: 1 })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('erreicht nach dem Kernwechsel nur dieselbe PTY und das zugehörige Job-Objekt', () => {
+  const { jobs, events } = fakeJobs()
+  const dispose = vi.fn()
+  const install = vi.fn((_pid: number, _signal: (force: boolean) => void) => ({
+    stamp: 'beleg',
+    dispose,
+    markStopped: vi.fn()
+  }))
+  const { start, ptys, sent, killProcess } = setup((index) => 42 + index, jobs, install)
+  start(1)
+  start(2)
+  expect(sent).toContainEqual({ kind: 'contained', id: 1, pid: 42, stamp: 'beleg' })
+  const signal = install.mock.calls[0]![1]
+  signal(false)
+  expect(ptys[0]!.write).toHaveBeenCalledWith('\x03')
+  expect(ptys[1]!.write).not.toHaveBeenCalled()
+  expect(events).toHaveLength(0)
+  signal(true)
+  expect(events).toEqual(['signal 42'])
+  expect(killProcess).not.toHaveBeenCalled()
+  ptys[0]!.end(1)
+  expect(dispose).toHaveBeenCalledTimes(1)
+})
+
+it('meldet schon die manuelle Stopp-Anfrage des ursprünglichen Kerns an das nächste Register', () => {
+  const { jobs } = fakeJobs()
+  const markStopped = vi.fn()
+  const { host, start, ptys } = setup(
+    () => 42,
+    jobs,
+    () => ({ stamp: 'beleg', markStopped, dispose: vi.fn() })
+  )
+  start(1)
+  host.handle({ kind: 'kill', id: 1, manual: true })
+  expect(markStopped).toHaveBeenCalledOnce()
+  expect(ptys[0]!.write).toHaveBeenCalledExactlyOnceWith('\x03')
+})
+
+it.each(['fehlt', 'abgelehnt'])('erreicht die PTY auch wenn das Job-Objekt %s, ohne eine PID zu beenden', (reason) => {
+  const dispose = vi.fn()
+  const listen = vi.fn((_pid: number, _signal: (force: boolean) => void) => ({
+    stamp: 'beleg',
+    markStopped: vi.fn(),
+    dispose
+  }))
+  const jobs = reason === 'fehlt' ? undefined : { contain: () => ({ error: 5 }) }
+  const { start, ptys, sent, killProcess } = setup(() => 0, jobs, listen)
+  start(1)
+  const pty = ptys[0]!
+  pty.pid = 42
+  pty.output('bereit')
+  expect(sent).toContainEqual({ kind: 'identified', id: 1, pid: 42, stamp: 'beleg' })
+  expect(sent.some((msg) => msg.kind === 'contained')).toBe(false)
+  const signal = listen.mock.calls[0]![1]
+  signal(false)
+  expect(pty.write).toHaveBeenCalledWith('\x03')
+  expect(pty.kill).not.toHaveBeenCalled()
+  signal(true)
+  expect(pty.kill).toHaveBeenCalledOnce()
+  pty.end(1)
+  signal(true)
+  expect(pty.kill).toHaveBeenCalledOnce()
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(killProcess).not.toHaveBeenCalled()
+})
+
+it('eskaliert nach lokalem Strg+C ohne Job nur über die ursprüngliche PTY', () => {
+  const { host, ptys, start, killProcess } = setup(() => 42)
+  start(1)
+  host.handle({ kind: 'kill', id: 1, manual: true })
+  expect(ptys[0]!.write).toHaveBeenCalledWith('\x03')
+  expect(ptys[0]!.kill).not.toHaveBeenCalled()
+  host.handle({ kind: 'force', id: 1 })
+  expect(ptys[0]!.kill).toHaveBeenCalledOnce()
+  expect(killProcess).not.toHaveBeenCalled()
+})

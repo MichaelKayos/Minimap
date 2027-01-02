@@ -25,9 +25,10 @@ async function served(clientTokenFile: MemoryClientTokenFile = memoryClientToken
   const door = memoryAgentDoor()
   const journal = memoryJournal()
   const said: string[] = []
+  const base = parts(platform.id)
   const app = serveCore(
     {
-      ...parts(platform.id),
+      ...base,
       agentDoorHost: () => door.host,
       clientTokenFile: () => clientTokenFile,
       eventJournal: () => journal,
@@ -71,7 +72,7 @@ async function served(clientTokenFile: MemoryClientTokenFile = memoryClientToken
     expect(said.exitCode).toBe(0)
     return String(said.stdout).trim()
   }
-  return { app, cli, call, create, clientTokenFile, traces: () => [journal.events, said] }
+  return { app, cli, call, create, clientTokenFile, watcher: base.watcher, traces: () => [journal.events, said] }
 }
 
 /** Jede Datei unter dem Profil, als ein Text. */
@@ -126,6 +127,31 @@ describe('minimap token gegen den Kern ohne Fenster (agenten-zugriff/35)', () =>
     expect(await cli(['token', 'revoke', '--name', 'Skript'])).toMatchObject({ exitCode: 0, stderr: '' })
     expect(await call(token, 'core', 'status')).toBe('no-caller')
     expect(await cli(['token', 'list'])).toMatchObject({ stdout: 'keine\n' })
+  })
+
+  it('zwei Clients teilen sich einen Ordnerwächter bis zum letzten token revoke (E420)', async () => {
+    const { call, cli, watcher } = await served()
+    const root = join(run.folder, 'projekt')
+    mkdirSync(root)
+    const connect = async (name: string) => {
+      const created = await cli(['token', 'create', '--folder', root, '--name', name])
+      expect(created.exitCode).toBe(0)
+      const token = String(created.stdout).trim()
+      const status = () => call(token, 'core', 'status')
+      expect(await status()).toBe('ok')
+      return status
+    }
+    const first = await connect('Erster')
+    await vi.waitFor(() => expect(watcher.at(root)).toBeDefined())
+    const original = watcher.at(root)
+    const second = await connect('Zweiter')
+    expect((await cli(['token', 'revoke', '--name', 'Erster'])).exitCode).toBe(0)
+    expect(await first()).toBe('no-caller')
+    expect(watcher.at(root)).toBe(original)
+    expect(await second()).toBe('ok')
+    expect((await cli(['token', 'revoke', '--name', 'Zweiter'])).exitCode).toBe(0)
+    await vi.waitFor(() => expect(watcher.at(root)).toBeUndefined())
+    expect(await second()).toBe('no-caller')
   })
 
   it('nach einem Neustart gilt das Token weiter, die Stufe erst nach grant wieder', async () => {

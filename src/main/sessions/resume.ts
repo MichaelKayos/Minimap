@@ -30,6 +30,8 @@ import { backgroundWriter, launchAttempt, type ManualWriter } from './background
 
 export interface ResumeDependencies extends SessionFolderUse, ManualWriter {
   terminalAllowed?: (root: string, cwd?: string, model?: string, instanceId?: string) => boolean
+  service?: import('./session-service').SessionService | undefined
+  onLaunch?: () => void
   canLaunch?: () => Promise<boolean>
   cli: Pick<ClaudeCli, 'resumeInBackground' | 'stop' | 'remove' | 'checkStart' | 'accountOf' | 'accountStop'>
   /** Prüft den Arbeitsordner der Session. */
@@ -92,7 +94,9 @@ export function resumeSession(
   return deps.terminals.beginResume(sessionId, owner, () => resume(deps, environmentPath, sessionId))
 }
 
-type PromptDependencies = Omit<ResumeDependencies, 'terminals'> & { terminals: Pick<Terminals, 'withBackgroundLease'> }
+export type PromptDependencies = Omit<ResumeDependencies, 'terminals'> & {
+  terminals: Pick<Terminals, 'withBackgroundLease'>
+}
 
 /**
  * Weckt eine gestoppte Session ohne Nutzer mit `prompt` (workflows/84), mit denselben Prüfungen wie das Fortsetzen; kein
@@ -266,14 +270,16 @@ async function runsUnderNewId({ continuationOf, whereabouts }: ResumeChecks, ses
 }
 
 async function resumeInBackground(
-  { deps: { cli, sessionIdOf, holdStarting }, sessionId, cwd, prompt }: ResumeContext,
+  { deps: { cli, sessionIdOf, holdStarting, onLaunch: notify }, sessionId, cwd, prompt }: ResumeContext,
   env: Readonly<Record<string, string>> | undefined,
   accepted?: ReturnType<typeof backgroundWriter>['accepted']
 ): Promise<ResumeClaim> {
-  const launch = () =>
-    prompt === undefined
+  const launch = () => {
+    notify?.()
+    return prompt === undefined
       ? cli.resumeInBackground(sessionId, cwd, env)
       : cli.resumeInBackground(sessionId, cwd, env, prompt)
+  }
   const reply = await launchAttempt(launch, accepted)
   if ('failure' in reply) return reply
   const { attachId, output, copy, removed } = reply

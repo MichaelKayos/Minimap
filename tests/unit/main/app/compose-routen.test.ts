@@ -219,14 +219,16 @@ describe('zwei Aufrufe von compose (architecture/94)', () => {
 
   it('teilen keinen WindowPart: Explorer, Vorschau, Canvas und Suche baut jeder Zusammenbau selbst (architecture/99)', async () => {
     const used = [vi.spyOn(WindowPart.prototype, 'of'), vi.spyOn(WindowPart.prototype, 'find')]
-    const partsOf = (shell: ReturnType<typeof fakeShell>): Set<unknown> => {
+    const partsOf = async (shell: ReturnType<typeof fakeShell>): Promise<Set<unknown>> => {
       for (const spy of used) spy.mockClear()
-      const page = { id: 7 }
+      const page = fakePage(7)
+      started.environmentPages = [page]
       shell.send(explorer.showFolders.channel, page, [])
       shell.send(preview.show.channel, page, { slot: 'p1' })
       // Der Kanal als Text: Der Test übersetzt auch ohne die Kern-Erweiterung Canvas (erweiterungen/22).
       shell.send('canvas.show', page, { slot: 'p1' })
       shell.send(search.stop.channel, page)
+      await settle()
       return new Set(used.flatMap((spy) => spy.mock.contexts))
     }
     const first = fakeShell()
@@ -235,8 +237,8 @@ describe('zwei Aufrufe von compose (architecture/94)', () => {
     const two = compose(parts(), second.shell)
     await settle()
 
-    const partsOne = partsOf(first)
-    const partsTwo = partsOf(second)
+    const partsOne = await partsOf(first)
+    const partsTwo = await partsOf(second)
 
     // Je Bereich ein Teil: Explorer, Vorschau, Canvas, Suche. Branch und Checkout gehören der Umgebung (git/12).
     expect(partsOne.size).toBe(4)

@@ -69,6 +69,7 @@ const FILES = {
   sessionRegister: { grows: 'sessions', shared: true, chat: { by: '`forget` des Registers' } },
   nativeSessions: { grows: 'nothing', compact: true, chat: WITH_CHAT },
   nativeSessionsTail: { grows: 'nothing', compact: true, chat: WITH_CHAT },
+  nativeDrafts: { shared: true, grows: 'content', chat: 'key' },
   nativeOwnerOptions: { grows: 'sessions', chat: 'rows' },
   nativeAllowedBy: { grows: 'sessions', chat: 'rows' },
   nativeCommandReceipts: { grows: 'nothing', compact: true, chat: 'rows' },

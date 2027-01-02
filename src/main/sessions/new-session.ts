@@ -25,15 +25,15 @@ import {
 import type { SetupOrigin } from '../../shared/git/worktree-setup'
 import { gitFolder } from '../../shared/git/worktrees'
 import type { WorktreeRequest } from '../../shared/new-session'
-import { launch } from './launch-background'
+import { launchPrepared, type StartedOutcome } from './terminal-launch'
 import type { TerminalCall } from '../../shared/claude/claude-cli'
-import { startTools, type StartToolParts, type StartTools } from './start-tools'
-import { launchDirect, type DirectStartOutcome } from './direct-start'
-import { startRefusal } from './start-gate'
+import { startTools, type StartToolParts } from './start-tools'
+
+import { preparationFailure, startRefusal } from './start-gate'
 import { fillStartInput } from './start-context'
 import { backgroundWriter, type ManualWriter } from './background-writer'
 import { resolveFolder } from '../environment'
-import type { AttachId, ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
+import type { ClaudeCli, ShellResult, StartInput } from '../ports/claude-cli'
 import type { ClaudeData } from '../ports/claude-data'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { HostPlatform } from '../ports/host-platform'
@@ -44,6 +44,8 @@ export type { StartInput }
 
 /** Was der Start von außen braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface NewSessionDependencies extends ManualWriter, StartToolParts {
+  starter?: import('../ports/starter-access').StarterOrigin | undefined
+  request?: string | undefined
   literalPrompt?: boolean
   /** Liest `{{branch}}` und `{{base}}` außerhalb eines Worktrees (cli-aufrufe/36); ohne ihn bleiben sie dort leer. */
   gitCli?: BranchReads | undefined
@@ -69,7 +71,7 @@ export interface NewSessionDependencies extends ManualWriter, StartToolParts {
    * reserviert, mit der kurzen ID aus dem Start (`claude agents` nennt eine
    * frische Session oft noch nicht).
    */
-  terminals: Pick<Terminals, 'beginStart'>
+  terminals: Pick<Terminals, 'beginStart' | 'prepareSession'>
   /**
    * Die Worktrees der Umgebung (worktree-management/04): `create` legt einen
    * neuen an, `rootsOf` nennt die vorhandenen.
@@ -330,31 +332,6 @@ async function placeWithWorktree(
   return place
 }
 
-type StartedOutcome = { sessionId: SessionId; attachId: AttachId; cwd: AbsolutePath } | DirectStartOutcome
-
-async function launchPrepared(
-  dependencies: NewSessionDependencies,
-  filled: StartInput,
-  cwd: AbsolutePath,
-  env: Readonly<Record<string, string>> | undefined,
-  options: {
-    configs: StartTools['configs']
-    progress: (phase: StartPhase) => void
-    viaTerminal: RunInTerminal | undefined
-    accepted?: ReturnType<typeof backgroundWriter>['accepted'] | undefined
-  }
-): Promise<StartedOutcome> {
-  const direct = dependencies.directTerminalFor?.(filled.providerId)
-  if (direct) return launchDirect(dependencies, direct, filled, cwd, env, options.progress)
-  if (filled.providerId && filled.providerId !== DEFAULT_PROVIDER_ID)
-    return { failure: { kind: 'invalid-input', message: messages().failures.common.executionDenied } }
-  return launch(dependencies, { ...filled, ...options.configs }, cwd, env, {
-    progress: options.progress,
-    viaTerminal: options.viaTerminal,
-    accepted: options.accepted
-  })
-}
-
 async function start(
   dependencies: NewSessionDependencies,
   environmentPath: AbsolutePath,
@@ -377,25 +354,52 @@ async function start(
   // Studio-Werkzeug und Arbeitsstand-Zugang nur bei diesem ersten Start (design-studio/24, Ticket 69).
   const direct = !!dependencies.directTerminalFor?.(input.providerId)
   const tools = await startTools(dependencies, { environment: environmentPath, root, cwd, direct }, input)
+  const prepareTicket = () => {
+    const handle = direct ? dependencies.createSessionId?.() : undefined
+    return dependencies.terminals.prepareSession({
+      direct,
+      place: { environment: environmentPath, cwd, ...(worktree && { worktree: root }) },
+      provider: filled.providerId ?? DEFAULT_PROVIDER_ID,
+      account: filled.account,
+      request: dependencies.request,
+      starter: dependencies.starter,
+      ...(handle && { handle })
+    })
+  }
   let reservation: ReturnType<typeof backgroundWriter> | undefined
   let bound = false
   try {
     if (dependencies.reserveManual) {
       const lease = await dependencies.reserveManual(cwd)
-      if (!lease) return { failure: { kind: 'busy', message: messages().nativeChat.writer.busy } }
+      if (!lease) return preparationFailure('busy')
       reservation = backgroundWriter(dependencies, cwd, lease)
       const late = refusal()
       if (late) return late
     }
-    const started = await launchPrepared(dependencies, filled, cwd, env, {
+    const ticket = prepareTicket()
+    if ('reason' in ticket) return preparationFailure(ticket.reason)
+    const prepared = direct ? { ...dependencies, createSessionId: () => ticket.id } : dependencies
+    const started = await launchPrepared(prepared, filled, cwd, env, {
       configs: tools.configs,
       progress,
       viaTerminal,
-      accepted: reservation?.accepted
+      accepted(id) {
+        ticket.accepted(id)
+        return reservation?.accepted(id)
+      }
+    }).catch((error: unknown) => {
+      ticket.failed(!direct)
+      throw error
     })
-    if ('failure' in started) return started
+    if ('failure' in started) {
+      ticket.failed()
+      return started
+    }
+    if (!ticket.confirm(started.sessionId)) return preparationFailure('storage')
     tools.bind(started.sessionId)
     bound = true
+    if ('directCommand' in started)
+      return { ...started, directCommand: { ...started.directCommand, abandon: () => ticket.failed() } }
     return started
   } finally {
     reservation?.dispose()

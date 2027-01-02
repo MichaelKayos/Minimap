@@ -9,6 +9,65 @@ export const sessionDialogs = {
   agentRole: 'Agentenrolle',
   noAgentRole: 'Ohne vorgegebene Rolle',
   roleDetails: 'Vollständige Rollenanweisung',
+  cloud: {
+    recent: {
+      codex: 'Letzte Codex-Aufträge in diesem Fenster',
+      claude: 'Letzte Claude-Sessions in diesem Fenster',
+      pick: (target: string) => `Ins Eingabefeld übernehmen: ${target}`,
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      copyFailed: 'Kopieren fehlgeschlagen. Versuche es erneut.',
+      forget: (target: string) => `${target} aus der Liste entfernen`
+    },
+    'permission-required': 'Dieses Projekt erlaubt den Anbieter oder das Konto nicht.',
+    'no-folder': 'Der Startordner fehlt.',
+    'no-environment': 'Kein Projekt geöffnet.',
+    title: 'Cloud-Session',
+    action: 'Anbieter und Aktion',
+    codexStart: 'Codex Cloud · Neuer Auftrag',
+    codexStatus: 'Codex Cloud · Status abrufen',
+    codexDiff: 'Codex Cloud · Änderungen anzeigen',
+    claudeStart: 'Claude Code im Web · Neuer Auftrag',
+    claudeAttach: 'Claude Code im Web · Verbinden',
+    environment: 'Kennung der Codex-Umgebung',
+    branch: 'Branch im entfernten Repository',
+    task: 'Kennung des Codex-Auftrags',
+    url: 'Kennung oder Webadresse der Claude-Session',
+    prompt: 'Auftrag für die Cloud',
+    visibility:
+      'Der Auftragstext kann in der Prozessliste dieses Rechners sichtbar sein. Gib keine Zugangsdaten oder vertraulichen Inhalte ein.',
+    transfer: 'Die CLI verwendet ihr Standardkonto. Prüfe vor dem Senden Konto, Tarif und Projektfreigabe.',
+    instructions: {
+      'codex-start':
+        'Codex verwendet den veröffentlichten Branch. Lokale Änderungen fehlen dort. Bewahre die Auftragskennung aus dem Terminal auf.',
+      'codex-status':
+        'Die Auftragskennung steht in der Terminalausgabe des Codex-Starts. Den Status siehst du im Terminal.',
+      'codex-diff':
+        'Gib die Kennung aus der Terminalausgabe des Codex-Starts ein. Der Vergleich ändert keine lokalen Dateien.',
+      'claude-start': 'Claude startet den Auftrag im Web. Prüfe dort, ob er angekommen ist.',
+      'claude-attach': 'Kopiere die Adresse aus Claude Code im Web oder gib die Session-Kennung ein.'
+    },
+    invalid: {
+      environment: 'Gib die Kennung der Codex-Umgebung ein. Leerzeichen sind nicht erlaubt.',
+      branch: 'Gib einen gültigen Git-Branch an, zum Beispiel main oder arbeit/123.',
+      task: 'Gib nur die Codex-Auftragskennung ein, zum Beispiel task_123.',
+      url: 'Verwende session_…, cse_… oder eine Adresse auf https://claude.ai/code/ ohne Zusätze.',
+      'codex-start': 'Prüfe den Auftrag auf Steuerzeichen und die Länge von höchstens 12.000 Zeichen.',
+      'claude-start':
+        'Gib einen Auftrag mit höchstens 12.000 Zeichen ein. Für eine Session-Kennung oder Adresse wähle „Verbinden“.'
+    },
+    run: {
+      'codex-start': 'An Codex senden',
+      'codex-status': 'Status abrufen',
+      'codex-diff': 'Änderungen anzeigen',
+      'claude-start': 'An Claude senden',
+      'claude-attach': 'Mit Claude verbinden'
+    },
+    pending: 'Terminal wird geöffnet …',
+    cancelled: 'Ordnerwahl abgebrochen. Du kannst einen anderen Ordner wählen.',
+    unavailable: 'Cloud-Aufruf nicht verfügbar. Prüfe die Installation und Anmeldung der CLI.',
+    unknown: 'Die Übergabe ist unklar. Prüfe die Webapp, bevor du den Auftrag erneut sendest.'
+  },
   newSession: {
     unsupportedStudio: 'Studio-Rückmeldungen benötigen eine Claude-Code-Session im Hintergrundterminal.',
     native: {

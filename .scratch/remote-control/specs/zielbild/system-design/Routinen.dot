@@ -1,0 +1,25 @@
+digraph R {
+graph [bgcolor="#F8FAFC",pad=0.28,nodesep=.24,ranksep=.32,fontname="DejaVu Sans",labelloc=t,labeljust=l,label=<<FONT POINT-SIZE="11" COLOR="#326585">MINIMAP   /   REMOTE CONTROL   /   PR 26</FONT><BR ALIGN="LEFT"/><FONT POINT-SIZE="22" COLOR="#102D43"><B>Wie eine Routine läuft</B></FONT><BR ALIGN="LEFT"/><BR ALIGN="LEFT"/>>]
+node [fontname="DejaVu Sans",fontsize=13,shape=box,style="filled,rounded",color="#C6D6DF",fillcolor="#FFFFFF",fontcolor="#15364D",margin="0.16,0.12",width=2.58]
+edge [color="#618199",arrowsize=.72,penwidth=1.35]
+phone [label=<<B>Mobile App</B><BR/><FONT POINT-SIZE="11">Manueller Start</FONT>>]
+gate [label=<<B>Gerätezugriff</B><BR/><FONT POINT-SIZE="11">Rechte und Quittung</FONT>>]
+auto [label=<<B>Automatischer Start</B><BR/><FONT POINT-SIZE="11">Uhrzeit oder Ereignis</FONT>>]
+{rank=same;gate;auto}
+phone -> gate
+run [label=<<B>Routinendienst auf dem Rechner</B><BR/><FONT POINT-SIZE="12">Offenes Projekt prüfen<BR/>Doppelstart verhindern · Lauf speichern</FONT>>,width=4.6,fillcolor="#123C54",fontcolor="white",color="#123C54"]
+gate -> run
+auto -> run
+policy [label=<<B>Freigaben und Anbieterwahl</B><BR/><FONT POINT-SIZE="11">Projektregeln · Profil · Konto · Modell</FONT>>,width=4.6]
+run -> policy
+agent [label=<<B>Eine neue Agentensession</B><BR/><FONT POINT-SIZE="11">Claude Code · Codex · Gemini · Ollama<BR/>Werkzeuge und Rechte wie im Agentenprofil</FONT>>,width=4.6,fillcolor="#E5F3FA"]
+policy -> agent
+store [label=<<B>Lokales Laufprotokoll</B><BR/><FONT POINT-SIZE="11">Status und Ergebnis · letzte zehn Läufe</FONT>>,width=4.6]
+agent -> store
+ok [label=<<B>Erfolg gespeichert</B><BR/><FONT POINT-SIZE="11">routine.completed</FONT>>,fillcolor="#D9F4E9",color="#86CBB3"]
+fail [label=<<B>Fehler oder Abbruch</B><BR/><FONT POINT-SIZE="11">Kein Erfolgsereignis</FONT>>,fillcolor="#FFF1DD",color="#E9CA96"]
+store -> ok
+store -> fail
+flow [label=<<B>Workflow</B><BR/><FONT POINT-SIZE="11">Kann darauf reagieren</FONT>>,fillcolor="#D9F4E9",color="#86CBB3"]
+ok -> flow
+}

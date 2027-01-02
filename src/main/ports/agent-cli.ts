@@ -103,6 +103,8 @@ export interface AgentPrograms {
 
 /** Wie ein Aufruf über Pipes läuft; Eingabe und Variablen kommen aus dem Aufruf. */
 export interface AgentCliOptions {
+  /** Nach dem Auflösen des Programms, vor dem Start eines unbeaufsichtigten Auftrags. */
+  mayStart?: (() => Promise<boolean>) | undefined
   /** Vor dem ersten Byte auf stdin muss die schreibende CLI ihre Belegung nachweisen.
    * Nur das Ende des Kindes bestätigt die Freigabe, nicht der Verlust des Workers. */
   beforeInput?: (pid: number | undefined, exited: Promise<void>) => Promise<boolean>
@@ -127,6 +129,8 @@ export type AgentCliResult =
 
 /** Wie ein Aufruf mit der Umgebung der Plattform einmal läuft; `timing` misst die Teile des Starts. */
 export interface AgentRunOptions {
+  /** Wirft bei Widerruf, nach der Vorbereitung und synchron vor jedem Startversuch. */
+  beforeRun?: () => undefined
   cwd?: string
   timing?: string
 }

@@ -34,7 +34,7 @@ describe('usePluginStates: der Schalter der Liste in der Oberfläche (erweiterun
   it('Ausschalten merkt die Erweiterung in der Einstellung, Einschalten schreibt ausdrücklich „an“ (erweiterungen/37)', () => {
     const { states, running, setEnabled } = usePluginStates()
     setEnabled('system-monitor', false)
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { 'system-monitor': 'off' } })
+    expect(api.app.switchPlugin).toHaveBeenLastCalledWith({ id: 'system-monitor', action: 'disable' })
     expect(states.value.get('system-monitor')).toEqual({ state: 'off' })
     expect(running.value.has('system-monitor')).toBe(false)
     setEnabled('system-monitor', true)
@@ -43,7 +43,7 @@ describe('usePluginStates: der Schalter der Liste in der Oberfläche (erweiterun
   })
 
   it('eine fremde Kennung in der Einstellung bleibt beim Schalten stehen', () => {
-    useSettingsStore().set('pluginSwitches', { weg: 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { weg: 'off' } }
     usePluginStates().setEnabled('system-monitor', false)
     expect(useSettingsStore().values.pluginSwitches).toEqual({ weg: 'off', 'system-monitor': 'off' })
   })
@@ -53,9 +53,9 @@ describe('usePluginStates: der Schalter der Liste in der Oberfläche (erweiterun
     const { states, setEnabled } = usePluginStates()
     expect(states.value.get('probe')).toEqual({ state: 'off' })
     setEnabled('probe', true)
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { probe: 'on' } })
+    expect(api.app.switchPlugin).toHaveBeenLastCalledWith({ id: 'probe', action: 'enable' })
     expect(states.value.get('probe')).toEqual({ state: 'ready' })
     setEnabled('probe', false)
-    expect(api.settings.set).toHaveBeenLastCalledWith({ key: 'pluginSwitches', value: { probe: 'off' } })
+    expect(api.app.switchPlugin).toHaveBeenLastCalledWith({ id: 'probe', action: 'disable' })
   })
 })

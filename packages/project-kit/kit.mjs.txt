@@ -1,4 +1,4 @@
-// Minimap Projekt-Kit · Fassung 1 · SHA-256 ab Zeile 2: 0088896785094a4dbf6ba29740d5d2d335973f348d452d5db339147bbce25007
+// Minimap Projekt-Kit · Fassung 1 · SHA-256 ab Zeile 2: e13f43517a1657d6606344132f055fcaf59086c2378afd792011377abe421131
 /* eslint-disable */
 //
 // Fragt dieses Projekt ohne Minimap ab: node .minimap/kit.mjs hilfe
@@ -2387,6 +2387,7 @@ const turnFailureReasonSchema = picklist([
 	"rate-limited",
 	"session-not-found",
 	"session-busy",
+	"storage",
 	"permission-required",
 	"invalid-result",
 	"invalid-input",
@@ -2428,6 +2429,7 @@ const turnSessionSchema = strictObject({
 	id: sessionIdSchema
 });
 const turnInputSchema = strictObject({
+	ephemeral: optional(literal(true)),
 	managedMcp: optional(managedMcp),
 	cwd: custom((value) => typeof value === "string" && /^(?:[A-Za-z]:[\\/]|\/|\\\\)/.test(value)),
 	threadId: nonEmptyText,

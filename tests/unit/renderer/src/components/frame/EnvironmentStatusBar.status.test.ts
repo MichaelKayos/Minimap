@@ -54,7 +54,7 @@ describe('Statuswort in der Fußzeile (erweiterungen/28)', () => {
 
   it('abschalten nimmt den Eintrag weg', async () => {
     const { words, wrapper } = await bar('counted')
-    useSettingsStore().set('pluginSwitches', { 'menue-zaehler': 'off' })
+    useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { 'menue-zaehler': 'off' } }
     await flushPromises()
     expect(words()).toEqual([])
     wrapper.unmount()

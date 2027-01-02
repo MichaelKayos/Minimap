@@ -23,7 +23,6 @@ export const nativeReason = v.picklist([
   'wrong-session',
   'corrupt',
   'unsupported-version',
-  'storage',
   'missing',
   'unavailable',
   'invalid',

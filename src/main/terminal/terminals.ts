@@ -1,3 +1,4 @@
+import { terminalCloser } from './close-terminal'
 /**
  * Baustein „Terminal“: der Zugang zu den Sessions (Start, Fortsetzen, Beenden,
  * Umbenennen, Anhängen) und der Lebenszyklus ihrer Terminals, auch der
@@ -66,6 +67,8 @@ interface ResumeRun {
 
 /** Was die Terminals von außen brauchen. Kommt aus dem Zusammenbau (app/compose.ts). */
 interface TerminalParts extends PtyParts {
+  userWritten?: (id: SessionId) => void
+  prepareSession: import('../ports/session-turns').PrepareTerminal
   ownership: SessionOwnership
   /** Der Bereich eines Fensters: Was es hält, endet mit ihm (`page/connection-scope.ts`). */
   scopeOf: ScopeOf
@@ -161,11 +164,12 @@ export function createTerminals({
     return open && runtimes.get(open.pty)
   }
 
-  const input = createSessionInput({ attachedRuntime, screens, dispatchTerminal })
+  const input = createSessionInput({ attachedRuntime, screens, dispatchTerminal }, ptyParts.userWritten)
 
   const isAttached = (sessionId: SessionId): boolean => sessionId in state.terminals.attached
   const isDirectTerminal = (sessionId: SessionId): boolean =>
-    sessionId in state.terminals.attached && state.terminals.attached[sessionId]?.attachId === undefined
+    (sessionId in state.terminals.attached && state.terminals.attached[sessionId]?.attachId === undefined) ||
+    endingOf(state.terminals, sessionId).some((pty) => state.terminals.ending[pty]?.attachId === undefined)
   const backgroundLeases = createBackgroundLeases()
   const mayEnter = (id: SessionId) => !backgroundLeases.has(id) && writers.enter(id)
   const hasTerminalWork = (sessionId: SessionId): boolean =>
@@ -198,6 +202,10 @@ export function createTerminals({
       forget: () => attempts.delete(attempt),
       busy: detachIncomplete,
       admit(target, generation) {
+        const onDiscovered = (handle: SessionId) => {
+          ptyParts.discovered?.(sessionId, handle)
+          changed()
+        }
         const existing = attachedRuntime(sessionId)
         const effects = dispatch(
           {
@@ -210,7 +218,7 @@ export function createTerminals({
           (effect) =>
             openAttachPty(
               ptyParts,
-              target.discoverSessionId ? { ...target, onDiscovered: () => changed() } : target,
+              target.discoverSessionId ? { ...target, onDiscovered } : target,
               { ...effect, connection: steps.connection },
               asking,
               dispatchTerminal
@@ -273,6 +281,7 @@ export function createTerminals({
         ptyParts.sessionStarted?.(session.id, environment, session.launch?.cwd ?? environment)
       const keep = session && !owner.isClosed() && mayEnter(session.id)
       if (keep && session.directCommand) directCommands.set(session.id, owner.id, session.directCommand)
+      else session?.directCommand?.abandon?.()
       dispatch({ type: 'start-done', start, ...(keep && { session }) })
       if (keep) endWithWindow(owner)
     }
@@ -345,6 +354,7 @@ export function createTerminals({
 
   return {
     attachSession,
+    prepareSession: ptyParts.prepareSession,
     beginStart,
     beginResume,
     stopSession,
@@ -430,11 +440,7 @@ export function createTerminals({
      * Fängt `claude attach` erst danach an, weckt es die Session wieder auf.
      * `busy`: Es endete nicht rechtzeitig; dann beginnt kein Beenden.
      */
-    async closeTerminal(sessionId: SessionId): Promise<Failure | undefined> {
-      dispatchTerminal({ type: 'close', sessionId })
-      await terminalsEnded(sessionId)
-      return endingOf(state.terminals, sessionId).length ? detachIncomplete() : undefined
-    },
+    closeTerminal: terminalCloser(() => state.terminals, runtimes, dispatchTerminal, terminalsEnded, detachIncomplete),
     detachAllTerminals(): void {
       dispatchTerminal({ type: 'detach-all' })
     },

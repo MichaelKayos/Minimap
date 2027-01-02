@@ -2,10 +2,11 @@
  * Die Zeilen des Session-Registers in seiner Datei (sessions/102): lesen und eigene Änderungen eintragen, ohne etwas zu
  * verlieren, das diese Fassung nicht kennt.
  */
+import { occupiesStart } from './starter-claim'
 import type { SessionId } from '../../shared/brands'
 import { readSessionRecord, withUnknown, type SessionRecord } from '../../shared/sessions/session-record'
 import { asObject } from '../../shared/util/as-object'
-import { recordedState } from './session-owners'
+import { recordedState, processState } from './session-owners'
 import { excessSessions } from './session-retention'
 import { standInOf } from './unread-records'
 
@@ -15,7 +16,48 @@ export interface StoredRows {
   unread: { raw: unknown; standIn: SessionRecord | undefined }[]
 }
 
-export function storedRows(root: string, items: readonly unknown[]): StoredRows {
+function storedSession(value: Record<string, unknown>, row: SessionRecord) {
+  const rows = asObject(value['byEnvironment'])[row.place.environment]
+  if (!Array.isArray(rows)) return
+  return readSessionRecord(rows.find((item) => asObject(item)['id'] === row.id))
+}
+
+export function maySettle(next: ReturnType<typeof mergeRows>, row: SessionRecord, sequence?: number) {
+  const saved = next.groups.get(row.place.environment)?.known.get(row.id)
+  if (!saved || saved.row.seq !== sequence || saved.row.lifecycle !== 'ended') return false
+  if (next.refused.some((r) => r.id === row.id)) return false
+  const old = asObject(saved.raw)['seq']
+  return typeof old !== 'number' || old <= row.seq
+}
+
+/** Unter der Profilsperre: Der gespeicherte Auftrag muss noch auf genau diese Übergabe warten. */
+export function mayHandOver(groups: Map<string, StoredRows>, row: SessionRecord) {
+  const saved = groups.get(row.place.environment)?.known.get(row.id)
+  const before = readSessionRecord(saved?.raw)
+  return (
+    before?.origin.firstTurn === 'prepared' &&
+    before.fence <= row.fence &&
+    before.seq < row.seq &&
+    saved?.row.seq === row.seq &&
+    saved.row.fence === row.fence &&
+    saved.row.origin.firstTurn === 'sent'
+  )
+}
+
+export function starterCurrent(file: import('../ports/session-file').SessionFile, row: SessionRecord, format: number) {
+  const saved = file.read()
+  if (!saved.ok || saved.value?.['format'] !== format) return false
+  const other = storedSession(saved.value, row)
+  return (
+    !!other &&
+    other.fence <= row.fence &&
+    !other.origin.userWritten &&
+    other.origin.starter === row.origin.starter &&
+    other.origin.starterRef === row.origin.starterRef
+  )
+}
+
+function storedRows(root: string, items: readonly unknown[]): StoredRows {
   const rows: StoredRows = { known: new Map(), unread: [] }
   for (const raw of items) {
     const row = readSessionRecord(raw)
@@ -101,9 +143,19 @@ export function savedIds(dirty: Iterable<SessionId>, refused: readonly Refused[]
 }
 
 /** Nur eigene Änderungen unter der Profilsperre eintragen. Entfernte Ordner bleiben entfernt, Unbekanntes bleibt stehen. */
-export function mergeRows(previous: unknown, own: Own) {
+export function mergeRows(previous: unknown, own: Own, claim?: SessionId) {
   const { groups, other } = readGroups(previous, own)
   const standIns = Array.from(groups.values()).flatMap(({ unread }) => unread.flatMap(({ standIn }) => standIn ?? []))
+  // Erst unter der Profilsperre entscheidet sich, wer den neuen Lauf startet.
+  const input = claim ? own.records.get(claim) : undefined
+  const occupied =
+    claim &&
+    (standIns.some((row) => row.backend.handles.includes(claim)) ||
+      [...groups.values()].some(
+        (group) =>
+          group.known.has(claim) ||
+          [...group.known.values()].some(({ row }) => row.backend.handles.includes(claim) || occupiesStart(row, input))
+      ))
   const refused = enterOwn(groups, new Set(standIns.flatMap(({ backend }) => backend.handles)), own)
   const removed = excessSessions(
     Array.from(groups.values()).flatMap(({ known }) => Array.from(known.values(), ({ row }) => row))
@@ -118,5 +170,31 @@ export function mergeRows(previous: unknown, own: Own) {
         ...unread.map(({ raw }) => raw)
       ]
   }
-  return { byEnvironment, groups, standIns, removed, refused }
+  return { byEnvironment, groups, standIns, removed, refused, occupied }
+}
+
+/** Zuerst die unlesbaren: Nennt eine andere Zeile dieselbe Session, macht sie sie nicht wieder frei. */
+export function restoreAll(
+  data: Record<string, unknown> | undefined,
+  hold: (row: SessionRecord) => void,
+  restore: (row: SessionRecord) => void
+) {
+  const saved = Object.entries(asObject(data?.['byEnvironment'])).map(([root, items]) =>
+    storedRows(root, Array.isArray(items) ? items : [])
+  )
+  for (const row of saved.flatMap((rows) => rows.unread)) if (row.standIn) hold(row.standIn)
+  for (const { row } of saved.flatMap((rows) => [...rows.known.values()])) restore(row)
+}
+
+/** Nur die unveränderte Reservierung eines beendeten Prozesses darf weg. */
+export function abandoned(file: import('../ports/session-file').SessionFile, row: SessionRecord, FORMAT: number) {
+  const saved = file.read()
+  if (!saved.ok || saved.value?.['format'] !== FORMAT) return false
+  const prior = storedSession(saved.value, row)
+  if (prior?.origin.firstTurn !== 'prepared' || prior.seq !== row.seq || prior.fence !== row.fence) return false
+  return (
+    prior.lifecycle === 'ended' ||
+    !file.turnProcess ||
+    processState(saved.value['sessionOwners'], prior, file.turnProcess) === 'ended'
+  )
 }

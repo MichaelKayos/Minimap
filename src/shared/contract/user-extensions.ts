@@ -13,6 +13,7 @@
  * leise Meldung, wenn der Kern eine Erweiterung mit Grund abschaltet (`disabled`).
  */
 import * as v from 'valibot'
+import { PLUGIN_LIFECYCLE } from '../plugins/lifecycle'
 import { CLI_NAME } from '../plugins/define'
 import { FAILURE_REASONS } from '../plugins/failure'
 import { HASH } from '../extension-api/trust'
@@ -31,6 +32,8 @@ const hash = v.pipe(v.string(), v.regex(HASH))
 /** Hashes je `id` einer Erweiterung. */
 const hashes = v.record(v.pipe(v.string(), v.regex(CLI_NAME), v.maxLength(200)), hash)
 
+const lifecycle = v.picklist(PLUGIN_LIFECYCLE)
+
 const userExtension = v.object({
   id: v.pipe(v.string(), v.maxLength(200)),
   place: v.picklist(['user', 'folder']),
@@ -41,7 +44,8 @@ const userExtension = v.object({
   /** Im Entwicklungsordner bei Entwicklermodus (erweiterungen/13): lädt ohne Vertrauensfrage, mit „Neu laden“. */
   development: v.optional(v.literal(true)),
   /** Das Statuswort ihres Haupt-Teils, wenn er eins setzte (erweiterungen/28). */
-  status: v.optional(statusWord)
+  status: v.optional(statusWord),
+  lifecycle: v.optional(lifecycle)
 })
 
 /** Gespeichert, oder warum nicht: kein Ordner im Fenster, Schreiben gescheitert. */
@@ -118,6 +122,8 @@ export const userExtensions = {
   }),
   /** Startet die App neu, mit oder ohne Erweiterungen von Nutzern; über den Ablauf zum Beenden (Rückfrage). */
   restart: request('user-extensions.restart', { in: v.object({ safeMode: v.boolean() }), out: nothing }),
+  /** Fortschritt des Haupt-Teils im eigenen Geltungsbereich. */
+  lifecycle: event('user-extensions.lifecycle', v.object({ key: instanceKey, lifecycle }), { role: 'state' }),
   /**
    * Das Statuswort des Haupt-Teils einer Instanz (erweiterungen/28), `null`: keins mehr (gesetzt weg, Instanz zu Ende).
    * Das Fenster nimmt nur das Wort der eigenen Instanz.

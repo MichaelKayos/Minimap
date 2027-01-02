@@ -92,6 +92,8 @@ Die Vorgänger 19, 25, 35 und 37 sind seit #289 im Zielzweig vorhanden. Ihre Abn
 
 ## C Gemeinsamer Stand
 
+Der [PluginService](plugin-service.md) bündelt den Laufzeitstand aus 48 und 49 auf der Grundlage von 47. Die Vorgänger und die offenen Prüfungen bleiben erhalten.
+
 | Auftrag | Befund | Direkte Vorgänger |
 | --- | --- | --- |
 | [prozesse-und-zusammenbau/14 · Korrigierte Stände für die Zusammenführung festlegen](../../prozesse-und-zusammenbau/issues/14-integrationsbasis.md) | Integration | erweiterungen/43, erweiterungen/44, erweiterungen/45, erweiterungen/46, workflows/61, kern-und-ports/10 |

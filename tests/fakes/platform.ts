@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { devNull } from 'node:os'
@@ -25,14 +26,12 @@ const isWindows = process.platform === 'win32'
 const claudeLogin = fakeClaudeLogin(join(fixtureRoot, 'claude'))
 /** Mit diesem ersten Auftrag gelingt `claude --bg` (tests/e2e/jobs/03-mit-einer-session-arbeiten). */
 const SLOW_START_PROMPT = 'langsamer Start'
-const SLOW_START_SESSION = '00000000-0000-4000-8000-000000000009'
 /**
  * Enthält der Auftrag diesen Text, gelingt `claude --bg` sofort: der Start ohne
  * Klick (always-on-agents/03), dessen Auftrag aus einer Vorlage und dem Absatz
  * für den Agenten besteht. Wie in der Journey des Autopiloten.
  */
 const AUTOPILOT_PROMPT = 'Autopilot-Ersatz'
-const AUTOPILOT_SESSION = '00000000-0000-4000-8000-000000000030'
 /** Ihr `claude --bg --resume` gelingt. */
 const RESUMABLE_SESSION = '00000000-0000-4000-8000-000000000016'
 
@@ -218,9 +217,9 @@ async function startFakeBackground(args: readonly string[], cwd?: string): Promi
   // Der Start ohne Klick (always-on-agents/03) gelingt sofort, mit dem Namen aus `--name=`.
   if (args.some((arg) => arg.includes(AUTOPILOT_PROMPT))) {
     const name = args.find((arg) => arg.startsWith('--name='))?.slice('--name='.length)
-    return appendBackground(AUTOPILOT_SESSION, 'auto30', cwd, 0, name)
+    return appendBackground(randomUUID(), 'auto30', cwd, 0, name)
   }
-  if (args.includes(SLOW_START_PROMPT)) return appendBackground(SLOW_START_SESSION, 'langsam', cwd, 1000)
+  if (args.includes(SLOW_START_PROMPT)) return appendBackground(randomUUID(), 'langsam', cwd, 1000)
   // Ein Agent, der die Werkzeuge aus `--mcp-config` aufruft (tests/fakes/mcp-agent.ts).
   const agent = await startMcpAgent(fixtureRoot, args, cwd)
   if (agent) return appendBackground(agent.sessionId, agent.id, cwd, 0)

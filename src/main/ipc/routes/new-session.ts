@@ -19,7 +19,7 @@ import type { WindowRegistry } from '../../ports/window-registry'
 import { listFolders, resolveFolder } from '../../environment'
 import {
   provisionShown,
-  startNewSession,
+  terminalStarts,
   type NewSessionDependencies,
   type RunInTerminal,
   type StartInput,
@@ -262,21 +262,23 @@ export function routeNewSession(router: AppRouter, dependencies: NewSessionRoute
           reportSessionProgress(sender, { kind: 'copy', requestId, note })
         }
         const running = cancels.begin(sender, requestId)
-        return startNewSession(
-          manualStart(dependencies, path, sender, running.signal, request?.name),
-          path,
-          input,
-          sender,
-          progress,
-          viaTerminal,
-          request?.worktree,
-          output.write,
-          running.signal,
-          copyNote
-        ).finally(() => {
-          running.end()
-          output.flush()
-        })
+        return terminalStarts
+          .start(
+            manualStart(dependencies, path, sender, running.signal, request?.name),
+            path,
+            input,
+            sender,
+            progress,
+            viaTerminal,
+            request?.worktree,
+            output.write,
+            running.signal,
+            copyNote
+          )
+          .finally(() => {
+            running.end()
+            output.flush()
+          })
       }),
     cancel: async ({ requestId }, sender) => cancels.cancel(sender, requestId),
     form: async (_input, sender): Promise<NewSessionForm> => {

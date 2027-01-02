@@ -14,6 +14,7 @@ import type { TicketStartSettings } from './start-ticket'
 
 /** Was eine Lesung findet; ohne Lesung (`look` gibt `undefined`), solange der Wächter nicht alles kennt. */
 export interface Look {
+  pendingStarts?: readonly import('../../shared/autopilot/slots').PendingStart[] | undefined
   increments?: IncrementPlan | undefined
   /** Der Inkrementplan war nicht lesbar: genug für die Zeitgrenze, nicht für einen Start. */
   planMissing?: true

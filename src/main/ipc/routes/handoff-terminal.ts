@@ -1,6 +1,6 @@
 import * as v from 'valibot'
 import type { WindowConnection } from '../../ports/connection'
-import { startNewSession, type LaunchHandoff } from '../../sessions'
+import { terminalStarts, type LaunchHandoff } from '../../sessions'
 import { isClaudeInstance, isFurtherAccount } from '../../../shared/accounts/instance'
 import { instanceId } from '../../../shared/sessions/provider-target'
 import { targets } from '../../../shared/provider-settings'
@@ -57,7 +57,7 @@ export function chatTerminal(parts: NewSessionDependencies, shell: ShellDependen
     const canLaunch = async () =>
       (!parts.canLaunch || (await parts.canLaunch())) && (await recheck()) && terminalAllowed(root, cwd)
     let launched = false
-    const result = await startNewSession(
+    const result = await terminalStarts.start(
       { ...parts, terminalAllowed, canLaunch, literalPrompt: true, reserveManual: async () => takeWriter() },
       root,
       { folder: '', name: input.name, profile: 'approval', prompt, ...account },

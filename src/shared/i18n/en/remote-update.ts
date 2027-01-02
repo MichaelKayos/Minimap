@@ -23,6 +23,7 @@ export const remoteUpdateText: typeof german = {
     corrupt: (count: number) => `${count} damaged`,
     'unsupported-version': (count: number) => `${count} need a newer version of Minimap`,
     incomplete: (count: number) => `${count} incomplete at the end`,
+    'draft-versions': (count: number) => `${count} with another draft from an older version`,
     'two-versions': (count: number) => `${count} also continued in an older version`,
     'older-state': (count: number) => `${count} with details from an older version`,
     unsure: () => 'Older chats may be missing. Import them on the computer',

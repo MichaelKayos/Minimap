@@ -102,7 +102,7 @@ describe('Abschnitt der Erweiterungs-Entwicklung (erweiterungen/32)', () => {
       })
       mounted.api.answer(contract.extensionDevelopment.state, () => ({ here: true }))
       // Standardmäßig aus: Der Abschnitt läuft erst, wenn die Erweiterung an ist (erweiterungen/37).
-      useSettingsStore().set('pluginSwitches', { 'extension-development': 'on' })
+      useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { 'extension-development': 'on' } }
       usePluginSlotsStore().parts = [
         {
           id: 'extension-development',

@@ -133,6 +133,14 @@ describe('Unix-Suche: was gemerkt gilt (cli-aufrufe/07)', () => {
     expect(shell).toHaveBeenCalledTimes(2)
   })
 
+  it('prüft die Freigabe nach der Programmsuche erneut', async () => {
+    const { platform, shell } = setup(found('/opt/claude'))
+    const mayStart = vi.fn(async () => !shell.mock.calls.length)
+    const options = { deadline: Date.now() + 1000, signal: new AbortController().signal, stdin: '', mayStart }
+    expect(await platform.printClaude!([], options, () => {})).toEqual({ reason: 'canceled' })
+    expect(mayStart).toHaveBeenCalledOnce()
+  })
+
   it('die Login-Shell löst nicht bei jedem Start neu auf, auch ohne Claude nicht', async () => {
     const { platform, shell } = setup(missing)
     const options = { deadline: Date.now() + 1000, signal: new AbortController().signal }

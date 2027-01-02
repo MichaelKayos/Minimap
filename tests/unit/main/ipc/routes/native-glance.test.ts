@@ -1,3 +1,5 @@
+import { sessionsStart } from '@src/shared/agent-api/operations/manage-sessions'
+import { sessionCommands } from '@src/main/agent-api/sessions/commands'
 /**
  * Verweis „Bild“ (agenten-zugriff/11): Erst beim Senden nimmt der Hauptprozess den Blick des Fensters auf, aus dem
  * die Nachricht kommt, und gibt ihn als Bild an den Anbieter; ohne Verweis fragt er die Aufnahme nicht.
@@ -95,15 +97,18 @@ describe('Verweis „Bild“ an der Route (agenten-zugriff/11)', () => {
       { error: vi.fn() }
     )
     const gate = createAgentApiGate({
-      operations: [sessionsSend, sessionsInterrupt, sessionsSteer, sessionsAnswer] as const,
-      handlers: turnHandlers({
-        register,
-        native: () => sessions,
-        history: async () => [],
-        refresh: async () => {
-          throw Error('Claude')
-        }
-      }),
+      operations: [sessionsStart, sessionsSend, sessionsInterrupt, sessionsSteer, sessionsAnswer] as const,
+      handlers: {
+        'sessions.start': sessionCommands()['sessions.start'],
+        ...turnHandlers({
+          register,
+          native: () => sessions,
+          history: async () => [],
+          refresh: async () => {
+            throw Error('Claude')
+          }
+        })
+      },
       access: { check: vi.fn() }
     }).forWindow
     const answer = vi.fn(async (request: Parameters<typeof gate.answer>[0]) =>
@@ -154,6 +159,13 @@ describe('Verweis „Bild“ an der Route (agenten-zugriff/11)', () => {
       })
     ]
     expect(answer.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          operation: sessionsStart.id,
+          caller: { kind: 'owner', window: a.id, environment: '/root' },
+          input: { kind: 'native', provider: 'fake' }
+        })
+      ],
       [
         expect.objectContaining({
           operation: sessionsSend.id,

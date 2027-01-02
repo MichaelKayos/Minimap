@@ -16,7 +16,7 @@ vi.mock('node:worker_threads', async (original) => ({
   }
 }))
 
-function launch() {
+function launch(mayStart?: () => Promise<boolean>) {
   const platform = createWindowsPlatform({
     find: () => ({ found: 'claude.exe', file: 'claude.exe', prefixArgs: [] }),
     exists: () => true,
@@ -30,7 +30,7 @@ function launch() {
   channel.send.mockClear()
   const result = platform.printClaude!(
     [],
-    { stdin: '', signal: controller.signal, deadline: Date.now() + 1000, onInput },
+    { stdin: '', signal: controller.signal, deadline: Date.now() + 1000, onInput, mayStart },
     stdout
   )
   return { controller, onInput, stdout, result }
@@ -58,4 +58,13 @@ it('öffnet bei verspäteter Bereitschaft nach Abbruch keine Eingabe', async () 
   expect(channel.send).toHaveBeenCalledExactlyOnceWith(null)
   expect(onInput).not.toHaveBeenCalled()
   expect(await result).toEqual({ reason: 'canceled' })
+})
+
+it('beauftragt nach Entzug des Profilrechts keinen Windows-Worker', async () => {
+  channel.receive.mockReset()
+  const mayStart = vi.fn(async () => false)
+  const { result } = launch(mayStart)
+  expect(await result).toEqual({ reason: 'canceled' })
+  expect(mayStart).toHaveBeenCalledOnce()
+  expect(channel.receive.getMockImplementation()).toBeUndefined()
 })

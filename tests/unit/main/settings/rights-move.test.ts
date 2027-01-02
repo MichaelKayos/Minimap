@@ -170,7 +170,7 @@ describe('Unlesbar gilt streng (E133)', () => {
     expect(switchedOff(corePlugins, switches())).toEqual(byDefault)
     expect(switchedOff([...corePlugins, { id: 'eigene', origin: 'user' }], switches())).toContain('eigene')
     expect(isSwitchedOff('eigene', corePlugins, switches())).toBe(true)
-    settings.fromWindow({ key: 'pluginSwitches', value: { ...switches(), eigene: 'on' } }, ownWindow, undefined)
+    settings.change({ key: 'pluginSwitches', value: { ...switches(), eigene: 'on' } }, ownWindow)
     expect(isSwitchedOff('eigene', corePlugins, switches())).toBe(false)
     expect(isSwitchedOff('andere', corePlugins, switches())).toBe(true)
   })

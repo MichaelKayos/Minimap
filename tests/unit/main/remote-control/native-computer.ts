@@ -1,4 +1,6 @@
 import { createContributedOperations } from '@src/main/agent-api/contributed-operations'
+import { createSessionEvents } from '@src/main/sessions/session-events'
+import type { SessionService } from '@src/main/sessions'
 import { createStateSource } from '@src/main/page/state-source'
 /** Drei Fenster in zwei Projekten mit einem nativen Anbieter, und was die Fernsteuerung davon liest; ohne Routen. */
 import { pullView } from '@src/main/agent-api/device-pulls'
@@ -71,6 +73,7 @@ export function page(id: number) {
 }
 
 export interface NativeComputer {
+  sessionRegister?: SessionService
   deviceJournal?: import('@src/main/ports/device-journal').DeviceJournal
   mode?: 'wait' | 'complete' | 'question'
   data?: ReturnType<typeof nativeAppData>
@@ -87,6 +90,7 @@ export interface NativeComputer {
 
 /** `/root` ist in den Fenstern `a` und `b` offen, `/other` in `other`. */
 export function nativeComputer({
+  sessionRegister,
   mode = 'wait',
   data = nativeAppData(),
   allows,
@@ -111,9 +115,11 @@ export function nativeComputer({
     folders,
     files,
     allows,
-    undefined,
+    sessionRegister?.ownership,
     provider.id === claude.id ? [] : [claude],
     {
+      sessionRegister,
+      sessions: sessionRegister && createSessionEvents({ sessionRegister, sink: undefined, environments: () => [] }),
       index: reads.index,
       readInventory: reads.inventory,
       readFolderFacts: reads.folderFacts

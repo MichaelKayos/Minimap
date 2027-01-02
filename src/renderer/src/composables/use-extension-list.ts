@@ -15,7 +15,6 @@ import { paneKindConflicts } from '../../../shared/plugins/registry'
 import type { ExtensionPlace } from '../../../shared/extension-api/discover'
 import { nameIn } from '../../../shared/plugins/define'
 import { settingChange, type SettingValue, type WindowSettingKey } from '../../../shared/settings'
-import { api } from '../app/api'
 import { coreEntries } from '../extensions/core-entries'
 import {
   EXTENSION_ORIGINS,
@@ -41,7 +40,7 @@ interface ExtensionList {
   /**
    * Schaltet ohne Neustart. Vor dem Abschalten fragen in jedem Fenster Felder mit Dateien ihrer Inhaltsarten und
    * Ungespeichertem wie beim Schließen einer geänderten Datei, dann ihre laufende Arbeit wie beim Beenden
-   * (`app.mayDisablePlugin`); nach „Abbrechen“ bleibt sie an (erweiterungen/08). Fertig, wenn entschieden.
+   * (`app.switchPlugin`); nach „Abbrechen“ bleibt sie an (erweiterungen/08). Fertig, wenn entschieden.
    */
   toggle(id: string, on: boolean): Promise<void>
   /** Ein Wert, der nicht zum Schema passt, wird nicht gespeichert; das Feld zeigt danach wieder, was gilt. */
@@ -62,32 +61,28 @@ interface ExtensionList {
 
 export function useExtensionList(): ExtensionList {
   const settings = useSettingsStore()
-  const { states, failures, running, setEnabled } = usePluginStates()
+  const { states, failures, running } = usePluginStates()
   const users = useUserExtensionsStore()
   const trusts = useExtensionTrustStore()
   const capabilities = useCapabilitiesStore()
   const register = usePluginRegisterStore()
   /** Wessen Endungen eine frühere laufende schon zeigt (erweiterungen/24: die frühere unter den laufenden gilt). */
   const conflicts = computed(() => paneKindConflicts(register.plugins.filter(({ id }) => running.value.has(id))))
-  void usePluginFailuresStore().load()
+  const core = usePluginFailuresStore()
+  core.follow()
+  void core.load()
   void users.load()
   void users.loadMode()
   return {
     // Wer bei einer Fähigkeit hinter einer früheren steht, zeigt „steht zurück“ (erweiterungen/26).
     entries: computed(() =>
       [
-        ...coreEntries(corePlugins, states.value, settings.values, currentLanguage(), failures.value),
+        ...coreEntries(corePlugins, states.value, settings.values, currentLanguage(), failures.value, core.lifecycle),
         ...users.entries(currentLanguage())
       ].map((entry) => withEndingsTaken(withStandingBy(entry, capabilities.standingBy), conflicts.value))
     ),
     origins: EXTENSION_ORIGINS,
-    async toggle(id, on) {
-      // Schlug ihr Start fehl, versucht es erst Aus, dann Ein im Hauptprozess neu (`switchMainPlugins`).
-      if (on && failures.value.has(id)) setEnabled(id, false)
-      if (on) return setEnabled(id, true)
-      // Erst nach den Antworten aller Fenster und nur, solange sie noch läuft.
-      if ((await api.app.mayDisablePlugin({ id })) && running.value.has(id)) setEnabled(id, false)
-    },
+    toggle: register.setEnabled,
     setting(id, key, value) {
       if (users.list.some((one) => one.id === id)) return void users.setSetting(id, key, value)
       const plugin = corePlugins.find((one) => one.id === id)

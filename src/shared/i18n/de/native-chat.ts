@@ -56,6 +56,8 @@ export const nativeChat = {
     corrupt: (chat: string) => `${chat} ist beschädigt. Die Datei bleibt unverändert liegen.`,
     'unsupported-version': (chat: string) => `${chat} braucht eine neuere Version von Minimap.`,
     incomplete: (chat: string) => `${chat}: Am Ende fehlen Nachrichten.`,
+    'draft-versions': (chat: string) =>
+      `Für ${chat} gibt es auch einen Entwurf aus einer älteren Version. Beide Fassungen sind gespeichert. Prüfe vor dem Senden den Text und den Zugriff.`,
     'two-versions': (chat: string) =>
       `${chat} ging auch in einer älteren Version weiter. Deren Stand liegt als Datei daneben.`,
     'older-state': (chat: string) =>
@@ -213,6 +215,7 @@ export const nativeChat = {
     'server-crashed': 'Ollama abgestürzt (vermutlich zu wenig Speicher)'
   },
   closed: 'Session beendet',
+  sendAgain: 'Erneut senden',
   lost: 'Verbindung verloren · Ausgang unbekannt',
   proposal: 'Vorschlag',
   observed: 'Beobachtete Änderung',

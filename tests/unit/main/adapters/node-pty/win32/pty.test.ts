@@ -466,3 +466,24 @@ describe('Zusagen des PTY-Ports unter Windows', () => {
     expect(living.exits).toHaveLength(1)
   })
 })
+
+it.each(['contained', 'identified'])(
+  'liefert die zunächst fehlende Prozessnummer genau einmal nach (%s)',
+  async (kind) => {
+    const handle = spawn()
+    const id = lastId()
+    helper().emit('message', { kind: 'started', id })
+    expect(await handle.started).toBe(true)
+    expect(handle.pid?.()).toBeUndefined()
+    const report = vi.fn()
+    handle.onPid?.(report)
+    const reportPid = (pid: number) => helper().emit('message', { kind, pid, id, stamp: 'beleg' })
+    reportPid(-1)
+    reportPid(42)
+    reportPid(43)
+    expect(handle.pid?.()).toBe(42)
+    helper().emit('message', { ...exited(0), id })
+    reportPid(44)
+    expect(report.mock.calls).toEqual([[42]])
+  }
+)

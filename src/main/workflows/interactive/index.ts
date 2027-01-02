@@ -22,6 +22,7 @@ const options = v.object({
   skill: v.optional(v.pipe(v.string(), v.regex(/^[a-zA-Z0-9._-]+$/u)))
 })
 export interface PromptRequest extends v.InferOutput<typeof options> {
+  workflowRun?: string
   takeWriter?: WorkflowExecution['takeWriter']
   /** Womit eine neue Session startet; bei einer bestehenden steht der Anbieter mit ihr fest. */
   provider?: ProviderTarget | undefined
@@ -159,6 +160,7 @@ function preparedPrompt(port: Port, input: WorkflowExecution, effect: TaskEffect
       ? { level: 'full', nodeId: node.id, runId: run.runId, invocationId: input.command.invocationId }
       : undefined,
     ...config.output,
+    workflowRun: run.runId,
     ...agent,
     environment,
     ...(input.cwd && input.cwd !== environment && { cwd: input.cwd }),

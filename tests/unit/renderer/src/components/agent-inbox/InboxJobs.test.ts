@@ -4,6 +4,7 @@ import { it, expect, vi } from 'vitest'
 import * as v from 'valibot'
 import { mountWithApp } from '@tests/unit/mount'
 import { useInboxStore } from '@src/renderer/src/stores/inbox'
+import { useInboxDelivery } from '@src/renderer/src/stores/inbox-delivery'
 import { inboxSnapshotSchema } from '@src/shared/agent-inbox/model'
 import { message, snapshot } from '@tests/fakes/inbox-snapshot'
 import InboxJobTarget from '@src/renderer/src/components/agent-inbox/InboxJobTarget.vue'
@@ -209,4 +210,37 @@ it('hält die Entscheidung und Notiz über einen Dateiverweis hinweg im Fenster'
   expect(back.get('dialog select').element).toHaveProperty('value', 'decline')
   expect(back.get('dialog textarea').element).toHaveProperty('value', 'Noch offen')
   back.unmount()
+})
+
+it('exportiert in der Entwicklung nur mit geladenem Journal einen datierten Messpunkt', async () => {
+  const { wrapper, pinia } = show()
+  const store = useInboxDelivery(pinia)
+  const button = wrapper.get('.controls button')
+  expect(button.attributes('disabled')).toBeDefined()
+  store.snapshot = { ...store.snapshot, revision: 7, journalAvailable: true }
+  await flushPromises()
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:metrics')
+  try {
+    await button.trigger('click')
+    expect(create).toHaveBeenCalledOnce()
+    expect(click.mock.instances[0]).toMatchObject({ download: expect.stringMatching(/^Minimap-Delivery-.*\.json$/) })
+  } finally {
+    click.mockRestore()
+    create.mockRestore()
+  }
+})
+
+it('zeigt den Messpunktexport in der ausgelieferten App auch mit verfügbarem Journal nicht an', async () => {
+  vi.stubEnv('DEV', false)
+  try {
+    const { wrapper, pinia } = show()
+    const store = useInboxDelivery(pinia)
+    store.snapshot = { ...store.snapshot, revision: 7, journalAvailable: true }
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Messpunkt exportieren')
+    wrapper.unmount()
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

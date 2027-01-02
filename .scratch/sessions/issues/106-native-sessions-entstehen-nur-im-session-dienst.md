@@ -42,3 +42,5 @@ Den Ablauf eines Starts beschreibt der Entwurf [Session-Dienst](../../architectu
   - Prüfung: standard · Betroffene E2E-Journeys · manual
 
 ## Comments
+
+- 2027-01-02 · In Fork #30 gebaut (`94bdcda451`). Über #32 in #30. `native-opening.ts` reserviert das Schreibrecht vor dem ersten Warten und meldet den Start vor `provider.open` an. `remote-control/session-start.test.ts` (26) und `catalog-session-commands.test.ts` (17) bestanden, einschließlich gleichzeitiger Wiederholungen und Kontoprüfung. Offen bleibt der Vergleich der Fensterabläufe mit Anhängen, geteiltem Ordner und Arbeitsstand sowie der internen Startwege bei Abbruch. Der Nachweis der grünen PR-CI für diesen Stand steht aus.

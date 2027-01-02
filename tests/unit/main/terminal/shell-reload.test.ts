@@ -128,3 +128,16 @@ describe('Shell-Ausgabe beim Wiederverbinden (terminal/65)', () => {
     }
   })
 })
+
+it('liefert die erfolgreiche Cloud-Ausgabe nach Neuladen ohne erneuten Start', () => {
+  const { owner, ptys, scopes, data, openShell, terminals } = harness()
+  const id = 'agent-cloud-a'
+  openShell(id)
+  scopes.endScopeOf(owner, 'reload')
+  ptys.last().output('task_1')
+  ptys.last().exit({ code: 0 })
+  expect(terminals.shellsOf(owner)).toMatchObject([{ shellId: id, ended: true }])
+  openShell(id)
+  expect(ptys.spawned).toHaveLength(1)
+  expect(data()).toMatchObject([{ phase: 'replay', data: 'task_1' }])
+})

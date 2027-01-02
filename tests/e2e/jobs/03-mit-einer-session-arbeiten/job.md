@@ -42,7 +42,7 @@ Datei: `neue-session-starten.e2e.mjs`
 6. Live-Bereich → die Meldung genau einmal (README-Bild `start-gescheitert`).
 7. „In Minimap bestätigen“ → die Frage wieder.
 8. „j“ → das Terminal der Session im selben Rahmen.
-9. `agents.json` → die neue Session `vertraut1`.
+9. `agents.json` → die neue Session mit ihrer eigenen Kennung `vertraut-…`.
 
 ## 2. Session öffnen und tippen
 

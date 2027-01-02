@@ -4,6 +4,8 @@ export const remoteRefused = {
   gone: 'Diese Session gibt es am Rechner nicht mehr.',
   forbidden: 'Dieses Gerät darf das nicht. Freigabe am Rechner prüfen.',
   busy: 'Gerade belegt.',
+  register:
+    'Minimap kann das Session-Register nicht lesen oder speichern. Prüfe Speicherplatz und Zugriffsrechte. Starte Minimap anschließend auf dem Rechner neu.',
   closed: 'Projekt nicht geöffnet.',
   unsuited: 'Das nimmt die Session gerade nicht an.',
   command: 'Das erste Zeichen gilt in dieser Session als Befehl. Beginne den Auftrag mit einem Wort.',

@@ -221,12 +221,12 @@ export const useDialogsStore = defineStore('dialogs', () => {
   /** Hört auf den Hauptprozess, solange das Fenster offen ist. */
   const follow = followOnce(() => [
     followCommands({ 'file-search': () => void openAppSearch('files') }),
-    api.sessions.onStopQuestion(({ requestId, message, detail }) => {
+    api.sessions.onStopQuestion(({ requestId, message, detail, action }) => {
       close('app-search')
       void confirm({
         title: message,
         body: detail,
-        action: startText().sessionDialogs.stop.stop,
+        action: action ?? startText().sessionDialogs.stop.stop,
         destructive: true,
         name: 'stop-question'
       }).then((confirmed) => api.sessions.answerStop({ requestId, confirmed }))

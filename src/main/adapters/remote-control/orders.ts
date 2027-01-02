@@ -243,7 +243,7 @@ async function allowPages(input: unknown, scope: RequestScope) {
 
 /** Eine Nachricht an eine Session. */
 async function sendPrompt(input: unknown, scope: RequestScope) {
-  const { chat, allowed, finish, token, outcomes: kept } = scope
+  const { chat, allowed, finish } = scope
   const parsed = v.safeParse(remoteCommand, input)
   if (!parsed.success || !attachesFew(parsed.output)) return finish(400)
   const { id, prompt, sequence, images, files, mentions, request = randomUUID() } = parsed.output
@@ -252,7 +252,12 @@ async function sendPrompt(input: unknown, scope: RequestScope) {
     const receipt = await chat.send(id, prompt, sequence, allowed, attached, request)
     return 'value' in receipt ? { status: 204 } : { status: 409, data: JSON.stringify(receipt) }
   }
-  await settle(scope, kept.find(token, request) ?? kept.keep(token, request, deliver()))
+  await deliverOnce(scope, request, deliver)
+}
+
+function deliverOnce(scope: RequestScope, request: string, deliver: () => Promise<Outcome>) {
+  const { token, outcomes: kept } = scope
+  return settle(scope, kept.find(token, request) ?? kept.keep(token, request, deliver()))
 }
 
 const mayStart = ({ devices, token }: RequestScope) => devices.starts(token)
@@ -275,6 +280,21 @@ function startSession(input: unknown, scope: RequestScope) {
       cancelled
     )
     return 'reason' in value && step ? { ...value, step } : value
+  })
+}
+
+async function orderRoutines(input: unknown, scope: RequestScope) {
+  const parsed = v.safeParse(routineOrder, input)
+  if (!parsed.success) return scope.finish(400)
+  const { request, project, action } = parsed.output
+  const order = scope.chat.routines
+  if (!mayChangeAgents(scope) || !order) return scope.finish(403)
+  if (action.kind === 'list') return reply(scope, await order({ project, action }))
+  if (!request) return scope.finish(400)
+  await deliverOnce(scope, request, async () => {
+    const result = await order({ project, action, request })
+    // Nur die Quittung merken. Protokolle gibt es ausschließlich mit aktuellen Rechten.
+    return 'rows' in result ? { status: 204 } : { status: 200, data: JSON.stringify(result) }
   })
 }
 
@@ -308,15 +328,7 @@ const ways: ReadonlyMap<string | undefined, Way> = new Map<string, Way>([
   [remotePaths.publishWork, (input, scope) => begin(remoteWorkOrder, input, scope, scope.chat.works.publish)],
   [remotePaths.handover, (input, scope) => begin(remoteHandover, input, scope, scope.chat.pulls.hand)],
   [remotePaths.inbox, (input, scope) => begin(remoteInboxOrder, input, scope, scope.chat.inbox.act, mayLift)],
-  [
-    remotePaths.routines,
-    (input, scope) =>
-      begin(routineOrder, input, scope, async (order, authorized) =>
-        authorized() && mayChangeAgents(scope) && scope.chat.routines
-          ? scope.chat.routines(order)
-          : { reason: 'unavailable' }
-      )
-  ],
+  [remotePaths.routines, orderRoutines],
   [remotePaths.agents, orderAgents],
   [remotePaths.grants, decideGrant],
   [remotePaths.checks, orderCheck],

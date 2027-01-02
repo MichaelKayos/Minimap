@@ -42,51 +42,54 @@ function attach(
   if (asking.isClosed()) return Promise.resolve({ ok: false, failure: notInBackground() })
   const environmentOfAsking = () => (asking.isClosed() ? undefined : registry.environmentOf(asking))
   let live: ListedNow | undefined
-  return terminals.attachSession(sessionId, size, asking, {
-    ...(connection !== undefined && { connection }),
-    environment: environmentOfAsking()?.path,
-    // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
-    async lookUp() {
-      // Ein gehaltenes direktes Terminal hat keine kurze ID (terminal/73).
-      if (terminals.heldDirect?.(sessionId, asking)) return undefined
-      const current = await sessions.listedNow(sessionId)
-      live = current?.attachId ? current : await sessions.listedAfresh(sessionId)
-      return live?.attachId ?? data.liveJobAttachId(sessionId)
-    },
-    async check({ attachId, direct, own, launch }) {
-      if (await sessions.isHiddenSession?.(sessionId)) return notInBackground()
-      // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
-      const environment = environmentOfAsking()
-      // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
-      const owner = terminals.terminalOwner(sessionId)
-      if (owner && owner.id !== asking.id) return false
-      // Nach dem Neuladen: Das direkte Terminal lief weiter; dieselben Regeln wie beim ersten Anhängen (terminal/73).
-      const held = terminals.heldDirect?.(sessionId, asking)
-      if (held) return held.permission?.() ?? held
-      if (direct) return checkDirectAttach(sessionId, asking, environment, environmentOfAsking, launch, dependencies)
-      return checkBackgroundAttach(
-        { sessionId, attachId, own, live, environment, launch },
-        environmentOfAsking,
-        dependencies
-      )
-    }
-  })
+  let abandon: (() => void) | undefined
+  return terminals
+    .attachSession(sessionId, size, asking, {
+      ...(connection !== undefined && { connection }),
+      environment: environmentOfAsking()?.path,
+      // Eine gestoppte Session ist noch nicht gelistet. Erst `attach` weckt sie.
+      async lookUp() {
+        // Ein gehaltenes direktes Terminal hat keine kurze ID (terminal/73).
+        if (terminals.heldDirect?.(sessionId, asking)) return undefined
+        const current = await sessions.listedNow(sessionId)
+        live = current?.attachId ? current : await sessions.listedAfresh(sessionId)
+        return live?.attachId ?? data.liveJobAttachId(sessionId)
+      },
+      async check({ attachId, direct, own, launch }) {
+        if (await sessions.isHiddenSession?.(sessionId)) return notInBackground()
+        // Erst nach dem Warten: Das Fenster kann inzwischen zu sein.
+        const environment = environmentOfAsking()
+        // Vor der Fehlermeldung: Ein anderes Fenster kann schneller gewesen sein.
+        const owner = terminals.terminalOwner(sessionId)
+        if (owner && owner.id !== asking.id) return false
+        // Nach dem Neuladen: Das direkte Terminal lief weiter; dieselben Regeln wie beim ersten Anhängen (terminal/73).
+        const held = terminals.heldDirect?.(sessionId, asking)
+        if (held) return held.permission?.() ?? held
+        if (direct) {
+          const prepared = terminals.takeDirectCommand?.(sessionId, asking)
+          abandon = prepared?.abandon
+          return checkDirectAttach(sessionId, prepared, environment, environmentOfAsking, launch, dependencies)
+        }
+        return checkBackgroundAttach(
+          { sessionId, attachId, own, live, environment, launch },
+          environmentOfAsking,
+          dependencies
+        )
+      }
+    })
+    .finally(() => abandon?.())
 }
 
 function checkDirectAttach(
   sessionId: SessionId,
-  asking: WindowConnection,
+  prepared: import('../../terminal').DirectCommand | undefined,
   environment: ReturnType<WindowRegistry['environmentOf']> | undefined,
   environmentOfAsking: () => ReturnType<WindowRegistry['environmentOf']> | undefined,
   launch: { root: string; cwd?: string | undefined; model?: string | undefined } | undefined,
   dependencies: TerminalDependencies
 ) {
   const root = environment?.path
-  const prepared =
-    root && (!launch || launch.root === root)
-      ? dependencies.terminals.takeDirectCommand?.(sessionId, asking)
-      : undefined
-  if (!root || !prepared) return notInBackground()
+  if (!root || !prepared || (launch && launch.root !== root)) return notInBackground()
   const permission = () =>
     attachFailure(
       dependencies.terminalAllowed,

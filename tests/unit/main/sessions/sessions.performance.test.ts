@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { Session, SessionList } from '@src/shared/session'
-import type { SessionRegister } from '@src/main/sessions'
+import type { SessionService } from '@src/main/sessions'
 import { absolutePath } from '@src/shared/brands'
 import { sessions as contract } from '@src/shared/contract/sessions'
 import { sid } from '@tests/fakes/session-id'
@@ -41,7 +41,7 @@ describe('Leistungsvertrag: Sendungen der Sessionliste je Änderung', () => {
     let reads = 0
     const project = (_root: string, row: Session) => ({ ...row, title: still ? 'gleich' : `Lesen ${++reads}` })
     const fakes = sessionsWithFakes(() => [{ environment, page } as EnvironmentPage], slowList, {
-      sessionRegister: { project } as unknown as SessionRegister
+      sessionRegister: { reports: { listing: () => project } } as unknown as SessionService
     })
     fakes.sessions.schedulePush()
     await vi.advanceTimersByTimeAsync(10_000)

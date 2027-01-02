@@ -123,7 +123,10 @@ describe('useUserExtensionCommands (erweiterungen/28)', () => {
     press({ key: 'k', ctrlKey: true, altKey: true })
     await flushPromises()
     expect([counted.mock.calls.length, second.mock.calls.length]).toEqual([1, 0])
-    useSettingsStore().set('pluginSwitches', { 'menue-zaehler': 'off', zweiter: 'off' })
+    useSettingsStore().values = {
+      ...useSettingsStore().values,
+      pluginSwitches: { 'menue-zaehler': 'off', zweiter: 'off' }
+    }
     await flushPromises()
     const event = press({ key: 'k', ctrlKey: true, altKey: true })
     await flushPromises()

@@ -33,6 +33,7 @@ export type Delivery =
   | 'offline'
   | 'closed'
   | 'busy'
+  | 'register'
   | 'unsuited'
   | 'command'
   | 'handed'

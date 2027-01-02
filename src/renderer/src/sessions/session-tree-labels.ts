@@ -6,7 +6,7 @@
 import type { Messages } from '../../../shared/i18n'
 import type { Session } from '../../../shared/session'
 import type { SessionPlace, TreeNode as AnyTreeNode, TreeRow as AnyTreeRow } from './session-tree'
-import { sessionStatusWord, waitingWord } from './status'
+import { starterWord, sessionStatusWord, waitingWord } from './status'
 import { activityWords, descendantActivityCounts, groupActivityWords } from './tree-activity'
 import { shellStateWord } from '../terminal/shell-facts'
 
@@ -57,7 +57,7 @@ function sessionLabel(node: Extract<TreeNode, { kind: 'session' }>, facts: TreeL
     waitingWord(session),
     count ? words.subagents(count) : '',
     placed,
-    session.automatic ? facts.words.status.originAutomatic : '',
+    starterWord(session, facts.words.status),
     facts.sessionBusy(session.id)
   ]
     .filter(Boolean)

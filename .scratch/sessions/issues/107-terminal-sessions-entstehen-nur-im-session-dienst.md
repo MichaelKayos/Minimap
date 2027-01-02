@@ -38,3 +38,5 @@ Plan: [Zielarchitektur](../../architecture/specs/zielarchitektur.md) · Schritt 
   - Prüfung: critical · Bestehende Tests unter `tests/unit/main/autopilot/` und der Workflows; Test je Grund · manual
 
 ## Comments
+
+- 2027-01-02 · In Fork #30 gebaut (`94bdcda451`). Über #32 in #30. `registered-terminal.ts` bindet Rückmeldungen an die Terminalkennung. `terminal-observer.test.ts` (3) und `cloud-terminal.test.ts` (24) bestanden, einschließlich frühem Prozessende, später Prozessnummer und abgewiesener Reservierung. Offen bleibt der Vergleich von Befehlszeile, Umgebung und Prozessbaum für direkte und im Hintergrund gestartete Terminals auf allen unterstützten Systemen. Der Nachweis der grünen PR-CI für diesen Stand steht aus.

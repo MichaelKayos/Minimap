@@ -41,8 +41,10 @@ function setup(answer: SteerAnswer | 'no-window' | 'unanswered' = 'shown') {
     preGranted: () => ({})
   })
   const memory = memoryFiles({ 'src/a.ts': 'a', [TICKET]: '# A' })
-  const files: Pick<typeof memory, 'resolve' | 'kind'> = {
+  const files: Pick<typeof memory, 'resolve' | 'kind' | 'readBytes' | 'stat'> = {
     kind: memory.kind,
+    readBytes: memory.readBytes,
+    stat: memory.stat,
     resolve: async (environment, entry) =>
       entry === 'verweis.md'
         ? { kind: 'link', path: absolutePath('/u/verweis.md'), to: 'outside' }

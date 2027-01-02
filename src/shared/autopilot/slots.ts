@@ -96,16 +96,26 @@ export function adoptedFailures<T extends LaunchedFailure>(
 }
 
 /** Die belegten Plätze: laufende Sessions, laufende Starts, gelungene, deren Session noch nicht läuft, und freigehaltene. */
+export interface PendingStart {
+  id: SessionId
+  ticket: string
+}
 export function occupiedSlots({
+  pendingStarts = [],
   starting,
   settling,
   running,
   reserved = 0
 }: {
+  pendingStarts?: readonly PendingStart[] | undefined
   starting: ReadonlySet<string>
   settling: readonly { sessionId: SessionId }[]
   running: ReadonlySet<SessionId>
   reserved?: number | undefined
 }): number {
-  return running.size + starting.size + settling.filter(({ sessionId }) => !running.has(sessionId)).length + reserved
+  const active = new Set([
+    ...running,
+    ...pendingStarts.filter(({ ticket }) => !starting.has(ticket)).map(({ id }) => id)
+  ])
+  return active.size + starting.size + settling.filter(({ sessionId }) => !active.has(sessionId)).length + reserved
 }

@@ -1,7 +1,8 @@
+import { readTurn } from '../../shared/turn-reader'
 import { harnessTurn } from '../ports/harness-turn'
 import { randomUUID } from 'node:crypto'
 import * as v from 'valibot'
-import type { AgentProvider, AgentTurns } from '../ports/agent-provider'
+import type { AgentProvider, AgentTurns, TurnGuard } from '../ports/agent-provider'
 import { turnEventSchema, type TurnEvent, type TurnFailureReason, type TurnInput } from '../../shared/agent-provider'
 import { sessionIdFrom, type AbsolutePath, type SessionId } from '../../shared/brands'
 import { isCallRefusal } from '../../shared/cli-calls/types'
@@ -115,4 +116,14 @@ export async function readOnlyReply(
   } catch {
     return signal.aborted ? cancelled : failed
   }
+}
+
+/** Eine neue Session kann ihre Kennung vom Anbieter erhalten (Codex, Gemini). Nur eine endgültige Antwort zählt. */
+export async function readRoutineReply(turns: AgentTurns, input: TurnInput, signal: AbortSignal, mayStart?: TurnGuard) {
+  if (input.session.kind !== 'new' || signal.aborted || promptRefusal(input.prompt)) return
+  const reply = await readTurn(() => harnessTurn(turns, input, signal, undefined, mayStart), input.session)
+  if (signal.aborted || !('end' in reply)) return
+  if ('reason' in reply.end) return reply.end.reason === 'storage' ? ({ reason: 'storage' } as const) : undefined
+  const { decision } = reply.end
+  return decision.kind === 'reply' ? decision.body : undefined
 }

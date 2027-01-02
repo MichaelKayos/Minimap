@@ -46,6 +46,7 @@ export function fakeJobs(fails = false, listed: readonly JobProcess[] = []) {
       return {
         job: {
           processes: () => listed,
+          signal: () => void events.push(`signal ${pid}`),
           terminate: () => void events.push(`terminate ${pid}`),
           release: () => void events.push(`release ${pid}`)
         }
@@ -55,12 +56,17 @@ export function fakeJobs(fails = false, listed: readonly JobProcess[] = []) {
   return { jobs, contained, events }
 }
 
-export function setupHost(pid = (index: number) => 100 + index, jobs?: ProcessJobs) {
+export function setupHost(
+  pid = (index: number) => 100 + index,
+  jobs?: ProcessJobs,
+  previousTerminal?: Parameters<typeof ptyHost>[0]['previousTerminal']
+) {
   const sent: PtyMessage[] = []
   const ptys: ReturnType<typeof fakePty>[] = []
   const killProcess = vi.fn()
   const host = ptyHost({
     ...(jobs && { jobs }),
+    ...(previousTerminal && { previousTerminal }),
     send: (message) => sent.push(message),
     spawn: () => {
       const pty = fakePty(pid(ptys.length))

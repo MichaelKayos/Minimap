@@ -56,7 +56,9 @@ export interface AppRouteDependencies {
   leave: Pick<Leave, 'answerLeave' | 'answerUnsaved' | 'checkingLeave'>
   quit: Pick<Quit, 'quitAnswerReceived' | 'quitQuestionShown'>
   /** Die Rückfragen vor dem Abschalten einer Kern-Erweiterung (erweiterungen/08). */
-  switchOff: Pick<SwitchOff, 'mayDisable' | 'panesAnswered'>
+  switchOff: Pick<SwitchOff, 'panesAnswered'>
+  switchPlugin: ReturnType<typeof import('../plugins/plugin-service').createPluginCommands>['switchPlugin']
+  coreLifecycle: import('../plugins/plugin-service').PluginService['read']['coreLifecycle']
   /** Die Kern-Erweiterungen, deren Start fehlschlug (`switchMainPlugins`, erweiterungen/07). */
   plugins: { failures(): ReadonlyMap<string, FailureReason> }
   language: Pick<AppLanguage, 'chosenLanguage' | 'setLanguageSetting'>
@@ -167,7 +169,8 @@ export function routeApp(router: AppRouter, dependencies: AppRouteDependencies):
         (address) => void openInBrowser(address),
         () => linksOf(sender).take(Date.now()).allowed
       ),
-    mayDisablePlugin: ({ id }, sender) => dependencies.switchOff.mayDisable(id, sender),
+    switchPlugin: dependencies.switchPlugin,
+    pluginLifecycle: () => dependencies.coreLifecycle(),
     pluginFailures: () => [...dependencies.plugins.failures()].map(([id, reason]) => ({ id, reason })),
     answerPluginLeaving: ({ requestId, allowed }, sender) =>
       dependencies.switchOff.panesAnswered(requestId, allowed, sender),

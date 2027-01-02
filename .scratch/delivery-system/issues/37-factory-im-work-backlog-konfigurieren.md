@@ -1,6 +1,6 @@
-# 37: Main-Factory und Subfactories im Work Backlog konfigurieren
+# 37: Lokale Factory oder Main-Factory mit Subfactories einrichten
 
-**What to build:** Ein klickbarer Entwurf zeigt, wie der Nutzer auf dem Tablet eine Main-Factory ohne Worker einrichtet, zwei Cloud-Factories als Subfactories dazunimmt und beides am Handy sieht und ändert.
+**What to build:** Ein klickbarer Entwurf zeigt im Work Backlog zwei gleichwertige Wege. Lokal besetzt der Nutzer die Rollen für eigene Einsätze. Im Verbund verbindet er eine Main-Factory ohne Worker mit zwei Cloud-Factories. Er kann die Einrichtung vom Handy aus einsehen und im Rahmen der eingeräumten Rechte ändern.
 
 **Type:** prototype
 
@@ -8,14 +8,16 @@
 
 Plan: [Vom Konto bis zur laufenden Factory](../specs/work-backlog-factory-reise.md)
 
-**Anforderungen:** A1, A4, A12
+**Anforderungen:** A1, A4, A12, A14
 
-Setzt auf der [Einrichtung](../specs/work-backlog-factory-konfiguration.md) aus Ticket 36 auf. Die Angaben je Factory folgen der Teamdatei aus [13](13-teamdatei-mit-ort-und-rechten.md), damit es nur ein Format gibt. Die Ansicht am Handy entsteht zusammen mit [14](14-clickdummy-factory.md).
+Setzt auf der [Einrichtung](../specs/work-backlog-factory-konfiguration.md) aus Ticket 36 auf. Die Angaben je Factory folgen der Teamdatei aus [13](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/issues/13-teamdatei-mit-ort-und-rechten.md), damit es nur ein Format gibt. Die Ansicht am Handy entsteht zusammen mit [14](https://github.com/Luis85/Minimap-Fork/blob/f92b88967545893d023bfe72b1b71bb2c5cffc1e/.scratch/delivery-system/issues/14-clickdummy-factory.md).
 
-Worker innerhalb einer Factory auf diesem Rechner bleiben im Modell vorgesehen, stehen im Entwurf aber nicht im Weg.
+Für denselben Beispielauftrag zeigt die Vorschau die [gemeinsamen Übergaben](../specs/work-backlog-factory-uebergaben.md) und wer jeweils ausführt.
 
 ## Abnahmekriterien
 
+- [ ] Die lokale Einrichtung mit einem Orchestrator und einer Worker-Vorlage ist ohne Cloud-Konto vollständig. Die Vorschau zeigt dieselbe Ticketfolge und dieselben Rückfragen wie im Verbund.
+  - Prüfung: review · Beide Wege am CSV-Beispiel vergleichen · manual
 - [ ] Der Nutzer richtet eine Main-Factory ohne Worker und zwei Subfactories ein und hat den Entwurf am Tablet und am Handy abgenommen.
   - Prüfung: review · Nutzer klickt ihn durch · manual
 - [ ] Je Subfactory sind Name, Ort, verbunden oder nicht, letzte Meldung und aktuelle Arbeit zu sehen. Ihr Inneres fragt die Einrichtung nicht ab.
@@ -29,10 +31,10 @@ Worker innerhalb einer Factory auf diesem Rechner bleiben im Modell vorgesehen, 
 - [ ] Jeder neue Eintrag darf nur gelesen werden, bis der Nutzer mehr freigibt. Der Entwurf zeigt als Wort, wohin die Factory schreiben darf.
   - Prüfung: critical · Weg im Entwurf nachvollziehen · manual
 
-
 ## Comments
 
 - 2027-01-01 · Aus dem Auftrag des Nutzers angelegt.
 - 2027-01-01 · Auf Main-Factory und Subfactories umgestellt, zweiter Auftrag. R1 ist entschieden.
+- 2027-01-01 · [R8](../specs/work-backlog-factory-reise.md#entscheidungen) · Die Einrichtung zeigt den lokalen Betrieb und den Verbund gleichwertig.
 - 2027-01-01 · Neuer Wunsch des Nutzers, gemeldet vom Orchestrator: „Ich brauche in den Settings einen Abschnitt für das Repository Management. Hier kann ich Haupt Repo und Nebenrepos und ihren Zweck hinterlegen und konfigurieren. Dadurch können wir auch ein repo an eine factory verknüpfen“. Die Einrichtung wählt darum ein Repository aus der Liste des Projekts und fragt nicht noch einmal nach der Adresse. Wohin die Main-Factory Abgenommenes überträgt, ist das Hauptrepository. Die Liste selbst baut ein eigenes Ticket, das der Product Manager anlegt.
 - 2027-01-01 · Entschieden vom Nutzer, gemeldet vom Orchestrator: „eine factory muss aber mehrere repos kennen, ansonsten können wir unser aktuelles minimap szenario nicht nachbauen und ausführen.“ Mein Vorschlag, genau eines je Factory, ist damit verworfen.

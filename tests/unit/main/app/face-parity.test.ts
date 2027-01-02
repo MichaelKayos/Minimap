@@ -4,6 +4,7 @@
  * eine Eingabe; eine neue ohne Beispiel scheitert beim Übersetzen. Die Operationen der Interaktionsseiten prüft ihre
  * Erweiterung selbst. Fenster gibt es nur, wo ein Test eines öffnet.
  */
+import { readingOver, fieldShowing, fileServicesOver } from '@tests/fakes/file-reading'
 import { CREDENTIAL_FILES } from '@src/shared/credential-files'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { join } from 'node:path'
@@ -119,6 +120,7 @@ async function setup() {
     ...REVIEWED.files,
     ...WORKFLOWS.files
   })
+  Object.assign(files, { writing: () => ({ busy: false, stamp: 0 }) })
   const board = boardParts(files, [], [])
   REVIEWED.save(board.reviewProfile, U)
   const services = servicesOf(
@@ -130,6 +132,7 @@ async function setup() {
         markdownSource: memoryMarkdownSource(REQUIREMENTS)
       }),
       ...begunRuns(files),
+      ...fileServicesOver(files),
       projectKit: kitService(files)
     },
     () => [U]
@@ -158,6 +161,8 @@ async function setup() {
       steering: { steer: async () => 'shown' },
       files,
       services,
+      fileReading: readingOver(files, PNG),
+      previewFields: fieldShowing(TICKET),
       ticketCopies: { field: () => shownCopy },
       nameOf: () => 'Codex',
       now: () => new Date('2026-12-25T10:00:00Z')
@@ -184,6 +189,25 @@ async function setup() {
 }
 
 describe('Parität über Tor, CLI, HTTP-MCP und stdio-MCP', () => {
+  it('plugins.list gibt über CLI und call-operation denselben Projektstand ohne Fenster aus', async () => {
+    const app = await setup()
+    const { faces } = await app.client('see')
+    const request = { operation: 'plugins.list', input: {} }
+    const answer = await faces.cli(request.operation, request.input)
+    expect(answer).toEqual({
+      apiVersion: AGENT_API_VERSION,
+      ok: true,
+      result: { plugins: [{ id: 'probe', scope: 'project', lifecycle: 'ready' }] }
+    })
+    for (const face of [faces.http, faces.stdio]) {
+      expect(await face('call-operation', request)).toEqual(answer)
+      expect(await face('call-operation', { ...request, input: { folder: '/fremd' } })).toMatchObject({
+        ok: false,
+        reason: 'invalid-input'
+      })
+    }
+  })
+
   it.each(answered)('%s %j: derselbe Wert für denselben Aufrufer', async (id, input) => {
     const answers = await Promise.all(
       facesOfOperation(id).map(async (face) => {

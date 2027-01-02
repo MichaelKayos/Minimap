@@ -74,6 +74,7 @@ describe('Store capabilities (erweiterungen/26)', () => {
     const bundle = { profiles: () => ({ value: [{ id: 'aus-dem-buendel', name: 'B', body: '' }] }) }
     usePluginSlotsStore().userParts = [
       userSlotOf(user, async () => bundle, {
+        current: () => true,
         log: { error: () => undefined },
         invalid: () => undefined,
         reactivity: { cell: () => shallowRef(), lazyComponent: defineAsyncComponent },

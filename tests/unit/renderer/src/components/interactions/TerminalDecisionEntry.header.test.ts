@@ -28,7 +28,7 @@ async function shown(props: { sessionId: SessionId; sessions: Session[]; reading
 it('zeigt den Einstieg der Interaktionen einer Terminal-Session, nicht in der Leseansicht und nicht ohne Erweiterung', async () => {
   const live = await shown({ sessionId: sid('s1'), sessions: [finished] })
   expect(live.find('.terminal-decision').text()).toBe('Entscheidung Offen')
-  useSettingsStore().set('pluginSwitches', { interactions: 'off' })
+  useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { interactions: 'off' } }
   await flushPromises()
   expect(live.find('.terminal-decision').exists()).toBe(false)
   const reading = await shown({ sessionId: sid('s1'), sessions: [finished], reading: true })

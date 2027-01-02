@@ -7,6 +7,7 @@
 import * as v from 'valibot'
 import type { Language } from '../../../shared/i18n'
 import { nameIn, type CatalogPart, type Plugin, type SettingLabel } from '../../../shared/plugins/define'
+import type { PluginLifecycle } from '../../../shared/plugins/lifecycle'
 import type { FailureReason } from '../../../shared/plugins/failure'
 import { messagesOfPlugin } from '../../../shared/plugins/messages'
 import type { PluginState } from '../../../shared/plugins/order'
@@ -131,7 +132,8 @@ export function coreEntries(
   values: Readonly<Record<string, unknown>>,
   language: Language,
   /** Deren Start im Hauptprozess fehlschlug, mit Grund (`app.pluginFailures`): „fehlgeschlagen“ statt des Schalters. */
-  failures: ReadonlyMap<string, FailureReason> = new Map()
+  failures: ReadonlyMap<string, FailureReason> = new Map(),
+  lifecycle: ReadonlyMap<string, PluginLifecycle> = new Map()
 ): ExtensionEntry[] {
   const name = (id: string): string => {
     const plugin = list.find((one) => one.id === id)
@@ -143,11 +145,14 @@ export function coreEntries(
       const field = fieldOf(plugin, key, schema, values[nameIn(plugin, key)])
       return field ? [field] : []
     })
+    const state = failedState(failures.get(plugin.id)) ?? stateOf(plugin, states.get(plugin.id), name)
+    const mainState = (state.kind === 'on' || state.kind === 'fixed') && lifecycle.get(plugin.id)
     return {
       id: plugin.id,
       name: nameOf(plugin),
       origin: 'core',
-      state: failedState(failures.get(plugin.id)) ?? stateOf(plugin, states.get(plugin.id), name),
+      state,
+      ...(mainState && { mainState }),
       parts: 'main',
       ...(plugin.switch === 'fixed' && { fixed: true as const }),
       ...(declaresIntercepts(plugin.intercepts) && { intercepts: true as const }),

@@ -1,3 +1,4 @@
+import { testPreparation } from '@tests/fakes/terminal-registry'
 import { describe, expect, it, vi } from 'vitest'
 import { shell } from '@src/shared/contract/shell'
 import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
@@ -35,6 +36,7 @@ const worktrees = { reserveShellFolder: () => ({ dispose() {} }), reserveWorktre
 
 function harness(environmentOf: (page: Page) => OpenEnvironment | null, fileChecks = files) {
   const terminals = {
+    prepareSession: testPreparation(),
     openShell: vi.fn((_page: Page, _id: string, _size: unknown, { command: chosen, cwd }) => ({
       shell: chosen.name as string,
       folder: cwd as string

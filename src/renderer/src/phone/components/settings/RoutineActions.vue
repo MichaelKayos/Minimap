@@ -31,18 +31,25 @@ const toggleLabel = computed(() => (props.row.config.enabled ? words.value.pause
       @click="$emit('stop')"
       >{{ stopLabel }}</UButton
     >
-    <UButton v-else class="min-h-11" :disabled="busy || lost" @click="$emit('act', 'run')">{{ words.run }}</UButton>
+    <UButton v-else-if="!row.needsBinding" class="min-h-11" :disabled="busy || lost" @click="$emit('act', 'run')">{{
+      words.run
+    }}</UButton>
     <UButton
-      v-if="row.config.trigger !== 'manual'"
+      v-if="!row.needsBinding && row.config.trigger !== 'manual'"
       class="min-h-11"
       variant="soft"
       :disabled="locked"
       @click="$emit('act', 'toggle')"
       >{{ toggleLabel }}</UButton
     >
-    <UButton class="min-h-11" color="neutral" variant="ghost" :disabled="locked" @click="$emit('edit')">{{
-      words.edit
-    }}</UButton>
+    <UButton
+      class="min-h-11"
+      color="neutral"
+      :variant="row.needsBinding ? 'solid' : 'ghost'"
+      :disabled="locked"
+      @click="$emit('edit')"
+      >{{ words.edit }}</UButton
+    >
     <UButton class="min-h-11" color="error" variant="ghost" :disabled="busy || running" @click="removing = true">{{
       t.remove
     }}</UButton>

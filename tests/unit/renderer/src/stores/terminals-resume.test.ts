@@ -109,6 +109,13 @@ describe('Fortsetzen einer nativen Session', () => {
     expect(viewTabs.tabPanes.filter(({ content }) => content?.kind === 'session')).toHaveLength(1)
   })
 
+  it('zeigt bei einem Speicherfehler den Hinweis zum Register', async () => {
+    store.syncWithSessions([buildSession({ id: 'n', kind: 'native', location: 'nowhere', unclear: true })])
+    api.native.resume.mockResolvedValue({ reason: 'storage', register: true })
+    await store.resume(sid('n'))
+    expect(useNoticesStore().notice?.text).toContain('session-register.json')
+  })
+
   it('nennt der Hauptprozess einen Grund, erscheint der Hinweis, und die Leseansicht steht trotzdem da', async () => {
     api.native.resume.mockResolvedValue({ reason: 'missing' })
     await store.resume(sid('n'))

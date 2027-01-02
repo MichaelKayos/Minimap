@@ -32,3 +32,5 @@ Plan: [Paket 20](../../architecture/pakete/20-session-kern-zielbild.md) Schritt 
 
 - 2027-01-01: Die Anfrage dazu ging über den Team-Kanal an Codex 1. Er hat den Nutzer um Zusage gebeten.
 - 2027-01-01 (Entscheidung des Nutzers, in der Session des Solution Architects): Codex 1 soll dieses Ticket übernehmen, vor dem Merge von Minimap-Fork #30. Den Auftrag gibt der Nutzer ihm in seiner eigenen Session. 139 ist davon nicht erfasst.
+
+- 2027-01-02 · In Fork #30 gebaut (`94bdcda451`). Gezielter Vitest-Lauf unter Linux mit 305 bestandenen Tests in 20 Dateien. `session-control.test.ts` unterscheidet den beendeten Kern vom beendeten Terminal. Commit `8d5c3098f5` begründet die Änderung. Die Tests `native-restart.test.ts` in App und Fernsteuerung prüfen gesperrte Zugriffe nach dem Neustart. Die manuelle Gegenprobe am zuständigen Fenster mit Ablehnen, Bestätigen und ruhendem Chat sowie der Vergleich mit `894481b98c` stehen aus.

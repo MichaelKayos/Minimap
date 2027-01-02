@@ -93,6 +93,8 @@ export interface MainPart {
 /** Wie gelesen wird: `remember: false` merkt sich einen Ordner nicht, den kein Fenster zeigt (Vorgabe `true`). */
 interface ListOptions {
   readonly remember?: boolean
+  /** Nur die Lesesicht am Tor. Keine Auslieferung, Anmeldung oder Meldung an Beobachter. */
+  readonly inspect?: boolean
 }
 
 export interface UserExtensions {
@@ -289,8 +291,24 @@ export function createUserExtensions(options: Options): UserExtensions {
   }
 
   return {
-    async list(environment, { remember = true } = {}) {
+    async list(environment, { remember = true, inspect = false } = {}) {
       if (safeMode) return withoutCode(await scanBoth(environment))
+      if (inspect) {
+        const profile = await judged(
+          { place: 'user', owner: USER_DATA, root: userFolder, folder: ROOT_ENTRY },
+          await scanBoth(environment)
+        )
+        if (!environment) return profile.listed
+        const at: Place = {
+          place: 'folder',
+          owner: environment,
+          root: environment,
+          folder: IN_FOLDER,
+          environment,
+          scope: scopeKnown(environment)
+        }
+        return (await judged(at, profile.listed)).listed
+      }
       const reading = ++readings
       const own = await withUserTrust(await scanBoth(environment), reading)
       return told(environment ? await withTrust(environment, own, remember) : own)

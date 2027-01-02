@@ -47,12 +47,16 @@ export function createCliCalls(
     async start(path, request, options, stdout) {
       const plan = await prepare(path, request, options.cwd)
       if ('reason' in plan) return plan
-      return launcher(plan) === 'spawn' ? cli.spawn(plan, options, stdout) : unsupported
+      if (launcher(plan) !== 'spawn') return unsupported
+      if (options.mayStart && !(await options.mayStart())) return { reason: 'canceled' }
+      return cli.spawn(plan, options, stdout)
     },
     async run(path, request, options) {
       const plan = await prepare(path, request, options?.cwd)
       if ('reason' in plan) return plan
-      return cli.run && launcher(plan) === 'run' ? cli.run(plan, options) : unsupported
+      if (!cli.run || launcher(plan) !== 'run') return unsupported
+      options?.beforeRun?.()
+      return cli.run(plan, options)
     },
     terminal: (plan) => (cli.terminal && launcher(plan) === 'terminal' ? cli.terminal(plan) : unsupported)
   }
@@ -63,3 +67,4 @@ export { callPreparation, type CallPreparation } from './prepare'
 export { createProgramLookup, noPrograms, type ProgramLookup } from './programs'
 export { createCliCallOverrides, type CliCallOverrides } from './overrides'
 export { createCliCallStore } from './store'
+export { cloudTerminal } from './cloud-terminal'

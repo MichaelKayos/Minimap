@@ -273,7 +273,7 @@ function provideInbox(core: InboxCore, scope: PluginScope<typeof inboxWithContra
     }
   }
   const contributions = {
-    running: () => inboxDelivery.runningCount(),
+    running: (root?: AbsolutePath) => inboxDelivery.runningCount(root),
     closing: (count) => messages().inboxBackground.closing(count),
     keepsAlive: () => inboxBackground.active(),
     ownSessions: () => inboxDelivery.knownSessionIds(),
@@ -395,7 +395,7 @@ export const inboxMain = defineMainPlugin(inboxWithContract, {
   },
   // Je Beitrag der Weg zu ihrem Dienst; welche es gibt, steht so ohne Start fest (erweiterungen/19).
   contributes: {
-    running: ({ provided }) => provided.contributions.running(),
+    running: ({ provided }, root) => provided.contributions.running(root),
     closing: ({ provided }, count) => provided.contributions.closing(count),
     keepsAlive: ({ provided }) => provided.contributions.keepsAlive(),
     ownSessions: ({ provided }) => provided.contributions.ownSessions(),

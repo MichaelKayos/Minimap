@@ -223,3 +223,33 @@ it('verliert das Ausgangsfenster die Kontrolle, wird der vorbereitete Auftrag ni
   expect(await call(native.teamLaunch, launch, a)).toHaveProperty('reason')
   expect(start).not.toHaveBeenCalled()
 })
+
+it('startet bei unlesbaren Teambelegen keinen möglicherweise schon abgelehnten Auftrag', async () => {
+  const { call, launch, a, claude, source, sessionId } = await arrange(setup('complete'))
+  source.entry.teamUnreadable = true
+  const start = vi.spyOn(claude, 'start')
+  expect(await call(native.team, sessionId, a)).toEqual({ reason: 'storage' })
+  expect(await call(native.teamLaunch, launch, a)).toEqual({ reason: 'storage' })
+  expect(start).not.toHaveBeenCalled()
+})
+
+it('erkennt den belegten Fehlstart auch bei einem Abbruch vor dem Löschen des leeren Kindchats', async () => {
+  const { call, launch, a, open, sessions, source, sessionId } = await arrange(setup('complete'))
+  const child = await open()
+  const found = sessions.find(absolutePath('/root'), child.sessionId)
+  if ('reason' in found) throw Error(found.reason)
+  const entry = found.value.entry
+  entry.parentLink = { sessionId, id: launch.id, kind: 'task' }
+  const result = await call(native.team, sessionId, a)
+  if ('reason' in result || !result.value.members[0]) throw Error('Kind fehlt')
+  const failed = {
+    ...result.value.members[0],
+    state: 'failed' as const,
+    failure: 'permission-required' as const,
+    unstarted: true as const
+  }
+  source.entry.failedTeam = [failed]
+  expect(await call(native.teamLaunch, launch, a)).toEqual({ reason: 'permission-required' })
+  source.entry.failedTeam = [{ ...failed, sessionId }]
+  expect(await call(native.teamLaunch, launch, a)).toEqual({ value: child.sessionId })
+})

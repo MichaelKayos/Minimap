@@ -91,6 +91,7 @@ describe.each(fixture.good)('$form mit Rechten', (one) => {
   })
 
   const CALLERS: Record<Exclude<Caller['kind'], 'owner'> | 'core', true> = {
+    starter: true,
     'minimap-agent': true,
     external: true,
     plugin: true,

@@ -1,7 +1,8 @@
 /** Vorschläge für das Modell laufen im Standardkonto des Ordners (mehrere-konten/08). */
 import { expect, it, vi } from 'vitest'
 import { proposeModel } from '@src/main/ipc/plugins/studio-assistants/model-proposals'
-import { createSessionRegister, isolatedAssistants } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { isolatedAssistants } from '@src/main/sessions'
 import { absolutePath } from '@src/shared/brands'
 import { fakePage } from '@tests/fakes/connection'
 
@@ -9,7 +10,7 @@ const root = absolutePath('/projekt')
 function setup(standard: string | undefined) {
   const reviews = new Map(['claude', 'claude:arbeit'].map((id) => [id, vi.fn(async () => ({ value: '[]' }))]))
   const allows = vi.fn(() => true)
-  const register = createSessionRegister(
+  const register = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: vi.fn() }
   )

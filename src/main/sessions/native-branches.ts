@@ -1,3 +1,4 @@
+import { sessionControl } from './session-control'
 /**
  * Der Gesprächsbaum nativer Chats (remote-control/67, 68): was ein Zweig von seinen Vorgängern kennt, und das Archivieren
  * eines Chats mit allem, was aus ihm abzweigte. Kein Chat ist ein Sonderfall; auch der frühere Hauptchat ist einer.
@@ -96,7 +97,7 @@ export async function archiveTree(
   if (items.some((item) => item.running())) return { reason: 'busy' }
   // Die Zweige zuerst: Bricht es ab, steht nie ein Zweig ohne seinen Ursprung da.
   for (const item of items.reverse()) {
-    const closed = item.snapshot.phase === 'ended' ? undefined : await item.close()
+    const closed = item.snapshot.phase === 'ended' ? undefined : await sessionControl.stop('native', item)
     if (closed && 'reason' in closed) return closed
     const done = sessions.archive(root, item.snapshot.sessionId)
     if ('reason' in done) return { reason: done.reason === 'busy' ? 'busy' : 'storage' }

@@ -9,7 +9,6 @@ import type { ToolReason } from '../../shared/local-agent/tools'
 import type { TextLineMatch } from '../../shared/text-search'
 import { RECIPIENT } from '../ports/data-folder'
 import type { EnvironmentFiles } from '../ports/environment-files'
-import { confirmedFinds } from './confirmed-finds'
 import { said } from './own-tool'
 import { entryIn, targetEntry } from './paths'
 import { fitting } from './text'
@@ -42,7 +41,7 @@ export async function searchPlace(
   if (typeof named !== 'string') return named
   const isCredential = files.dataFolder?.credentialNames(RECIPIENT, { folder, projects: [folder] }) ?? (() => false)
   const confirmed: SearchPlace['confirmed'] = async (finds) =>
-    files.dataFolder ? confirmedFinds(files, folder, finds) : finds
+    files.dataFolder ? files.dataFolder.confirmedFinds(files, folder, finds) : finds
   if (!named && !files.dataFolder) return { named, scope: '', closed: () => false, isCredential, confirmed }
   const kind = await files.kind(folder, named)
   if (typeof kind !== 'string') return kind

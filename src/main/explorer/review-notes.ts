@@ -23,7 +23,7 @@ interface ReviewStorage {
 }
 
 /** Nur dieses Profil kann einen Abschluss für genau diese Version bestätigen. */
-function confirmedNotes(editor: EditorProfile, root: AbsolutePath, notes: SavedReview[]) {
+function confirmedNotes(editor: Pick<EditorProfile, 'confirmations'>, root: AbsolutePath, notes: SavedReview[]) {
   const confirmed = editor.confirmations(root)
   for (const entry of notes) {
     if (entry.note.status === 'done' && !confirmed?.(entry.note.id, entry.version)) entry.note.status = 'review'
@@ -78,7 +78,7 @@ function decode(source: string, name: string): ReviewNote | undefined {
 }
 
 export async function readReviewNotes(
-  { files, editor }: ReviewStorage,
+  { files, editor }: { files: EnvironmentFiles; editor: Pick<EditorProfile, 'confirmations'> },
   root: AbsolutePath,
   path: string
 ): Promise<ReviewList> {

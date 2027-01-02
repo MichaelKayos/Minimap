@@ -77,14 +77,17 @@ const repeat: Repeat = (tick, ms) => {
   return () => clearInterval(timer)
 }
 
-/** `activate` höchstens `HOST_ACTIVATE_MS` lang; danach `timeout`. */
-async function within<T>(activating: Promise<T>): Promise<T | { readonly reason: 'timeout' }> {
+/** Die Startfrist endet auch dann, wenn die Verbindung vor `activate` endet. */
+async function within<T>(
+  activating: Promise<T>,
+  disposed: Promise<{ readonly reason: 'disposed' }>
+): Promise<T | { readonly reason: 'timeout' | 'disposed' }> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<{ readonly reason: 'timeout' }>((resolve) => {
     timer = setTimeout(() => resolve({ reason: 'timeout' }), HOST_ACTIVATE_MS)
   })
   try {
-    return await Promise.race([activating, late])
+    return await Promise.race([activating, late, disposed])
   } finally {
     clearTimeout(timer)
   }
@@ -100,18 +103,28 @@ async function prepareAll(
   core: CoreApi,
   events: HostEvents,
   load: (part: MainPart) => Promise<unknown>,
-  running: Map<string, Running>
+  running: Map<string, Running>,
+  closed: HostSession['closed']
 ): Promise<{ readonly activation: ReturnType<typeof hostActivation>; readonly atOnce: readonly string[] }> {
   const area = core.extensionHost
   const fail = (key: string) => {
-    running.get(key)?.dispose()
+    const failed = running.get(key)
+    if (!failed) return
+    failed.dispose()
     running.delete(key)
     area.failed({ key, reason: 'load-failed' })
   }
   // Ein Fehlschlag bleibt bereitliegend, aber `false`: Wer sie nutzt, startet so auch nicht (Q22).
   const activation = hostActivation(events, fail)
   const atOnce: string[] = []
-  for (const part of await area.parts().catch(() => [])) {
+  const parts = await area.parts().catch(() => [])
+  // Auch ein hängender Sofortstart darf den Abbau der übrigen Teile nicht aufhalten.
+  const disposed = closed.then(() => {
+    for (const one of running.values()) one.dispose()
+    running.clear()
+    return { reason: 'disposed' } as const
+  })
+  for (const part of parts) {
     const read = readManifest(part.manifest)
     if ('reason' in read) {
       area.failed({ key: part.key, reason: 'load-failed' })
@@ -155,9 +168,11 @@ async function prepareAll(
         key: part.key,
         manifest,
         async activate() {
+          if (!running.has(part.key)) return false
           enter()
-          const started = await within(extension.activate())
-          return 'ready' in started || started.reason === 'disposed'
+          const started = await within(extension.activate(), disposed)
+          if ('ready' in started && running.has(part.key)) area.activated({ key: part.key })
+          return 'ready' in started
         }
       },
       gate
@@ -179,7 +194,7 @@ export async function runHost(session: HostSession, load: (part: MainPart) => Pr
   // Ereignis, bis die Auslöser hören. Sonst käme es zwischen Antwort und Abo an, und die Erweiterung startete nie.
   events.on('environment.opened', () => {})
   // Bereitlegen wartet zuerst auf `parts`; die Handler unten stehen vor der ersten Nachricht.
-  const prepared = prepareAll(core, events, load, running)
+  const prepared = prepareAll(core, events, load, running, session.closed)
   const notRunning = (id: number) => area.reply({ call: id, answer: { reason: 'not-running' } })
   /** Der erste Aufruf startet sie (erweiterungen/19), danach geht er an ihren Handler. */
   async function answer(id: number, key: string, name: string, input: unknown): Promise<void> {
@@ -242,8 +257,5 @@ export async function runHost(session: HostSession, load: (part: MainPart) => Pr
   if (resume?.cursor) await events.catchUp(resume.cursor)
   else events.release()
 
-  const reason = await session.closed
-  for (const one of running.values()) one.dispose()
-  running.clear()
-  return reason
+  return session.closed
 }

@@ -301,3 +301,11 @@ describe('Entscheidung', () => {
     expect(toolsOf(sees.requests[0])).toContain('view_image')
   })
 })
+
+it('hinterlässt bei einem einmaligen Turn keinen fortsetzbaren Verlauf', async () => {
+  const fake = scripted([])
+  const events = await run(fake, { ephemeral: true, capabilityProfile: 'read-only' })
+  expect(events.at(-1)?.kind).toBe('result')
+  expect(fake.contexts.size).toBe(0)
+  expect(await run(fake, { session: { kind: 'resume', id } })).toEqual([fails('session-not-found')])
+})

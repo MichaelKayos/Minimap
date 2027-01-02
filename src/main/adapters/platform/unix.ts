@@ -192,9 +192,10 @@ export function createUnixPlatform(
         ({ stdout }) => claudeNowhere(stdout),
         () => false
       ),
-    async runClaude(args, { program, ...given } = {}) {
+    async runClaude(args, { program, beforeRun, ...given } = {}) {
       const options = Object.keys(given).length ? given : undefined
       const found = await launchOf(program)
+      beforeRun?.()
       if (found?.kind === 'direct') {
         const env = options?.env ? { ...found.env, ...options.env } : found.env
         return direct(found.file, args, env, options?.cwd)
@@ -205,6 +206,7 @@ export function createUnixPlatform(
       const found = await launchOf(program)
       if (!found || found.kind === 'missing') return { reason: 'not-installed' }
       if (found.kind !== 'direct') return { reason: 'unsupported' }
+      if (options.mayStart && !(await options.mayStart())) return { reason: 'canceled' }
       return runClaudePrint(found.file, args, found.env, options, stdout)
     },
     runGit: gitRunner(

@@ -34,6 +34,8 @@ export function resolveExitCode(
 interface Tree {
   job: ContainedJob
   stopped: boolean
+  manual?: boolean
+  onEmpty?: () => void
   timer?: ReturnType<typeof setTimeout>
 }
 
@@ -60,16 +62,20 @@ export function terminalJobs(killAfterMs: number) {
     if (!uncertain.size) clearTimeout(timer)
     clearTimeout(tree.timer)
     tree.job[mode]()
+    tree.onEmpty?.()
   }
 
   // Ohne Prozessnachweis bleibt nur ein noch belegter oder nicht lesbarer Job
   // für das Beenden erreichbar. Alle diese Jobs teilen sich eine Nachprüfung.
+  function interval() {
+    return [...uncertain].some((id) => jobs.get(id)?.manual) ? EXIT_LIMIT_MS : CHECK_JOBS_MS
+  }
   function collect() {
     for (const id of uncertain) {
       const tree = jobs.get(id)
       if (tree && empty(tree.job)) finish(id, tree, 'release')
     }
-    if (uncertain.size) timer = setTimeout(collect, CHECK_JOBS_MS)
+    if (uncertain.size) timer = setTimeout(collect, interval())
   }
 
   return {
@@ -77,6 +83,14 @@ export function terminalJobs(killAfterMs: number) {
       jobs.set(id, { job, stopped: false })
     },
     get: (id: number) => jobs.get(id),
+    waitForChildren(id: number, done: () => void) {
+      const tree = jobs.get(id)
+      if (!tree?.manual || empty(tree.job)) return done()
+      tree.onEmpty = done
+      uncertain.add(id)
+      clearTimeout(timer)
+      timer = setTimeout(collect, interval())
+    },
     finished(id: number, code: number | undefined) {
       const tree = jobs.get(id)
       if (!tree || tree.stopped) return
@@ -87,6 +101,7 @@ export function terminalJobs(killAfterMs: number) {
     stop(id: number, kind: 'kill' | 'force') {
       const tree = jobs.get(id)
       if (!tree) return
+      if (tree.manual && kind === 'force') return tree.job.signal?.()
       tree.stopped = true
       if (kind === 'force') return finish(id, tree, 'terminate')
       tree.timer ??= setTimeout(() => finish(id, tree, 'terminate'), killAfterMs)

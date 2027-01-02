@@ -44,7 +44,7 @@ export function claudeProvider(
           ? { ok: false, failure: refusalFailure(command.reason) }
           : { ok: true, value: command }
       },
-      stop: (attachId) => fromSession(() => cli.stop(attachId)),
+      stop: (...args) => fromSession(() => cli.stop(...args)),
       remove: (attachId) => fromSession(() => cli.remove(attachId)),
       ...sessionReadSupport(listSessions, cli, metadata)
     }

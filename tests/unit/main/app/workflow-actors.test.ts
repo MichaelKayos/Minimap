@@ -1,3 +1,6 @@
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { storedFile } from '@src/main/adapters/app-data/call-files'
+import { APP_FILES } from '@src/main/ports/app-data'
 import { jsonWorkflows } from '@src/main/adapters/app-data/workflow-profile'
 import { describe, expect, it, vi } from 'vitest'
 import type { InboxThreadWriter } from '@src/main/agent-inbox'
@@ -17,7 +20,7 @@ import type { WorkflowDefinition, WorkflowNode } from '@src/shared/workflows/mod
 import { fakeSetupShell } from '@tests/fakes/setup-shell'
 import { memoryFiles } from '@tests/fakes/memory-files'
 import { fakePage } from '@tests/fakes/connection'
-import { fakeAppData } from '@tests/fakes/app-data'
+import { fakeAppData, memoryAppData } from '@tests/fakes/app-data'
 import { createNativeFolders } from '@src/main/git'
 import { pathPlatformFor } from '@src/shared/path-containment'
 import type { Occupancy } from '@src/shared/sessions/checkout-occupancy'
@@ -172,12 +175,24 @@ describe('Ausführer im Hauptprozess', () => {
       const run = vi.fn(async () => ({ stdout: 'backgrounded · kurz', stderr: '', exitCode: 0 }))
       const deps = dependencies(run)
       const id = sid('abc')
+      const service = testSessionRegister(storedFile(memoryAppData().appData, APP_FILES.sessionRegister), {
+        error: vi.fn()
+      })
+      service.start({
+        handle: id,
+        provider: 'claude',
+        kind: 'terminal',
+        holder: 'external',
+        place: { environment: folder, cwd: folder }
+      })
+      service.finish(id, 'exited')
       const parts = {
         ...deps,
         nativeSessions: { ...nativeSessions, relations: () => ({ value: [] }) },
         sessions: {
           resume: {
             ...deps,
+            service,
             reserveWorktreeShell: deps.worktrees.reserveWorktreeShell,
             cwdInEnvironment: async () => folder,
             inRemovedWorktree: () => false,
@@ -229,6 +244,7 @@ describe('Ausführer im Hauptprozess', () => {
         expect(dispose).toHaveBeenCalledOnce()
       } finally {
         releaseNewSessionsOf(page)
+        service.shutdown()
       }
     }
   )

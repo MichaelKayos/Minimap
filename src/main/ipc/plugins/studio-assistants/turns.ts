@@ -4,28 +4,30 @@
  * vorher (`running`); endet die Erweiterung, brechen alle ab (`dispose`). Schließt ein Fenster, enden seine Züge
  * schon über die Routen und tragen sich dabei aus.
  */
+import type { AbsolutePath } from '../../../../shared/brands'
 import type { Disposable } from '../../../ports/disposable'
 
 export interface Turns extends Disposable {
   /** Trägt den Zug ein; die Rückgabe trägt ihn wieder aus. */
-  track(stop: AbortController): () => void
-  /** Wie viele Züge laufen. */
-  count(): number
+  track(stop: AbortController, root: AbsolutePath): () => void
+  /** Laufende Züge einer Umgebung oder aller Umgebungen zusammen. */
+  count(root?: AbsolutePath): number
 }
 
 export function createTurns(): Turns {
-  const running = new Map<symbol, AbortController>()
+  const running = new Map<symbol, { stop: AbortController; root: AbsolutePath }>()
   return {
-    track(stop) {
+    track(stop, root) {
       const key = Symbol('turn')
-      running.set(key, stop)
+      running.set(key, { stop, root })
       return () => void running.delete(key)
     },
-    count: () => running.size,
+    count: (root) =>
+      root === undefined ? running.size : [...running.values()].filter((turn) => turn.root === root).length,
     dispose() {
       const stops = [...running.values()]
       running.clear()
-      for (const stop of stops) stop.abort()
+      for (const { stop } of stops) stop.abort()
     }
   }
 }

@@ -16,6 +16,10 @@ import type { AppRouter } from '../sender'
 import { mainPluginStarter, type AnyMainPlugin, type PartsOf, type StartOptions } from './define'
 
 interface SwitchOptions extends StartOptions {
+  /** Nur verfügbare Haupt-Teile dürfen Abhängigkeiten im Nutzer-Host erfüllen. */
+  onAvailable?:
+    | ((ids: readonly string[], active: ReadonlySet<string>, failures: ReadonlyMap<string, FailureReason>) => void)
+    | undefined
   settings: Pick<Settings, 'get' | 'onSet'>
 }
 
@@ -31,17 +35,31 @@ export function switchMainPlugins<L extends readonly AnyMainPlugin[]>(
   router: AppRouter,
   parts: PartsOf<L>,
   log: Pick<Logger, 'error'>,
-  { settings, ...options }: SwitchOptions
+  { settings, onAvailable, ...options }: SwitchOptions
 ): Switched {
   // Ein später Fehlschlag (beim ersten Gebrauch, erweiterungen/19) gilt wie einer beim Start.
-  const onFailed = (id: string, failure: FailureReason): void => {
-    const scope = running.get(id)
-    if (!scope) return
+  const onFailed = (id: string, failure: FailureReason, scope: Scope): void => {
+    if (running.get(id) !== scope) return
     stop(id, scope)
     failures.set(id, failure)
     apply()
   }
-  const starter = mainPluginStarter(list, router, parts, log, { ...options, onFailed })
+  const active = new WeakSet<Scope>()
+  function onActivated(id: string, scope: Scope): void {
+    active.add(scope)
+    // Ein Sofortstart meldet seinen Stand am Ende des Abgleichs.
+    if (running.get(id) === scope) report()
+  }
+  function report(): void {
+    if (!onAvailable || ended) return
+    const available = [...running].filter(([, scope]) => scope.alive)
+    onAvailable(
+      available.map(([id]) => id),
+      new Set(available.flatMap(([id, scope]) => (active.has(scope) ? [id] : []))),
+      new Map(failures)
+    )
+  }
+  const starter = mainPluginStarter(list, router, parts, log, { ...options, onFailed, onActivated })
   // In der Folge des Starts: Rückwärts enden Nutzer vor dem, was sie nutzen.
   const usesOf = (id: string): readonly string[] => starter.plugins.find((plugin) => plugin.id === id)?.uses ?? []
   const running = new Map<string, Scope>()
@@ -65,7 +83,9 @@ export function switchMainPlugins<L extends readonly AnyMainPlugin[]>(
     if (failed) {
       failures.set(failed.id, failed.failure)
       apply()
+      return
     }
+    report()
   }
 
   /** Startet in Abhängigkeitsfolge bis zur ersten, die fehlschlägt. */
@@ -94,8 +114,8 @@ export function switchMainPlugins<L extends readonly AnyMainPlugin[]>(
     if (key === 'pluginSwitches') apply()
   })
   return {
-    failures: () => failures,
-    running: (id) => running.has(id),
+    failures: () => new Map(failures),
+    running: (id) => running.get(id)?.alive ?? false,
     dispose() {
       ended = true
       unsubscribe()

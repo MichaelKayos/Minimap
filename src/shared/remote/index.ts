@@ -9,7 +9,7 @@ import { remoteDraft } from './draft'
 import { remotePageLinks } from './page-link'
 import { remotePageRow } from './page-row'
 import { remoteFiles, remoteImages } from './images'
-import { missingRef, type FindScope, remoteMention, remoteMentionRefs } from './mentions'
+import { type FindScope, remoteMention, remoteMentionRefs } from './mentions'
 import { remotePublication } from './publish'
 import { remoteQuestion } from './question'
 import { remotePull } from './pulls'
@@ -228,37 +228,13 @@ export type RemoteAction = v.InferOutput<typeof remoteAction>
 /** Was die Session selbst tun soll; Favorit und Platz sind nur Angaben der Übersicht. */
 export type RemoteSessionAction = Exclude<RemoteAction, { decision: 'favorite' | 'move' }>
 
-/**
- * Warum eine Nachricht oder Aktion nicht ankam. `gone`: Session, Recht oder Verbindung ist weg. `closed`: Ihr Projekt
- * hat kein Fenster mehr. `changed`: Der Stand, auf den sie sich bezog, gilt nicht mehr. `busy`: Dort gibt gerade
- * jemand anderes etwas ein. `unsuited`: So etwas nimmt die Session gerade nicht an. `command`: So, wie der
- * Auftrag beginnt, läse der Anbieter ihn als Befehl. `handed`: Der Autopilot arbeitet in ihrem Pull Request. `failed`: Beim Übergeben scheiterte es.
- * `no-file`: Die Datei, bei der er geweckt werden soll, fehlt im Projekt oder ist kein Text.
- * `no-name`: Der neue Name ist leer. `no-item`: Einträge, die mitgehen sollten (`missing`), gibt es nicht mehr.
- * `forbidden`: Dieser Chat handelt ohne Rückfrage, und dem Gerät fehlt das Recht für Freigaben.
- */
-export const remoteRefused = v.object({
-  reason: v.picklist([
-    'gone',
-    'closed',
-    'changed',
-    'busy',
-    'unsuited',
-    'command',
-    'handed',
-    'failed',
-    'no-file',
-    'no-name',
-    'no-item',
-    'forbidden'
-  ]),
-  missing: v.optional(v.array(missingRef))
-})
-export type RemoteInputRefusal = v.InferOutput<typeof remoteRefused>['reason']
-export type RemoteReceipt = { value: true } | v.InferOutput<typeof remoteRefused>
-/** Warum ein Terminal eine Eingabe nicht annahm; Autopilot, Weckruf, Name und Einträge gibt es nur an Chats der App. */
-export type TerminalRefusal = Exclude<RemoteInputRefusal, 'handed' | 'no-file' | 'no-name' | 'no-item' | 'forbidden'>
-export type TerminalReceipt = { value: true } | { reason: TerminalRefusal }
+export {
+  remoteRefused,
+  type RemoteInputRefusal,
+  type RemoteReceipt,
+  type TerminalRefusal,
+  type TerminalReceipt
+} from './receipts'
 
 // Was der Rechner dem Handy zeigt. Die Handyseite liest es mit diesen Schemas; mehr Felder lässt sie fallen.
 const status = v.picklist(sessionStatuses)
@@ -277,6 +253,7 @@ const remoteOrigin = v.object({ session: v.string(), turn: v.optional(v.string()
 export type RemoteOrigin = v.InferOutput<typeof remoteOrigin>
 const requestKind = v.picklist(['question', 'command', 'file', 'tool', 'branch', 'events', 'pages', 'links'])
 export const remoteRow = v.object({
+  unclear: v.optional(v.literal(true)),
   id: v.string(),
   title: v.string(),
   project: v.string(),
@@ -285,12 +262,7 @@ export const remoteRow = v.object({
   kind: v.picklist(['native', 'terminal']),
   ...sessionState,
   /** Aus ihr entsteht ein Draft-PR (remote-control/20); `question`: was als Nächstes zu klären ist, `complete`: nichts mehr. */
-  idea: v.optional(
-    v.object({
-      question: v.optional(v.string()),
-      complete: v.optional(v.literal(true))
-    })
-  ),
+  idea: v.optional(v.object({ question: v.optional(v.string()), complete: v.optional(v.literal(true)) })),
   /** Die Anfrage, die gerade offen ist, in einer Zeile; nur für Geräte, die sie beantworten dürfen. */
   asks: v.optional(v.object({ kind: requestKind, subject: v.string() })),
   /** So viele Nachrichten vom Handy warten noch; bei `needs-you` hängen sie fest (remote-control/245). */

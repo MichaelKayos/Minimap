@@ -1,3 +1,4 @@
+import { testPreparation } from '@tests/fakes/terminal-registry'
 import { describe, expect, it, vi } from 'vitest'
 import { newSession } from '@src/shared/contract/new-session'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
@@ -76,7 +77,7 @@ it.each(['belegt', 'Umgebung gewechselt', 'Erlaubnis widerrufen'])(
       platform: { id: 'linux' },
       files: { kind: async () => 'folder' },
       terminalAllowed: () => allowed,
-      terminals: { beginStart: () => done }
+      terminals: { prepareSession: testPreparation(), beginStart: () => done }
     } as unknown as NewSessionRouteDependencies
     const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))
     const page = { ...fakePage(1), isClosed: () => false } as Page
@@ -126,7 +127,7 @@ it('löst beim Schnellstart ohne Dialog den verfügbaren Anbieter auf und entfer
             resumeCommand: vi.fn()
           }
         : undefined,
-    terminals: { beginStart: () => Object.assign(vi.fn(), { hold: vi.fn() }) },
+    terminals: { prepareSession: testPreparation(), beginStart: () => Object.assign(vi.fn(), { hold: vi.fn() }) },
     worktrees: {
       rootsOf: () => [],
       locationFolderOf: () => undefined,
@@ -201,7 +202,7 @@ describe('Konto eines Starts ohne Wahl (mehrere-konten/08)', () => {
       sessionChoices: { load: () => ({ value: { folder: '' } }), save },
       unattendedAccount: { of: () => standard },
       cli: { startInBackground },
-      terminals: { beginStart: () => Object.assign(vi.fn(), { hold: vi.fn() }) },
+      terminals: { prepareSession: testPreparation(), beginStart: () => Object.assign(vi.fn(), { hold: vi.fn() }) },
       log: { error: vi.fn() }
     } as unknown as NewSessionRouteDependencies
     const route = routeHarness<Page>((router) => routeNewSession(router, dependencies))

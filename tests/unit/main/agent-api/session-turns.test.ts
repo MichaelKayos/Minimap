@@ -13,16 +13,15 @@ import {
   sessionsInterrupt,
   sessionsTimeline
 } from '@src/shared/agent-api/operations/native-turns'
-import { createSessionRegister } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
 import { createSessionEvents } from '@src/main/sessions/session-events'
-import { createSessionOwnership } from '@src/main/providers'
 import { nativeAppData, testSessions } from '@tests/fakes/native-app-data'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
 import { fakeNativeProvider } from '@tests/fakes/native-agent-provider'
 import { codex, ownAgent, owner, U } from '@tests/support/agent-api-example'
 import { sid } from '@tests/fakes/session-id'
 async function setup(mode: 'wait' | 'question' = 'wait') {
-  const register = createSessionRegister(
+  const register = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: vi.fn() }
   )
@@ -34,7 +33,7 @@ async function setup(mode: 'wait' | 'question' = 'wait') {
     fakeNativeFolders(),
     undefined,
     undefined,
-    createSessionOwnership(register),
+    register.ownership,
     [],
     { sessions, sessionRegister: register }
   )

@@ -17,6 +17,7 @@ import { absolutePath, entryPath, type AbsolutePath } from '@src/shared/brands'
 import { git } from '@src/shared/contract/git'
 import type { PreviewUpdate } from '@src/shared/explorer'
 import { gitOfWorlds } from '@tests/fakes/git-world'
+import { watchingOf } from '@tests/fakes/file-watching-services'
 import { fakeViewWindows } from '@tests/fakes/views'
 import { codex, ownAgent, owner } from '@tests/support/agent-api-example'
 import { facesOf } from '@tests/support/board-faces'
@@ -54,10 +55,9 @@ function setup() {
   const pages: { page: WindowConnection; environment: { path: AbsolutePath; name: string } }[] = []
   const registry = { environmentOf: windows.environmentOf, environmentPages: () => pages }
   const previews = createPreviewWatch({
-    files: environmentFiles,
+    watchingOf: watchingOf({ files: environmentFiles }),
     images: { forPage: () => ({ issue: () => undefined, revoke: () => {} }) } as never,
     scopeOf: windows.scopes.scopeOf,
-    log: { error: () => {} },
     tickets: { issueTicket: () => ({ reason: 'unavailable' }) } as never
   })
   const previewFields = createPreviewFields({ views: windows.views, registry, previews: () => previews })

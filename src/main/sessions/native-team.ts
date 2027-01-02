@@ -1,3 +1,4 @@
+import { nativeStarts } from './native-starts'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 import { MAX_PROMPT } from '../../shared/contract/values'
 import type { ChangeQuery } from '../../shared/sessions/native-changes'
@@ -40,14 +41,17 @@ export function createNativeTeam(sessions: NativeSessions) {
     )
   }
   function state(source: NativeConversation): NativeReply<TeamState> {
+    if (source.entry.teamUnreadable) return { reason: 'storage' }
     const all = sessions.relations(source.entry.environment)
     if ('reason' in all) return all
     const members: TeamState['members'] = []
     for (const entry of all.value) {
       if (entry.parentLink?.sessionId !== source.snapshot.sessionId) continue
-      const item = member(entry)
+      const item = member(entry, source.entry.failedTeam)
       if (item) members.push(item)
     }
+    for (const failed of source.entry.failedTeam ?? [])
+      if (!members.some((row) => row.id === failed.id)) members.push(failed)
     const link = source.entry.parentLink
     return { value: { members, ...(link ? { parent: link.sessionId } : {}) } }
   }
@@ -102,12 +106,21 @@ export function createNativeTeam(sessions: NativeSessions) {
       if (!(await sameAccount(source)) || (await prompt(source, input)) !== text) return false
       return alive(input.sessionId) && alive(sessionId) && targetAllowed(source, input, child.entry.cwd)
     }
-    const result = await child.start(
+    const result = await nativeStarts.submit(
+      child,
       { sessionId, commandId: input.id, prompt: text, references: [], options: input.options },
       current
     )
     if ('reason' in result) {
       if (child.entry.parentLink) child.entry.parentLink.failure = result.reason
+      const failure = member(child.entry)
+      if (failure && result.reason !== 'unclear' && !child.entry.conversation.history.length) {
+        const record = { ...failure, unstarted: true as const }
+        source.entry.failedTeam = [...(source.entry.failedTeam ?? []), record]
+        if ('value' in sessions.saveLinks(source.entry) && (await nativeStarts.discard(sessions, child))) return result
+        source.entry.failedTeam = source.entry.failedTeam.filter((item) => item !== record)
+        sessions.saveLinks(source.entry)
+      }
       sessions.saveLinks(child.entry)
       return result
     }
@@ -127,7 +140,7 @@ export function createNativeTeam(sessions: NativeSessions) {
       const text = await prompt(source, input)
       if (!text) return invalid
       if (!alive(input.sessionId) || !targetAllowed(source, input, path)) return refused(source, input, path)
-      const reply = await sessions.openLinked(root, path, key, provider, {
+      const reply = await nativeStarts.linked(sessions, root, path, key, provider, {
         accountId: input.accountId,
         text: '',
         name: input.goal.slice(0, 100),

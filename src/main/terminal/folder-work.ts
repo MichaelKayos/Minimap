@@ -40,8 +40,7 @@ export function folderWork(
       Object.values(state().starts).some(({ environment, folders = [] }) => [environment, ...folders].some(inside)),
     /** Die Sessions, deren Agent dort direkt in einem Terminal läuft. */
     directTerminalsIn: (inside: Inside): SessionId[] =>
-      Object.values(state().terminals.attached).flatMap(({ pty }) => {
-        const direct = runtimes.get(pty)?.direct
+      Array.from(runtimes.values()).flatMap(({ direct }) => {
         return direct && inside(direct.cwd) ? [direct.id] : []
       }),
     hasShellsIn: (inside: Inside): boolean => shellsIn(inside).length > 0,

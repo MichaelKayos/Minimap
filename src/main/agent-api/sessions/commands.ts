@@ -34,7 +34,20 @@ export function sessionCommands(parts?: SessionReaders) {
   }
   const start: Start = {
     scope: callerScope,
-    async run({ caller, input, signal }) {
+    async run({ caller, input, signal, windowStart }) {
+      if (windowStart) {
+        if (
+          !isOwner(caller) ||
+          signal.aborted ||
+          input.kind !== 'native' ||
+          String(input.provider) !== windowStart.provider
+        )
+          return denied
+        const reply = await windowStart.run(caller.environment, signal)
+        windowStart.reply = reply
+        return 'value' in reply ? { ok: true, value: { session: reply.value.snapshot.sessionId } } : unavailable
+      }
+      if (input.kind === 'native' && !input.prompt.trim() && !input.source) return { reason: 'no-history' as const }
       if (!parts?.commands) return unavailable
       const root = caller.environment
       if (input.source && !(await find(root, input.source))) return missing

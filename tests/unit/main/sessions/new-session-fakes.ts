@@ -7,7 +7,7 @@ import { claudeCli } from '@src/main/adapters/claude-cli'
 import { claudeData } from '@src/main/adapters/claude-data'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { type NewSessionDependencies } from '@src/main/sessions/new-session'
-import { testTerminals as createTerminals } from '@tests/fakes/terminal-registry'
+import { testPreparation, testTerminals as createTerminals } from '@tests/fakes/terminal-registry'
 import { fakePtyPort } from '../../../fakes/pty'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import type { ClaudeProcess } from '@src/main/ports/claude-cli'
@@ -95,7 +95,7 @@ export function dependencies(
     data: claudeData(places, { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }, fakeFileWatcher()),
     files: environmentFiles,
     sessionIdOf,
-    terminals,
+    terminals: { ...terminals, prepareSession: testPreparation() },
     worktrees: noWorktrees()
   }
 }

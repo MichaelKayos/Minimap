@@ -8,6 +8,7 @@
  */
 import type { Refused } from '../file-problem'
 import { CLI_CALL_PATHS, cliCallPath } from './catalog'
+import { CLOUD_PATHS } from './cloud'
 import { profileOverridesProblem, effectiveProfile } from './profile-overrides'
 import { isConfigFolderVariable } from './config-folder'
 import { layeredVariables } from './environment'
@@ -283,6 +284,8 @@ export function composeCall(pathId: string, given: PathOverrides, perCall: PerCa
 export function composeFilled(pathId: string, overrides: PathOverrides, perCall: PerCall): Composed<CallPlan> {
   const path = cliCallPath(pathId)
   if (!path || !pathSupported(pathId, perCall.system)) return refuse('path-unsupported')
+  if (CLOUD_PATHS.includes(path) && (Object.keys(overrides).length || perCall.worktree || perCall.profile))
+    return refuse('flag-locked')
   const { input } = perCall
   // Ein Weg mit Eingabe braucht eine, einer ohne nimmt keine; „kein Prompt“ ist ein leerer Wert.
   if (input?.kind !== path.input) return refuse('value-invalid')

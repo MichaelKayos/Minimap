@@ -1,8 +1,7 @@
 /** Anfragen des Bereichs Explorer. */
 import { explorer } from '../../../shared/contract/explorer'
-import { showEntryMenu, deleteEntries, existingFiles, type ExplorerWatch } from '../../explorer'
+import { showEntryMenu, deleteEntries, type ExplorerWatch } from '../../explorer'
 import type { SystemHost } from '../../host'
-import type { WindowRegistry } from '../../ports/window-registry'
 import type { EnvironmentFiles } from '../../ports/environment-files'
 import type { FileWatcher } from '../../ports/file-watcher'
 import type { Logger } from '../../ports/logger'
@@ -10,20 +9,19 @@ import type { PlatformId } from '../../ports/host-platform'
 import type { MenuHost } from '../../ports/menu-host'
 import type { AppRouter } from '../sender'
 import type { Disposable } from '../../ports/disposable'
-import type { ScopeOf } from '../../page/connection-scope'
-import { pathPlatformFor } from '../../../shared/path-containment'
+import { filesExistingFiles, filesLinkTarget } from '../../../shared/agent-api/operations/read-files'
+import { operationRequest } from '../../../shared/contract/operation-request'
+import { askGate, type AgentOperationParts } from './agent-operations'
 import { environmentPathIn } from './window'
 
 /** Was die Routen des Explorers brauchen. Kommt aus dem Zusammenbau (`app/compose.ts`). */
-interface ExplorerParts {
+interface ExplorerParts extends AgentOperationParts {
   host: PlatformId
   files: EnvironmentFiles
   watcher: FileWatcher
-  registry: Pick<WindowRegistry, 'environmentOf'>
   system: SystemHost
   menus: Pick<MenuHost, 'popup'>
   claudeReady(): boolean
-  scopeOf: ScopeOf
   /** Die Ordner je Fenster, einmal im Zusammenbau gebaut (architecture/99). */
   explorers: ExplorerWatch
   log: Pick<Logger, 'error'>
@@ -32,6 +30,8 @@ interface ExplorerParts {
 export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposable {
   const { files, registry, system } = parts
   const environmentPathOf = environmentPathIn(registry)
+  const target = askGate(parts, operationRequest(filesLinkTarget))
+  const existing = askGate(parts, operationRequest(filesExistingFiles))
   return router.area(explorer, {
     showFolders: (folders, sender) => {
       const environment = registry.environmentOf(sender)
@@ -74,17 +74,13 @@ export function routeExplorer(router: AppRouter, parts: ExplorerParts): Disposab
         sender
       ),
     linkTarget: async (path, sender) => {
-      const root = environmentPathOf(sender)
-      if ((await files.kind(root, path)) === 'folder') return { kind: 'folder' as const, path }
-      const [file] = await existingFiles(files, root, [path], pathPlatformFor(parts.host))
-      return file ? { kind: 'file' as const, path: file } : null
+      const answer = await target({ path }, sender)
+      return 'reason' in answer ? null : answer.value
     },
     // Ohne Umgebung (das Fenster geht eben) gibt es keine Datei: nur `null`, kein Fehler.
-    existingFiles: async (entries, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment
-        ? existingFiles(files, environment.path, entries, pathPlatformFor(parts.host))
-        : entries.map(() => null)
+    existingFiles: async (paths, sender) => {
+      const answer = await existing({ paths }, sender)
+      return 'reason' in answer ? paths.map(() => null) : answer.value
     },
     delete: ({ paths, permanent }, sender) =>
       deleteEntries(environmentPathOf(sender), paths, permanent, {

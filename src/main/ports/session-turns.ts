@@ -19,6 +19,28 @@ import type { EnvironmentFiles } from './environment-files'
 
 type Conversation = InferOutput<typeof conversation>
 type Provider = NativeSnapshot['providerId']
+/** Der Dienst bestätigt den Start, bevor die Terminalverwaltung einen Prozess übernimmt. */
+export type PrepareTerminal = (input: {
+  starter?: import('./starter-access').StarterOrigin | undefined
+  direct: boolean
+  place: import('../../shared/sessions/session-record').SessionRecord['place']
+  provider: string
+  account?: string | undefined
+  handle?: SessionId
+  request?: string | undefined
+}) =>
+  | { reason: 'storage' | 'busy' }
+  | {
+      id: SessionId
+      accepted(attachId?: string): void
+      confirm(handle: SessionId): boolean
+      failed(uncertain?: boolean): void
+    }
+export interface WindowStart {
+  provider: Provider
+  run(root: AbsolutePath, signal: AbortSignal): Promise<NativeReply<Conversation>>
+  reply?: NativeReply<Conversation>
+}
 export interface WindowTurn {
   draft: NativeDraft
   run(signal: AbortSignal): Promise<NativeReply<Conversation>>

@@ -5,8 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { storedFile } from '@src/main/adapters/app-data/call-files'
 import { APP_FILES } from '@src/main/ports/app-data'
-import { createSessionOwnership } from '@src/main/providers'
-import { createSessionRegister } from '@src/main/sessions'
+import { testSessionRegister, confirmedSession } from '@tests/fakes/session-service'
 import { createSessionEvents } from '@src/main/sessions/session-events'
 import { absolutePath } from '@src/shared/brands'
 import type { SessionRecord } from '@src/shared/sessions/session-record'
@@ -48,7 +47,7 @@ function setup(byEnvironment: Record<string, unknown>, more: Record<string, unkn
   const plain = storedFile(appData, APP_FILES.sessionRegister)
   plain.update(() => ({ format: 1, byEnvironment, ...more }))
   const file = { ...plain, ...(turnProcess && { turnProcess: turnProcess as never }) }
-  const open = () => createSessionRegister(file, { error: vi.fn() })
+  const open = () => testSessionRegister(file, { error: vi.fn() })
   const content = () => {
     const read = plain.read()
     if (!read.ok) throw new Error(read.reason)
@@ -69,7 +68,7 @@ describe('eine Zeile mit unbekannten Feldern', () => {
     book.change(sid('andere'), { title: 'Umbenannt' })
     await settle()
     expect(writerIn()).toEqual([writer, null])
-    createSessionOwnership(book).reserve(sid('andere'), 'test')
+    book.ownership.reserve(sid('andere'), 'test')
     await settle()
     expect(writerIn()[1]).toEqual({ fence: 1, by: 'test' })
   })
@@ -88,7 +87,7 @@ describe('eine Zeile mit unbekannten Feldern', () => {
     expect(JSON.stringify(book.snapshot())).not.toMatch(/region|pane|team|mode/)
     book.change(id, { title: 'Umbenannt' })
     expect(book.moved(id, sid('weiter'))).toBe(true)
-    createSessionOwnership(book).reserve(id, 'test')!.release(true)
+    book.ownership.reserve(id, 'test')!.release(true)
     await settle()
     expect(rows()).toEqual([
       expect.objectContaining({
@@ -143,11 +142,11 @@ describe.each(UNREAD)('unlesbare Zeile: %s', (_name, raw) => {
   it('ihre Session gilt als unklar, und niemand bekommt sie, auch nicht nach Meldungen und Bestätigungen', async () => {
     const { book, open, rows } = setup({ [place.environment]: [raw] })
     const check = (next: typeof book) => {
-      const ownership = createSessionOwnership(next)
+      const ownership = next.ownership
       expect(next.get(id)?.lifecycle).toBe('unclear')
       for (const by of ['native', 'terminal', 'autopilot', 'direct'])
         expect(ownership.reserve(id, by), by).toBeUndefined()
-      ownership.confirmLost(id)
+      expect(next.commands.settle(id, confirmedSession())).toBe('storage')
       expect(ownership.request(id, 'owner')).toEqual({ reason: 'session-busy' })
     }
     check(book)
@@ -170,7 +169,7 @@ describe.each(UNREAD)('unlesbare Zeile: %s', (_name, raw) => {
     }
     // Auch der Nachfolger, den der Anbieter nennt, ist dieselbe Session.
     expect(book.moved(id, sid('danach'))).toBe(true)
-    expect(createSessionOwnership(book).reserve(sid('danach'), 'native')).toBeUndefined()
+    expect(book.ownership.reserve(sid('danach'), 'native')).toBeUndefined()
     check(book)
     await settle()
     expect(rows()).toEqual([raw])
@@ -185,7 +184,7 @@ describe.each(UNREAD)('unlesbare Zeile: %s', (_name, raw) => {
     expect(book.forget(sid('a'))).toBe(true)
     await settle()
     expect(rows()).toEqual([])
-    expect(createSessionOwnership(book).reserve(id, 'native')).toBeDefined()
+    expect(book.ownership.reserve(id, 'native')).toBeDefined()
     expect(open().get(id)).toBeUndefined()
   })
 })
@@ -193,14 +192,14 @@ describe.each(UNREAD)('unlesbare Zeile: %s', (_name, raw) => {
 it('sagt beim Löschen, dass die Zeile noch dasteht, solange die Datei nicht zu lesen ist', () => {
   const { file } = setup({ [place.environment]: [line('a')] })
   const unread = { ...file, read: () => ({ ok: false, reason: 'io' }) as const }
-  expect(createSessionRegister(unread, { error: vi.fn() }).forget(sid('a'))).toBe(false)
-  expect(createSessionRegister(file, { error: vi.fn() }).forget(sid('a'))).toBe(true)
+  expect(testSessionRegister(unread, { error: vi.fn() }).forget(sid('a'))).toBe(false)
+  expect(testSessionRegister(file, { error: vi.fn() }).forget(sid('a'))).toBe(true)
 })
 
 it('eine lesbare Zeile zur selben Session gibt eine unlesbare nicht frei, und beide bleiben stehen', async () => {
   const raw = line('neu', { lifecycle: 'paused', backend: { provider: 'claude', handles: [sid('alt'), sid('neu')] } })
   const { book, rows } = setup({ [place.environment]: [line('alt'), raw] })
-  for (const id of ['alt', 'neu']) expect(createSessionOwnership(book).reserve(sid(id), 'x'), id).toBeUndefined()
+  for (const id of ['alt', 'neu']) expect(book.ownership.reserve(sid(id), 'x'), id).toBeUndefined()
   book.start({ ...input, handle: sid('b') })
   await settle()
   expect(rows()).toEqual([line('alt'), expect.objectContaining({ id: 'b' }), raw])
@@ -212,7 +211,7 @@ it('mehrere unlesbare Zeilen zu einer Session sperren jede Kennung und gehen zus
   const { book, rows } = setup({
     [place.environment]: [chain('a', 'a', 'b'), chain('c', 'c'), chain('d', 'b', 'c', 'd')]
   })
-  const ownership = createSessionOwnership(book)
+  const ownership = book.ownership
   for (const id of ['a', 'b', 'c', 'd']) expect(ownership.reserve(sid(id), 'x'), id).toBeUndefined()
   expect(book.snapshot().records).toHaveLength(1)
   book.forget(sid('d'))
@@ -224,7 +223,7 @@ it('mehrere unlesbare Zeilen zu einer Session sperren jede Kennung und gehen zus
 it('macht eine andere Fassung die Zeile im Lauf unlesbar, endet erst der eigene Schreiber, dann ist sie gesperrt', async () => {
   const { book, file, rows } = setup({ [place.environment]: [line('a')] })
   const id = sid('a')
-  const ownership = createSessionOwnership(book)
+  const ownership = book.ownership
   const lease = ownership.reserve(id, 'native')!
   await settle()
   const raw = line('a', { lifecycle: 'paused' })
@@ -313,7 +312,7 @@ it('ein nativer Chat mit unlesbarer Zeile lässt sich weder fortsetzen noch beau
       fakeNativeFolders(),
       undefined,
       undefined,
-      createSessionOwnership(register),
+      register.ownership,
       [],
       {
         sessions: createSessionEvents({ sessionRegister: register, sink: undefined, environments: () => [] }),
@@ -335,7 +334,8 @@ it('ein nativer Chat mit unlesbarer Zeile lässt sich weder fortsetzen noch beau
   const found = chats.find(place.environment, id)
   if ('reason' in found) throw new Error(found.reason)
   expect(chats.overview.list(place.environment).sessions).toMatchObject([{ id, unclear: true }])
-  for (const confirmLost of [false, true]) expect(await found.value.resume(confirmLost)).toHaveProperty('reason')
+  for (const window of [undefined, confirmedSession()])
+    expect(await found.value.resume(window)).toHaveProperty('reason')
   const options = { profile: 'read-only', effort: null, model: 'm' } as const
   const command = { commandId: 'eins', sessionId: id, prompt: 'Hallo', references: [], options }
   expect(await found.value.start(command)).toHaveProperty('reason')
@@ -376,9 +376,9 @@ describe('eine eigene Zeile, die diese Fassung nicht lesen könnte', () => {
   async function broken(patch: object) {
     const { file, rows, open } = setup({})
     const error = vi.fn()
-    const book = createSessionRegister(file, { error })
+    const book = testSessionRegister(file, { error })
     const { id } = book.start({ ...input, handle: sid('kaputt') })
-    const reservation = createSessionOwnership(book).reserve(id, 'test')!
+    const reservation = book.ownership.reserve(id, 'test')!
     // `change` nimmt solche Werte nicht an; hier stehen sie für einen Fehler, den niemand vorhersah.
     book.change(id, { createdAt: Number.NaN, ...patch } as never)
     await settle()
@@ -391,7 +391,7 @@ describe('eine eigene Zeile, die diese Fassung nicht lesen könnte', () => {
     expect(error).toHaveBeenCalledWith('sessions.register', expect.stringContaining(id))
     const next = open()
     expect(next.get(id)).toMatchObject({ lifecycle: 'unclear', fence: 1 })
-    expect(createSessionOwnership(next).reserve(id, 'zweiter')).toBeUndefined()
+    expect(next.ownership.reserve(id, 'zweiter')).toBeUndefined()
   })
 
   it('bleibt auch mit einem Ordner gesperrt, den niemand auflösen kann', async () => {

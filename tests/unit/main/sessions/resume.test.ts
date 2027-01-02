@@ -1,3 +1,8 @@
+import { sessionControl } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { storedFile } from '@src/main/adapters/app-data/call-files'
+import { memoryAppData } from '@tests/fakes/app-data'
+import { APP_FILES } from '@src/main/ports/app-data'
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -462,4 +467,22 @@ describe('Je Session ein Fortsetzen', () => {
     expect(await running).toEqual({ outcome: 'resumed' })
     expect(isResuming(sid('laeuft'))).toBe(false)
   })
+})
+
+it('verweigert die Fortsetzung einer Session aus einer anderen Umgebung vor dem Start', async () => {
+  const deps = dependencies('/projekt')
+  const service = testSessionRegister(storedFile(memoryAppData().appData, APP_FILES.sessionRegister), {
+    error: vi.fn()
+  })
+  const cwd = absolutePath('/projekt')
+  const { id } = service.start({
+    kind: 'terminal',
+    provider: 'codex',
+    place: { cwd, environment: cwd },
+    own: true,
+    holder: 'core'
+  })
+  const result = await sessionControl.resume('terminal', { ...deps, service }, absolutePath('/andere'), id, owner)
+  expect(result).toMatchObject({ outcome: 'failed', failure: { kind: 'busy' } })
+  expect(deps.whereabouts).not.toHaveBeenCalled()
 })

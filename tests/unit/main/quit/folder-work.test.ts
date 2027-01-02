@@ -21,8 +21,8 @@ function setup(
     terminals?: object
     sessions?: object
     native?: (inside: Inside) => boolean
-    extensions?: number
-    jobs?: number
+    extensions?: string
+    jobs?: string
   } = {}
 ) {
   const environmentSessions = vi.fn(async (): Promise<Session[]> => [])
@@ -33,13 +33,13 @@ function setup(
       ...over.sessions
     },
     terminals: {
-      ...{ anyStopping: () => false, isDirectTerminal: () => false, isStartingAt: () => false },
+      ...{ isStopping: () => false, isDirectTerminal: () => false, isStartingAt: () => false },
       ...{ directTerminalsIn: () => [], hasShellsIn: () => false },
       ...over.terminals
     },
     nativeSessions: { inFolders: { runningIn: (inside: Inside) => (over.native?.(inside) ? 1 : 0) } },
-    contributions: { running: () => over.extensions ?? 0 },
-    workflowJobs: () => over.jobs ?? 0,
+    contributions: { running: (root: string) => Number(over.extensions === root) },
+    workflowJobs: (root: string) => Number(over.jobs === root),
     claudeOn: () => true,
     log: { error: vi.fn() },
     pathPlatform: pathPlatformFor(process.platform)
@@ -75,7 +75,13 @@ describe('Arbeit in einem Ordner ohne Fenster', () => {
         }
       }
     ],
-    ['eine Session, die gerade endet', { terminals: { anyStopping: () => true } }],
+    [
+      'eine Session, die gerade endet',
+      {
+        sessions: { environmentSessions: async () => [session({ status: undefined })] },
+        terminals: { isStopping: (id: string) => id === 's1' }
+      }
+    ],
     ['eine Session, die dort startet', { terminals: { isStartingAt: (inside: Inside) => inside(WITHIN) } }],
     [
       'ein Agent direkt im Terminal',
@@ -83,8 +89,8 @@ describe('Arbeit in einem Ordner ohne Fenster', () => {
     ],
     ['eine Shell', { terminals: { hasShellsIn: (inside: Inside) => inside(FOLDER) } }],
     ['ein nativer Lauf', { native: (inside) => inside(WITHIN) }],
-    ['Arbeit einer Erweiterung', { extensions: 1 }],
-    ['ein Auftrag eines Workflows', { jobs: 1 }]
+    ['Arbeit einer Erweiterung', { extensions: FOLDER }],
+    ['ein Auftrag eines Workflows', { jobs: FOLDER }]
   ])('%s: Er bleibt offen', async (_case, over) => {
     expect(await setup(over).works()).toBe(true)
   })
@@ -92,7 +98,10 @@ describe('Arbeit in einem Ordner ohne Fenster', () => {
   it('beendete Sessions und Arbeit in einem Ordner daneben zählen nicht', async () => {
     const { works } = setup({
       sessions: { environmentSessions: async () => [session({ status: undefined, location: 'background' })] },
+      extensions: BESIDE,
+      jobs: BESIDE,
       terminals: {
+        isStopping: (id: string) => id === 's2',
         isStartingAt: (inside: Inside) => inside(BESIDE),
         hasShellsIn: (inside: Inside) => inside(BESIDE)
       }

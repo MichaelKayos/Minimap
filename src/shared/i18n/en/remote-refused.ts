@@ -4,6 +4,8 @@ export const remoteRefused = {
   gone: 'This session is no longer on the computer.',
   forbidden: 'This device may not do that. Check its permission on the computer.',
   busy: 'Busy right now.',
+  register:
+    'Minimap can’t read or save the session register. Check free space and file permissions, then restart Minimap on your computer.',
   closed: 'Project not open.',
   unsuited: 'The session does not accept this right now.',
   command: 'This session reads the first character as a command. Start the prompt with a word.',

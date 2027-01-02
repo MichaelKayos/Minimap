@@ -2,7 +2,8 @@ import { expect, it, vi } from 'vitest'
 import { parse } from 'valibot'
 import { createAgentApiGate } from '@src/main/agent-api'
 import { sessionHandlers } from '@src/main/agent-api/sessions/handlers'
-import { commitTurns, createSessionRegister } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { commitTurns } from '@src/main/sessions'
 import { createCommitSuggest } from '@src/main/git'
 import type { CliCalls } from '@src/main/ports/agent-cli'
 import { sessionsList, sessionsWatch, sessionsGet, sessionsRead } from '@src/shared/agent-api/operations/read-sessions'
@@ -17,7 +18,7 @@ import { deferred } from '@tests/support/deferred'
 
 const account = parse(instanceId, 'claude:arbeit')
 function setup(start: CliCalls['start'], folder = U) {
-  const register = createSessionRegister(
+  const register = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: vi.fn() }
   )

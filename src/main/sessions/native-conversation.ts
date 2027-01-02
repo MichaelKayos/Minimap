@@ -14,14 +14,14 @@ import type { NativeIndex } from '../ports/native-index'
 import { expiredRequests, type NativeEntry } from './native-store'
 import type { SessionOwnership } from '../providers'
 import { nativeWriter, claimConversationFolder } from './native-writer'
-import { nativeEvents } from './native-events'
+import { nativeEvents, strays } from './native-events'
 import { nativeFirstMessage } from './native-first-message'
 import type { SessionEventSource } from './session-events'
 import { bounded, recoverActive, reattached, resumeThread, sameThread } from './native-recovery'
 import { heldEvents } from './native-held-events'
 import { nativeAnswers } from './native-answers'
 import { observeGitActions, type NativeObserver } from './native-observer'
-import { acceptChangedLogin, conversationAccess, type NativeAccess } from './native-access'
+import { acceptChangedLogin, conversationAccess, resumeRefusal, type NativeAccess } from './native-access'
 import { nativeAllowances } from './native-allowance'
 import { nativeCompactions } from './native-compactions'
 import type { SaveEntry } from './native-persistence'
@@ -40,13 +40,15 @@ export function createNativeConversation(
   index?: NativeIndex,
   access?: NativeAccess,
   observe?: NativeObserver,
-  sessions?: Pick<SessionEventSource, 'watchNative'>
+  sessions?: Pick<SessionEventSource, 'watchNative'>,
+  service?: import('./session-service').SessionService
 ) {
   const { allowed, denied } = conversationAccess(entry, access)
   const save = () => store(entry)
   const events = nativeEvents(entry, sessions)
   const { subscribe, replay, refresh } = events
   const inspection = createReview(entry.cwd, contextFiles)
+  const running = () => starting || !!expected || current().phase === 'active'
   const changes = nativeChanges(entry, contextFiles, index, claim, () => binding || closing || running())
   for (const turn of entry.conversation.history) for (const event of turn.events) inspection.note(event)
   let starting = false
@@ -154,7 +156,7 @@ export function createNativeConversation(
         folder.value.dispose()
         return
       }
-      ownership.confirmLost(before.sessionId)
+      service?.reports.recovered(before.sessionId)
       if (!writer.reserve()) {
         folder.value.dispose()
         return lost()
@@ -174,17 +176,11 @@ export function createNativeConversation(
     attached = true
     void reconnect(interrupted, true)
   }
-  /** Gehört nicht zum erwarteten oder laufenden Auftrag, oder der verbindet sich gerade neu. */
-  function strays(event: NativeEvent, state: NativeSnapshot): boolean {
-    if (event.kind === 'started' && event.runId !== expected) return true
-    if (state.phase !== 'active') return false
-    return ('runId' in event && event.runId !== state.runId) || state.control === 'reconnecting'
-  }
   function receive(raw: NativeEvent, source = 0): void {
     if (!attached || source !== generation) return
     const event = answers.arriving(raw)
     const state = current()
-    if (strays(event, state)) return
+    if (strays(event, state, expected)) return
     if (event.kind === 'completed') answers.withdraw()
     const next = applyNativeEvent(current(), event)
     if ('reason' in next) {
@@ -198,10 +194,11 @@ export function createNativeConversation(
     }
     advance(event, next)
   }
-  function attach(snapshot: NativeSnapshot) {
-    if (!writer.reserve()) return false
+  function attach(snapshot: NativeSnapshot, pending?: import('../providers').WriterLease) {
+    if (!writer.reserve(pending)) return false
     attached = true
     entry.conversation.snapshot = snapshot
+    compactions.attached()
     events.reset()
     return true
   }
@@ -246,14 +243,18 @@ export function createNativeConversation(
     changed(entry.environment)
     return persist()
   }
-  async function resume(confirmLost = false): Promise<NativeReply<Conversation>> {
+  async function resume(decision?: import('./session-service').SessionDecision): Promise<NativeReply<Conversation>> {
     if (current().providerId !== provider.id) return { reason: 'unsupported' }
     if (!allowed()) return denied()
     if (binding || closing || changes.modifying) return { reason: 'busy' }
     binding = true
     try {
+      const id = current().sessionId
       await Promise.all([detaching, first.settled()])
-      if (confirmLost) ownership.confirmLost(current().sessionId)
+      if (!allowed()) return denied()
+      const refusal = service && (await resumeRefusal(service, id, decision))
+      if (refusal) return refusal
+      if (!allowed() || (decision && !decision.current())) return denied()
       return await writer.bind(bindThread)
     } finally {
       binding = false
@@ -275,9 +276,6 @@ export function createNativeConversation(
     const result = save()
     return 'reason' in result ? result : { value: entry.conversation }
   }
-  function running() {
-    return starting || !!expected || current().phase === 'active'
-  }
 
   const start = nativeTurns({
     harness,
@@ -297,6 +295,7 @@ export function createNativeConversation(
     save,
     lost,
     persist,
+    markFirst: service?.commands.markFirst,
     blocked: () => closing || changes.modifying,
     attached: () => attached && !closing,
     starting: (value) => {
@@ -377,6 +376,9 @@ export function createNativeConversation(
   }
   return {
     entry,
+    userWritten: () => service?.commands.userWritten(current().sessionId),
+    registerBlocked: () => service?.read.registerBlocked(current().sessionId) === true,
+    unconfirmed: () => writer.retiring() || service?.read.get(current().sessionId)?.lifecycle === 'unclear',
     writer: writer.holder,
     permits: allowed,
     get snapshot() {

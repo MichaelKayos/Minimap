@@ -23,7 +23,8 @@ const TITLE_CHARS = 100
 const GIST_CHARS = 160
 
 /** Ob das Handy die Session sehen darf: eine laufende, die niemand archiviert oder ausgeblendet hat. */
-export function visible({ archived, status, location, worktreeRemoved }: Session): boolean {
+export function visible({ archived, status, location, worktreeRemoved, kind, unclear }: Session): boolean {
+  if (kind === 'native' && unclear) return !archived && !worktreeRemoved
   return !archived && status !== 'ended' && location !== 'nowhere' && !worktreeRemoved && !!(status || location)
 }
 
@@ -66,6 +67,7 @@ export function rowOf(
     kind: kind ?? 'terminal',
     project: environment.name,
     provider: providerId ?? DEFAULT_PROVIDER_ID,
+    ...(session.unclear && { unclear: true as const }),
     status: status ?? 'running',
     title: titleOf(session),
     ...stateOf(session),

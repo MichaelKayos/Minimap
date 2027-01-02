@@ -108,7 +108,6 @@ export const mcpServer: McpServerMessages = {
       'folder-not-open': 'folder not open',
       'tool-failed': 'failed',
       'call-failed': 'failed',
-      blocked: 'folder blocked',
       outside: 'outside the folder',
       'no-template': 'template missing',
       'not-json': 'not JSON',

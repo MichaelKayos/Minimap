@@ -32,6 +32,7 @@ const resume = (outcome: Outcome) =>
     accountStop: () => undefined,
     automation: undefined,
     sessions: () => ({
+      sessionRegister: { commands: { permits: () => true } },
       sessionIdOfAttachId: async () => run.sessionId,
       sessionHistory: async () => ({ reason: 'missing' })
     }),

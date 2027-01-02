@@ -425,7 +425,13 @@ export function createHandoffQueue(parts: HandoffQueueParts) {
      * Wie viele Aufträge dieses Laufs angelegt werden, warten oder gerade getippt werden (N5, wie `pending`):
      * Arbeit, nach der Beenden und Abschalten des Studios fragen (erweiterungen/36).
      */
-    running: (): number => creating.size + live.size,
+    running(root?: AbsolutePath): number {
+      if (root === undefined) return creating.size + live.size
+      return (
+        [...creating.values()].filter(({ environment }) => environment === root).length +
+        [...live.values()].filter((environment) => environment === root).length
+      )
+    },
 
     /**
      * Ob für den Prototyp oder die Session in dieser Umgebung ein Auftrag

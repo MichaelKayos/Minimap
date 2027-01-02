@@ -41,6 +41,7 @@ import * as pinia from 'pinia'
 import { defineStore } from 'pinia'
 import * as vue from 'vue'
 import { computed, defineAsyncComponent, shallowRef, watch } from 'vue'
+import type { PluginLifecycle } from '../../../shared/plugins/lifecycle'
 import type { Language } from '../../../shared/i18n'
 import type { Refused } from '../../../shared/file-problem'
 import { acceleratorOf, keyLabel } from '../../../shared/command-keys'
@@ -48,7 +49,7 @@ import { nameIn } from '../../../shared/plugins/define'
 import type { FailureReason } from '../../../shared/plugins/failure'
 import { manifestToPlugin, textIn, type UserPlugin } from '../../../shared/plugins/manifest-to-plugin'
 import { switchedOff } from '../../../shared/plugins/order'
-import { ownerOf, pagesOf } from '../../../shared/plugins/registry'
+import { ownerOf } from '../../../shared/plugins/registry'
 import type { SettingValue } from '../../../shared/extension-api/api'
 import { createExtensionApi } from '../../../shared/extension-api/client'
 import { instanceKeyOf } from '../../../shared/extension-api/discover'
@@ -67,6 +68,7 @@ import { localized, type ExtensionEntry } from '../extensions/extension-view'
 import { statusWords } from '../extensions/status-words'
 import { nameOf, readUserExtensions, userEntries, type LoadedExtension } from '../extensions/user-entries'
 import type { PaneKindHost } from '../extensions/user-pane-kinds'
+import { userActions } from '../extensions/user-actions'
 import { userKeyParts } from '../extensions/user-keys'
 import { readCount } from '../extensions/user-counts'
 import { userSlotOf, type StandInReactivity, type UserContainers } from '../extensions/user-slots'
@@ -83,18 +85,6 @@ import { useUserExtensionStatusStore } from './user-extension-status'
 type Started = ReturnType<typeof lazyExtension>
 type RunResult = Awaited<ReturnType<Started['run']>> | Refused<'not-running'>
 type PageResult = Awaited<ReturnType<Started['page']>> | Refused<'not-running'>
-
-/** Ein Beitrag für die Suche: ein Befehl oder das Öffnen einer Seite. */
-interface ExtensionAction {
-  /** `<id>.<befehl>` bzw. `<id>.<seite>`: der Name im Register (`nameIn`). */
-  id: string
-  title: string
-  kind: 'command' | 'page'
-  /** Die `id` der Erweiterung. */
-  plugin: string
-  /** Der Name des Befehls bzw. der Seite in der Erweiterung. */
-  own: string
-}
 
 /** Eine Nutzer-Erweiterung der Liste mit ihrem Beschreiber aus dem Manifest. */
 interface Described {
@@ -143,6 +133,8 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
   /** Wessen Bündel dieses Fenster je bekam; wächst nur, denn der Code bleibt bis zum Neuladen (erweiterungen/96). */
   const loadedCode = shallowRef<ReadonlySet<string>>(new Set())
   const unload = (id: string) => (loaded.value = new Set([...loaded.value].filter((one) => one !== id)))
+  // Ereignisse während einer Lesung sind neuer als die Momentaufnahme des Hauptprozesses.
+  const changes = new Map<string, PluginLifecycle>()
   let latest = 0
   /** Die neueste Lesung von `load`. */
   let newest: Promise<void> = Promise.resolve()
@@ -175,16 +167,19 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
   })
   const environment = () => environments.environment?.path
 
-  const apiOf = ({ id, manifest }: LoadedExtension) =>
+  const apiOf = ({ id, manifest }: LoadedExtension, current?: () => boolean) =>
     createExtensionApi(
       api,
       {
         id,
         ...(manifest && { settings: manifest.settings, uses: manifest.uses }),
-        call: (channel, input) => api.userExtensions.call({ channel, input }),
-        runOwn: (command) => run(id, command),
+        call: async (channel, input) =>
+          current?.() ? api.userExtensions.call({ channel, input }) : { reason: 'not-running' },
+        runOwn: async (command) => (current?.() ? run(id, command) : { reason: 'not-running' }),
         statusWords: manifest?.contributes.status?.words ?? [],
-        setStatus: (word) => status.set(id, word)
+        setStatus: (word) => {
+          if (current?.()) status.set(id, word)
+        }
       },
       ownInterval
     )
@@ -204,6 +199,7 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
    * wenn ein anderer Teil des Fensters zugleich neu liest.
    */
   function load(): Promise<void> {
+    changes.clear()
     const ticket = ++latest
     const reading = readOnce(ticket)
     newest = reading
@@ -215,12 +211,16 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
       const read = readUserExtensions(await api.userExtensions.list())
       const stored = await readValues(read)
       if (ticket !== latest) return await newest
+      // Eine andere Instanz derselben ID kann sofort bereit sein. Dann ändert sich die Menge der laufenden IDs nicht.
+      const instances = new Map(read.map((one) => [one.id, instanceKeyOf(one)]))
+      for (const previous of list.value) if (instances.get(previous.id) !== instanceKeyOf(previous)) stop(previous.id)
       list.value = read.map((one) => {
         const key = instanceKeyOf(one)
         if (one.state.kind === 'ready' && one.hash && failedBundles.get(key) === one.hash)
           return { ...one, state: { kind: 'failed', reason: 'load-failed' } }
         failedBundles.delete(key)
-        return one
+        const lifecycle = changes.get(key)
+        return lifecycle ? { ...one, lifecycle } : one
       })
       values.value = stored
       // Das Wort eines Haupt-Teils, das vor diesem Fenster gesetzt wurde (erweiterungen/28).
@@ -237,14 +237,20 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
     list.value = list.value.map((one) => (one.id === id ? { ...one, state: { kind: 'failed', reason } } : one))
   }
 
+  function stop(id: string): void {
+    const previous = started.get(id)
+    started.delete(id)
+    parts.delete(id)
+    previous?.dispose()
+    status.set(id, null)
+    unload(id)
+  }
+
   /** Liest die Liste neu; das Bündel von `id` endet und lädt beim nächsten Gebrauch frisch. */
   function reload(id: string): Promise<void> {
     const previous = list.value.find((one) => one.id === id)
     if (previous) failedBundles.delete(instanceKeyOf(previous))
-    started.get(id)?.dispose()
-    started.delete(id)
-    parts.delete(id)
-    unload(id)
+    stop(id)
     reloads.set(id, (reloads.get(id) ?? 0) + 1)
     return load()
   }
@@ -273,7 +279,13 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
       const own = list.value.find((one) => instanceKeyOf(one) === key)
       if (own) status.set(own.id, word)
     })
-    return () => (disabled(), reloaded(), worded())
+    const lifecycleChanged = api.userExtensions.onLifecycle(({ key, lifecycle }) => {
+      changes.set(key, lifecycle)
+      const own = list.value.find((one) => instanceKeyOf(one) === key)
+      if (own && own.lifecycle !== lifecycle)
+        list.value = list.value.map((one) => (one === own ? { ...one, lifecycle } : one))
+    })
+    return () => (disabled(), reloaded(), worded(), lifecycleChanged())
   }
 
   /** Fragt den abgesicherten Start ab; das erste Fenster des Laufs sagt ihn einmal an. */
@@ -299,7 +311,9 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
     if (!found || !manifest || !renderer || !running.value.has(id)) return undefined
     let one = started.get(id)
     if (!one) {
-      const made = apiOf(found)
+      // Auch nachträgliche Aufrufe über einen alten Kontext dürfen keine neue Instanz derselben ID erreichen.
+      const current = (): boolean => started.get(id)?.extension === extension && running.value.has(id)
+      const made = apiOf(found, current)
       const count = reloads.get(id)
       const url = `${extensionUrl(id, renderer, found.scope)}${count ? `?reload=${count}` : ''}`
       const load = async () => {
@@ -323,7 +337,9 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
           settingsSection: contributes.settingsSection === true,
           missing: (module) => missingPaneKinds(manifest, module)
         },
-        onReady: () => (loaded.value = new Set([...loaded.value, id]))
+        onReady: () => {
+          if (current()) loaded.value = new Set([...loaded.value, id])
+        }
       })
       one = { extension, dispose: () => (extension.dispose(), made.dispose()) }
       started.set(id, one)
@@ -380,31 +396,29 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
   const sectionDeclared = (id: string) =>
     list.value.find((one) => one.id === id)?.manifest?.contributes.settingsSection === true
   const partOf = (plugin: UserPlugin) => {
-    const part =
-      parts.get(plugin.id) ??
-      userSlotOf(
-        plugin,
-        loadCapability,
-        { log, reactivity, invalid, containers, paneKinds },
-        sectionDeclared(plugin.id)
-      )
+    const known = parts.get(plugin.id)
+    if (known) return known
+    const current = (): boolean => parts.get(plugin.id) === part && running.value.has(plugin.id)
+    const part = userSlotOf(
+      plugin,
+      loadCapability,
+      { log, reactivity, invalid, containers, paneKinds, current },
+      sectionDeclared(plugin.id)
+    )
     parts.set(plugin.id, part)
     return part
   }
 
   /** Geht eine aus (Schalter, `uses`, Fehlschlag), endet, was sie anmeldete (Q11), auch ihre Stellvertreter. */
-  watch(running, (now) => {
-    status.retain(now)
-    for (const [id, one] of started)
-      if (!now.has(id)) {
-        one.dispose()
-        started.delete(id)
-        parts.delete(id)
-        unload(id)
-      }
-    slots.userParts = ready.value.map(partOf)
-  })
-  watch(ready, (now) => (slots.userParts = now.map(partOf)), { immediate: true })
+  watch(
+    running,
+    (now) => {
+      status.retain(now)
+      for (const id of new Set([...started.keys(), ...parts.keys()])) if (!now.has(id)) stop(id)
+      slots.userParts = ready.value.filter(({ id }) => now.has(id)).map(partOf)
+    },
+    { immediate: true }
+  )
   // Schaltet die Kern-Erweiterung mit der Ausnahme von der Vertrauensfrage, gilt sie neu (erweiterungen/32): neu lesen.
   watch(
     () => {
@@ -422,7 +436,8 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
     const extension = startedOf(id)
     if (!extension) return { reason: 'not-running' }
     const result = await call(extension)
-    if ('reason' in result && result.reason === 'load-failed') markFailed(id)
+    if ('reason' in result && result.reason === 'load-failed' && started.get(id)?.extension === extension)
+      markFailed(id)
     return result
   }
 
@@ -469,25 +484,7 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
     )
   )
 
-  /** Befehle (auch die des Menüs, erweiterungen/28) und Seiten der laufenden, für die Suche; Titel aus ihrem Katalog (Q19). */
-  function actions(language: Language): ExtensionAction[] {
-    return runningUsers.value.flatMap(({ plugin, manifest }) => {
-      const commands = Object.entries(manifest.contributes.commands).map(([own, spec]) => ({
-        id: nameIn(plugin, own),
-        own,
-        plugin: plugin.id,
-        kind: 'command' as const,
-        title: textIn(plugin.messages[language], spec.title)?.text ?? own
-      }))
-      const pages = pagesOf([plugin]).flatMap((id) => {
-        const own = ownerOf([plugin], 'pages', id)?.own
-        if (own === undefined) return []
-        const title = titleOf(plugin, own, language)?.text ?? own
-        return [{ id, own, plugin: plugin.id, kind: 'page' as const, title }]
-      })
-      return [...commands, ...pages]
-    })
-  }
+  const actions = (language: Language) => userActions(runningUsers.value, language)
 
   /** Warum eine nicht läuft, wenn sie fehlschlug (auch `name-conflict` aus dem Register); sonst `undefined`. */
   function failureOf(id: string): FailureReason | undefined {
@@ -523,7 +520,7 @@ export const useUserExtensionsStore = defineStore('user-extensions', () => {
     )
     return userEntries(shown.value, {
       ...switches(),
-      ...{ values: values.value, language, taken, loadedCode: loadedCode.value }
+      ...{ values: values.value, language, taken, loadedCode: loadedCode.value, active: loaded.value }
     })
   }
 

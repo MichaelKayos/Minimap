@@ -202,7 +202,11 @@ function ack(state: Lifecycle, { sessionId, owner, chars, connection }: Of<'ack'
 function stepDetached(state: Lifecycle, pty: number, event: EndingEvent, processEnded?: true): LifecycleStep {
   const detached = state.ending[pty]
   if (!detached) return same(state)
-  const step = stepEnding(detached.ending, event)
+  // Eine direkte Session ist selbst der Schreiber. Die Frist beendet nur das Warten (E399).
+  const expired = !detached.attachId && event.type === 'timeout' && event.timer === 'force'
+  const step = expired
+    ? { ending: detached.ending, effects: [{ kind: 'settled' } as const] }
+    : stepEnding(detached.ending, event)
   const effects = detached.waitExpired ? step.effects.filter(({ kind }) => kind !== 'settled') : step.effects
   if (!processEnded && step.ending === detached.ending && !effects.length) return same(state)
   const waitExpired = detached.waitExpired || effects.some(({ kind }) => kind === 'settled')
@@ -434,6 +438,17 @@ const handlers: Handlers = {
   detach: detachPane,
   cleared,
   close,
+  'force-session': (state, { sessionId, pty }) => {
+    const pending = state.ending[pty]
+    if (
+      !pending?.waitExpired ||
+      pending.attachId ||
+      pending.sessionId !== sessionId ||
+      pending.ending.stage !== 'asked'
+    )
+      return same(state)
+    return { state, effects: [{ kind: 'kill', pty, mode: 'force' }] }
+  },
   'detach-window': detachWindow,
   'detach-all': (state) =>
     endShells(

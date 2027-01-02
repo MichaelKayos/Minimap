@@ -330,8 +330,7 @@ it('protokolliert jeden abgelehnten Stopp nur mit der Art der Arbeit, auch bei p
   const unsafe = new Error(`${box}: privater Inhalt`)
   running.terminals.closeShellsIn.mockRejectedValueOnce(unsafe)
   running.nativeSessions.inFolders.end.mockRejectedValueOnce({ path: box })
-  running.terminals.closeTerminal.mockRejectedValueOnce(unsafe.message)
-  vi.spyOn(running.terminals, 'stopSession').mockRejectedValueOnce(unsafe)
+  vi.spyOn(running.terminals, 'stopSession').mockRejectedValueOnce(unsafe.message).mockRejectedValueOnce(unsafe)
   expect(await keeping.move(box, place, { signal: never(), endOwn: true })).toEqual({ reason: 'busy' })
   expect(log.error).toHaveBeenCalledTimes(4)
   expect(log.error.mock.calls).toEqual(

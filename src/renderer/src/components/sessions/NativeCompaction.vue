@@ -35,7 +35,7 @@ async function load() {
 }
 // Eine Verdichtung leert die Messung, eine Folgemessung setzt sie, ein Lauf endet: dann neu lesen.
 // Solange ein Auftrag offen ist, nach jedem Ereignis: Sein Abschluss ändert sonst nichts Sichtbares.
-const pendingSequence = () => (log.value.at(-1)?.state === 'requested' ? props.snapshot.sequence : -1)
+const pendingSequence = () => (log.value.some((entry) => entry.state === 'requested') ? props.snapshot.sequence : -1)
 watch(
   [() => props.snapshot.sessionId, () => props.snapshot.phase, () => props.snapshot.contextUsage, pendingSequence],
   load,

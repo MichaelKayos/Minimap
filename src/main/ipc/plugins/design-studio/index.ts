@@ -147,7 +147,7 @@ export const designStudioMain = defineMainPlugin(designStudioWithContract, {
     // Das Produktmodell für die Operationen `ecs.*` der Agenten-API (studio-ecs/33).
     ecsModel: ({ provided }) => provided.ecsModel,
     // Aufträge, die warten oder getippt werden: Beenden und Abschalten fragen vorher (`runningWorkOf`).
-    running: ({ provided }) => provided.handoffs.running(),
+    running: ({ provided }, root) => provided.handoffs.running(root),
     closing: (_own, count) => messages().studio.handoff.closing(count)
   },
   capabilities: {

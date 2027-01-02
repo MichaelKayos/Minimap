@@ -73,7 +73,10 @@ export function titleOf(session: Pick<Session, 'title' | 'lastMessage' | 'recent
   return sessionTitle(session, startText().environment.common.untitled)
 }
 
-type SessionOrigin = Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'automatic'>>
+type SessionOrigin = Pick<Session, 'origin' | 'location'> & Partial<Pick<Session, 'starter' | 'automatic'>>
+export function starterWord(session: Partial<Pick<Session, 'starter' | 'automatic'>>, words = startText().status) {
+  return session.starter ? words.starter[session.starter] : session.automatic ? words.originAutomatic : ''
+}
 type OriginIcon = 'app' | 'code' | 'terminal' | 'layers'
 
 const originIcons: Record<Origin, OriginIcon> = { app: 'app', vscode: 'code', cli: 'terminal' }
@@ -91,12 +94,12 @@ export function originIcon({ origin, location }: SessionOrigin): OriginIcon | un
  * für die Herkunft entschieden (.scratch/sessions/issues/36-herkunft-im-raster.md),
  * abweichend von L3. Alle Stellen der Oberfläche nehmen diesen Text.
  */
-export function originWord({ origin, location, automatic }: SessionOrigin): string {
+export function originWord({ origin, location, automatic, starter }: SessionOrigin): string {
   const words = startText().status
   const word = [
     origin && words.origin[origin],
     location === 'background' && words.originBackground,
-    automatic && words.originAutomatic
+    starterWord({ starter, automatic }, words)
   ]
     .filter(Boolean)
     .join(' · ')
@@ -109,7 +112,7 @@ export function originWord({ origin, location, automatic }: SessionOrigin): stri
  */
 export function switcherDetail(
   session: Pick<Session, 'status' | 'lastMessage' | 'origin' | 'location' | 'model'> &
-    Partial<Pick<Session, 'automatic'>>
+    Partial<Pick<Session, 'starter' | 'automatic'>>
 ): string {
   if (session.status === 'needs-you' && session.lastMessage) return session.lastMessage
   return [originWord(session), session.model].filter(Boolean).join(' · ')

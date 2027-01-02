@@ -32,8 +32,8 @@ import { reportRun, type RunReport } from '../../../shared/workflows/run-report'
 
 /** Was eine Erweiterung zu Diensten des Kerns beiträgt; jedes Feld ist frei. */
 export interface MainContributions {
-  /** Arbeit, nach der das Beenden fragt und ohne die es still beendet (Inbox: laufende Züge). */
-  running?(): number
+  /** Laufende Arbeit im Ordner, ohne Ordner die Gesamtzahl für Beenden und Abschalten (Inbox: laufende Züge). */
+  running?(root?: AbsolutePath): number
   /**
    * Der Satz der Rückfrage beim Beenden, was von `count` laufender Arbeit mit der App endet, aus dem eigenen Katalog
    * (Inbox: „2 Inbox-Turns werden beendet.“). Der Kern zeigt ihn, ohne die Erweiterung zu kennen (erweiterungen/08).
@@ -162,7 +162,7 @@ export function createPluginContributions(log: Pick<Logger, 'error'>) {
         }
       }
     },
-    running: (): number => each().reduce((sum, one) => sum + (one.running?.() ?? 0), 0),
+    running: (root?: AbsolutePath): number => each().reduce((sum, one) => sum + (one.running?.(root) ?? 0), 0),
     /** Je Erweiterung mit laufender Arbeit ihr Satz für die Rückfrage beim Beenden. */
     runningWork: (): readonly string[] => each().flatMap(workOf),
     /** Die laufende Arbeit einer Erweiterung, für die Rückfrage vor dem Abschalten (erweiterungen/08). */

@@ -2,7 +2,8 @@
  * Was die Regeln einem Gespräch erlauben und warum nicht: Rechte der Umgebung und Kontoauswahl des Projekts
  * (mehrere-konten/19, D20). Dazu der Klick des Nutzers nach einer geänderten Anmeldung (mehrere-konten/20, D22).
  */
-import type { AbsolutePath } from '../../shared/brands'
+import type { SessionDecision, SessionService } from './session-service'
+import type { AbsolutePath, SessionId } from '../../shared/brands'
 import type { ProjectStop } from '../../shared/cli-calls/types'
 import type { NativeCapabilities } from '../../shared/sessions/native-provider'
 import type { NativeSnapshot } from '../../shared/sessions/native-session'
@@ -82,6 +83,13 @@ export function conversationAccess({ environment, cwd }: NativeEntry, access: Na
     allowed: (options?: Options) => !access || access.allows(environment, cwd, options),
     denied: () => access?.refusal(environment, cwd) ?? ({ reason: 'permission-required' } as const)
   }
+}
+
+/** Nur das zuständige Fenster kann eine gescheiterte Freigabe beheben. Für andere bleibt der Chat belegt. */
+export async function resumeRefusal(service: SessionService, id: SessionId, decision?: SessionDecision) {
+  const state = await service.commands.settle(id, decision)
+  if (state === 'storage' && decision?.current()) return { reason: 'storage', register: true } as const
+  if (state !== 'clear') return { reason: 'busy' } as const
 }
 
 interface LoginChange<T> extends ReturnType<typeof conversationAccess> {

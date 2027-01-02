@@ -93,7 +93,7 @@ function createGrants(turns?: Pick<Turns, 'track'>) {
     const job = jobs.get(id)
     if (!job || !current(job.root) || !job.permits[task]?.take()) return cancelled
     job.running.add(task)
-    const untrack = turns?.track(job.stop)
+    const untrack = turns?.track(job.stop, job.root)
     try {
       const result = await work(job)
       return current(job.root) && !job.stop.signal.aborted ? result : cancelled
@@ -104,9 +104,9 @@ function createGrants(turns?: Pick<Turns, 'track'>) {
     }
   }
   return {
-    async proposal<T>(work: (signal: AbortSignal) => Promise<T>) {
+    async proposal<T>(root: AbsolutePath, work: (signal: AbortSignal) => Promise<T>) {
       const stop = new AbortController()
-      const untrack = turns?.track(stop)
+      const untrack = turns?.track(stop, root)
       try {
         return await work(AbortSignal.any([lifetime.signal, stop.signal]))
       } finally {
@@ -137,7 +137,7 @@ export function routeIdeation(router: AppRouter, parts: Parts) {
       const { grants, current } = context(page)
       const root = registry.environmentOf(page)?.path
       if (!root || root !== input.environment) return { reason: 'denied' as const }
-      return grants.proposal((signal) => proposeModel(parts, page, root, input, signal, () => current(root)))
+      return grants.proposal(root, (signal) => proposeModel(parts, page, root, input, signal, () => current(root)))
     },
     async start(request, page) {
       if (Boolean(request.parent) !== Boolean(request.feedback)) return { reason: 'invalid' }

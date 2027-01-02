@@ -1,4 +1,5 @@
 import { sha256OfText } from '../adapters/node-hash'
+import type { SessionStartReason } from '../../shared/agent-api/operations/manage-sessions'
 import type { SessionCommands } from '../agent-api'
 import type { AbsolutePath, SessionId } from '../../shared/brands'
 
@@ -34,7 +35,7 @@ export function sessionStartRequests(
   previous: (
     root: AbsolutePath,
     matches: (id?: string) => boolean
-  ) => { session: SessionId; command?: string | undefined } | undefined
+  ) => { session: SessionId; command?: string | undefined; failure?: { reason: SessionStartReason } } | undefined
 ): Start {
   const running = new Map<string, Pending>()
   return async function start(root, input, signal, by) {
@@ -53,7 +54,7 @@ export function sessionStartRequests(
     const known = previous(root, (id) => id === input.request || !!id?.startsWith(prefix))
     if (known) {
       if (known.command !== command && known.command !== input.request) return conflict
-      return { ok: true, value: { session: known.session } }
+      return known.failure ?? { ok: true, value: { session: known.session } }
     }
     const controller = new AbortController()
     const result = launch(root, { ...input, request: command }, controller.signal, by).finally(() =>

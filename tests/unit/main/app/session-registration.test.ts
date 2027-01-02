@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { createSessionOwnership } from '@src/main/providers'
-import { createSessionRegister } from '@src/main/sessions'
+import { testSessionRegister } from '@tests/fakes/session-service'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createTerminals } from '@src/main/terminal'
 import { absolutePath } from '@src/shared/brands'
@@ -11,18 +10,19 @@ import { sid } from '@tests/fakes/session-id'
 
 it('meldet Shell und direktes Terminal an dasselbe Register, ohne Eingabe oder Größenänderung', async () => {
   const root = absolutePath('/repo')
-  const book = createSessionRegister(
+  const book = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: vi.fn() }
   )
-  const ownership = createSessionOwnership(book)
+  const ownership = book.ownership
   const ptys = fakePtyPort()
   const scopes = createConnectionScopes(vi.fn())
   const page = fakePage(1)
   const command = { file: 'demo', args: [], env: {}, startMarker: null }
   const terminals = createTerminals({
     ownership,
-    trackSession: book.terminal,
+    prepareSession: book.commands.prepareTerminal,
+    trackSession: book.reports.terminal,
     sessionStarted: book.background,
     runtimeEnvironment: () => root,
     scopeOf: scopes.scopeOf,

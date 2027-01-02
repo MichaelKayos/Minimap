@@ -1,60 +1,89 @@
-/** Anfragen des Bereichs Suche. */
+/** Suche im Fenster: Ergebnisse und Ströme kommen aus demselben Tor wie für die CLI (dateien/93, 97). */
+import {
+  filesLinkExcerpt,
+  filesMarkdownLinks,
+  filesMarkdownSuggestions
+} from '../../../shared/agent-api/operations/read-files'
+import { fileSearch, fileSearchText } from '../../../shared/agent-api/operations/watch-files'
 import { search } from '../../../shared/contract/search'
-import { linkExcerpt, linksOf, type TextSearches, type FileSearch } from '../../explorer'
-import type { WindowRegistry } from '../../ports/window-registry'
-import type { EnvironmentFiles } from '../../ports/environment-files'
-import type { Logger } from '../../ports/logger'
-import type { AppRouter } from '../sender'
+import { operationRequest } from '../../../shared/contract/operation-request'
+import { WindowPart } from '../../page/connection-scope'
+import { publish } from '../../page/publish'
+import type { WindowConnection } from '../../ports/connection'
 import type { Disposable } from '../../ports/disposable'
-import type { ScopeOf } from '../../page/connection-scope'
+import type { AppRouter } from '../sender'
+import { askGate, followWindow, type AgentOperationParts } from './agent-operations'
 
-export function routeSearch(
-  router: AppRouter,
-  files: EnvironmentFiles,
-  registry: Pick<WindowRegistry, 'environmentOf'>,
-  scopeOf: ScopeOf,
-  log: Pick<Logger, 'error'>,
-  searches: FileSearch,
-  texts: TextSearches
-): Disposable {
+/** Je Suchart ein Lauf pro Fenster. Der Dienst endet mit dem Strom, auch ohne Abmeldung. */
+class Subscription implements Disposable {
+  current?: Disposable
+  dispose(): void {
+    this.current?.dispose()
+    delete this.current
+  }
+}
+
+function windowSearch({ scopeOf, registry }: AgentOperationParts) {
+  const running = new WindowPart<Subscription>()
+  return {
+    stop: (_input: unknown, sender: WindowConnection) => running.find(scopeOf(sender))?.dispose(),
+    start(sender: WindowConnection, run: () => Disposable) {
+      const window = scopeOf(sender)
+      if (!window.alive) return
+      const subscription = running.of(window, () => new Subscription())
+      subscription.dispose()
+      if (registry.environmentOf(sender)) subscription.current = run()
+    }
+  }
+}
+
+export function routeSearch(router: AppRouter, parts: AgentOperationParts): Disposable {
+  const excerpt = askGate(parts, operationRequest(filesLinkExcerpt))
+  const links = askGate(parts, operationRequest(filesMarkdownLinks))
+  const suggestions = askGate(parts, operationRequest(filesMarkdownSuggestions))
+  const files = windowSearch(parts)
+  const texts = windowSearch(parts)
+  const list = followWindow(parts, fileSearch)
+  const find = followWindow(parts, fileSearchText)
   return router.area(search, {
     linkExcerpt: async (input, sender) => {
-      const environment = registry.environmentOf(sender)
-      return environment ? linkExcerpt(files, environment.path, input) : { kind: 'missing' as const }
+      const result = await excerpt(input, sender)
+      return 'reason' in result ? { kind: 'missing' as const } : result.value
     },
     markdownLinks: async (path, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (!environment) return { incoming: [], outgoing: [], truncated: true }
-      return linksOf(path, await searches.markdownOf(files, environment.path, scopeOf(sender)))
+      const result = await links({ path }, sender)
+      return 'reason' in result ? { incoming: [], outgoing: [], truncated: true } : result.value
     },
     markdownSuggestions: async (_input, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (!environment) return { documents: [], files: [], truncated: true }
-      const { documents, files: paths, truncated } = await searches.markdownOf(files, environment.path, scopeOf(sender))
-      // Nur Namen und Überschriften übertragen, nie die Linkliste oder Datei-Inhalte.
-      let remaining = 10000
-      const entries = documents.map(({ path, headings }) => {
-        const labels = headings.slice(0, Math.max(0, remaining)).map((heading) => heading.text)
-        remaining -= headings.length
-        return { path, headings: labels }
-      })
-      return { documents: entries, files: paths, truncated: truncated || remaining < 0 }
+      const result = await suggestions({}, sender)
+      return 'reason' in result ? { documents: [], files: [], truncated: true } : result.value
     },
-    markdownPaths: async (_input, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (!environment) return { paths: [], truncated: true }
-      const { documents, truncated } = await searches.markdownOf(files, environment.path, scopeOf(sender))
-      return { paths: documents.map((doc) => doc.path), truncated }
-    },
-    start: (searchId, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (environment) searches.startFileSearch(files, environment.path, searchId, sender, scopeOf, log)
-    },
-    stop: (_input, sender) => searches.stopFileSearch(sender, scopeOf),
-    textStart: (input, sender) => {
-      const environment = registry.environmentOf(sender)
-      if (environment) texts.startTextSearch(environment.path, input, sender, scopeOf, log)
-    },
-    textStop: (_input, sender) => texts.stopTextSearch(sender, scopeOf)
+    start: (searchId, sender) =>
+      files.start(sender, () =>
+        list(
+          { searchId },
+          sender,
+          (chunk) => publish(sender, search.files, chunk),
+          () => publish(sender, search.files, { searchId, files: [], done: true, truncated: true, unreadable: 1 })
+        )
+      ),
+    stop: files.stop,
+    textStart: (input, sender) =>
+      texts.start(sender, () =>
+        find(
+          input,
+          sender,
+          (chunk) => publish(sender, search.text, chunk),
+          () =>
+            publish(sender, search.text, {
+              searchId: input.searchId,
+              matches: [],
+              done: true,
+              truncated: false,
+              failure: 'failed'
+            })
+        )
+      ),
+    textStop: texts.stop
   })
 }

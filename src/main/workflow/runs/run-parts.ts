@@ -42,6 +42,7 @@ export interface RunActors {
   /** Ob die Session eines geprüften Schritts noch arbeitet (workflows/73). */
   sessionActivity?: ((environment: AbsolutePath, session: SessionId) => Promise<SessionActivity>) | undefined
   /** Beendet und weckt die Sessions angehaltener Läufe (workflows/84). */
+  haltTickets?: HaltSessions | undefined
   haltSessions?: HaltSessions | undefined
   /** Ob die Anbieter noch geprüft werden (workflows/74). */
   checking?: (() => boolean) | undefined

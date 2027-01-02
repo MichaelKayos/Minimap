@@ -1,3 +1,4 @@
+import { pathPlatformFor } from '@src/shared/path-containment'
 import { jsonRecents } from '@src/main/adapters/app-data/recents'
 import {
   chmodSync,
@@ -18,8 +19,6 @@ import type { WindowConnection as Page } from '@src/main/ports/connection'
 import type { ClosePermission } from '@src/main/ports/window-registry'
 import { asContents, createFakeWindow, type FakeWindow } from '../../fake-window'
 import { fakeSystemHost } from '../../fake-system-host'
-
-const electron = { userData: '' }
 
 /** Die Fenster, deren Seite der Test weitergegeben hat. */
 const known: { webContents: { id: number }; destroyed: boolean; close(): void }[] = []
@@ -53,9 +52,9 @@ import { createEnvironmentOpener } from '@src/main/environment/open-environment'
 const SANDBOX_CREATED = new Date(2026, 11, 22, 14, 5).getTime()
 
 let root: string
+const userData = () => join(root, 'userData')
 let target: FakeWindow
 const host = fakeSystemHost()
-const chooseFolder = host.dialog.chooseFolder
 const {
   chooseEnvironment,
   chooseEnvironmentBeside,
@@ -67,12 +66,13 @@ const {
   refreshMissing,
   restoreRecentEnvironment
 } = createEnvironmentOpener({
-  recents: jsonRecents(createAppData((name) => `${electron.userData}/${name}`)).environments,
+  lifecycle: { pathPlatform: pathPlatformFor(process.platform) },
+  recents: jsonRecents(createAppData((name) => `${userData()}/${name}`)).environments,
   dialog: host.dialog,
   registry: { ...windows, environmentPages: () => [] } as never,
   windows: { show: windows.showEnvironmentWindow, showRecent: windows.recentShown },
   mayCloseShells,
-  beforeOpen: (path) => beforeOpen(path),
+  beforeOpen,
   sandboxOf: async (path) => (path.endsWith('sandbox-abc234') ? { createdAt: SANDBOX_CREATED } : undefined)
 })
 
@@ -81,7 +81,7 @@ function pageOf(window: FakeWindow): Page {
   windows.known.push(window)
   return asContents(window.webContents)
 }
-const recentFile = () => join(electron.userData, 'environments.json')
+const recentFile = () => join(userData(), 'environments.json')
 const stored = (): { path: string }[] => JSON.parse(readFileSync(recentFile(), 'utf8')).entries
 
 /** Ein Ordner unter `root`, schon aufgelöst (macOS liefert sonst /var statt /private/var). */
@@ -96,8 +96,7 @@ const remember = (...paths: string[]) =>
 
 beforeEach(() => {
   root = realpathSync.native(mkdtempSync(join(tmpdir(), 'minimap-umgebung-')))
-  electron.userData = join(root, 'userData')
-  mkdirSync(electron.userData)
+  mkdirSync(userData())
   vi.clearAllMocks()
   mayCloseShells.mockResolvedValue(true)
   beforeOpen.mockResolvedValue(undefined)
@@ -212,8 +211,8 @@ describe('Umgebung öffnen', () => {
 
   it('meldet, wenn sich der Ordner nicht merken lässt, am neuen Fenster und schließt trotzdem das alte', async () => {
     // Unter userData liegt eine Datei statt eines Ordners: Schreiben schlägt fehl.
-    rmSync(electron.userData, { recursive: true })
-    writeFileSync(electron.userData, 'x')
+    rmSync(userData(), { recursive: true })
+    writeFileSync(userData(), 'x')
     const origin = createFakeWindow()
     await openEnvironment(folder('projekt'), pageOf(origin))
     expect(origin.close).toHaveBeenCalledOnce()
@@ -280,7 +279,7 @@ describe('Rückfrage zu den Shells vor dem Wechsel (terminal/44, Entscheidung 18
     const path = folder('anderer')
     remember(path)
     await openRecentEnvironmentBeside(path, pageOf(createFakeWindow()))
-    chooseFolder.mockResolvedValue(path)
+    host.dialog.chooseFolder.mockResolvedValue(path)
     await chooseEnvironmentBeside(pageOf(createFakeWindow()))
     expect(mayCloseShells).not.toHaveBeenCalled()
     expect(windows.showEnvironmentWindow).toHaveBeenCalledTimes(2)
@@ -289,7 +288,7 @@ describe('Rückfrage zu den Shells vor dem Wechsel (terminal/44, Entscheidung 18
 
 describe('Ordnerauswahl', () => {
   it('Abbrechen lässt alles, wie es ist', async () => {
-    chooseFolder.mockResolvedValue(null)
+    host.dialog.chooseFolder.mockResolvedValue(null)
     const origin = createFakeWindow()
     await chooseEnvironment(pageOf(origin))
     expect(windows.showEnvironmentWindow).not.toHaveBeenCalled()
@@ -299,23 +298,23 @@ describe('Ordnerauswahl', () => {
 
   it('öffnet den gewählten Ordner, am Fenster gehängt', async () => {
     const path = folder('gewaehlt')
-    chooseFolder.mockResolvedValue(path)
+    host.dialog.chooseFolder.mockResolvedValue(path)
     const origin = createFakeWindow()
     const page = pageOf(origin)
     await chooseEnvironment(page)
-    expect(chooseFolder).toHaveBeenCalledWith(page)
+    expect(host.dialog.chooseFolder).toHaveBeenCalledWith(page)
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'gewaehlt' })
     expect(origin.close).toHaveBeenCalledOnce()
   })
 
   it('fragt ohne Fenster ohne Elternfenster', async () => {
-    chooseFolder.mockResolvedValue(null)
+    host.dialog.chooseFolder.mockResolvedValue(null)
     await chooseEnvironment(null)
-    expect(chooseFolder).toHaveBeenCalledWith(null)
+    expect(host.dialog.chooseFolder).toHaveBeenCalledWith(null)
   })
 
   it('zeigt bei einem Fehler im gewählten Ordner den Hinweis und lässt das Fenster offen', async () => {
-    chooseFolder.mockResolvedValue(join(root, 'weg'))
+    host.dialog.chooseFolder.mockResolvedValue(join(root, 'weg'))
     const origin = createFakeWindow()
     await chooseEnvironment(pageOf(origin))
     expect(showNotice).toHaveBeenCalledOnce()
@@ -324,25 +323,25 @@ describe('Ordnerauswahl', () => {
 
   it('je Fenster läuft nur eine Auswahl, auch nach einem Doppelklick; danach wieder', async () => {
     let finish!: (value: string | null) => void
-    chooseFolder.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    host.dialog.chooseFolder.mockReturnValue(new Promise((resolve) => (finish = resolve)))
     const origin = pageOf(createFakeWindow())
     const first = chooseEnvironment(origin)
     await chooseEnvironment(origin)
-    expect(chooseFolder).toHaveBeenCalledOnce()
+    expect(host.dialog.chooseFolder).toHaveBeenCalledOnce()
     finish(null)
     await first
-    chooseFolder.mockResolvedValue(null)
+    host.dialog.chooseFolder.mockResolvedValue(null)
     await chooseEnvironment(origin)
-    expect(chooseFolder).toHaveBeenCalledTimes(2)
+    expect(host.dialog.chooseFolder).toHaveBeenCalledTimes(2)
   })
 
   it('ein Fehler im Dialog gibt die Sperre wieder frei', async () => {
-    chooseFolder.mockRejectedValueOnce(new Error('kaputt'))
+    host.dialog.chooseFolder.mockRejectedValueOnce(new Error('kaputt'))
     const origin = pageOf(createFakeWindow())
     await expect(chooseEnvironment(origin)).rejects.toThrow('kaputt')
-    chooseFolder.mockResolvedValue(null)
+    host.dialog.chooseFolder.mockResolvedValue(null)
     await chooseEnvironment(origin)
-    expect(chooseFolder).toHaveBeenCalledTimes(2)
+    expect(host.dialog.chooseFolder).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -462,7 +461,7 @@ describe('Umschalter der Titelzeile (app-rahmen/29): das fragende Fenster bleibt
 
   it('„Ordner öffnen …“ aus dem Umschalter lässt das fragende Fenster ebenfalls offen', async () => {
     const path = folder('gewaehlt')
-    chooseFolder.mockResolvedValue(path)
+    host.dialog.chooseFolder.mockResolvedValue(path)
     const origin = createFakeWindow()
     await chooseEnvironmentBeside(pageOf(origin))
     expect(windows.showEnvironmentWindow).toHaveBeenCalledWith({ path, name: 'gewaehlt' })

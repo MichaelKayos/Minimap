@@ -59,7 +59,7 @@ async function inspect() {
     <NativeTeamEvidence v-if="proof" :evidence="proof" v-model="changes" />
     <p v-if="failed" role="alert">{{ t.error }}</p>
     <div class="buttons">
-      <button type="button" class="button quiet" @click="$emit('open')">{{ t.open }}</button>
+      <button v-if="!member.unstarted" type="button" class="button quiet" @click="$emit('open')">{{ t.open }}</button>
       <button v-if="member.runId" type="button" class="button stop" :disabled="disabled" @click="$emit('stop')">
         {{ t.stop }}
       </button>

@@ -18,6 +18,16 @@
     "clean": "node scripts/dev/clean.mjs",
     "ci:fehler": "node scripts/dev/ci-fehler.mjs",
     "e2e:zeiten": "node scripts/dev/e2e-zeiten.mjs",
+    "typenmodell": "node scripts/type-model/generate.mjs",
+    "inspector:briefing": "node scripts/type-model/generate.mjs --briefing",
+    "inspector:briefing:refresh": "node scripts/type-model/collect.mjs && node scripts/type-model/evidence.mjs && npm run inspector:briefing",
+    "inspector:journal": "node scripts/type-model/generate.mjs --journal",
+    "inspector:history": "node scripts/type-model/backfill.mjs && npm run inspector",
+    "inspector:measure": "node scripts/type-model/evidence.mjs && npm run inspector",
+    "inspector:reports": "node scripts/type-model/collect.mjs && npm run inspector",
+    "inspector:advice": "node scripts/type-model/advice.mjs",
+    "inspector:jobs": "node scripts/type-model/jobs.mjs && npm run inspector",
+    "inspector": "node scripts/type-model/generate.mjs --inspector",
     "metriken": "node scripts/measure/metriken.mjs",
     "pr:bild": "node scripts/dev/pr-bild.mjs",
     "pr:sitzungen": "node scripts/dev/pr-sessions.mjs",
@@ -96,6 +106,7 @@
     "@xmldom/xmldom": "0.8.15",
     "chokidar": "6.0.0",
     "electron-updater": "7.0.0-alpha.17",
+    "koffi": "3.6.0",
     "node-pty": "1.2.0-beta.19",
     "selfsigned": "5.5.0",
     "smol-toml": "1.9.1",
@@ -184,6 +195,7 @@
     }
   },
   "allowScripts": {
+    "koffi@3.6.0": false,
     "node-pty@1.2.0-beta.19": true,
     "edgedriver": false,
     "geckodriver": false

@@ -15,12 +15,32 @@ import {
   test,
   waitUntil
 } from '../../support/harness.mjs'
+import { registerAutopilotRun } from '../../support/autopilot-session.mjs'
 import { host } from '../../support/driver.mjs'
 import { environmentReady, project, sidebarTab, pick, withDialogs, switchToNewWindow } from '../../support/shared.mjs'
 import { folderKey, gitPath } from '../../support/folders.mjs'
-import { restoreAgents, runAgents, setSettings } from '../../support/start-state.mjs'
+import { agentsFile, restoreAgents, runAgents, setSettings } from '../../support/start-state.mjs'
 
-export { agentsFile } from '../../support/start-state.mjs'
+export { agentsFile }
+
+/** Auch nach dem Zurücksetzen der Liste kennt das Profil frühere Starts. Jeder neue Auftrag
+ * hat seine eigene Anbieterkennung. Genau diese muss am Ticket und im Verlauf stehen. */
+export async function startedSession(attachId) {
+  // Der Autopilot zeigt „In Arbeit“ schon während der Vorbereitung des Worktrees.
+  let agents = []
+  await expect
+    .poll(async () => {
+      const rows = await readFile(agentsFile, 'utf8')
+        .then(JSON.parse)
+        .catch(() => [])
+      agents = rows.filter((agent) => agent.id === attachId)
+      return agents.length
+    })
+    .toBeGreaterThan(0)
+  expect(agents).toHaveLength(1)
+  expect(agents[0].sessionId).toBeTruthy()
+  return agents[0].sessionId
+}
 
 export const scratch = join(project, '.scratch')
 /** Die geteilte Workflow-Konfiguration des Ordners. */
@@ -171,7 +191,7 @@ const gitHead = join(project, 'HEAD')
 /** Neben dem Ordner legt Minimap die Worktrees an; der des Tickets #02 heißt `alpha-02`. */
 const worktreesDir = join(e2eRoot, `${projectName}.worktrees`)
 export const autopilotWorktree = join(worktreesDir, 'alpha-02')
-/** Die Session, die das Ersatzteil von `claude --bg` für den Autopilot startet. */
+/** Die vorbereitete Session für den Lauf über der Zeitgrenze. */
 export const autopilotSession = '00000000-0000-4000-8000-000000000030'
 /** Wie Git Ordner nennt: unter Windows mit `/`. */
 const head = 'd'.repeat(40)
@@ -281,7 +301,10 @@ export async function autopilotRunOverLimit() {
     // Seine Uhr läuft seit dem Start; ohne sie bliebe ihm nach der ersten Lesung die halbe Grenze.
     clock: { worked: 0, at: start, working: true }
   }
-  await writeFile((await autopilotFiles()).runs, JSON.stringify({ [await projectKey()]: [run] }))
+  const { runs } = await autopilotFiles()
+  const root = await realpath(project)
+  await writeFile(runs, JSON.stringify({ [await projectKey()]: [run] }))
+  return () => registerAutopilotRun(runs, root, run, 'demo0030')
 }
 
 /**

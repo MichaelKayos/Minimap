@@ -9,6 +9,7 @@ import {
   board,
   column,
   fileMatches,
+  startedSession,
   openBoard,
   ticket,
   ticketChip,
@@ -68,10 +69,8 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Die Datei trägt Session und Spalte', async () => {
-        await fileMatches(
-          file,
-          (text) => text.includes('sessions: ["00000000-0000-4000-8000-000000000009"]') && text.includes('stage: build')
-        )
+        const session = await startedSession('langsam')
+        await fileMatches(file, (text) => text.includes(`sessions: ["${session}"]`) && text.includes('stage: build'))
       })
     })
 

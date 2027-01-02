@@ -50,6 +50,7 @@ const ask = (
   isCurrent?: () => boolean
 ): Promise<boolean> =>
   mayQuit({
+    stopTerminal: stop.stopRunning,
     openSessions,
     isCurrent,
     runningShells,

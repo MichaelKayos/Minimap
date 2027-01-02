@@ -9,6 +9,7 @@ import {
   column,
   details,
   fileMatches,
+  startedSession,
   openBoard,
   startsWithoutQuestion,
   ticket,
@@ -65,10 +66,11 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Die Datei trägt die Session, ohne stage', async () => {
+        const session = await startedSession('langsam')
         await fileMatches(
           ticket('04-direkt.md'),
           (text) =>
-            text.includes('sessions: ["00000000-0000-4000-8000-000000000009"]') &&
+            text.includes(`sessions: ["${session}"]`) &&
             text.includes('**Status:** needs-triage') &&
             !text.includes('stage:')
         )

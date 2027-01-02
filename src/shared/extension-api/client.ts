@@ -5,6 +5,7 @@
  * Route prüft dasselbe noch einmal.
  *
  * Alles, was die Erweiterung anmeldet (`events.on`, `follow`, `poll`), endet mit `dispose` (Abschalten, Q11).
+ * Meldet ein verspätetes `activate` danach noch etwas an, endet die Anmeldung sofort.
  * Eigene Ereignisse (erweiterungen/16): `events.publish` schickt nur `ext.<id>.*` der eigenen Kennung; `events.on` und
  * `events.since` geben Ereignisse anderer Erweiterungen nur aus `uses` (Q22).
  */
@@ -197,14 +198,15 @@ export function createExtensionApi(
   api: ExtensionApi
   dispose(): void
 } {
-  let liveDiagnostics = true
+  let active = true
   let nextSpan = 0
   const diagnostic = options.diagnostic
   const { extensionApi: area } = client
   const extension = options.id
   const owned = new Set<Unsubscribe>()
   const own = (unsubscribe: Unsubscribe): Unsubscribe => {
-    owned.add(unsubscribe)
+    if (active) owned.add(unsubscribe)
+    else unsubscribe()
     return () => {
       if (owned.delete(unsubscribe)) unsubscribe()
     }
@@ -215,6 +217,18 @@ export function createExtensionApi(
     const entry = asEntry(rawEntry)
     if (!environment) return notOpen
     return entry ? area.readFile({ environment, entry }) : outside
+  }
+
+  /** `follow` und `poll` dürfen nach dem Abschalten auch ausstehende Antworten nicht mehr zustellen. */
+  function watchFile(environment: string, entry: string, handler: (state: FileState) => void) {
+    const report = changes(handler)
+    const refresh = async () => {
+      if (!active) return
+      const state = await read(environment, entry)
+      if (active) report(state)
+    }
+    void refresh()
+    return () => void refresh()
   }
 
   /** Ob sie Ereignisse von `name` lesen darf: die des Kerns, eigene, und die aus `uses`. */
@@ -293,9 +307,7 @@ export function createExtensionApi(
         return entry ? area.updateFile({ environment, entry, text, expect }) : outside
       },
       follow(environment, entry, handler) {
-        const report = changes(handler)
-        const refresh = () => void read(environment, entry).then(report)
-        refresh()
+        const refresh = watchFile(environment, entry, handler)
         return events.on('files.changed', ({ payload }) => {
           // `''` heißt nach einem Überlauf oder Rescan auch: überall kann sich etwas geändert haben (erweiterungen/20).
           const folder = payload.folder
@@ -303,9 +315,7 @@ export function createExtensionApi(
         })
       },
       poll(environment, entry, handler, { everyMs = POLL_DEFAULT_MS } = {}) {
-        const report = changes(handler)
-        const refresh = () => void read(environment, entry).then(report)
-        refresh()
+        const refresh = watchFile(environment, entry, handler)
         return own(repeat(refresh, Math.max(POLL_MIN_MS, everyMs)))
       }
     },
@@ -354,12 +364,12 @@ export function createExtensionApi(
       ? {
           diagnostics: {
             start(operation: string) {
-              if (!liveDiagnostics || !options.diagnosticNames?.includes(operation)) return
+              if (!active || !options.diagnosticNames?.includes(operation)) return
               const span = ++nextSpan
               diagnostic({ phase: 'begin', span, operation })
               let ended = false
               return (outcome: 'ok' | 'failed') => {
-                if (ended || !liveDiagnostics) return
+                if (ended || !active) return
                 ended = true
                 diagnostic({ phase: 'end', span, outcome })
               }
@@ -415,7 +425,7 @@ export function createExtensionApi(
   return {
     api,
     dispose() {
-      liveDiagnostics = false
+      active = false
       for (const unsubscribe of [...owned]) {
         owned.delete(unsubscribe)
         unsubscribe()

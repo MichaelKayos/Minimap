@@ -40,3 +40,4 @@ Der Starter ist nicht der Agent (E387): Er steht als Herkunft am Chat; gearbeite
 ## Comments
 
 - 2026-12-28 (Entwurf des Session-Dienstes): Die zwei offenen Fragen sind beantwortet (E397, E398), dazu E396 zum Autopiloten.
+- 2027-01-02 · In Fork #30 gebaut (`94bdcda451`). Über #40 in #30. `starter-commands.ts` prüft Herkunft und Nutzereingaben. Alle 15 Tests in `starter-access.test.ts` bestanden, darunter der Neustart nach unklarem Auftrag, parallele Reservierungen und der Schutz nach Eingabe aus einem zweiten Kern. Offen bleiben die durchgängige Prüfung der Bestätigung beim Workflow und die Anzeige der Herkunft auf Deutsch und Englisch. Der Nachweis der grünen PR-CI für diesen Stand steht aus.

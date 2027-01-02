@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
-import { isCallRefusal, type CallRefusal } from '../../../../shared/cli-calls/types'
+import type { DirectStart } from '../../composables/use-direct-start'
+import { isCallRefusal } from '../../../../shared/cli-calls/types'
 import type { FolderList, WorktreeForm } from '../../../../shared/new-session'
 import type { WorktreeChoice } from '../../sessions/worktree-choice'
 import { useMessages } from '../../composables/use-i18n'
@@ -13,7 +14,7 @@ const props = defineProps<{
   direct: boolean
   directFolder?: string | undefined
   linked: boolean
-  failure: CallRefusal | 'unavailable' | undefined
+  failure: Extract<DirectStart, { reason: unknown }>['reason'] | undefined
 }>()
 const folder = defineModel<string>({ required: true })
 const choice = defineModel<WorktreeChoice>('choice', { required: true })

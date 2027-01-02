@@ -91,3 +91,10 @@ export function nativeEvents(entry: NativeEntry, sessions?: Pick<SessionEventSou
     }
   }
 }
+
+/** Gehört nicht zum erwarteten oder laufenden Auftrag, oder der verbindet sich gerade neu. */
+export function strays(event: NativeEvent, state: NativeSnapshot, expected: string | undefined): boolean {
+  if (event.kind === 'started' && event.runId !== expected) return true
+  if (state.phase !== 'active') return false
+  return ('runId' in event && event.runId !== state.runId) || state.control === 'reconnecting'
+}

@@ -1,4 +1,5 @@
 /** Vertrag für den Bereich Sessions. */
+import { starterIds } from '../agent-api/caller'
 import { sessionMenuCommandIds } from '../commands'
 import * as v from 'valibot'
 import {
@@ -57,6 +58,7 @@ const session = schemaOf<Session>()(
       status: v.optional(status),
       location: v.optional(v.picklist(['app', 'terminal', 'background', 'nowhere'])),
       origin: v.optional(v.picklist(['app', 'vscode', 'cli'])),
+      starter: v.optional(v.picklist(starterIds)),
       automatic: v.optional(v.literal(true)),
       hostApp: v.optional(v.picklist(['desktop', 'vscode'])),
       waitingFor: v.optional(v.string()),
@@ -118,7 +120,7 @@ const stopResult = schemaOf<StopSessionResult>()(
 )
 
 const stopQuestion = schemaOf<StopQuestion>()(
-  v.object({ requestId: v.number(), message: v.string(), detail: v.string() })
+  v.object({ requestId: v.number(), message: v.string(), detail: v.string(), action: v.optional(v.string()) })
 )
 
 const progress = schemaOf<SessionProgress>()(

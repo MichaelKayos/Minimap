@@ -265,8 +265,9 @@ export function createEnvironmentRuns(parts: RunParts) {
 
   return {
     create,
-    /** Wie viele Aufträge unterwegs sind, auch in Umgebungen, die inzwischen zu sind: Sie halten den Kern (E263). */
-    jobs(): number {
+    /** Aufträge unterwegs je Umgebung, ohne Ordner im ganzen Kern. Auslaufende Monitore zählen mit (E263). */
+    jobs(root?: AbsolutePath): number {
+      if (root !== undefined) return (live.get(root)?.monitor ?? finishing.get(root))?.jobs() ?? 0
       const monitors = [...[...live.values()].map(({ monitor }) => monitor), ...finishing.values()]
       return monitors.reduce((sum, monitor) => sum + monitor.jobs(), 0)
     },

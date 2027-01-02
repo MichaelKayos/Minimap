@@ -1,11 +1,12 @@
 /** Eine Session der Umgebung für die gemeinsamen Proben des Katalogs, ohne Fenster. */
-import { createSessionRegister, type NativeSessions } from '@src/main/sessions'
+import { testSessionRegister } from './session-service'
+import type { NativeSessions } from '@src/main/sessions'
 import { fileContent } from '@src/main/sessions/native-context'
 import type { AbsolutePath } from '@src/shared/brands'
 import { sid } from './session-id'
 
 export function sessionReaders(environment: AbsolutePath, entries: string[] = []) {
-  const register = createSessionRegister(
+  const register = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: () => {} }
   )

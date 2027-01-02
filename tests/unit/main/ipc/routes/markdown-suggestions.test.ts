@@ -1,11 +1,13 @@
 import { expect, it, vi } from 'vitest'
 import { absolutePath } from '@src/shared/brands'
 import { search } from '@src/shared/contract/search'
-import { createFileSearch } from '@src/main/explorer'
+import { createMarkdownIndexes } from '@src/main/explorer'
 import { routeSearch } from '@src/main/ipc/routes/search'
-import { ConnectionScope } from '@src/main/page/connection-scope'
-import { windowConnectionId, type WindowConnection as Page } from '@src/main/ports/connection'
+import { servicesOf } from '@tests/fakes/agent-board'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
+import { windowConnectionId } from '@src/main/ports/connection'
 import { memoryFiles } from '@tests/fakes/memory-files'
+import { fileWindowGate } from '@tests/fakes/file-window-gate'
 import { routeHarness } from '@tests/support/route-harness'
 import { fakePage } from '@tests/fakes/connection'
 
@@ -24,30 +26,33 @@ it('liefert Vorschläge nur aus der Umgebung ohne Verweise, ignorierte Dateien u
     if (Array.isArray(entries)) entries.push({ name: 'extern.png', kind: 'link' })
     return entries
   })
-  const scope = new ConnectionScope(vi.fn())
+  const log = { error: vi.fn() }
+  const scopes = createConnectionScopes(log.error)
   const home = { path: absolutePath('/projekt'), name: 'Projekt' }
-  const route = routeHarness<Page>((router) =>
-    routeSearch(
-      router,
-      files,
-      { environmentOf: (sender) => (sender.id === windowConnectionId(1) ? home : null) },
-      () => scope,
-      { error: vi.fn() },
-      createFileSearch(),
-      { startTextSearch: vi.fn(), stopTextSearch: vi.fn() }
-    )
+  const services = servicesOf({ markdownIndex: { create: createMarkdownIndexes({ files }) } }, () => [home.path])
+  const route = routeHarness((router) =>
+    routeSearch(router, {
+      gate: fileWindowGate({ files, services }),
+      scopeOf: scopes.scopeOf,
+      registry: { environmentOf: (sender) => (sender.id === windowConnectionId(2) ? null : home) }
+    })
   )
-  const result = await route.call(search.markdownSuggestions, undefined, fakePage(1))
+  const [result, other] = await Promise.all([
+    route.call(search.markdownSuggestions, undefined, fakePage(1)),
+    route.call(search.markdownSuggestions, undefined, fakePage(3))
+  ])
   expect(result.documents).toEqual([{ path: 'docs/a.md', headings: ['Eins', 'Zwei'] }])
   expect(result.files).toContain('docs/b.png')
   expect(result.files).not.toContain('intern/privat.png')
   expect(result.files).not.toContain('build/out.js')
   expect(result.files.some((file) => file.endsWith('extern.png'))).toBe(false)
+  expect(other).toEqual(result)
   expect(read.mock.calls.map((call) => call[1])).toEqual(['.gitignore', 'docs/a.md'])
   expect(await route.call(search.markdownSuggestions, undefined, fakePage(2))).toEqual({
     documents: [],
     files: [],
     truncated: true
   })
-  scope.dispose()
+  scopes.dispose()
+  services.dispose()
 })

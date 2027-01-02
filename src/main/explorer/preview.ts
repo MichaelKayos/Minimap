@@ -15,9 +15,9 @@ import type { EditorProfile } from '../ports/editor-profile'
 import { decodeText, stripBom, toLf } from '../../shared/text-shape'
 import type { BytesRefusal, EnvironmentFiles } from '../ports/environment-files'
 import type { ImageOwner } from '../page/image-resources'
+import type { PreviewRead } from '../ports/file-watching'
 
-/** Eine Bildadresse entsteht erst, wenn der Wächter den Stand wirklich meldet. */
-export type PreviewRead = Exclude<FilePreview, { kind: 'image' }> | { kind: 'image' }
+export type { PreviewRead }
 
 const missing: PreviewRead = { kind: 'unavailable', reason: 'missing' }
 const noPreview = { kind: 'none' } as const
@@ -25,22 +25,18 @@ const noPreview = { kind: 'none' } as const
 /** Die Übergabe bezieht sich auf den LF-Text. Ein lokaler Entwurf gilt nur mit unveränderter Dateibasis. */
 export async function reviewSource(
   files: EnvironmentFiles,
-  editor: EditorProfile,
+  editor: Pick<EditorProfile, 'readDraft'> | undefined,
   root: AbsolutePath,
   path: EntryPath,
   version: string
 ) {
   const disk = await readPreview(files, root, path)
   if (disk.kind !== 'text' || disk.truncated) return null
-  const local = editor.readDraft(root, path)
+  const local = editor?.readDraft(root, path) ?? { draft: null }
   if ('reason' in local) return null
   if (local.draft && local.draft.baseHash !== disk.hash) return null
   const text = toLf(local.draft?.text ?? disk.text)
   return files.hash.sha256OfText(text) === version ? text : null
-}
-
-export async function reviewCurrent(...args: Parameters<typeof reviewSource>) {
-  return (await reviewSource(...args)) !== null
 }
 
 /** Prüft bei einer gezielten Rücknahme erneut den vollständigen Dateistand einschließlich BOM. */

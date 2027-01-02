@@ -30,21 +30,24 @@ const PROBES = {
     import type { SessionRegister } from '../sessions'
     export const probe = (book: SessionRegister) => [book.name, book.snapshot(), book.subscribe]`,
   'app/probe-einstieg.ts': `
-    import { startNewSession } from '../sessions'
+    import {startNative} from '../sessions'
+    export const probe=(...args:Parameters<typeof startNative>)=>startNative(...args)`,
+  'app/probe-terminal.ts': `
+    import { startNewSession } from '../sessions/new-session'
     export const probe = (...all: Parameters<typeof startNewSession>) => startNewSession(...all)`,
   'app/probe-umbenannt.ts': `
     import { startNative as los } from '../sessions/start-native'
     export const probe = (...all: Parameters<typeof los>) => los(...all)`,
   'app/probe-modul.ts': `
-    import * as sessions from '../sessions'
+    import * as sessions from '../sessions/resume'
     export const probe = { resume: sessions.resumeSession }`,
   'app/probe-offen.ts': `
     import type { NativeSessions } from '../sessions'
     export const probe = (sessions: Pick<NativeSessions, 'open'>) => sessions.open('/p' as never)`,
   'app/probe-anhalten.ts': `
-    import { stopRunning as halt } from '../quit'
+    import { stopRunning as halt } from '../sessions/stop-terminal'
     import type { NativeConversation } from '../sessions/native-conversation'
-    export const probe = (item: NativeConversation) => [halt, item.close()]`,
+    export const probe = (item: NativeConversation) => [halt, item.close(), item.stop()]`,
   'app/probe-breite-schnittstelle.ts': `
     interface Item { running(): boolean; stop(): Promise<void>; close(): Promise<unknown>; dispose(): void }
     export const probe = (item: Item) => item.close()`,
@@ -112,7 +115,8 @@ describe('Kein neuer Weg am Session-Dienst vorbei (sessions/103)', () => {
   })
 
   it.each<[string, Probe, string[]]>([
-    ['Aufruf über den Einstieg', 'app/probe-einstieg.ts', ['start: startNewSession']],
+    ['Aufruf über den Einstieg', 'app/probe-einstieg.ts', ['start: startNative']],
+    ['Terminalstart im Kern', 'app/probe-terminal.ts', ['start: startNewSession']],
     ['umbenannter Import', 'app/probe-umbenannt.ts', ['start: startNative']],
     ['ganzes Modul', 'app/probe-modul.ts', ['start: resumeSession']],
     ['weitergereichtes Register', 'app/probe-weitergereicht.ts', ['register: SessionRegister.terminal']],
@@ -120,7 +124,11 @@ describe('Kein neuer Weg am Session-Dienst vorbei (sessions/103)', () => {
     ['eigene Schnittstelle', 'app/probe-eigene-schnittstelle.ts', ['register: SessionRegister.forget']],
     ['die Datei am Register vorbei', 'app/probe-datei.ts', ['register: APP_FILES.sessionRegister']],
     ['breite eigene Schnittstelle', 'app/probe-breite-schnittstelle.ts', ['stop: NativeConversation.close']],
-    ['umbenanntes Anhalten', 'app/probe-anhalten.ts', ['stop: stopRunning', 'stop: NativeConversation.close']]
+    [
+      'umbenanntes Anhalten',
+      'app/probe-anhalten.ts',
+      ['stop: stopRunning', 'stop: NativeConversation.close', 'stop: NativeConversation.stop']
+    ]
   ])('zählt: %s (Probe)', (_form, file, expected) => {
     expect(probed(file).sort()).toEqual([...expected].sort())
   })

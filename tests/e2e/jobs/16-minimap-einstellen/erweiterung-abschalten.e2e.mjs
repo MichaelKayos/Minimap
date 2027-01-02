@@ -37,7 +37,7 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
         await outlineEntry('Erweiterungen').click()
         await expect(byRole('heading', 'Erweiterungen')).toBeFocused()
         await expect(monitorSwitch()).toBeChecked()
-        await expect(monitorSwitch()).toHaveAccessibleDescription('an')
+        await expect(monitorSwitch()).toHaveAccessibleDescription(/^an · Hauptteil (startbereit|aktiv)$/)
         await expect.poll(menuEnabled).toBe(true)
       })
 
@@ -60,7 +60,7 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
       await test.step('Den Systemmonitor anhaken', async () => {
         await monitorSwitch().click()
         await expect(monitorSwitch()).toBeChecked()
-        await expect(monitorSwitch()).toHaveAccessibleDescription('an')
+        await expect(monitorSwitch()).toHaveAccessibleDescription(/^an · Hauptteil (startbereit|aktiv)$/)
         await expect.poll(menuEnabled).toBe(true)
       })
 
@@ -105,7 +105,7 @@ nordlicht(({ openProject, restartAndOpenProject }) => {
         await byRole('button', /^Abbrechen/, switchOffQuestion()).click()
         await expect(switchOffQuestion()).toHaveCount(0)
         await expect(inboxSwitch()).toBeChecked()
-        await expect(inboxSwitch()).toHaveAccessibleDescription('an')
+        await expect(inboxSwitch()).toHaveAccessibleDescription('an · Hauptteil aktiv')
       })
 
       await test.step('„Inbox abschalten“: Sie ist aus', async () => {

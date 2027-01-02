@@ -57,6 +57,7 @@ export function composeSurface(
     hostOf(parts, () => late.get('quitting'), {
       ...{ router, scopes, userExtensions, settings, liveEvents, events, localEvents, log, appFiles },
       ...{ capabilities, platform, language, registry, broadcast, mcpEndpoint: base.mcpEndpoint },
+      openEnvironments: opener.openEnvironments,
       operations: contributions.operations,
       diagnostics: { open: base.traces.extensions.open },
       runtime: core.runtimes.host
@@ -175,7 +176,7 @@ export function composeSurface(
         served: () => {
           if (platform.id === 'darwin') {
             logout = own(
-              logoutWork(held, core.sessionRegister, () =>
+              logoutWork(held, core.sessionRegister.read, () =>
                 JSON.stringify([opener.openEnvironments(), pages().map((page) => page.id), core.leave.inputRevisions()])
               )
             )

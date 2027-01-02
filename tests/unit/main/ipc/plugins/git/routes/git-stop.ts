@@ -1,3 +1,4 @@
+import { stopRunning } from '@src/main/sessions/stop-terminal'
 import { vi } from 'vitest'
 import type { StopDependencies } from '@src/main/quit'
 import { aid, sid } from '@tests/fakes/session-id'
@@ -6,6 +7,7 @@ export const stop = {
   platform: { id: 'linux' },
   cli: { stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })) },
   listedNow: vi.fn(async () => undefined),
+  stopTerminal: stopRunning,
   listedAfresh: vi.fn(async () => ({
     status: 'free' as const,
     location: 'background' as const,

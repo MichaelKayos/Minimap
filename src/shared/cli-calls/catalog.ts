@@ -5,6 +5,7 @@
 import { ANTIGRAVITY_PATHS } from './antigravity'
 import { CLAUDE_PATHS } from './claude'
 import { CLAUDE_RUN_PATHS } from './claude-runs'
+import { CLOUD_PATHS } from './cloud'
 import { CODEX_PATHS } from './codex'
 import { CODEX_TURN_PATH } from './codex-turn'
 import { MINIMAP_PATHS } from './minimap'
@@ -21,4 +22,5 @@ const PATHS: Readonly<Record<CliProviderId, readonly CallPath[]>> = {
 
 export const CLI_CALL_PATHS: readonly CallPath[] = Object.values(PATHS).flat()
 
-export const cliCallPath = (id: string): CallPath | undefined => CLI_CALL_PATHS.find((path) => path.id === id)
+const allPaths = [...CLI_CALL_PATHS, ...CLOUD_PATHS]
+export const cliCallPath = (id: string): CallPath | undefined => allPaths.find((path) => path.id === id)

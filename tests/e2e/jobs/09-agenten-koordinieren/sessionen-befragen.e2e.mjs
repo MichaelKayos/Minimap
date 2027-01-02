@@ -14,7 +14,7 @@ import {
   windows
 } from '../../support/harness.mjs'
 import { host } from '../../support/driver.mjs'
-import { nativeChats, removeNativeChats } from '../../support/native-chats.mjs'
+import { nativeChats, nativeDraftOf, removeNativeChats } from '../../support/native-chats.mjs'
 import { openProject, showSessions } from '../../support/session-tree.mjs'
 
 const entries = () => nativeChats('mail-')
@@ -122,7 +122,14 @@ test.describe('Agenten koordinieren › Sessions aus dem Composer befragen', () 
       const rows = await entries()
       const source = rows.find((item) => item.title === 'Chief of Staff')
       expect(source.mail[0].summaries.map((s) => s.included.length)).toEqual([1, 2])
-      expect(rows.find((item) => item.title === 'Migration').draft.text).toBe('Eigener Entwurf')
+      expect(
+        (
+          await nativeDraftOf(
+            rows.find((item) => item.title === 'Migration'),
+            'mail-'
+          )
+        ).text
+      ).toBe('Eigener Entwurf')
       expect(rows.find((item) => item.title === 'QA').parentLink.sessionId).toBe(source.conversation.snapshot.sessionId)
     })
   })
@@ -156,7 +163,7 @@ test.describe('Agenten koordinieren › Sessions aus dem Composer befragen', () 
       await expect(byRole('button', 'Delegation')).toContainText('Off')
       const rows = await entries()
       const target = rows.find((item) => item.title === 'Migration')
-      expect(target.draft.text).toBe('Eigener Entwurf')
+      expect((await nativeDraftOf(target, 'mail-')).text).toBe('Eigener Entwurf')
       expect(target.conversation.snapshot.phase).toBe('active')
       expect(target.conversation.history).toHaveLength(1)
       const jobs = rows.find((item) => item.title === 'Chief of Staff').mail

@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { PullRequest } from '../../../../shared/pull-requests'
 import { usePrMessages } from '../../composables/use-pr-messages'
 import { usePrDraftsStore } from '../../stores/pr-drafts'
-import { usePrDraft } from '../../composables/use-pr-draft'
+import { usePrDispatch, usePrDraft } from '../../composables/use-pr-draft'
 import { usePrChange } from '../../composables/use-pr-change'
 import { usePullRequestsStore } from '../../stores/pull-requests'
 import PrProblem from './PrProblem.vue'
@@ -13,6 +13,7 @@ import PrAgentOptions from './PrAgentOptions.vue'
 import PrDraftContext from './PrDraftContext.vue'
 const props = defineProps<{ pr: PullRequest; draftKey: string }>()
 const draft = usePrDraft(() => props.draftKey)
+const { blocked, error } = usePrDispatch(draft)
 const messages = usePrMessages()
 const words = computed(() => messages.value.workContexts.prDraft)
 const environment = useEnvironmentStore()
@@ -28,7 +29,7 @@ const attachDiff = ref(false)
 const inspection = computed(() => (store.id === props.pr.id ? store.inspection : undefined))
 const root = computed(() => environment.environment?.path)
 const allowed = computed(() => !!inspection.value?.head && !!root.value && !draft.value.busy && !draft.value.submitted)
-const disabled = computed(() => !allowed.value || !draft.value.prompt.trim())
+const disabled = computed(() => !allowed.value || blocked.value || !draft.value.prompt.trim())
 watch(inspection, () => {
   attachDiff.value = false
 })
@@ -72,7 +73,7 @@ async function send() {
       <PrProblem :reason="problem" />
     </div>
     <form v-else @submit.prevent="send">
-      <fieldset :disabled="draft.busy">
+      <fieldset :disabled="draft.busy || draft.submitted">
         <p>{{ words.remotePath }} · {{ root }}</p>
         <p v-if="inspection"><code>{{ inspection.head }} → {{ inspection.base }}</code></p>
         <textarea v-model="draft.prompt" :aria-label="words.message" rows="4" :placeholder="words.message" required />
@@ -85,7 +86,7 @@ async function send() {
           <PrAgentOptions :draft-key="draftKey" planning />
           <button type="submit" class="button" :disabled="disabled">{{ words.reviewNow }}</button>
         </div>
-        <p v-if="draft.error" role="alert">{{ words.errors[draft.error] }}</p>
+        <p v-if="error" role="alert">{{ words.errors[error] }}</p>
       </fieldset>
     </form>
   </section>

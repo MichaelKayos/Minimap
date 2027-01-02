@@ -11,6 +11,7 @@ import { contract } from '@src/shared/contract'
 import { useAgentProfiles } from '@src/renderer/src/composables/use-agent-defaults'
 import { useExtensionList } from '@src/renderer/src/composables/use-extension-list'
 import { usePluginStates } from '@src/renderer/src/composables/use-plugin-states'
+import { useCapabilitiesStore } from '@src/renderer/src/stores/capabilities'
 import { useUserExtensionsStore } from '@src/renderer/src/stores/user-extensions'
 import { fakeApi } from '../../../api-module'
 
@@ -74,4 +75,44 @@ describe('Fähigkeiten einer Nutzer-Erweiterung im Fenster (erweiterungen/26)', 
     await vi.waitFor(() => expect(store.failureOf('erste')).toBe('load-failed'))
     await vi.waitFor(() => expect(profiles.value.map(({ id }) => id)).toEqual(['z']))
   })
+})
+
+it('gleiche Kennung in zwei Ordnern: nur die aktuelle Instanz darf neue Aufrufe annehmen', async () => {
+  let scope = 'f1'
+  fakeApi().answer(contract.userExtensions.list, () => [
+    { id: 'erste', place: 'folder', scope, state: { kind: 'ready' }, manifest: manifest('erste') }
+  ])
+  const deactivate = vi.fn()
+  loadBundle.mockImplementation(async (url) => ({
+    default: {
+      deactivate,
+      capabilities: {
+        'agent-directory': {
+          profiles: () => ({ value: [{ id: url.includes('.f1/') ? 'a' : 'b', name: 'R', body: '' }] })
+        }
+      }
+    }
+  }))
+  const store = useUserExtensionsStore()
+  const directory = () => useCapabilitiesStore().get('agent-directory')
+  usePluginStates().setEnabled('inbox', false)
+  await store.load()
+  const first = directory()
+  await vi.waitFor(() => expect(first?.profiles()).toMatchObject({ value: [{ id: 'a' }] }))
+  await store.load()
+  expect(directory()).toBe(first)
+  scope = 'f2'
+  await store.load()
+  expect(first?.profiles()).toEqual({ reason: 'unavailable' })
+  expect(deactivate).toHaveBeenCalledOnce()
+  expect(loadBundle).toHaveBeenCalledOnce()
+  const second = directory()
+  await vi.waitFor(() => expect(second?.profiles()).toMatchObject({ value: [{ id: 'b' }] }))
+  usePluginStates().setEnabled('erste', false)
+  await nextTick()
+  expect(second?.profiles()).toEqual({ reason: 'unavailable' })
+  usePluginStates().setEnabled('erste', true)
+  await nextTick()
+  expect(second?.profiles()).toEqual({ reason: 'unavailable' })
+  expect(useCapabilitiesStore().all('agent-directory')).toHaveLength(1)
 })

@@ -51,14 +51,15 @@ async function nameCheck(files: Files, folder: AbsolutePath, path: string): Prom
 export async function confirmedFinds<T extends Find>(
   files: Files,
   folder: AbsolutePath,
-  finds: readonly T[]
+  finds: readonly T[],
+  signal?: AbortSignal
 ): Promise<T[]> {
   const byText = finds.some(({ text }) => text !== undefined)
   const placeOf = byText ? ({ path }: Find) => path : ({ path }: Find) => parentOf(path)
   const checkOf = byText ? textCheck : nameCheck
   const checks = new Map<string, (find: Find) => boolean>()
   const places = [...new Set(finds.map(placeOf))]
-  while (places.length)
+  while (places.length && !signal?.aborted)
     await Promise.all(
       places.splice(0, AT_ONCE).map(async (path) => checks.set(path, await checkOf(files, folder, path)))
     )

@@ -99,15 +99,15 @@ it('setzt den Ticket-Autopiloten jeder Umgebung an die Fastlane (workflows/89)',
     read: () => ({ runs: [], ready: [] }),
     touch: () => undefined
   }))
-  const haltSessions = { look: vi.fn(), end: vi.fn(), wake: vi.fn() }
+  const haltTickets = { look: vi.fn(), end: vi.fn(), wake: vi.fn() }
   let checking = true
   await opened({
     autopilot: { ticketLane },
-    workflowActors: { executors: [], authority: {}, haltSessions, checking: () => checking }
+    workflowActors: { executors: [], authority: {}, haltTickets, checking: () => checking }
   })
   expect(ticketLane.mock.calls.map(([root, sessions]) => [root, sessions])).toEqual([
-    ['/eins', haltSessions],
-    ['/zwei', haltSessions]
+    ['/eins', haltTickets],
+    ['/zwei', haltTickets]
   ])
   expect(join).toHaveBeenCalledTimes(2)
   const usable = ticketLane.mock.calls[0]![2]

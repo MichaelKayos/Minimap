@@ -13,6 +13,7 @@ import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { createPreviewWatch, framedUpdates, watchPreview } from '@src/main/explorer/preview-watch'
 import { createPreviewTickets } from '@src/main/explorer/preview-tickets'
 import { frameAddressOf, frameUrl } from '@src/shared/preview-frame'
+import { watchingOf } from '@tests/fakes/file-watching-services'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 
 let environment: AbsolutePath
@@ -44,9 +45,8 @@ const images = createImageResources({
 })
 const { showPreview, begin } = createPreviewWatch({
   images,
-  files: environmentFiles,
+  watchingOf: watchingOf({ files: environmentFiles, log }),
   scopeOf: scopes.scopeOf,
-  log,
   tickets
 })
 

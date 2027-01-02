@@ -270,7 +270,7 @@ export interface WindowsPrint {
   file: string
   args: readonly string[]
   env: Record<string, string | undefined>
-  options: Omit<ClaudePrintOptions, 'signal' | 'onInput' | 'beforeInput'>
+  options: Omit<ClaudePrintOptions, 'signal' | 'onInput' | 'beforeInput' | 'mayStart'>
   guarded: boolean
   interactive: boolean
 }

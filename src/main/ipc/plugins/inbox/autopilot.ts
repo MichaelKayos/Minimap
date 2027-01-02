@@ -40,28 +40,7 @@ type Parts = {
   wake?: ((session: SessionId) => Promise<void>) | undefined
 }
 
-/**
- * Fortsetzen mit `claude --bg --resume` weckt die Session wie jedes Fortsetzen:
- * Erst wenn sie noch gestoppt ist, bekommt sie ein neues Token (S10), sonst
- * hinge ihr MCP-Prozess an einem verbrauchten (`no-token`).
- */
-export function wakingBackground(
-  background: BackgroundTurnControl,
-  wake: ((session: SessionId) => Promise<void>) | undefined
-): BackgroundTurnControl {
-  if (!wake) return background
-  return {
-    ...background,
-    resume: (sessionId, attachId, cwd, answer, stillStopped) =>
-      background.resume(sessionId, attachId, cwd, answer, async () => {
-        if (!(await stillStopped())) return false
-        await wake(sessionId)
-        return true
-      })
-  }
-}
-
-/** Arbeitet die Session noch im Worktree ihres Laufs? Sonst, warum sie sich nicht ansprechen lässt. */
+/** Arbeitet die Session noch im Worktree ihres Laufs? */
 async function outsideWorktree(
   current: Sessions,
   { files, platform }: Pick<Parts, 'files' | 'platform'>,
@@ -121,10 +100,10 @@ function liveBackgroundState(listed: ListedNow): BackgroundState {
   return { state: status === 'needs-you' && hasProcess === false ? 'unknown' : 'busy' }
 }
 
-type SessionParts = Pick<Parts, 'files' | 'platform' | 'sessions' | 'terminals' | 'automation' | 'accountStop'>
+type SessionParts = Pick<Parts, 'files' | 'platform' | 'sessions' | 'terminals' | 'automation' | 'accountStop' | 'wake'>
 
 function backgroundSessions(
-  { files, platform, sessions, terminals, automation, accountStop }: SessionParts,
+  { files, platform, sessions, terminals, automation, accountStop, wake }: SessionParts,
   provider: Pick<AgentSessions, 'listAgents' | 'accountOf'>,
   background: BackgroundTurnControl
 ): AutopilotQuestionSessions {
@@ -140,18 +119,22 @@ function backgroundSessions(
     if (listed && stopOf(root, run)) return { state: 'busy' }
     return listed ? liveBackgroundState(listed) : confirmedBackgroundStop(current, provider, run)
   }
+  const mayStop = (id: SessionId) =>
+    sessions().sessionRegister?.commands.permits('autopilot', 'sessions.end', id) ?? false
   return {
     lease: terminals.withBackgroundLease,
-    takeOver: takeOverFromTerminal({ terminals, sessions }),
+    takeOver: takeOverFromTerminal({ terminals, sessions, mayStop }),
     isTyping: terminals.isTyping,
     inspect,
     resumable: (run, attachId) => background.resumable(run.sessionId, attachId, run.cwd),
-    stop: (run, attachId) => background.stop(attachId, run.cwd),
+    stop: (run, attachId) =>
+      !mayStop(run.sessionId) ? Promise.resolve({ reason: 'unclear' } as const) : background.stop(attachId, run.cwd),
     resume: resumeQuestion({
       sessions,
       automation,
       inspect,
       background,
+      wake,
       accountStop: stopOf
     })
   }
@@ -171,11 +154,7 @@ export function appAutopilotQuestions(parts: Parts) {
   if (!providerSessions?.backgroundTurns) return undefined
   return createAutopilotQuestions({
     runs,
-    sessions: backgroundSessions(
-      parts,
-      providerSessions,
-      wakingBackground(providerSessions.backgroundTurns, parts.wake)
-    ),
+    sessions: backgroundSessions(parts, providerSessions, providerSessions.backgroundTurns),
     inbox,
     ...(ended && { ended })
   })
@@ -198,11 +177,7 @@ export function appAutopilotDecisions(parts: DecisionParts) {
   if (!decisionRuns || !providerSessions?.backgroundTurns) return undefined
   return createAutopilotDecisions({
     runs: decisionRuns,
-    sessions: backgroundSessions(
-      parts,
-      providerSessions,
-      wakingBackground(providerSessions.backgroundTurns, parts.wake)
-    ),
+    sessions: backgroundSessions(parts, providerSessions, providerSessions.backgroundTurns),
     decisions: parts.decisions,
     body: decisionBody
   })

@@ -52,10 +52,12 @@ describe('Ein Ordner ohne Fenster (`minimap serve`, workflow-board/77)', () => {
 describe('Ein Ordner schließt (erweiterungen/12)', () => {
   it('der Erweiterungs-Host erfährt es erst beim Schließen, mit dem Ordner', () => {
     const closed = vi.fn()
-    const { windowOpened } = setup(closed)
+    const { windowOpened, environmentClosed } = setup(closed)
     const opened = windowOpened(absolutePath('/projekt'))
     expect(closed).not.toHaveBeenCalled()
     opened.dispose()
+    expect(closed).not.toHaveBeenCalled()
+    environmentClosed(absolutePath('/projekt'))
     expect(closed).toHaveBeenCalledWith('/projekt')
   })
 })

@@ -54,6 +54,18 @@ describe('Orte und Vorrang (erweiterungen/10, Q16)', () => {
     expect(await extensions.list(absolutePath('/repo'))).toMatchObject([{ id: 'core', place: 'user', state }])
   })
 
+  it('die Lesesicht für CLI und MCP registriert keine Instanz und meldet keine Änderung', async () => {
+    const extensions = loader()
+    let count = 0
+    const stop = extensions.onChanged(() => count++)
+    const listed = await extensions.list(folder, { inspect: true })
+    expect(listed.find((one) => one.id === 'doppelt')?.state.kind).toBe('ready')
+    expect(extensions.keyOf('doppelt', folder)).toBeUndefined()
+    expect(extensions.readyManifests()).toEqual([])
+    expect(count).toBe(0)
+    stop()
+  })
+
   it('liest Nutzerdaten und Ordner: Vorrang des Nutzers, reservierte IDs, Gründe als Wort', async () => {
     const listed = await loader().list(folder)
     expect(listed.map(({ id, place, state }) => ({ id, place, state }))).toEqual([

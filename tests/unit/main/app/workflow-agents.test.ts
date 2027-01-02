@@ -3,11 +3,15 @@
  * App: Was hier geht, geht mit jedem Modul, das sich im Register anmeldet, ohne Änderung an den Workflows.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { storedFile } from '@src/main/adapters/app-data/call-files'
+import { APP_FILES } from '@src/main/ports/app-data'
 import { withWorkflowActors } from '@src/main/app/workflow-actors'
 import { workflowAgents } from '@src/main/app/workflow-agents'
 import type { RouteDependencies } from '@src/main/ipc/routes/all'
 import { createProviderRegistry } from '@src/main/providers'
 import type { AccountHold } from '@src/main/ports/unattended-account'
+import { createSessionEvents } from '@src/main/sessions/session-events'
 import { historyInEnvironment } from '@src/main/sessions'
 import { buildPlan } from '@src/main/workflows/policy/plan'
 import type { WorkflowExecution } from '@src/main/workflows'
@@ -111,16 +115,23 @@ function setup({
     claim.mockImplementation(async (path, _key, writer) =>
       writer ? { reason: 'busy' } : { value: { path, key: 'root', dispose: () => undefined } }
     )
+  const data = nativeAppData()
+  const service = testSessionRegister(storedFile(data, APP_FILES.sessionRegister), { error: vi.fn() })
   const nativeSessions = testSessions(
-    nativeAppData(),
+    data,
     native,
     { ...fakeNativeFolders(), claim },
     undefined,
     allows,
-    undefined,
-    chats.map((chat) => chat.native)
+    service.ownership,
+    chats.map((chat) => chat.native),
+    {
+      sessionRegister: service,
+      sessions: createSessionEvents({ sessionRegister: service, environments: () => [], sink: undefined })
+    }
   )
   cleanup.push(() => nativeSessions.dispose())
+  cleanup.push(() => service.shutdown())
   const page = fakePage(1)
   const project = { name: 'Projekt', path: environment }
   const message = vi.fn(async () => 1)
@@ -138,7 +149,7 @@ function setup({
     claudeReady: { ready: () => ready },
     registry: { environmentPages: () => [{ environment: project, page }], environmentOf: () => project },
     opener: { openEnvironments: () => [project.path] },
-    sessions: { resume: { cli: {} } },
+    sessions: { resume: { cli: {}, service } },
     platform: { id: 'linux' },
     system: { dialog: { message } },
     scopes: { scopeOf: () => ({ alive: true }) },

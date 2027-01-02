@@ -1,3 +1,4 @@
+import { testPreparation } from '@tests/fakes/terminal-registry'
 /** Der Grund des Startdiensts erreicht das Fenster beim direkten Start einer CLI mit seinem Wort (cli-aufrufe/53). */
 import { expect, it, vi } from 'vitest'
 import * as v from 'valibot'
@@ -27,7 +28,7 @@ async function start(reason: NativeReason) {
     files,
     registry: { environmentOf: () => environment },
     scopeOf: () => ({ alive: true }),
-    terminals: { openShell, shellsOf: () => [] },
+    terminals: { prepareSession: testPreparation(), openShell, shellsOf: () => [] },
     direct: {
       providers,
       policy: { allows: () => true },

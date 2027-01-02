@@ -154,6 +154,7 @@ describe('ein Ordner der Tickets in Minimaps Datenordner', () => {
     const dataFolder = {
       ...{
         closed,
+        confirmedFinds: async () => [],
         closedInRepository: async () => false,
         closedInRepositoryFolder: async () => () => false,
         closedUnder: async () => () => false,

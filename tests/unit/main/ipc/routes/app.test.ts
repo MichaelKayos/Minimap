@@ -34,7 +34,9 @@ const dependencies = (windows: AppRouteDependencies['windows']): AppRouteDepende
   agentGate: { answer: vi.fn(), subscribe: vi.fn() },
   leave: { answerLeave: vi.fn(), answerUnsaved: vi.fn(), checkingLeave: vi.fn() },
   quit: { quitAnswerReceived: vi.fn(), quitQuestionShown: vi.fn() },
-  switchOff: { mayDisable: vi.fn(async () => true), panesAnswered: vi.fn() },
+  switchOff: { panesAnswered: vi.fn() },
+  switchPlugin: vi.fn(async () => true),
+  coreLifecycle: () => [{ id: 'git', lifecycle: 'ready' }],
   plugins: { failures: () => new Map([['inbox', 'load-failed' as const]]) },
   language: { chosenLanguage: vi.fn(), setLanguageSetting: vi.fn() },
   layouts: { remembered: vi.fn(), writer: vi.fn() },
@@ -64,11 +66,12 @@ it('Abschalten einer Kern-Erweiterung: Frage und Antwort der Felder gehen an die
   const deps = dependencies({ showStartPage: vi.fn(), showMenu: vi.fn() })
   const route = routeHarness<WindowConnection>((router) => routeApp(router, deps))
   const sender = page()
-  await expect(route.call(app.mayDisablePlugin, { id: 'inbox' }, sender)).resolves.toBe(true)
-  expect(deps.switchOff.mayDisable).toHaveBeenCalledWith('inbox', sender)
+  await expect(route.call(app.switchPlugin, { id: 'inbox', action: 'disable' }, sender)).resolves.toBe(true)
+  expect(deps.switchPlugin).toHaveBeenCalledWith({ id: 'inbox', action: 'disable' }, sender)
+  expect(await route.call(app.pluginLifecycle, undefined, sender)).toEqual([{ id: 'git', lifecycle: 'ready' }])
   await route.send(app.answerPluginLeaving, { requestId: 4, allowed: false }, sender)
   expect(deps.switchOff.panesAnswered).toHaveBeenCalledWith(4, false, sender)
-  await expect(route.call(app.mayDisablePlugin, { id: 'Keine Kennung' }, sender)).rejects.toThrow()
+  await expect(route.call(app.switchPlugin, { id: 'Keine Kennung', action: 'disable' }, sender)).rejects.toThrow()
 })
 
 it('nennt die Kern-Erweiterungen, deren Start fehlschlug, mit Grund (erweiterungen/07)', async () => {

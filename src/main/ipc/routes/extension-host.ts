@@ -11,8 +11,11 @@ import type { HostRoutes } from './user-extensions'
 export function routeExtensionHost(
   router: AppRouter,
   host: Pick<ExtensionHost, 'parts' | 'startsAtOnce' | 'cursor' | 'enter' | 'failed' | 'reply' | 'alive'> &
-    Pick<HostRoutes, 'status' | 'diagnostic'>
+    Pick<HostRoutes, 'status' | 'diagnostic' | 'activated'> &
+    Partial<Pick<ExtensionHost, 'isCurrent'>>
 ): Disposable {
+  // Nach dem Hostwechsel dürfen verspätete Meldungen den neuen Lauf nicht mehr verändern.
+  const current = (sender: import('../../ports/connection').Connection) => host.isCurrent?.(sender) ?? true
   return router.area(extensionHost, {
     diagnostic: ({ key, event }, sender) => host.diagnostic?.(sender, key, event),
     parts: async () =>
@@ -23,11 +26,20 @@ export function routeExtensionHost(
         start: host.startsAtOnce(part)
       })),
     cursor: () => ({ cursor: host.cursor() ?? null }),
-    enter: ({ key }) => host.enter(key),
-    failed: ({ key, reason }) => host.failed(key, reason),
+    activated: ({ key }, sender) => host.activated?.(key, sender),
+    enter: ({ key }, sender) => {
+      if (current(sender)) host.enter(key)
+    },
+    failed: ({ key, reason }, sender) => {
+      if (current(sender)) host.failed(key, reason)
+    },
     reply: ({ call, answer }, sender) => host.reply(call, answer, sender),
     // Das Statuswort eines Haupt-Teils (erweiterungen/28); die Aufsicht prüft es gegen das Manifest der Instanz.
-    status: ({ key, word }) => host.status?.(key, word),
-    alive: () => host.alive()
+    status: ({ key, word }, sender) => {
+      if (current(sender)) host.status?.(key, word)
+    },
+    alive: (_, sender) => {
+      if (current(sender)) host.alive()
+    }
   })
 }

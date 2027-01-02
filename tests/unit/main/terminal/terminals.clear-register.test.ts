@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { createSessionRegister } from '@src/main/sessions'
-import { createSessionOwnership } from '@src/main/providers'
+import { testSessionRegister } from '@tests/fakes/session-service'
 import { checkedAttachId } from '@src/main/adapters/claude-cli'
 import { testTerminals } from '@tests/fakes/terminal-registry'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
@@ -10,13 +9,10 @@ import { absolutePath } from '@src/shared/brands'
 import { window, log, platform, settle, attached } from './terminals.testutil'
 
 it('wartet nach /clear beim ersten Anhängen auf das Ende des Vorgängers und hält den Zaun', async () => {
-  const book = createSessionRegister(
-    { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
-    log
-  )
+  const book = testSessionRegister({ read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) }, log)
   const fake = fakePtyPort()
   const scopes = createConnectionScopes(vi.fn())
-  const ownership = createSessionOwnership(book)
+  const ownership = book.ownership
   const t = testTerminals({
     attachSession: () => platform.claudeTerminal(['attach', 'x']),
     pty: fake.port,

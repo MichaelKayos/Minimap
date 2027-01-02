@@ -66,6 +66,7 @@ export const failures = {
     renaming: 'Die Session wird gerade umbenannt.'
   },
   newSession: {
+    storage: 'Session nicht gespeichert. Prüfe freien Speicherplatz und Schreibrechte und starte erneut.',
     workspaceTrust: 'Claude Code verlangt eine Bestätigung für diesen Ordner.',
     unclear:
       'Claude Code meldete keine eindeutige Startkennung. Prüfe laufende Sessions. Die Arbeitskopie bleibt vorsorglich belegt.',
@@ -134,6 +135,22 @@ export const failures = {
     couldNotRun: (command: string) => `Minimap konnte „${command}“ nicht ausführen.`
   },
   stop: {
+    register:
+      'Freigabe nicht gespeichert. Prüfe Speicherplatz und Zugriffsrechte und starte Minimap danach neu. Bleibt der Fehler, sichere session-register.json. Melde das Problem ohne die Datei unter github.com/MichaelKayos/Minimap/issues.',
+    unresponsive: 'Der Chat reagiert nicht.',
+    detached: 'Abgetrennte Prozesse können weiterlaufen und Dateien ändern. Prüfe sie vor dem Fortsetzen.',
+    force: 'Beenden erzwingen? Nicht gespeicherte Arbeit kann verloren gehen.',
+    unclear: 'Der vorherige Prozess lässt sich nicht prüfen.',
+    verify:
+      'Setze nur fort, wenn der vorige Lauf beendet ist. Sonst könnten zwei Agenten gleichzeitig in diesen Chat schreiben.',
+    verifyTicket:
+      'Nur freigeben, wenn der frühere Lauf beendet ist. Der Autopilot darf das Ticket dann erneut starten.',
+    releaseTicket: 'Ticket freigeben',
+    resumeAction: 'Fortsetzen',
+    forceAction: 'Beenden erzwingen',
+    running: 'Der Chat läuft noch. Beende ihn zuerst im ursprünglichen Fenster.',
+    previous: 'Der frühere Prozess läuft noch. Anhalten?',
+    notSent: 'Minimap konnte den Stopp nicht sicher anfordern. Der Chat bleibt gesperrt.',
     detachIncomplete: 'Die Terminalverbindung ließ sich nicht vollständig trennen.'
   },
   terminal: {

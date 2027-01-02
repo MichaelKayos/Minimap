@@ -4,7 +4,8 @@
  * für das Studio-Werkzeug, aber erst, wenn sie wirklich noch gestoppt ist.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { endedRun, wakingBackground } from '@src/main/ipc/plugins/inbox/autopilot'
+import { resumeAutopilot } from '@src/main/sessions'
+import { endedRun } from '@src/main/ipc/plugins/inbox/autopilot'
 import type { BackgroundTurnControl } from '@src/main/ports/agent-provider'
 import type { AttachId } from '@src/shared/claude/claude-cli'
 import { absolutePath } from '@src/shared/brands'
@@ -40,16 +41,34 @@ describe('Fortsetzen aus dem Agenten-Eingang weckt mit neuem Token (S10)', () =>
   it('erst das neue Token, dann `claude --bg --resume`', async () => {
     const order: string[] = []
     const wake = vi.fn(async () => void order.push('wake'))
-    const control = wakingBackground(background(order), wake)
-    await control.resume(session, stopped, 'C:\\projekt', 'Ja', async () => true)
+    await resumeAutopilot(
+      background(order),
+      wake,
+      () => true,
+      session,
+      stopped,
+      'C:\\projekt',
+      'Ja',
+      async () => true
+    )
     expect(wake).toHaveBeenCalledWith(session)
     expect(order).toEqual(['wake', 'resume'])
   })
 
   it('nicht mehr gestoppt: kein neues Token', async () => {
     const wake = vi.fn(async () => {})
-    const control = wakingBackground(background([]), wake)
-    expect(await control.resume(session, stopped, 'C:\\projekt', 'Ja', async () => false)).toEqual({
+    expect(
+      await resumeAutopilot(
+        background([]),
+        wake,
+        () => true,
+        session,
+        stopped,
+        'C:\\projekt',
+        'Ja',
+        async () => false
+      )
+    ).toEqual({
       reason: 'failed'
     })
     expect(wake).not.toHaveBeenCalled()

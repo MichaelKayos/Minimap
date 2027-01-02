@@ -6,7 +6,7 @@ epic: "feature-backlog"
 
 # Pull Requests im Arbeitsstand
 
-[Inkrement planen](specs/inkrement-planen.md) · [Gesamtablauf und Domänenmodell](specs/ablauf.md) · [110 Entscheidungen](specs/entscheidungen.md) · [Interaktiver Entwurf](prototype/arbeitsstand/README.md)
+[Inkrement planen](specs/inkrement-planen.md) · [Artefakte an PRs und Tickets](specs/artefakte.md) · [Gesamtablauf und Domänenmodell](specs/ablauf.md) · [110 Entscheidungen](specs/entscheidungen.md) · [Interaktiver Entwurf](prototype/arbeitsstand/README.md)
 
 Ich verfolge „Rechnungen exportieren“ und „Anmeldung vereinfachen“ parallel. Im ersten Arbeitsstand plane ich den Export, liefere das CSV-Format aus und arbeite während des Reviews schon an der Vorschau. Die beiden PRs teilen Ziel und Kontext. Jeder hat seinen eigenen Branch, seine eigene Prüfung und seinen eigenen Abschluss. Nach dem ersten Merge bleibt der Arbeitsstand offen.
 

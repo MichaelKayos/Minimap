@@ -1,3 +1,4 @@
+import { sessionDecision } from './session-decision'
 import { followSessionList } from './session-list-stream'
 import { WindowPart } from '../../page/connection-scope'
 import { askGate, type AgentOperationParts } from './agent-operations'
@@ -12,7 +13,7 @@ import { messages } from '../../../shared/i18n/current'
 import {
   archiveSession,
   type ArchiveDependencies,
-  resumeSession,
+  sessionControl,
   type ResumeDependencies,
   type Sessions,
   historyInEnvironment,
@@ -44,7 +45,7 @@ export interface SessionsDependencies {
   resume: ResumeDependencies
   stop: StopFromWindowDependencies
   /** Beenden aus einem Fenster, mit dem Zustand aus dem Zusammenbau (architecture/94). */
-  quit: Pick<Quit, 'stopFromWindow' | 'stopAnswerReceived'>
+  quit: Pick<Quit, 'stopFromWindow' | 'stopAnswerReceived'> & Partial<Pick<Quit, 'askStop'>>
   rename: RenameDependencies
   archive: ArchiveDependencies
   /** Die Sessions-Daten aus dem Zusammenbau (`sessions/sessions.ts`). */
@@ -74,8 +75,9 @@ async function resumeFrom(
     registry,
     scopes,
     terminals,
-    checkout
-  }: Pick<SessionsDependencies, 'list' | 'registry' | 'scopes' | 'terminals' | 'checkout'>,
+    checkout,
+    quit
+  }: Pick<SessionsDependencies, 'list' | 'registry' | 'scopes' | 'terminals' | 'checkout' | 'quit'>,
   sessionId: SessionId,
   asking: WindowConnection
 ): Promise<ResumeSessionResult> {
@@ -103,7 +105,8 @@ async function resumeFrom(
         reserveManual: manualReservation(checkout, root, current, sessionId, sessionId)
       }
     : dependencies
-  const result = await resumeSession(guarded, root, sessionId, asking)
+  const decision = sessionDecision(asking, scopes.scopeOf, current, quit.askStop)
+  const result = await sessionControl.resume('terminal', guarded, root, sessionId, asking, decision)
   // Die Liste kann vom Stand vor dem Fortsetzen sein.
   list.schedulePush()
   return result

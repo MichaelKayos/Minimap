@@ -1,3 +1,4 @@
+import { stopRunning } from '@src/main/sessions/stop-terminal'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import { absolutePath, type SessionId } from '@src/shared/brands'
 import { routeHarness } from '@tests/support/route-harness'
@@ -10,7 +11,6 @@ import type { Whereabouts } from '@src/main/sessions/activity'
 import { routeTerminal, type TerminalDependencies } from '@src/main/ipc/routes/terminal'
 import { startNewSession } from '@src/main/sessions/new-session'
 import { resumeSession } from '@src/main/sessions/resume'
-import { stopRunning } from '@src/main/quit/stop'
 import { renameSession } from '@src/main/rename'
 import { testTerminals as createTerminals } from '@tests/fakes/terminal-registry'
 import { fakePtyPort } from '@tests/fakes/pty'
@@ -184,6 +184,7 @@ export function world(
       const stopped = deferred<{ stdout: string; stderr: string; exitCode: number }>()
       const result = stopRunning(
         {
+          stopTerminal: stopRunning,
           platform: { id: 'linux' },
           cli: { stop: () => stopped.promise },
           listedNow: async () => undefined,

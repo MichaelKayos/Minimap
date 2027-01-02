@@ -6,9 +6,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
 import { absolutePath, type EntryPath } from '@src/shared/brands'
 import { explorer } from '@src/shared/contract/explorer'
+import { createConnectionScopes } from '@src/main/page/connection-scope'
 import { routeExplorer } from '@src/main/ipc/routes/explorer'
 import type { OpenEnvironment } from '@src/main/ports/window-registry'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
+import { fileWindowGate } from '@tests/fakes/file-window-gate'
 import { routeHarness } from '@tests/support/route-harness'
 import { fakePage } from '@tests/fakes/connection'
 
@@ -31,9 +33,13 @@ afterAll(() => rm(root, { recursive: true, force: true }))
 /** Die Route mit dem Node-Adapter; nur, was `existingFiles` braucht, ist echt. */
 function explorerRoute(environment: OpenEnvironment | null = home) {
   const registry = { environmentOf: vi.fn(() => environment) }
-  const parts = { files: environmentFiles, registry, host: process.platform } as unknown as Parameters<
-    typeof routeExplorer
-  >[1]
+  const gate = fileWindowGate({ files: environmentFiles, host: process.platform === 'win32' ? 'win32' : 'linux' })
+  const parts = {
+    files: environmentFiles,
+    registry,
+    gate,
+    scopeOf: createConnectionScopes(vi.fn()).scopeOf
+  } as unknown as Parameters<typeof routeExplorer>[1]
   return routeHarness<Page>((router) => routeExplorer(router, parts))
 }
 

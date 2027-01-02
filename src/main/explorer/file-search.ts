@@ -1,61 +1,68 @@
-/** Je Fenster höchstens eine laufende Dateiliste für die Suche. */
+/** Die Dateiliste einer Umgebung, je Abonnent neu mit seiner Sicht auf die Dateien (dateien/96). */
 import type { AbsolutePath } from '../../shared/brands'
-import type { Connection } from '../ports/connection'
-import { search as contract } from '../../shared/contract/search'
-import { publish } from '../page/publish'
-import type { FileSearchChunk } from '../../shared/explorer'
 import { timeOperation } from '../../shared/util/timing'
-import { createMarkdownSearch } from './markdown-index'
-import { listFiles } from './file-list'
-import type { Logger } from '../ports/logger'
 import type { Disposable } from '../ports/disposable'
-import { WindowPart, type ScopeOf } from '../page/connection-scope'
 import type { EnvironmentFiles } from '../ports/environment-files'
+import type { SharedService } from '../ports/environment-services'
+import type { Logger } from '../ports/logger'
+import type { FileSearch } from '../ports/searches'
+import { listFiles } from './file-list'
 
-/** Die laufende Dateiliste eines Fensters. Sie endet mit ihm. */
-class SearchOfWindow implements Disposable {
-  running: AbortController | undefined
+/** Eine Instanz je Suchart und Umgebung. Ein spätes Ende darf nie den nächsten Lauf abmelden. */
+export class SearchRuns implements Disposable {
+  private readonly running = new Map<object, AbortController>()
+  private readonly lifetime = new AbortController()
+  readonly ended = this.lifetime.signal
+
+  start(subscriber: object, run: (signal: AbortSignal) => Promise<void>): Disposable {
+    if (this.ended.aborted) return { dispose: () => undefined }
+    this.running.get(subscriber)?.abort()
+    const controller = new AbortController()
+    this.running.set(subscriber, controller)
+    const forget = (): void => {
+      if (this.running.get(subscriber) === controller) this.running.delete(subscriber)
+    }
+    void run(controller.signal).finally(forget)
+    return {
+      dispose: () => {
+        forget()
+        controller.abort()
+      }
+    }
+  }
 
   dispose(): void {
-    this.running?.abort()
-    this.running = undefined
+    this.lifetime.abort()
+    for (const controller of this.running.values()) controller.abort()
+    this.running.clear()
   }
 }
 
-/** Die Dateiliste der Suche je Fenster: Der Zusammenbau baut das einmal, so teilen zwei Zusammenbauten keinen Teil (architecture/99). */
-export function createFileSearch() {
-  const searches = new WindowPart<SearchOfWindow>()
-
-  function stopFileSearch(contents: Connection, scopeOf: ScopeOf): void {
-    searches.find(scopeOf(contents))?.dispose()
-  }
-
-  /** Liest die Dateien neu und meldet sie in Stücken. Eine frühere Liste endet. */
-  function startFileSearch(
-    files: EnvironmentFiles,
-    environmentPath: AbsolutePath,
-    searchId: number,
-    contents: Connection,
-    scopeOf: ScopeOf,
-    log: Pick<Logger, 'error'>
-  ): void {
-    const search = searches.of(scopeOf(contents), () => new SearchOfWindow())
-    search.dispose()
-    const controller = new AbortController()
-    search.running = controller
-    const send = (chunk: FileSearchChunk): void => publish(contents, contract.files, chunk)
-    timeOperation('explorer.search-index', () =>
-      listFiles(files, environmentPath, (chunk) => send({ searchId, ...chunk }), {
-        signal: controller.signal
-      })
-    )
-      .catch((error: unknown) => log.error(`Dateien von ${environmentPath}`, error))
-      .finally(() => {
-        if (search.running === controller) search.running = undefined
-      })
-  }
-
-  return { stopFileSearch, startFileSearch, markdownOf: createMarkdownSearch() }
+interface FileSearchParts {
+  files: EnvironmentFiles
+  log: Pick<Logger, 'error'>
 }
 
-export type FileSearch = ReturnType<typeof createFileSearch>
+export function createFileSearches({ files, log }: FileSearchParts) {
+  return (environment: AbsolutePath): SharedService<FileSearch> => {
+    const runs = new SearchRuns()
+    return {
+      for(viewer) {
+        return {
+          ended: runs.ended,
+          start(subscriber, searchId, emit, wait) {
+            return runs.start(subscriber, (signal) =>
+              timeOperation('explorer.search-index', () =>
+                listFiles(files, environment, (chunk) => emit({ searchId, ...chunk }), { signal, viewer, wait })
+              ).catch((error: unknown) => {
+                log.error(`Dateien von ${environment}`, error)
+                if (!signal.aborted) emit({ searchId, files: [], done: true, truncated: true, unreadable: 1 })
+              })
+            )
+          }
+        }
+      },
+      dispose: () => runs.dispose()
+    }
+  }
+}

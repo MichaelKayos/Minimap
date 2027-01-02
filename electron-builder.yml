@@ -25,6 +25,7 @@ fileOptions:
 asar:
   unpack:
     - node_modules/node-pty/**
+    - node_modules/@koromix/koffi-*/**
     - node_modules/@vscode/ripgrep-*/**
 # Nur der Release-Bau verwendet diesen Feed. Lokale und Testpakete laden electron-builder.local.yml.
 publish:

@@ -114,6 +114,6 @@ it('ohne die Erweiterung gibt es weder Eintrag noch Öffner für das Terminal', 
   const { pinia } = await mountEntry()
   const slots = usePluginSlotsStore(pinia)
   expect(slots.terminalSession?.openLink).toBe(openTerminalLink)
-  useSettingsStore(pinia).set('pluginSwitches', { interactions: 'off' })
+  useSettingsStore(pinia).values = { ...useSettingsStore(pinia).values, pluginSwitches: { interactions: 'off' } }
   expect(slots.terminalSession).toBeUndefined()
 })

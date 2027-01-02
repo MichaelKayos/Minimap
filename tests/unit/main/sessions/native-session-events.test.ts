@@ -8,7 +8,8 @@ import { parse } from 'valibot'
 import { absolutePath } from '@src/shared/brands'
 import { testNativeSessions as createNativeSessions } from '@tests/fakes/native-registry'
 import { createSessionEvents } from '@src/main/sessions/session-events'
-import { createSessionRegister, type SessionRegister } from '@src/main/sessions/session-register'
+import { testSessionRegister } from '@tests/fakes/session-service'
+import { type SessionService } from '@src/main/sessions'
 import { createSessionOwnership } from '@src/main/providers'
 import { accountId } from '@src/shared/sessions/native-values'
 import { fakeNativeFolders } from '@tests/fakes/native-folders'
@@ -31,7 +32,7 @@ function registryWith(
   mode: 'question' | 'complete' | 'wait',
   data = nativeAppData(),
   provider = fakeNativeProvider(mode),
-  sessionRegister?: SessionRegister
+  sessionRegister?: SessionService
 ) {
   const sink = recordingEvents()
   const source = createSessionEvents({ sink, environments: () => [], sessionRegister })
@@ -285,7 +286,7 @@ describe('session.run-finished (session-ereignisse/03)', () => {
 })
 
 it('trägt einen nativen Chat als eigenen ein, auch wenn die Zeile älter ist als das Feld (sessions/104)', async () => {
-  const book = createSessionRegister(
+  const book = testSessionRegister(
     { read: () => ({ ok: true, value: undefined }), update: () => ({ ok: true }) },
     { error: vi.fn() }
   )

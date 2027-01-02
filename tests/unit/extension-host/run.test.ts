@@ -10,6 +10,7 @@ import { extensionHost } from '@src/shared/contract/extension-host'
 import { events } from '@src/shared/contract/events/subscribe'
 import { connectFrames } from '@src/shared/contract/frame-transport'
 import { portStream } from '@src/shared/contract/message-port'
+import type { ExtensionContext } from '@src/shared/extension-api/api'
 import { runHost } from '@src/extension-host/run'
 import { HOST_ACTIVATE_MS } from '@src/shared/extension-api/host-process'
 import { fakeCore } from '@tests/connection-ipc/fake-core'
@@ -150,24 +151,37 @@ describe('Erweiterungs-Host nach dem Verbinden (erweiterungen/12)', () => {
   })
 
   it(`hängt activate länger als ${HOST_ACTIVATE_MS} ms, ist sie load-failed, und die übrigen starten`, async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
     try {
       const deactivate = vi.fn()
       const later = vi.fn()
-      const { seen, call } = await hosted(
-        { haengt: { activate: () => new Promise(() => {}), deactivate }, danach: { activate: later } },
-        ['haengt', 'danach']
-      )
+      let resume!: () => void
+      const waiting = new Promise<void>((resolve) => (resume = resolve))
+      const activate = async ({ api }: ExtensionContext) => {
+        await waiting
+        api.files.poll('', 'probe', vi.fn())
+      }
+      const { seen, call, core } = await hosted({ haengt: { activate, deactivate }, danach: { activate: later } }, [
+        'haengt',
+        'danach'
+      ])
       call(1, 'haengt')
       await vi.waitFor(() => expect(seen()).toEqual(['enter haengt']))
       await vi.advanceTimersByTimeAsync(HOST_ACTIVATE_MS)
       await vi.waitFor(() => expect(seen()).toEqual(['enter haengt', 'load-failed haengt']))
+      resume()
+      await vi.waitFor(() => expect(deactivate).toHaveBeenCalledOnce())
+      // Auch eine verspätete Anmeldung darf keinen Timer hinterlassen.
+      expect(vi.getTimerCount()).toBe(0)
       call(2, 'danach')
       await vi.waitFor(() => expect(later).toHaveBeenCalledOnce())
       // `danach`: einmal vor `activate`, einmal vor dem Handler des Aufrufs.
       await vi.waitFor(() =>
         expect(seen()).toEqual(['enter haengt', 'load-failed haengt', 'enter danach', 'enter danach'])
       )
+      expect(core.messages.filter((m) => m.channel === extensionHost.activated.channel).map((m) => m.input)).toEqual([
+        { key: 'danach' }
+      ])
     } finally {
       vi.useRealTimers()
     }
@@ -327,6 +341,52 @@ describe('Erweiterungs-Host nach dem Verbinden (erweiterungen/12)', () => {
     expect(heard).toEqual(['b:4', 'b:5'])
     core.send('files.changed', changed(6))
     await vi.waitFor(() => expect(heard).toEqual(['b:4', 'b:5', 'b:6']))
+  })
+
+  it('räumt bei Startfehler und Trennung während des Starts Beiträge, Abos und Timer auf', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+    try {
+      const released = vi.fn()
+      const heard = vi.fn()
+      const later = vi.fn()
+      function register({ api, own }: ExtensionContext) {
+        own(released)
+        api.events.on('environment.opened', heard)
+        api.files.poll('', 'probe', vi.fn())
+      }
+      const { core, seen, done } = await hosted(
+        {
+          kaputt: {
+            activate(context: ExtensionContext) {
+              register(context)
+              throw new Error('kaputt')
+            }
+          },
+          wartet: {
+            activate(context: ExtensionContext) {
+              register(context)
+              return new Promise(() => {})
+            }
+          },
+          danach: { activate: later }
+        },
+        ['kaputt!', 'wartet!', 'danach!']
+      )
+      await vi.waitFor(() => expect(seen()).toContain('enter wartet'))
+      expect(released).toHaveBeenCalledOnce()
+      // Nur der zweite Teil hat noch einen Poll-Timer und seine Startfrist.
+      expect(vi.getTimerCount()).toBe(2)
+      core.send('environment.opened', { name: 'environment.opened', id: 'b:1', at: 1, payload: { environment: '/p' } })
+      await vi.waitFor(() => expect(core.messages.some((m) => m.channel === events.ack.channel)).toBe(true))
+      core.close()
+      await vi.waitFor(() => expect(released).toHaveBeenCalledTimes(2))
+      expect(await done).toBe('closed')
+      expect(vi.getTimerCount()).toBe(0)
+      expect(heard).not.toHaveBeenCalled()
+      expect(later).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('endet die Verbindung, gibt er jede Erweiterung frei und nennt den Grund', async () => {

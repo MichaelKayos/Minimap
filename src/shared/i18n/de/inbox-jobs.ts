@@ -1,6 +1,10 @@
 import { agentMessages } from './agent-messages'
 
 export const inboxJobs = {
+  exportMetrics: 'Messpunkt exportieren',
+  exportHint:
+    'Alle Zustellungen dieser Umgebung als Kennzahlen für den Inspector speichern. Die Filter gelten nur für die Tabelle.',
+  noJournal: 'Zustellungsjournal nicht verfügbar',
   search: 'Aufträge durchsuchen',
   continuation: 'Fortsetzung',
   conditions: { all: 'Alle Ergebnisse', first: 'Erstes Ergebnis', none: 'Keine Fortsetzung' },

@@ -53,6 +53,7 @@ function setup() {
     quit,
     historyGuard: nativeHistoryGuard(native, registry, dialog),
     stop: {
+      stopTerminal: vi.fn(),
       platform: { id: 'linux' },
       cli: { stop: vi.fn() },
       listedNow: vi.fn(),

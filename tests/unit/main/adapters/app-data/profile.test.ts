@@ -108,6 +108,7 @@ it('sperrt jede Datei, die App und Autopilot ohne Fenster zugleich ändern', () 
     'autopilot-runs.json',
     'autopilot.json',
     'folder-settings.json',
+    'native-drafts.json',
     'secrets.json',
     'session-register.json',
     'setting-values.json',

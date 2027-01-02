@@ -17,7 +17,7 @@ import type { NativeSnapshot } from '../../shared/sessions/native-session'
 import type { NativeReason } from '../../shared/sessions/native-values'
 import type { Connection } from '../ports/connection'
 import type { Logger } from '../ports/logger'
-import { originsOf, startNative, type NativeSessions } from '../sessions'
+import { originsOf, nativeStarts, type NativeSessions } from '../sessions'
 import type { ContextGate } from '../work-contexts'
 import type { Mentioned } from './mentions'
 import type { PullStart } from './pull-sessions'
@@ -219,48 +219,42 @@ export function sessionStarter({
     watch.enter('agent')
     const { root, request, place, model, effort, profile, images, files } = input
     if (!(await allowed(root)) || !valid()) return { reason: 'closed' as const }
-    const opened = await sessions.open(root, key, instance)
-    if ('reason' in opened) return { reason: refusalOf(opened.reason) }
-    const { sessionId, sequence } = opened.value.snapshot
-    const found = sessions.find(root, sessionId)
-    if ('reason' in found) return { reason: 'failed' as const }
-    const item = found.value
-    async function drop(reason: RemoteStartRefusal['reason']) {
-      await item.close()
-      sessions.deleteHistory(root, sessionId)
-      return { reason }
-    }
-    mark(item, input, origins)
-    // Vor dem Speichern: Schließt der Chat danach nicht, behielte er sonst eine Erlaubnis, für die das Recht schon weg ist.
-    if (!valid()) return drop('closed')
-    if (profile === 'allow-all' && 'reason' in item.allowAll(true, input.by)) return drop('failed')
-    const draft = {
-      sessionId,
-      commandId: request,
-      expectedSequence: sequence,
-      options: { model, effort, ...runProfile(profile) },
-      prompt,
-      ...attachmentsOf({ images, files }, items)
-    }
-    // Der beim Öffnen gefundene Arbeitsordner kann inzwischen anders aufgelöst werden.
-    const { cwd } = item.entry
-    const checkReferences = async () =>
-      (await allowed(root)) &&
-      (cwd === root || (await allowed(cwd))) &&
-      item.entry.environment === root &&
-      item.entry.cwd === cwd
-    // Ein Start von Hand teilt den Ordner wie am Rechner (ADR 0024); das Handy zeigt vorher, ob dort jemand arbeitet.
-    const attended = !(place.kind === 'existing' && place.alone)
-    const shared = { gate, current: valid, permission: valid, attended, checkReferences, promptText }
-    const sent = await startNative(item, draft, shared).catch((error: unknown) => {
-      const refusal = failed(error, prompt)
-      // Der Auftrag steht im Verlauf, unmittelbar bevor er zum Anbieter geht: Dann ist der Ausgang ungewiss (D22).
-      return item.entry.conversation.history.some((turn) => turn.commandId === request) ? undefined : refusal
-    })
-    // Ungewiss: Der Auftrag kann angekommen sein. Der Chat bleibt und zeigt es selbst.
-    const sure = !watch.signal.aborted || !alreadyStarted(root, request)
-    if (!sent || 'value' in sent || sent.reason === 'unclear' || !sure) return { value: sessionId }
-    return drop(sent.reason === 'failed' ? sent.reason : refusalOf(sent.reason))
+    const sent = await nativeStarts.begin(
+      sessions,
+      { root, folder: key, provider: instance, request: 'device:' + request },
+      async (item) => {
+        const { sessionId, sequence } = item.snapshot
+        mark(item, input, origins)
+        // Vor dem Speichern: Schließt der Chat danach nicht, behielte er sonst eine Erlaubnis, für die das Recht schon weg ist.
+        if (!valid()) return { reason: 'unavailable' }
+        if (profile === 'allow-all' && 'reason' in item.allowAll(true, input.by)) return { reason: 'storage' }
+        const draft = {
+          sessionId,
+          commandId: request,
+          expectedSequence: sequence,
+          options: { model, effort, ...runProfile(profile) },
+          prompt,
+          ...attachmentsOf({ images, files }, items)
+        }
+        // Der beim Öffnen gefundene Arbeitsordner kann inzwischen anders aufgelöst werden.
+        const { cwd } = item.entry
+        const checkReferences = async () =>
+          (await allowed(root)) &&
+          (cwd === root || (await allowed(cwd))) &&
+          item.entry.environment === root &&
+          item.entry.cwd === cwd
+        // Ein Start von Hand teilt den Ordner wie am Rechner (ADR 0024); das Handy zeigt vorher, ob dort jemand arbeitet.
+        const attended = !(place.kind === 'existing' && place.alone)
+        const shared = { gate, current: valid, permission: valid, attended, checkReferences, promptText }
+        return nativeStarts.send(item, draft, shared).catch((error: unknown) => {
+          failed(error, prompt)
+          return { reason: 'storage' as const }
+        })
+      }
+    )
+    if ('value' in sent) return { value: sent.value.snapshot.sessionId }
+    if (watch.signal.aborted) return unanswered(input, watch)
+    return { reason: valid() ? refusalOf(sent.reason) : ('closed' as const) }
   }
 
   async function run(input: SessionStart, authorized: () => boolean, watch: StartWatch): Promise<Started> {

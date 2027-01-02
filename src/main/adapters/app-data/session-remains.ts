@@ -64,6 +64,7 @@ export function sessionRemains(data: AppData, stores: Stores): readonly SessionR
     heldMessages: (key) => stores.heldMessages.save(key, []),
     chatLinks: (key) => stores.chatLinks.save(key, []),
     answerSenders: (key) => !writeFailure(data.setKey(APP_FILES.answerSenders, key, undefined)),
+    nativeDrafts: (key) => !writeFailure(data.setKey(APP_FILES.nativeDrafts, key, undefined)),
     studioTool: (key) => !writeFailure(data.setKey(APP_FILES.studioTool, key, undefined))
   }
   /**

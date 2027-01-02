@@ -38,3 +38,4 @@ Den Ablauf beschreibt der Entwurf [Session-Dienst](../../architecture/specs/sess
 ## Comments
 
 - 2026-12-28: Geteilt nach dem Gegenlesen des Architekten: Umbenennen, Archivieren, Wiederherstellen und Löschen stehen in 126.
+- 2027-01-02 · In Fork #30 gebaut (`94bdcda451`). Über #35, #46 und #48 in #30. `session-control.test.ts` (25) und `turn-process.platform.test.ts` (1) bestanden unter Linux. Die Tests prüfen unter anderem die Fensterrückfrage und die Wiedervergabe einer Prozessnummer. Bei unklaren nativen Chats belegt das Ende des Kerns allein kein Ende des Agenten. Offen bleiben der sanfte und der ausdrücklich bestätigte harte Stopp mit echten Prozessen auf macOS und Windows sowie die Rückfragen beim Beenden. Der Nachweis der grünen PR-CI für diesen Stand steht aus.

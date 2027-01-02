@@ -60,6 +60,7 @@ export const status = {
   /** Zusatz zur Herkunft, wenn die Session im Hintergrund läuft. */
   originBackground: 'Hintergrund',
   /** Zusatz zur Herkunft und im Session-Baum, wenn der Autopilot die Session gestartet hat (always-on-agents/06, Q17). */
+  starter: { autopilot: 'Autopilot', workflow: 'Workflow', automation: 'Automatisierung', inbox: 'Inbox' },
   originAutomatic: 'automatisch',
   /** Das Ergebnis eines Laufs im Verlauf des Autopiloten (always-on-agents/07, Q21, Q33). */
   autopilotRun: {

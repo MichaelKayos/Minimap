@@ -2,7 +2,9 @@
 
 [Zum Entwurf](work-backlog-factory.md) · [Software-Design](work-backlog-factory-architektur.md) · [Designticket](../issues/36-work-backlog-factory-entwerfen.md)
 
-Durchspielbeispiel mit erfundenen Daten. **Nordlicht** ist ein lokales Projekt. In einem Durchlauf gibt es genau einen freien oder belegten Worker-Platz. Die Kennungen in diesem Beispiel bezeichnen keine echten GitHub-PRs.
+**Nordlicht · lokale Betriebsart.** Ein Platz steht für Umsetzung und Prüfung zur Verfügung. [Derselbe Wunsch im Verbund](work-backlog-factory-uebergaben.md#derselbe-csv-auftrag-in-beiden-betriebsarten) zeigt, wer übernimmt und wie die Antwort zurückkommt. Alle Daten sind erfunden.
+
+**So liest du den Verlauf.** J02 ist der zweite Eintrag im Journal. Q17 ist eine Rückfrage zu Ticket 17. U17 bezeichnet den Einsatz für die Umsetzung, P17 den für die Prüfung. E1 und E2 sind die aufeinanderfolgenden Lieferstände des Exports.
 
 ## Einrichtung im Work Backlog
 
@@ -27,7 +29,7 @@ Die Vorschau zeigt die gewählten Tickets und ausgeschlossene Arbeit mit Grund. 
 | --- | --- | --- |
 | J01 · 09:00 | Die Suche hat Vorrang. Beim Ticket `suche/08` fehlt die Entscheidung „Auch archivierte Projekte durchsuchen?“. Mia gibt die Frage Q8 an dich weiter. | Der Worker hat den Zwischenstand gesichert und den Platz freigegeben. Das Epic „Finden“ hat aktuell keinen ausführbaren Schritt. |
 | J02 · 09:01 | Du schreibst „Bitte ergänze den CSV-Export um eine Spalte für den Status.“ Das Feature beschreibt alle Fälle. | Mia ordnet den Wunsch zu und legt `export/17` mit dem lokalen Draft `pr-status` an. Sie übernimmt die Kriterien mit Quellen ins Ticket. Du siehst beide Links im Faden. |
-| J03 · 09:01 | Die Auswahl überspringt die blockierte Suche. Der Einsatz U17 bekommt Auftrag, Kriterien und Workspace für `export/17`. | Der Export läuft. Der Rang der Suche bleibt unverändert. Es gibt keinen Push. |
+| J03 · 09:01 | Die Auswahl überspringt die blockierte Suche. Die lokale Factory bestätigt den Anspruch. U17 bekommt Auftrag, Kriterien und Workspace für `export/17`. | Der Export läuft. Der Rang der Suche bleibt unverändert. Es gibt keinen Push. |
 | J04 · 09:03 | Du beantwortest Q8 mit „Nur aktive Projekte“. | Die Suche ist wieder ausführbar. Du siehst „Als Nächstes · Suche“. U17 läuft weiter. Ein zweites Antwortereignis hat keine weitere Wirkung. |
 | J05 · 09:06 | U17 liefert Stand E1 mit Beispieldatei und Testergebnis. | Jetzt sind die Prüfung von E1 und die Fortsetzung der Suche möglich. |
 | J06 · 09:06 | Mia vergibt den Platz **an die Suche**. | U08 führt den gesicherten Stand fort. E1 bleibt zur Prüfung vorgemerkt. |
@@ -59,9 +61,9 @@ Im zweiten Durchlauf fehlt der Abschnitt „Fehlende Werte“. Auftrag und Featu
 > **Wartet auf dich** · K1 und K2 sind belegt.\
 > **Mia · Q17** · Was soll in der Spalte „Status“ stehen, wenn das Projekt keinen Status hat?
 
-Das Ticket steht auf `needs-info`. Der Draft bleibt verknüpft. Es gibt keinen Einsatz U17 und der Worker-Platz bleibt frei. Die Factory darf andere ausführbare Tickets wählen.
+Das Ticket steht auf `needs-info` in der Spalte `clarify`. Der lokale Draft bleibt verknüpft. Es gibt keinen Einsatz U17 und der Worker-Platz bleibt frei. Die Factory darf andere ausführbare Tickets wählen.
 
-Du antwortest „Bitte einen Gedankenstrich eintragen.“ Mia ergänzt am selben Ticket K3 mit dem erwarteten Wert „–“ und der bestätigten Antwort auf Q17 als Quelle. Jetzt darf `export/17` an der nächsten Auswahl teilnehmen. Ist Q8 inzwischen beantwortet, hat die Suche Vorrang. Ein zweites Zustellereignis zu Q17 erzeugt weder ein zweites Paar noch einen zweiten Einsatz.
+Du antwortest „Bitte einen Gedankenstrich eintragen.“ Mia ergänzt am selben Ticket K3 mit dem erwarteten Wert „–“ und der bestätigten Antwort auf Q17 als Quelle. Jetzt kann die Factory `export/17` bei der nächsten Vergabe auswählen. Ist Q8 inzwischen beantwortet, hat die Suche Vorrang. Ein zweites Zustellereignis zu Q17 erzeugt weder ein zweites Paar noch einen zweiten Einsatz.
 
 ### Was du bei der Abnahme siehst
 
@@ -137,6 +139,7 @@ Nach jedem Einsatz wird neu ausgewählt. Erst wenn 21 tatsächlich abgeschlossen
 | Fall | Erwartete Beobachtung |
 | --- | --- |
 | J02 kommt zweimal oder wird nach Neustart erneut zugestellt | Eine Aufnahme, ein Ticket, ein Draft, höchstens ein aktiver Einsatz für den Schritt. |
+| Ich beantworte Q17 auf dem iPhone. Gleichzeitig kommt die Antwort über die Factory-Inbox an. | Eine bestätigte Antwort am bestehenden Auftrag, eine neue Kriterienfassung und höchstens eine Vergabe. Das Journal enthält beide Zustellwege. |
 | Q17 ist offen, die App startet neu und der Worker ist frei | Dasselbe Ticket und derselbe Draft bleiben in Klärung. Die Frage ist einmal sichtbar. Das Ticket nimmt erst mit einer klärenden Antwort und aktualisierten Kriterien an der Auswahl teil. |
 | Die App stoppt nach dem Erstellen des Ticketpfads | Beim Wiederanlauf dieselbe Anlage vervollständigen. Solange Ticket und Draft nicht zusammenpassen, gibt es keinen Worker-Start. |
 | Ein Ticket hat bereits einen Draft mit mehreren Tickets | Bestehende Verknüpfungen bleiben stehen. Die Factory legt keinen zweiten Draft an und fragt nach dem Umgang mit der gemeinsamen Arbeit. |

@@ -20,7 +20,12 @@ import {
 } from '../../support/harness.mjs'
 import { goTo, project, ribbonArea } from '../../support/shared.mjs'
 import { folderKey, gitPath } from '../../support/folders.mjs'
-import { agentsFile, restoreAgents, runInBackground as runSessions } from '../../support/start-state.mjs'
+import {
+  agentsFile,
+  restoreAgents,
+  trustedStartFolder,
+  runInBackground as runSessions
+} from '../../support/start-state.mjs'
 
 const answersFile = join(e2eRoot, 'git-antworten.json')
 export const worktreesDir = join(e2eRoot, `${projectName}.worktrees`)
@@ -102,12 +107,17 @@ const sameFolder = (a, b) => folderKey(a) === folderKey(b)
  * schrieb (tests/fakes/platform.ts, tests/e2e/fixtures/fake-claude-bg.cjs); `undefined`, solange es sie nicht gibt.
  */
 async function startFolderOf(attachId) {
+  if (attachId === undefined) return trustedStartFolder()
   const agents = JSON.parse(await readFile(agentsFile, 'utf8'))
   return agents.find(({ id }) => id === attachId)?.cwd
 }
 
-/** Ob die Session mit dieser Kennung in `folder` startete; liest nach, bis `expect` aufgibt. */
-export async function startedIn(attachId, folder) {
+/**
+ * Wartet, bis die Session im richtigen Ordner gestartet ist.
+ * @param {string | ((cwd: string) => boolean)} folder Erwarteter Ordner oder Prüfung des erzeugten Namens.
+ * @param {string} [attachId] Ohne Kennung zählt der im Terminal bestätigte Start.
+ */
+export async function startedIn(folder, attachId) {
   await expect
     .poll(async () => {
       const cwd = await startFolderOf(attachId)

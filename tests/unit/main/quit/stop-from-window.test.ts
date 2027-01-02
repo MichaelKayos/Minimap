@@ -1,3 +1,4 @@
+import { stopRunning } from '@src/main/sessions/stop-terminal'
 import type { WindowConnection as Page } from '@src/main/ports/connection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createConnectionScopes } from '@src/main/page/connection-scope'
@@ -46,6 +47,7 @@ function dependencies(host: 'win32' | 'darwin' | 'linux') {
     platform,
     cli: claudeCli(cliCallsOn(platform)),
     listedNow: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
+    stopTerminal: stopRunning,
     listedAfresh: vi.fn(async (_id: SessionId): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),
     pushNow: vi.fn(async () => {}),
@@ -87,7 +89,10 @@ describe('Beenden aus einem Fenster', () => {
     expect(deps.listedNow.mock.calls.flat()).toEqual([id, id])
     expect(deps.listedAfresh).toHaveBeenCalledOnce()
     expect(progress.mock.calls.flat()).toEqual(['confirming', 'checking', 'disconnecting', 'verifying', 'stopping'])
-    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+      timing: 'stop',
+      beforeRun: expect.any(Function)
+    })
   })
 
   it('lässt die Session beim Abbrechen der Rückfrage laufen', async () => {
@@ -133,7 +138,10 @@ describe('Beenden aus einem Fenster', () => {
     expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
     expect(deps.listedNow).not.toHaveBeenCalled()
     expect(progress.mock.calls.flat()).toEqual(['stopping'])
-    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+      timing: 'stop',
+      beforeRun: expect.any(Function)
+    })
   })
 
   it('beendet unter Windows mit Terminal nichts weiter, wenn die Fortsetzung dieselbe ID hat', async () => {
@@ -159,7 +167,10 @@ describe('Beenden aus einem Fenster', () => {
 
     await expect(stopFromWindow(deps, id, 'Entwurf', owner, progress)).resolves.toEqual({ ok: true, stopped: true })
     expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'checking', 'stopping'])
-    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+      timing: 'stop',
+      beforeRun: expect.any(Function)
+    })
   })
 
   it('zeigt einen unerwarteten Fehler im Fenster und gibt ihn als Ergebnis', async () => {
@@ -224,7 +235,10 @@ describe('Beenden-Frage bei offenem Terminal je System (testing/64)', () => {
       await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
       expect(askStop).not.toHaveBeenCalled()
       expect(deps.listedNow).toHaveBeenCalledExactlyOnceWith(id)
-      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+        timing: 'stop',
+        beforeRun: expect.any(Function)
+      })
     }
   )
 
@@ -292,7 +306,10 @@ describe.each(['darwin', 'win32'] as const)('Beenden aus einem Fenster, Meldunge
       stopped: true
     })
 
-    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+    expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+      timing: 'stop',
+      beforeRun: expect.any(Function)
+    })
     expect(deps.forgetLocation).toHaveBeenCalledWith('ablauf-' + host)
     expect(deps.schedulePush).toHaveBeenCalled()
   })

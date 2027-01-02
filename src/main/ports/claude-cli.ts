@@ -4,7 +4,7 @@
  */
 import type { ProjectStop } from '../../shared/cli-calls/types'
 import type { AttachId, ListedAgent, ShellResult } from '../../shared/claude/claude-cli'
-import type { AgentCliOptions, AgentCliResult } from './agent-cli'
+import type { AgentCliOptions, AgentCliResult, AgentRunOptions } from './agent-cli'
 import type { AgentSessions, SessionListingOptions, TerminalCommand } from './agent-provider'
 
 export type { Backgrounded, TerminalCommand } from './agent-provider'
@@ -12,10 +12,7 @@ export type { Backgrounded, TerminalCommand } from './agent-provider'
 // Die Formen der Ein- und Ausgabe gehören zum Session-Modell der App.
 export type { AttachId, ListedAgent, ShellResult, StartInput } from '../../shared/claude/claude-cli'
 
-interface ClaudeRunOptions {
-  cwd?: string
-  /** Unter diesem Namen misst die Plattform, wo sie es kann, die Teile des Starts. */
-  timing?: string
+interface ClaudeRunOptions extends AgentRunOptions {
   /** Das gewählte Programm (cli-aufrufe/48); ohne es das von der Plattform gefundene. Nie ein Ersatz dafür. */
   program?: string | undefined
   /** Kommt zu den Variablen dazu, mit denen die Plattform `claude` startet (worktree-management/07). */
@@ -77,6 +74,6 @@ export interface ClaudeCli extends Pick<AgentSessions, 'startInBackground' | 're
    * vergisst; ohne Angabe gibt es keine Auswahl.
    */
   accountStop?(root: string, account: string, cwd?: string): ProjectStop | undefined
-  stop(attachId: AttachId): Promise<ShellResult>
+  stop(attachId: AttachId, beforeRun?: () => undefined): Promise<ShellResult>
   remove(attachId: AttachId): Promise<ShellResult>
 }

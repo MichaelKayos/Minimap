@@ -74,7 +74,7 @@ nordlicht(({ openProject }) => {
       })
 
       await test.step('Die neue Session startete im Worktree', async () => {
-        await startedIn('vertraut1', worktree)
+        await startedIn(worktree)
       })
     })
   })

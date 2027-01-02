@@ -20,6 +20,7 @@ import { deliverPrompt } from './workflow-prompt'
 import { confirmSession, resolveSession, stillSelected, type ConsentParts } from './workflow-session-consent'
 
 interface Parts extends ConsentParts {
+  maySend?: (root: AbsolutePath, id: SessionId) => boolean
   claimWriter?: NativeFolders['claimWriter']
   /** Ohne `use`: Eine bestehende Session im Terminal prüft ihr Fortsetzen selbst mit ihrem Anbieter. */
   permitted: (root: string, cwd: string, use?: PromptUse) => boolean
@@ -109,7 +110,10 @@ async function sendExisting(parts: Parts, request: PromptRequest, session: Resol
   const before = off()
   if (before) return { reason: before }
   if (!(await confirmSession(parts, request, session, text))) return failed
-  const approved = async () => (await stillSelected(parts, request, session)) && (await allowed(request, current))
+  const approved = async () =>
+    (await stillSelected(parts, request, session)) &&
+    (await allowed(request, current)) &&
+    (parts.maySend?.(request.environment, id) ?? true)
   if (!current() || !(await approved())) return failed
   const late = off()
   if (late) return { reason: late }
@@ -124,7 +128,8 @@ async function sendExisting(parts: Parts, request: PromptRequest, session: Resol
       input,
       current,
       stillAllowed: async () => !off() && (await request.stillAllowed()) && !off(),
-      verifyTarget: () => stillSelected(parts, request, session, true),
+      verifyTarget: async () =>
+        (await stillSelected(parts, request, session, true)) && (parts.maySend?.(request.environment, id) ?? true),
       connection: () =>
         terminals.terminalOwner(id)?.id === page.id ? (original ?? terminals.terminalForInput(id)) : undefined,
       listed: () => parts.list.listedAfresh(id)
@@ -228,7 +233,15 @@ async function sendNative(
   const reason = session && (await holdOf(parts, request, target.instanceId))
   if (reason) return { reason }
   const result = session
-    ? await native.reuse(session, request, prompt, alive, (shown) => confirmSession(parts, request, shown, prompt))
+    ? await native.reuse(
+        session,
+        request,
+        prompt,
+        alive,
+        async (shown) =>
+          (await confirmSession(parts, request, shown, prompt)) &&
+          (parts.maySend?.(request.environment, shown.id) ?? true)
+      )
     : await native.start(request, started?.account ?? target.instanceId, prompt, alive)
   if ('sessionId' in result) publish(request.page, terminal.show, result.sessionId)
   return result

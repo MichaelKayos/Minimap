@@ -99,6 +99,7 @@ async function setup({ rests, stopped }: (typeof SHAPES)[number], entryAfterStop
     })
   }
   const sessions = {
+    sessionRegister: { commands: { permits: () => true } },
     cwdInEnvironment: async () => cwd,
     inRemovedWorktree: () => false,
     continuationOf: async () => undefined,

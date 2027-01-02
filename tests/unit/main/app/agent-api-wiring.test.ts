@@ -2,6 +2,7 @@
  * Die Agenten-API im Zusammenbau (agenten-zugriff/08): Client-Tokens mit Namen im Fenster des Zugriffs, unter
  * „Vorab erteilt“ je Umgebung, und ein Widerruf, der Zugriffe beendet und den vorab erteilten Zugriff aus der Einstellung nimmt.
  */
+import { readingOver } from '@tests/fakes/file-reading'
 import { describe, expect, it, vi } from 'vitest'
 import { composeAgentApiWiring } from '@src/main/app/agent-api-wiring'
 import { absolutePath } from '@src/shared/brands'
@@ -22,6 +23,7 @@ import { memoryFiles } from '@tests/fakes/memory-files'
 import { noShow, noViews } from '@tests/fakes/views'
 import { noChats } from '@tests/fakes/own-chat'
 import { fakeWindowCapture } from '@tests/fakes/window-capture'
+import { deferred } from '@tests/support/deferred'
 import { pairOne } from '@tests/support/device-stock'
 
 const U = absolutePath('/u')
@@ -63,6 +65,8 @@ async function setup(headless = false, openWithoutWindow?: OpenWithoutWindow, mo
       canonicalPath: async (path) => path,
       views: noViews,
       steering: noShow.steering,
+      fileReading: readingOver(memoryFiles({})),
+      previewFields: { field: () => ({ reason: 'no-window' }) },
       ticketCopies: { field: () => ({ reason: 'no-window' }) },
       capture: fakeWindowCapture().capture,
       ecsModel: noEcsModel,
@@ -150,7 +154,7 @@ describe('composeAgentApiWiring', () => {
     await ask(token.replace(/.$/, (last) => (last === 'A' ? 'B' : 'A')))
     expect(opens).not.toHaveBeenCalled()
     await ask(token)
-    expect(opens).toHaveBeenCalledExactlyOnceWith(U, expect.any(Function))
+    expect(opens).toHaveBeenCalledExactlyOnceWith(U, expect.any(Function), clientId)
     const stillWanted = opens.mock.lastCall?.[1]
     expect(stillWanted?.()).toBe(true)
     await api.clientTokens.revoke(clientId)
@@ -158,6 +162,60 @@ describe('composeAgentApiWiring', () => {
     expect(await ask(token)).toMatchObject({ reply: { reason: 'no-caller' } })
     expect(opens).toHaveBeenCalledOnce()
   })
+
+  it('widerruft nur den ersten von zwei Clients am selben Ordner sofort, auch bei Schreibfehler', async () => {
+    const file = memoryClientTokenFile()
+    const released = vi.fn()
+    const opens = vi.fn<NonNullable<OpenWithoutWindow>>(async () => ({ ok: true }))
+    const { api, clientId, door, token } = await setup(false, opens, { clientTokenFile: file, clientRevoked: released })
+    const other = await api.clientTokens.create('Zweiter', U)
+    if ('reason' in other) throw new Error(other.reason)
+    for (const id of [clientId, other.entry.clientId])
+      api.agentAccess.register.preGrant({ kind: 'client', clientId: id }, U, 'see')
+    const ask = (client: string) =>
+      door.client.ask(doorRequest({ operation: 'view.windows', input: {}, tokens: { client } }))
+    await vi.waitFor(() => expect(door.isOpen()).toBe(true))
+    for (const client of [token, other.token]) expect(await ask(client)).toMatchObject({ reply: { ok: true } })
+    expect(opens.mock.calls.map(([path, , id]) => [path, id])).toEqual([
+      [U, clientId],
+      [U, other.entry.clientId]
+    ])
+    file.failWrites = true
+    const revoked = api.clientTokens.revoke(clientId)
+    expect(released).toHaveBeenCalledExactlyOnceWith(clientId)
+    expect(await revoked).toEqual({ reason: 'write-failed' })
+    expect(await ask(token)).toMatchObject({ reply: { reason: 'no-caller' } })
+    expect(await ask(other.token)).toMatchObject({ reply: { ok: true } })
+    file.failWrites = false
+    await api.clientTokens.revoke(clientId)
+    expect(released).toHaveBeenCalledOnce()
+    await api.clientTokens.revoke(other.entry.clientId)
+    expect(released.mock.calls).toEqual([[clientId], [other.entry.clientId]])
+  })
+
+  it.each(['view.windows', 'core.status'])(
+    'Widerruf während der Ordnerprüfung sperrt auch den laufenden Aufruf %s',
+    async (operation) => {
+      const checking = deferred<void>()
+      const resume = deferred<void>()
+      const opened = vi.fn()
+      const { api, clientId, door, token } = await setup(false, async (path, stillWanted, id) => {
+        checking.resolve()
+        await resume.promise
+        if (!stillWanted()) return { reason: 'folder-not-found' }
+        opened(path, id)
+        return { ok: true }
+      })
+      await vi.waitFor(() => expect(door.isOpen()).toBe(true))
+      const result = door.client.ask(doorRequest({ operation, input: {}, tokens: { client: token } }))
+      await checking.promise
+      await api.clientTokens.revoke(clientId)
+      resume.resolve()
+      expect(await result).toMatchObject({ reply: { reason: 'access-revoked' } })
+      expect(opened).not.toHaveBeenCalled()
+      expect(api.access.overview(U).requests).toEqual([])
+    }
+  )
 
   it('die lokale Tür der CLI führt zum selben Tor und nennt ihre Adresse für Sessions (agenten-zugriff/16)', async () => {
     const { api, door, token } = await setup()

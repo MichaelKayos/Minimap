@@ -156,3 +156,15 @@ it('fordert nach unklarem Ausgang nur auf ausdrücklichen Klick genau einmal ern
   expect(api.native.compactAgain).toHaveBeenCalledOnce()
   expect(api.native.compact).not.toHaveBeenCalled()
 })
+
+it('liest den Abschluss eines Auftrags auch nach einer anderen Beobachtung nach', async () => {
+  const request: CompactionRecord = { id: 'c1', trigger: 'requested', state: 'requested', at: 2 }
+  const { wrapper, api } = mount(free, true, {}, [request, done])
+  await flushPromises()
+  expect(wrapper.get('button.compact').attributes('disabled')).toBeDefined()
+  api.answer(native.compactions, () => ({ value: [{ ...request, state: 'completed' }, done] }))
+  await wrapper.setProps({ snapshot: { ...free, sequence: free.sequence + 1 } })
+  await flushPromises()
+  expect(wrapper.get('button.compact').attributes('disabled')).toBeUndefined()
+  expect(api.native.compact).not.toHaveBeenCalled()
+})

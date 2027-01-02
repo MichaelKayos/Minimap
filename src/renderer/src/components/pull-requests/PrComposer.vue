@@ -12,7 +12,7 @@ import { notCreatedText } from '../../pull-requests/damage'
 import { useEnvironmentStore } from '../../stores/environment'
 import { usePersonalTargetStore } from '../../stores/personal-target'
 import { usePrDraftsStore } from '../../stores/pr-drafts'
-import { usePrDraft } from '../../composables/use-pr-draft'
+import { usePrDispatch, usePrDraft } from '../../composables/use-pr-draft'
 import { useWorkContextsStore } from '../../stores/work-contexts'
 
 import { draftBranch, draftTitle, suggestedBase } from '../../work-contexts/pr-draft'
@@ -43,6 +43,7 @@ const key = computed(() =>
       : (props.planning ? 'plan:' : 'new:') + context.value
 )
 const draft = usePrDraft(() => key.value)
+const { blocked, error } = usePrDispatch(draft)
 const input = ref<HTMLTextAreaElement>()
 const branches = ref<string[]>([])
 const defaultBase = ref('')
@@ -52,7 +53,10 @@ const branch = computed(() => draft.value.branch.trim() || draftBranch(title.val
 const base = computed(() => draft.value.base.trim() || defaultBase.value)
 const ready = computed(
   () =>
-    draft.value.prompt.trim() && !disabled.value && (!creating.value || !!(base.value && branch.value && title.value))
+    draft.value.prompt.trim() &&
+    !blocked.value &&
+    !disabled.value &&
+    (!creating.value || !!(base.value && branch.value && title.value))
 )
 const unavailable = computed(
   () => props.pr && (!props.pr.contextId || !props.pr.worktree || props.pr.closed || props.pr.merged)
@@ -93,9 +97,9 @@ const planningPath = computed(() => (props.planning ? environment.environment?.p
 const chooseContext = computed(() => creating.value && !props.contextId && !props.newContext)
 const canSend = computed(() => ready.value && !unavailable.value)
 const problem = computed(() => {
-  const { error, damage } = draft.value
-  if (damage) return notCreatedText(damage, messages.value.pullRequests.damage)
-  return error && words.value.errors[error]
+  const { damage } = draft.value
+  if (damage && !blocked.value) return notCreatedText(damage, messages.value.pullRequests.damage)
+  return error.value && words.value.errors[error.value]
 })
 const sendLabel = computed(() => (draft.value.busy ? words.value.starting : words.value.send))
 const contextIdForSubmit = computed(() => context.value || undefined)
@@ -113,7 +117,13 @@ async function readyToSend() {
 }
 async function send() {
   const submitting = key.value
-  if (!(await readyToSend()) || submitting !== key.value) return
+  const current = draft.value
+  const text = current.prompt
+  if (!(await readyToSend()) || current !== draft.value || submitting !== key.value || !canSend.value) return
+  if (text !== current.prompt) {
+    current.error = 'promptChanged'
+    return
+  }
   const result = await drafts.submit(key.value, {
     contextId: contextIdForSubmit.value,
     pr: props.pr,

@@ -29,10 +29,14 @@ function setup() {
     movedTo: undefined as SessionId | undefined,
     leased: true,
     occupied: false,
+    permitted: true,
     wanted: true
   }
   const cli = {
-    stop: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })),
+    stop: vi.fn(async (_id: typeof attachId, beforeRun?: () => undefined) => {
+      beforeRun?.()
+      return { stdout: '', stderr: '', exitCode: 0 }
+    }),
     remove: vi.fn(async () => ({ stdout: '', stderr: '', exitCode: 0 })),
     resumeInBackground: vi.fn(async (): Promise<unknown> => ({
       ok: true,
@@ -61,6 +65,7 @@ function setup() {
       }
     },
     resume: {
+      service: { commands: { permits: () => world.permitted }, read: { get: () => undefined } },
       cli,
       files: environmentFiles,
       whereabouts: async () => world.place,
@@ -119,7 +124,20 @@ describe('Beenden', () => {
     const context = setup()
     expect(await context.halt.end(id)).toBe('ended')
     expect(context.closeTerminal).toHaveBeenCalledBefore(context.cli.stop)
-    expect(context.cli.stop).toHaveBeenCalledWith(attachId)
+    expect(context.cli.stop).toHaveBeenCalledExactlyOnceWith(attachId, expect.any(Function))
+  })
+  it('startet den Stopp nach Entzug der Erlaubnis während der Vorbereitung nicht mehr', async () => {
+    const context = setup()
+    const started = vi.fn()
+    context.cli.stop.mockImplementationOnce(async (_id, beforeRun) => {
+      context.world.permitted = false
+      beforeRun?.()
+      started()
+      return { stdout: '', stderr: '', exitCode: 0 }
+    })
+    expect(await context.halt.end(id)).toBe('failed')
+    expect(context.cli.stop).toHaveBeenCalledExactlyOnceWith(attachId, expect.any(Function))
+    expect(started).not.toHaveBeenCalled()
   })
   it('lässt eine Session, in die der Nutzer gerade tippt, auch im letzten Moment', async () => {
     const context = setup()

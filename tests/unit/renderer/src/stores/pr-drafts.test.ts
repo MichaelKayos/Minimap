@@ -212,12 +212,40 @@ describe('Aufträge am PR', () => {
     expect(draft).toMatchObject({ submitted: false, prompt: 'CSV', error: 'session' })
   })
 
+  it('verbindet eine neue Auswahl mit dem wiederhergestellten Entwurf und seiner Revision', async () => {
+    const { api, store, draft } = setup()
+    api.answer(contract.native.composerDraft, ({ change }) => ({
+      value: change?.draft ?? { revision: 'alt', text: 'Erhalten', quote: '', items: [], references: [] }
+    }))
+    await store.restorePrompt(draft)
+    expect(draft.prompt).toBe('Erhalten\n\nCSV')
+    await store.submit('new:', { fields })
+    expect(api.native.composerDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ change: expect.objectContaining({ previous: 'alt' }) })
+    )
+  })
+  it('sperrt einen weiteren Start, wenn sich die Übergabe nicht sicher ausschließen lässt', async () => {
+    const { api, store, draft } = setup()
+    api.answer(contract.native.start, () => ({ reason: 'storage' }))
+    api.answer(contract.native.composerDraft, ({ cancel, change }) =>
+      cancel ? { reason: 'busy' } : { value: change?.draft ?? null }
+    )
+    await store.submit('new:', { fields })
+    expect(draft.submitted).toBe(true)
+    await store.submit('new:', { fields })
+    expect(api.native.start).toHaveBeenCalledOnce()
+  })
   it('legt erst beim Absenden an und startet in der Arbeitskopie mit persistenter Sessionzuordnung', async () => {
     const { api, store, links } = setup()
     expect(api.workContexts.create).not.toHaveBeenCalled()
     const result = await store.submit('new:', { fields })
     expect(result?.pr?.id).toBe('local')
-    expect(api.native.open).toHaveBeenCalledWith({ providerId: 'codex', folder: 'wt' })
+    expect(api.native.open).toHaveBeenCalledWith({
+      providerId: 'codex',
+      folder: 'wt',
+      composer: expect.any(String),
+      revision: expect.any(String)
+    })
     expect(links.choose).toHaveBeenCalledWith(sessionId, id)
     expect(requestClient(api).change).toHaveBeenCalledWith({
       revision: 1,
@@ -239,7 +267,12 @@ describe('Aufträge am PR', () => {
     await store.submit('new:', { fields })
     api.answer(contract.providers.preferences, preferences('claude:kunde'))
     await store.submit('new:', { fields })
-    expect(api.native.open).toHaveBeenCalledExactlyOnceWith({ providerId: 'claude:arbeit', folder: 'wt' })
+    expect(api.native.open).toHaveBeenLastCalledWith({
+      providerId: 'claude:arbeit',
+      folder: 'wt',
+      composer: expect.any(String),
+      revision: expect.any(String)
+    })
     expect(vi.mocked(api.native.capabilities).mock.calls).toEqual([['claude:arbeit'], ['claude:arbeit']])
   })
   it('legt nach einem Fehler beim Verknüpfen keine Session, keinen PR und keinen Stand doppelt an', async () => {
@@ -249,7 +282,8 @@ describe('Aufträge am PR', () => {
     expect(draft.prompt).toBe('CSV')
     expect(api.native.start).not.toHaveBeenCalled()
     await store.submit('new:', { fields })
-    for (const action of [api.workContexts.create, requestClient(api).create, api.native.open, api.native.start])
+    expect(api.native.open).toHaveBeenCalledTimes(2)
+    for (const action of [api.workContexts.create, requestClient(api).create, api.native.start])
       expect(action).toHaveBeenCalledTimes(1)
   })
   it('sperrt nach der Anlage abweichende Metadaten und verwirft veraltete Arbeitskopien', async () => {
@@ -314,4 +348,36 @@ describe('Review ohne eigene PR-Arbeitskopie', () => {
       expect.objectContaining({ prompt: expect.stringContaining('Auswahl') })
     )
   })
+})
+
+it('übergibt die gesicherte Fassung dem Kern vor dem Start', async () => {
+  const { api, store, draft } = setup()
+  expect(await store.submit('new:', { fields })).toBeDefined()
+  expect(draft.revision).toBeTruthy()
+  expect(api.native.open).toHaveBeenCalledWith(expect.objectContaining({ revision: draft.revision }))
+})
+
+it('startet bei nicht beschreibbarer Entwurfsdatei mit dem aktuellen Text', async () => {
+  const { api, store } = setup()
+  api.answer(contract.native.composerDraft, () => ({ reason: 'storage' }))
+  expect(await store.submit('new:', { fields })).toBeDefined()
+  expect(api.native.start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ prompt: 'CSV' }))
+})
+
+it('startet bei einer konkurrierenden Fassung nicht', async () => {
+  const { api, store } = setup()
+  api.answer(contract.native.composerDraft, () => ({ reason: 'busy' }))
+  expect(await store.submit('new:', { fields })).toBeUndefined()
+  expect(api.native.open).not.toHaveBeenCalled()
+})
+
+it('verwirft bei einem Speicherfehler keine inzwischen geänderte Eingabe', async () => {
+  const { api, store, draft } = setup()
+  api.answer(contract.native.composerDraft, () => {
+    draft.prompt = 'Neu'
+    return { reason: 'storage' }
+  })
+  expect(await store.submit('new:', { fields })).toBeUndefined()
+  expect(api.native.open).not.toHaveBeenCalled()
+  expect(draft.prompt).toBe('Neu')
 })

@@ -64,6 +64,14 @@ export const workContexts = {
       create: 'Check branch and base. Your work context is retained.',
       session: 'Could not start session. Check provider and worktree.',
       checkout: 'No matching worktree available.',
+      draftUnreadable: 'Cannot read the draft. Check whether the task is already running. Click again to send.',
+      preparedBusy:
+        'Start blocked. Check the prepared chat, provider and working copy. Change the text to start a new task.',
+      draftRead: 'Could not load the draft. Please try again.',
+      promptChanged: 'The text changed. Review it before sending again.',
+      draftConflict: 'Another version is saved. Copy your text before reloading the form.',
+      alreadySent: 'This request has already been sent.',
+      dispatchUnclear: 'Delivery uncertain. Check the open session. Change the text to send a new request.',
       unknown: 'Delivery uncertain. Check the open session.',
       conflict: 'Branch already in use. Choose a different name.',
       agent: 'Provider unavailable.'

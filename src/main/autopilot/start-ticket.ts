@@ -9,7 +9,7 @@
  * kommt die Fassung des Hauptordners vor dem Start hinein (`intoWorktree`);
  * sonst stünde das Ticket nach dem Start weiter in der Auslöserspalte und
  * würde nach dem Ende der Session wieder abgeholt (Q24). Nutzt die Bausteine
- * des Starts aus dem Dialog (`startNewSession`, `worktrees.create`,
+ * des Starts aus dem Dialog (`terminalStarts.start`, `worktrees.create`,
  * `worktrees.prepare`) und ändert sie nicht. Keine Hooks, keine Änderung der Claude-Konfiguration.
  * Nie eine Ausnahme für das, was scheitern kann: Ein Fehler ist ein Grund aus
  * `UnattendedStartReason`, der Worktree bleibt (Q14).
@@ -50,12 +50,12 @@ import { ticketTarget } from '../../shared/workflow/board-folders'
 import type { EnvironmentFiles } from '../ports/environment-files'
 import type { Disposable } from '../ports/disposable'
 import type { Connection } from '../ports/connection'
-import { lendWriter, startNewSession, type NewSessionDependencies, type StartInput } from '../sessions'
+import { lendWriter, terminalStarts, type NewSessionDependencies, type StartInput } from '../sessions'
 import { DEFAULT_PROVIDER_ID } from '../../shared/agent-provider'
 import { linkStarted } from './link-started'
 import { withTicketSessions, type BoardWrite } from '../workflow'
 
-import { ticketTurn, type TicketTurns } from './ticket-turn'
+import { ticketTurn, type TicketTurns } from '../sessions'
 /** Was der Start ohne Klick braucht. Kommt aus dem Zusammenbau (app/compose.ts). */
 export interface UnattendedStartDependencies extends NewSessionDependencies, TicketTurns {
   /** Verknüpfungen auch beim erneuten Start und nach der Vorbereitung prüfen. */
@@ -504,8 +504,8 @@ async function launchSession(
   }
   // Das Profil des Autopiloten über seinen Weg (Q45); `auto` fällt weg, wenn Claude es ausblendet.
   const unattended = { autoHidden: await autoHidden(deps, place.path, settings.account) }
-  const started = await startNewSession(
-    { ...deps, canLaunch },
+  const started = await terminalStarts.start(
+    { ...deps, canLaunch, starter: { starter: 'autopilot', starterRef: plan.entry } },
     environmentPath,
     { ...plan.input, profile: autopilotProfile(settings.profile), account: settings.account, unattended },
     plan.owner,

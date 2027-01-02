@@ -1,0 +1,48 @@
+name: System-Inspector
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/inspector.yml]
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspector:
+    if: github.ref == 'refs/heads/main' && (github.repository == 'MichaelKayos/Minimap' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npx vitest run --project node tests/type-model
+      - run: npm run inspector:briefing:refresh
+      - name: Entscheidungen prüfen und zusammenfassen
+        run: |
+          npm run --silent inspector:advice -- --json > Inspector/Typentscheidungen.json
+          test -s Inspector/Typinspektor.html
+          test -s Inspector/Briefing-*.pdf
+          {
+            echo '## Typentscheidungen'
+            echo '~~~'
+            npm run --silent inspector:advice -- --priority P1
+            echo '~~~'
+            node -e "const s=require('./Inspector/Typentscheidungen.json').summary; if(s.head!==process.env.GITHUB_SHA) process.exit(1); console.log(s.total,'Paare in',s.families,'Gruppen ·',s.merge,'zusammenführen ·',s.core,'Kern prüfen ·',s.review,'neu bewerten ·',s.keep,'getrennt halten')"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: system-inspector
+          path: Inspector/
+          if-no-files-found: error
+          retention-days: 90

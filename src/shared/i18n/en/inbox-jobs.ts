@@ -1,6 +1,9 @@
 import type { inboxJobs as German } from '../de/inbox-jobs'
 import { agentMessages } from './agent-messages'
 export const inboxJobs: typeof German = {
+  exportMetrics: 'Export snapshot',
+  exportHint: 'Save metrics for all deliveries in this environment for the Inspector. Filters only apply to the table.',
+  noJournal: 'Delivery journal unavailable',
   search: 'Search jobs',
   continuation: 'Continuation',
   conditions: { all: 'All results', first: 'First result', none: 'No continuation' },

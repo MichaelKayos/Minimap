@@ -16,6 +16,8 @@ import type { Plugin } from '../../../shared/plugins/define'
 import { switchedOff, switchedOrder } from '../../../shared/plugins/order'
 import { registerPlugins } from '../../../shared/plugins/register'
 import { ribbonAreasOf } from '../../../shared/plugins/registry'
+import { api } from '../app/api'
+import { reportError } from '../errors/report-error'
 import { usePluginFailuresStore } from './plugin-failures'
 import { useSettingsStore } from './settings'
 
@@ -47,14 +49,15 @@ export const usePluginRegisterStore = defineStore('plugin-register', () => {
     connectUsers(read: () => readonly Plugin[]): void {
       users.value = read
     },
-    /**
-     * Schaltet eine Erweiterung an oder aus, ohne Neustart: Kern wie Nutzer über `pluginSwitches`. Schreibt immer
-     * ausdrücklich `'on'` oder `'off'`; ohne Eintrag gälte wieder die Vorgabe (erweiterungen/37).
-     */
-    setEnabled(id: string, on: boolean): void {
-      // Eine feste hat keinen Schalter (architecture/130).
+    /** Nur der Hauptprozess darf nach den Rückfragen schalten. Der bestätigte Stand kommt über `settings.changed`. */
+    async setEnabled(id: string, on: boolean): Promise<void> {
       if (register.value.plugins.some((plugin) => plugin.id === id && plugin.switch === 'fixed')) return
-      settings.set('pluginSwitches', { ...settings.values.pluginSwitches, [id]: on ? 'on' : 'off' })
+      const action = on ? (coreFailures.failures.has(id) ? 'retry' : 'enable') : 'disable'
+      try {
+        if ((await api.app.switchPlugin({ id, action })) && action === 'retry') await coreFailures.load()
+      } catch (error) {
+        reportError('Erweiterung schalten', error)
+      }
     }
   }
 })

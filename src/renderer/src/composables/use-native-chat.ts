@@ -21,7 +21,7 @@ import { useWorkContextSessionsStore } from '../stores/work-context-sessions'
 import { useNativeContinuationStore } from '../stores/native-continuation'
 import { queueActions } from './use-native-draft'
 import { useConversation } from './use-native-conversation'
-import { useNativeText } from './use-native-text'
+import { useNativeInput, useNativeText } from './use-native-text'
 
 export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const store = useNativeChatStore()
@@ -39,7 +39,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   const profileRefused = ref(false)
   const busy = ref(false)
   const refused = ref(false)
-  const reason = ref<NativeReason>()
+  const reason = ref<NativeReason | 'register'>()
   const status = computed(() => snapshot.value && nativeStatus(snapshot.value))
   const disconnected = computed(() => feed.disconnected.value)
   const connected = () =>
@@ -62,32 +62,11 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     },
     { flush: 'sync' }
   )
-  // Der Verbindungsabbruch entwertet den Klick vor dem Start. Nach dem Start
-  // zählt für jeden Teil der Eingabe auch eine Änderung zurück zum alten Wortlaut.
-  const nextInput = latest()
-  // Der Beobachter erfasst auch Änderungen aus dem Store. Eine erneute Wahl
-  // ohne Wertwechsel melden Textfeld und Zitat zusätzlich selbst.
-  const edits = { text: 0, quote: 0 }
-  function edited(part: keyof typeof edits) {
-    edits[part]++
-  }
-  watch(
-    [() => draft.text, () => draft.quote, feed.observing],
-    ([text, quote, observing], [oldText, oldQuote]) => {
-      if (text !== oldText) edited('text')
-      if (quote !== oldQuote) edited('quote')
-      if (observing) nextInput()
-    },
-    { flush: 'sync' }
+  const { nextInput, edited, trackInput } = useNativeInput(
+    draft,
+    feed.observing,
+    () => !disposed && store.existing(sessionId) === draft
   )
-  function trackInput(message: Parameters<typeof messages.consume>[1]) {
-    const current = nextInput()
-    const { text, quote } = edits
-    return () => {
-      if (disposed || !current() || store.existing(sessionId) !== draft) return
-      messages.consume(draft, message, { text: text === edits.text, quote: quote === edits.quote })
-    }
-  }
   const available = () => connected() && !busy.value && !queue.sending
   const canSend = computed(
     () =>
@@ -321,9 +300,41 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
   // Rückfrage und Bitte um Darstellung (native-agent-sessions/47): nur Text, nur lesend, nur bei freier Session.
   const free = () => available() && status.value === 'free'
   const sendText = useNativeText({ draft, free, busy, sendMessage, feed })
+  function sameFirst(
+    history: NonNullable<typeof feed.unconfirmed.value>[],
+    turn: NonNullable<typeof feed.unconfirmed.value>
+  ) {
+    return history.length === 1 && history[0]?.commandId === turn.commandId && history[0].prompt === turn.prompt
+  }
   const resume = async () => {
-    if (status.value === 'ended')
-      await reopen((id) => store.resume(id, sessions.sessions?.find((row) => row.id === id)?.unclear))
+    if (status.value !== 'ended') return
+    const turn = feed.unconfirmed.value
+    if (!turn) return reopen((id) => store.resume(id, sessions.sessions?.find((row) => row.id === id)?.unclear))
+    const context = sendContext()
+    pause()
+    await reopen(async (id) => {
+      const restored = await store.resume(id, true)
+      if ('reason' in restored) return restored
+      const { snapshot: state, history } = restored.value
+      if (
+        !context.active() ||
+        !context.current() ||
+        state.phase !== 'free' ||
+        state.sessionId !== id ||
+        !sameFirst(history, turn)
+      )
+        return { reason: 'wrong-run' }
+      const options = draft.options
+      if (!options) return { reason: 'unsupported' }
+      return store.start({
+        sessionId: id,
+        commandId: crypto.randomUUID(),
+        expectedSequence: state.sequence,
+        options: { ...options },
+        prompt: turn.prompt,
+        references: turn.references ?? []
+      })
+    })
   }
   /** Der Klick des Nutzers nach einer geänderten Anmeldung (mehrere-konten/20); der Entwurf bleibt und geht nicht mit. */
   const acceptLogin = () => {
@@ -335,7 +346,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     busy.value = true
     try {
       const result = await request(sessionId)
-      reason.value = 'reason' in result ? result.reason : undefined
+      reason.value = 'register' in result ? 'register' : 'reason' in result ? result.reason : undefined
       refused.value = 'reason' in result
       if ('value' in result) {
         feed.reset(result.value)
@@ -383,9 +394,11 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
     draft,
     capabilities,
     profileRefused,
-    reason,
+    reason: computed(() => (reason.value === 'register' ? undefined : reason.value)),
+    registerFailure: computed(() => reason.value === 'register'),
     contextProblem,
     status,
+    resend: computed(() => !!feed.unconfirmed.value),
     rows: feed.rows,
     usage: feed.usage,
     disconnected,

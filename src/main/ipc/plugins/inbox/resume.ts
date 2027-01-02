@@ -11,7 +11,7 @@ import { backgroundReply } from '../../../../shared/prompts/encode/terminal'
 import type { AutopilotQuestionSessions } from '../../../agent-inbox'
 import type { BackgroundTurnControl } from '../../../ports/agent-provider'
 import type { AutopilotQuestionRun } from '../../../ports/autopilot-questions'
-import type { Sessions } from '../../../sessions'
+import { resumeAutopilot, type Sessions } from '../../../sessions'
 
 const unclear = { reason: 'unclear' } as const
 const notSent = { reason: 'not-sent' } as const
@@ -19,8 +19,11 @@ const notSent = { reason: 'not-sent' } as const
 const ARRIVAL_MS = 60_000
 const ARRIVAL_PAUSE_MS = 2_000
 
-type ResumeSessions = Pick<Sessions, 'sessionIdOfAttachId' | 'sessionHistory'>
+type ResumeSessions = Pick<Sessions, 'sessionIdOfAttachId' | 'sessionHistory'> & {
+  sessionRegister: { commands: Pick<NonNullable<Sessions['sessionRegister']>['commands'], 'permits'> } | undefined
+}
 type ResumeParts = {
+  wake?: ((session: AutopilotQuestionRun['sessionId']) => Promise<void>) | undefined
   automation: ((root: string, cwd: string) => boolean) | undefined
   /** Warum das Konto der Session in diesem Projekt nicht gilt (mehrere-konten/19). */
   accountStop(root: string, run: Pick<AutopilotQuestionRun, 'sessionId' | 'cwd'>): ProjectStop | undefined
@@ -103,6 +106,7 @@ async function confirmResume(
  */
 export function resumeQuestion({
   automation,
+  wake,
   accountStop,
   background,
   sessions,
@@ -119,13 +123,24 @@ export function resumeQuestion({
     const count = () => timesSent(sessions(), run, 'value' in reply ? plain(reply.value) : '')
     let released = false
     let before: number | undefined
+    const permitted = () =>
+      sessions().sessionRegister?.commands.permits('autopilot', 'sessions.start', run.sessionId, root) ?? false
     const guard = async () => {
       before = await count()
       const read = () => inspect(root, run)
       released = await stillStopped(read, stoppedId, () => live() && allowed()).catch(() => false)
       return released
     }
-    const result = await background.resume(run.sessionId, stoppedId, run.cwd, answer.body, guard)
+    const result = await resumeAutopilot(
+      background,
+      wake,
+      permitted,
+      run.sessionId,
+      stoppedId,
+      run.cwd,
+      answer.body,
+      guard
+    )
     if ('reason' in result) {
       if (isRunRefusal(result.reason)) return { reason: result.reason }
       if (!released) return notSent

@@ -38,6 +38,8 @@ type Log = { error(message: string): void }
 
 /** Was der Stellvertreter braucht: Protokoll, Reaktivität und wem er meldet, dass die Fähigkeit im Bündel fehlt. */
 interface StandInUsing {
+  /** Alte Verweise dürfen auch nach erneuter Anmeldung keine Aufrufe mehr annehmen. */
+  readonly current: () => boolean
   readonly log: Log
   readonly reactivity: StandInReactivity
   /** Das Bündel lud, nennt die Fähigkeit aber nicht oder nicht passend. */
@@ -65,33 +67,42 @@ const rendererNames = (plugin: UserPlugin): RendererCapabilityName[] =>
 export function userCapabilityStandIn<N extends RendererCapabilityName>(
   name: N,
   load: () => Promise<unknown>,
-  { log, reactivity, invalid }: StandInUsing
+  { log, reactivity, invalid, current }: StandInUsing
 ): ImplOf<N, 'renderer'> {
   const side = (capabilities[name] as { renderer: CapabilitySide }).renderer
   const loaded = reactivity.cell<Readonly<Record<string, unknown>>>()
   let loading: Promise<Readonly<Record<string, unknown>> | undefined> | undefined
   const ensure = () =>
     (loading ??= load().then((raw) => {
+      if (!current()) return undefined
       const impl = checkedImpl(name, 'renderer', raw, log) as Readonly<Record<string, unknown>> | undefined
       if (raw !== undefined && impl === undefined) invalid()
       loaded.value = impl
       return impl
     }))
+  async function activeImpl() {
+    if (!current()) return undefined
+    const impl = await ensure()
+    return current() ? impl : undefined
+  }
   const standIn: Record<string, unknown> = {}
   for (const [method, spec] of Object.entries(side.methods))
     standIn[method] = spec.sync
       ? (...args: readonly unknown[]) => {
+          if (!current()) return unavailable
           const impl = loaded.value
           if (impl) return (impl[method] as Method)(...args)
           void ensure()
           return unavailable
         }
       : async (...args: readonly unknown[]) => {
-          const impl = await ensure()
+          const impl = await activeImpl()
           return impl ? (impl[method] as Method)(...args) : unavailable
         }
   for (const component of side.components ?? [])
-    standIn[component] = reactivity.lazyComponent(async () => ((await ensure())?.[component] as object) ?? nothing)
+    standIn[component] = reactivity.lazyComponent(async () => {
+      return ((await activeImpl())?.[component] as object) ?? nothing
+    })
   return standIn as ImplOf<N, 'renderer'>
 }
 
@@ -127,6 +138,7 @@ export const userSlotOf = (
   plugin: UserPlugin,
   load: CapabilityLoader,
   using: {
+    current: () => boolean
     log: Log
     reactivity: StandInReactivity
     invalid: (id: string, name: string) => void

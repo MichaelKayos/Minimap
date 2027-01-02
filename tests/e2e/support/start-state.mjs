@@ -8,6 +8,13 @@ import { e2eRoot, inPage, waitUntil } from './harness.mjs'
 import { project } from './shared.mjs'
 
 export const agentsFile = join(e2eRoot, 'agents.json')
+
+/** Die im Terminal bestätigte Session der Fixture hat eine eigene kurze Kennung je Start. */
+export async function trustedStartFolder() {
+  const agents = JSON.parse(await readFile(agentsFile, 'utf8'))
+  return agents.find(({ id, sessionId }) => sessionId && id === `vertraut-${sessionId.slice(0, 8)}`)?.cwd
+}
+
 const settingsFile = join(e2eRoot, 'profile', 'settings.json')
 /** Die Werte der Einstellungsschicht, je Schlüssel mit `core.` davor (app-rahmen/120). */
 const layerFile = join(e2eRoot, 'profile', 'setting-values.json')

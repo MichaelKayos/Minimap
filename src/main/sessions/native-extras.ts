@@ -9,7 +9,7 @@ import type { SessionRemains } from '../ports/session-remains'
 import type { PromptTextOf } from '../../shared/prompts/text-of'
 /** Was nur der Zusammenbau und einzelne Tests mitgeben: Index, Inventar, Ordnerangaben (57), die Quelle `session.*`. */
 export interface NativeExtras {
-  sessionRegister?: import('./session-register').SessionRegister | undefined
+  sessionRegister?: import('./session-service').SessionService | undefined
   /** Was außerhalb der Chats an ihnen hängt; in dieser Reihenfolge räumt es ein gelöschter Chat auf (remote-control/382). */
   remains?: readonly SessionRemains[] | undefined
   index?: NativeIndex | undefined

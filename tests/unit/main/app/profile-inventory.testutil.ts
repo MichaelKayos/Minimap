@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import * as v from 'valibot'
 import { createAppData } from '@src/main/adapters/app-data'
 import { chatHistory } from '@src/main/adapters/app-data/chat-history'
+import { withNativeDrafts } from '@src/main/adapters/app-data/native-drafts'
 import { inboxJournal } from '@src/main/adapters/app-data/inbox-journal'
 import { jsonProfile } from '@src/main/adapters/app-data/profile'
 import { loadDeliveryJournal } from '@src/main/agent-inbox/delivery-journal'
@@ -181,7 +182,7 @@ export async function inventoryOf(target: string): Promise<Inventory> {
   }
   const profile = jsonProfile(data, { error: fail }, paths)
   const found = {
-    ...sessions(profile, chatHistory(data, chatFilesIn(target), { error: fail })),
+    ...sessions(profile, withNativeDrafts(chatHistory(data, chatFilesIn(target), { error: fail }), data)),
     ...editor(profile, data),
     ...windows(profile),
     ...work(profile),

@@ -95,3 +95,5 @@ export const projectKitRemove = defineOperation({
   reasons: { ...changeReasons, missing: 'absent' },
   description: `${FOR_THE_HUMAN}deletes ${KIT_FILE}. missing: there is no file. ${CHANGE_REASONS}`
 })
+
+export const projectKitOperations = [projectKitStatus, projectKitPreview, projectKitWrite, projectKitRemove] as const

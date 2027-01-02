@@ -115,7 +115,7 @@ it('in der App endet er mit dem Fenster, das die Umgebung offen hielt, und wiede
   await board()
   expect(counted).toEqual({ made: 1, live: 1 })
   close()
-  expect(counted).toEqual({ made: 1, live: 0 })
+  await vi.waitFor(() => expect(counted).toEqual({ made: 1, live: 0 }))
   window()
   await board()
   expect(counted).toEqual({ made: 2, live: 1 })

@@ -1,3 +1,4 @@
+import { sid } from '@tests/fakes/session-id'
 /** Wer neben einer Fastlane startet und was der Ticket-Autopilot ihr von sich sagt (workflows/89). */
 import { describe, expect, it } from 'vitest'
 import { halted, join, MINUTE, runOf } from './halt-world'
@@ -137,4 +138,12 @@ describe('Was die Fastlane vom Ticket-Autopiloten sieht', () => {
     await settled()
     expect(lane.read().ready).toEqual([])
   })
+})
+
+it.each([1, 2, 3])('behält nach Neustart den Platz des ungeklärten Tickets bei %i Plätzen', async (count) => {
+  const { w, state, begin } = waiting(['01', '02', '03'], count)
+  w.deps.pendingStarts = () => [{ ticket: path('01'), id: sid('unclear') }]
+  for (const ticket of ['01', '02', '03']) state.turns.set(path(ticket), 'first')
+  await begin()
+  expect(started(w.start)).toEqual([path('02'), path('03')].slice(0, count - 1))
 })

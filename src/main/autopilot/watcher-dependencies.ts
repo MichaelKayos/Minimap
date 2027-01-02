@@ -28,7 +28,7 @@ export interface AutopilotDependencies extends SyncHooks {
   handed?: HandedPullDependencies | undefined
   /** Der Start ohne Klick (always-on-agents/03). */
   start(environmentPath: AbsolutePath, ticket: string, settings: TicketStartSettings): Promise<UnattendedStartOutcome>
-  /** Beendet die Session eines Laufs an der Zeitgrenze (laufgrenzen/05), `stopRunning` aus `quit`. */
+  /** Beendet die Session eines Laufs an der Zeitgrenze (laufgrenzen/05), über den Session-Dienst. */
   stopSession(sessionId: SessionId): Promise<StopSessionResult>
   /** Schreibt den Grenzstopp in die Kopie des Tickets im Worktree (`limit-note.ts`); `reason`, wenn es nicht gelang. */
   noteLimit(worktree: string, ticket: string, minutes: number): Promise<{ reason?: FileReason }>
@@ -49,6 +49,7 @@ export interface AutopilotDependencies extends SyncHooks {
   /** Die Worktrees der Umgebung; `undefined`, solange sie kein Fenster gemeldet hat. */
   worktreesOf(environmentPath: AbsolutePath): readonly WorktreeView[] | undefined
   /** Die Sessions der Umgebung, `fresh` neu gelesen; `undefined`, solange ihr Status nicht bekannt ist. */
+  pendingStarts?(root: AbsolutePath): import('../../shared/autopilot/slots').PendingStart[]
   sessionsOf(environmentPath: AbsolutePath, fresh?: boolean): Promise<readonly Session[] | undefined>
   /** Nur die Chats der App, für einen Rechner ohne Claude (`ticketHeld`); `undefined`, solange sie nicht lesbar sind. */
   chatsOf(environmentPath: AbsolutePath): readonly Session[] | undefined

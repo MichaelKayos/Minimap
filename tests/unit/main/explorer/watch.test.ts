@@ -12,20 +12,31 @@ import { fakeFileWatcher, type FakeFileWatcher, type FakeWatch } from '../../../
 /** Der Wächter, von Hand bedient; je Test neu. */
 let fake: FakeFileWatcher
 
+import { fileWatchingServices } from '@tests/fakes/file-watching-services'
+import { fileWindow } from '@tests/fakes/file-window-gate'
 import { environmentFiles } from '@src/main/adapters/node-files/text-files'
-import { createExplorerWatch, type ExplorerWatch } from '@src/main/explorer/watch'
+import type { ExplorerWatch } from '@src/main/explorer/watch'
 
 /** Unter Last (Windows-Runner der CI, Unit-Tests über elf Minuten) reichte die Vorgabe von 1 s nicht. */
 const settle = { timeout: 5_000 }
 
-/** Das Protokoll, das die Route sonst reicht. */
 /** Die Bereiche der Fenster, wie der Zusammenbau sie reicht. */
 const scopes = createConnectionScopes(vi.fn())
 const log = { error: vi.fn(), info: vi.fn() }
 
 /** Der Explorer eines Falls; das Dateisystem und der Wächter sind beim Bau fest. */
-const explorerOf = (files: EnvironmentFiles): ExplorerWatch['showExplorerFolders'] =>
-  createExplorerWatch({ files, watcher: fake, scopeOf: scopes.scopeOf, log }).showExplorerFolders
+const explorerOf = (files: EnvironmentFiles): ExplorerWatch['showExplorerFolders'] => {
+  const registry = { environmentOf: () => ({ path: environment, name: 'Test' }), environmentPages: () => [] }
+  const services = fileWatchingServices({ files, watcher: fake, log })
+  return fileWindow({
+    files,
+    watcher: fake,
+    log,
+    services,
+    registry,
+    scopeOf: scopes.scopeOf
+  }).explorers.showExplorerFolders
+}
 
 let show: ExplorerWatch['showExplorerFolders']
 
@@ -171,6 +182,19 @@ describe('Der Baum folgt dem Dateisystem (testarchitektur/58)', { timeout: 15_00
       [environment, false],
       [join(environment, 'a', 'b'), false]
     ])
+  })
+
+  it('zeigt einen Ordner an, der einen Verweis nach außen ersetzt', async () => {
+    const link = join(environment, 'link')
+    await symlink(tmpdir(), link, 'junction')
+    showExplorerFolders(environment, ['', 'link'], contents)
+    await vi.waitFor(() => expect(listings.find((row) => row.folder === 'link')).toBeDefined(), settle)
+    expect(lastNames('link')).toBeUndefined()
+    await rm(link)
+    await mkdir(link)
+    await writeFile(join(link, 'neu.md'), 'Neu')
+    touched(fake.at(environment), 'link')
+    await vi.waitFor(() => expect(lastNames('link')).toEqual(['neu.md']), settle)
   })
 
   // Unter Windows als Junction: Ordner-Verweise brauchen so keine zusätzlichen Rechte, anderswo zählt der Typ nicht.

@@ -14,9 +14,7 @@ const seededSettings = {
   autoSave: false,
   sidebarTabs: { [project]: 'explorer' },
   ribbonOrder: [],
-  ribbonHidden: [],
-  // Keine Erweiterung abgeschaltet (erweiterungen/07).
-  pluginSwitches: {}
+  ribbonHidden: []
 }
 
 /** Die Vorgabe der Testumgebung: Claude Code im Terminal für alle Ordner. */
@@ -53,7 +51,16 @@ export function useStartState() {
     await setSettings(seededSettings).catch((error) =>
       console.warn(`Einstellungen nicht über die App zurückgesetzt: ${error?.message ?? error}`)
     )
-    await writeSettingsFile(seededSettings)
+    // Für den laufenden Kern über denselben Auftrag wie im Fenster, für den Neustart die leere Vorgabe.
+    await inPage(async () => {
+      const { app, settings } = window.minimap
+      const { pluginSwitches } = await settings.all()
+      for (const [id, state] of Object.entries(pluginSwitches)) {
+        if (state === 'off' && id !== 'extension-development' && id !== '*')
+          await app.switchPlugin({ id, action: 'enable' })
+      }
+    }).catch((error) => console.warn(`Schalter nicht über die App zurückgesetzt: ${error?.message ?? error}`))
+    await writeSettingsFile({ ...seededSettings, pluginSwitches: {} })
     await resetPrimary()
   })
 }

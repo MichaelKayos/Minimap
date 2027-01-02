@@ -1,3 +1,4 @@
+import { stopRunning } from '@src/main/sessions/stop-terminal'
 import type { WindowConnection } from '@src/main/ports/connection'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { skipAllIf } from '@tests/support/skip'
@@ -6,7 +7,7 @@ import { checkedAttachId, claudeCli } from '@src/main/adapters/claude-cli'
 import type { Failure } from '@src/shared/failure'
 import { useLanguage } from '@src/shared/i18n/current'
 import type { ListedNow } from '@src/shared/sessions/listed-activity'
-import { runningOf, stopIfFree, stopRunning } from '@src/main/quit/stop'
+import { runningOf, stopIfFree } from '@src/main/quit/stop'
 import { createStopFromWindow, type StopFromWindowDependencies } from '@src/main/quit/stop-from-window'
 import type { StopQuestions } from '@src/main/quit/stop-question'
 import { testTerminals as createTerminals } from '@tests/fakes/terminal-registry'
@@ -37,6 +38,7 @@ function dependencies() {
     platform,
     cli: claudeCli(cliCallsOn(platform)),
     listedNow: vi.fn(async (): Promise<ListedNow | undefined> => background),
+    stopTerminal: stopRunning,
     listedAfresh: vi.fn(async (): Promise<ListedNow | undefined> => background),
     continuationOf: vi.fn(async (_id: SessionId): Promise<SessionId | undefined> => undefined),
     pushNow: vi.fn(async () => {}),
@@ -77,6 +79,31 @@ describe('Session stoppen', () => {
     expect(progress.mock.calls).toEqual([['stopping']])
     expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
   })
+
+  it.each([true, false])(
+    'hält die Reservierung nach erfolgreichem CLI-Stopp bis zum Nachweis oder zur Frist (Ende: %s)',
+    async (exited) => {
+      vi.useFakeTimers()
+      try {
+        const deps = dependencies()
+        let ended = false
+        const stopping = vi.fn(() => () => ended)
+        const result = stopRunning({ ...deps, stopping }, id, undefined, background)
+        await vi.advanceTimersByTimeAsync(250)
+        expect(stopping).toHaveBeenCalledExactlyOnceWith(id)
+        expect(deps.terminals.isStopping(id)).toBe(true)
+        ended = exited
+        await vi.advanceTimersByTimeAsync(exited ? 250 : 2750)
+        expect(deps.terminals.isStopping(id)).toBe(false)
+        expect(await result).toMatchObject(
+          exited ? { ok: true, stopped: true } : { ok: false, failure: { kind: 'busy' } }
+        )
+        expect(deps.platform.runClaude).toHaveBeenCalledOnce()
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+  )
 
   it('prüft nach dem Trennen erneut und lässt eine inzwischen externe Session laufen', async () => {
     const deps = dependencies()
@@ -163,7 +190,10 @@ describe('Session stoppen', () => {
       expect(deps.listedAfresh).toHaveBeenCalledExactlyOnceWith(id)
       expect(deps.listedNow).not.toHaveBeenCalled()
       expect(progress.mock.calls.flat()).toEqual(['confirming', 'disconnecting', 'verifying', 'stopping'])
-      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+        timing: 'stop',
+        beforeRun: expect.any(Function)
+      })
     })
 
     it('fragt in der Sprache der App', async () => {
@@ -208,7 +238,10 @@ describe('Session stoppen', () => {
 
       await expect(stopFromWindow(deps, id, 'Entwurf', owner, vi.fn())).resolves.toEqual({ ok: true, stopped: true })
       expect(deps.listedAfresh.mock.calls.flat()).toEqual([id, 'continuation'])
-      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], { timing: 'stop' })
+      expect(deps.platform.runClaude).toHaveBeenCalledExactlyOnceWith(['stop', '1234abcd'], {
+        timing: 'stop',
+        beforeRun: expect.any(Function)
+      })
     })
   })
 })

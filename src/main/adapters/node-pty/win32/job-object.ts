@@ -25,6 +25,8 @@ export interface ContainedJob {
   processes(): readonly JobProcess[] | undefined
   /** Beendet jeden Prozess im Job hart und gibt ihn frei. */
   terminate(): void
+  /** Beendet die Prozesse ohne den Nachweis über den Job aufzugeben. */
+  signal?(): void
   /** Gibt den Job frei; was noch läuft, läuft weiter. */
   release(): void
 }
@@ -34,6 +36,7 @@ export type JobsUnavailable = { reason: 'no-path' | 'unloadable' | 'unexpected-s
 
 interface Addon {
   contain(pid: number): unknown
+  signal?(job: number): unknown
   terminate(job: number): unknown
   release(job: number): unknown
   processes(job: number): unknown
@@ -77,6 +80,7 @@ function processJobs(addon: Addon): ProcessJobs {
       return {
         job: {
           processes: () => jobProcesses(addon.processes(job)),
+          signal: () => void addon.signal?.(job),
           terminate: () => void addon.terminate(job),
           release: () => void addon.release(job)
         }

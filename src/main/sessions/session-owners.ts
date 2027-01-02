@@ -5,7 +5,35 @@ import { asObject } from '../../shared/util/as-object'
 import type { TurnProcess } from '../ports/session-file'
 import type { StoredRows } from './stored-rows'
 
-function owner(value: unknown, row: SessionRecord) {
+export interface ProcessProof {
+  pid: number
+  start: { startedAt: number; stamp: string | undefined }
+}
+
+/** Für native Chats gehört die PID zum Kern. Sein Ende beweist nicht, dass der Agent den Lauf beendet hat. */
+export function processState(value: unknown, row: SessionRecord, host?: TurnProcess, local?: ProcessProof) {
+  const state = processEvidence(local ?? owner(value, row), row, host)
+  if (state === 'ended' && row.kind === 'native' && row.lifecycle === 'unclear') return 'unknown'
+  return state
+}
+
+/** Eine wiedervergebene PID ist ein Beleg für das Ende, nie ein Ziel für ein Signal. */
+function processEvidence(proof: ReturnType<typeof owner>, row: SessionRecord, host?: TurnProcess) {
+  if (!host || !proof?.start) return 'unknown'
+  if (row.kind === 'terminal' && proof.start.stamp && host.terminalPending?.(proof.pid, proof.start.stamp))
+    return 'running'
+  if (host.exited(proof.pid)) return 'ended'
+  const stamp = proof.start.stamp && host.startOf?.(proof.pid, proof.start.stamp)
+  if (stamp === undefined) return 'unknown'
+  if (stamp !== proof.start.stamp) return 'ended'
+  // Bei nativen Chats bezeichnet der Beleg den Kern, nicht einen beendbaren Kindprozess.
+  return proof.pid === host.pid && row.kind === 'native' ? 'unknown' : 'running'
+}
+export function exitedSession(value: unknown, row: SessionRecord, host?: TurnProcess) {
+  if (!host || row.kind !== 'terminal' || !row.own || row.lifecycle === 'ended') return false
+  return processState(value, row, host) === 'ended'
+}
+export function owner(value: unknown, row: SessionRecord) {
   const group = asObject(asObject(value)[row.place.environment])
   const pid = group[row.id]
   if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return
@@ -47,14 +75,21 @@ export function turnOwners(
   previous: unknown,
   groups: ReadonlyMap<string, StoredRows>,
   fresh: (row: SessionRecord) => boolean,
-  host?: TurnProcess
+  host?: TurnProcess,
+  scope: 'turn' | 'session' = 'turn',
+  processes?: ReadonlyMap<string, ProcessProof>
 ) {
   const own = host && { pid: host.pid, start: { startedAt: host.startedAt, stamp: host.startOf?.(host.pid) } }
   /** Prozess und Startzeit eines laufenden Einzelturns; eine Zuordnung in unbekannter Form sagt nur, dass es eine gibt. */
   function ownerOf(row: SessionRecord, before: Record<string, unknown>) {
-    const found = owner(previous, row) ?? (fresh(row) ? own : undefined)
+    const found =
+      processes?.get(row.id) ??
+      owner(previous, row) ??
+      (fresh(row) && (scope === 'turn' || row.kind === 'native') ? own : undefined)
     const start = asObject(before['starts'])[row.id]
-    return found ? { pid: found.pid, start: found.start && (start ?? found.start) } : { pid: before[row.id], start }
+    return found
+      ? { pid: found.pid, start: processes?.get(row.id)?.start ?? (found.start && (start ?? found.start)) }
+      : { pid: before[row.id], start }
   }
   function ownersIn(root: string, rows: StoredRows) {
     const before = asObject(asObject(previous)[root])
@@ -62,7 +97,11 @@ export function turnOwners(
     const active = new Map<string, unknown>(old.owners)
     const starts = new Map<string, unknown>(old.starts)
     for (const { row } of rows.known.values()) {
-      if (!row.origin.singleTurn || row.lifecycle === 'ended') continue
+      if (
+        row.lifecycle === 'ended' ||
+        (scope === 'turn' ? !row.origin.singleTurn : !!row.origin.singleTurn || !row.own)
+      )
+        continue
       const { pid, start } = ownerOf(row, before)
       if (pid === undefined) continue
       active.set(row.id, pid)
@@ -81,7 +120,7 @@ export function turnOwners(
 
 /** Eine höhere lokale Folge kann bloß einen neuen Titel bezeichnen. Ein Einzelturn
  * kann im Gegensatz zum Gespräch nie wieder aufgenommen werden. */
-export function recordedState(existing: SessionRecord | undefined, row: SessionRecord) {
+function latest(existing: SessionRecord | undefined, row: SessionRecord) {
   if (!existing) return row
   if (existing.fence > row.fence) return existing
   if (existing.origin.singleTurn && row.origin.singleTurn) {
@@ -90,4 +129,13 @@ export function recordedState(existing: SessionRecord | undefined, row: SessionR
       return { ...row, seq: existing.seq, title: existing.title }
   }
   return existing.seq > row.seq ? existing : row
+}
+
+/** Eine Übernahme durch den Nutzer geht auch bei einem neueren Schreiber nie verloren. */
+export function recordedState(existing: SessionRecord | undefined, row: SessionRecord) {
+  const current = latest(existing, row)
+  if (existing?.origin.firstTurn === 'sent' && current.origin.firstTurn === 'prepared') return existing
+  if (existing?.origin.userWritten || row.origin.userWritten)
+    return { ...current, origin: { ...current.origin, userWritten: true } }
+  return current
 }

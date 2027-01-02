@@ -45,7 +45,7 @@ beforeEach(() => {
 const staying = (store: ReturnType<typeof useUserExtensionsStore>) =>
   store.entries('de').flatMap(({ id, codeStays }) => (codeStays ? [id] : []))
 const switchTo = async (state: 'on' | 'off') => {
-  useSettingsStore().set('pluginSwitches', { geladen: state, ungenutzt: state })
+  useSettingsStore().values = { ...useSettingsStore().values, pluginSwitches: { geladen: state, ungenutzt: state } }
   await nextTick()
 }
 

@@ -22,7 +22,13 @@ function schedule({ config }: RoutineRow) {
     @click="$emit('select', item.id)"
   >
     <span>{{ schedule(item) }}</span>
+    <span v-if="item.needsBinding">{{ t.routines.problem.rebind }}</span>
     <span v-if="item.runs[0]">{{ t.routines.status[item.runs[0].status] }}</span>
+    <template #note>
+      <span v-if="item.suppressedAt !== undefined" class="block text-sm text-muted"
+        >{{ t.routines.suppressed }} · {{ new Date(item.suppressedAt).toLocaleString() }}</span
+      >
+    </template>
   </RowButton>
   <RowButton :icon="Plus" :title="t.routines.create" plain @click="$emit('create')" />
 </template>

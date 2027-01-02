@@ -37,7 +37,7 @@ function probes() {
       store: router.area(store.contract.store, { get: (input) => `${own.value}${input}` })
     }),
     contributes: {
-      running: () => 2,
+      running: (_own, root) => (root === undefined || root === '/eins' ? 2 : 0),
       environmentOpened: (_own, root) => (opened(root), { dispose: () => undefined })
     }
   })
@@ -78,6 +78,7 @@ describe('Start beim ersten Gebrauch (erweiterungen/19)', () => {
     const { provided, opened, list } = probes()
     const { contributions } = switched(list)
     expect(contributions.running()).toBe(0)
+    expect(contributions.running(absolutePath('/eins'))).toBe(0)
     expect(contributions.keepsAlive()).toBe(false)
     expect(contributions.tray()).toEqual([])
     expect(provided).not.toHaveBeenCalled()
@@ -87,6 +88,8 @@ describe('Start beim ersten Gebrauch (erweiterungen/19)', () => {
     contributions.environmentOpened(absolutePath('/zwei'))
     expect(opened.mock.calls).toEqual([['/eins'], ['/zwei']])
     expect(contributions.running()).toBe(2)
+    expect(contributions.running(absolutePath('/eins'))).toBe(2)
+    expect(contributions.running(absolutePath('/zwei'))).toBe(0)
     first.dispose()
   })
 

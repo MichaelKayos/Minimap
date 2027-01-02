@@ -1,3 +1,4 @@
+import { jsonFingerprint } from '../../../shared/interactions/canonical-json'
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import type { Session } from '../../../shared/session'
@@ -55,11 +56,12 @@ function changedSinceClick(draft: Draft, review: PendingReview, prompt: string, 
   return undefined
 }
 
-async function nativeTarget(id: SessionId | undefined, active: () => boolean) {
+async function nativeTarget(id: SessionId | undefined, active: () => boolean, composer?: string) {
   const access = await api.native.connection('codex')
   if (access.state !== 'ready' || !active()) return
   if (!id) {
-    const opened = await api.native.open('codex')
+    if (!composer) return
+    const opened = await api.native.open({ providerId: 'codex', composer, restore: true })
     if ('reason' in opened) return
     id = opened.value.snapshot.sessionId
   }
@@ -94,9 +96,17 @@ export const useMarkdownHandoffStore = defineStore('markdown-handoff', () => {
     active: () => boolean
   ): Promise<'prepared' | 'blocked' | 'occupied'> {
     if (id && !empty(chats.existing(id))) return 'occupied'
-    const result = await nativeTarget(id, active).catch(() => undefined)
+    // Nur dieselbe Übergabe darf ihren Entwurf wiederfinden, auch beim selben Dokument.
+    const composer = id
+      ? undefined
+      : 'review-document:' + jsonFingerprint([source.path, source.version, source.notes, prompt, expected])
+    const result = await nativeTarget(id, active, composer).catch(() => undefined)
     if (!result || !active()) return 'blocked'
-    if (result.session.hasNativeDraft) return 'occupied'
+    if (result.session.hasNativeDraft) {
+      if (id) return 'occupied'
+      await sessionPanes.openSession(result.session)
+      return 'prepared'
+    }
     const draft = chats.draftFor(result.session.id)
     if (!empty(draft)) return 'occupied'
     draft.review = { ...source, expected, sequence: result.sequence, state: 'ready' }

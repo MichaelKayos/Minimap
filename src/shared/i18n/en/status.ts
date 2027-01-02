@@ -52,6 +52,7 @@ export const status: StatusMessages = {
     cli: 'CLI'
   },
   originBackground: 'Background',
+  starter: { autopilot: 'Autopilot', workflow: 'Workflow', automation: 'Automation', inbox: 'Inbox' },
   originAutomatic: 'automatic',
   autopilotRun: {
     running: 'running',

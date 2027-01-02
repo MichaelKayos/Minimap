@@ -7,6 +7,8 @@ import type { ConnectionId, SessionId } from '../../shared/brands'
 import type { TerminalCommand } from '../ports/agent-provider'
 
 export interface DirectCommand {
+  /** Nur vor der Übergabe an eine PTY. */
+  readonly abandon?: () => void
   readonly command: TerminalCommand
   readonly instanceId?: string | undefined
   readonly cwd: string
@@ -24,6 +26,7 @@ export function createDirectCommands() {
       if (!entry || entry.owner !== owner) return undefined
       entries.delete(sessionId)
       return {
+        ...(entry.abandon && { abandon: entry.abandon }),
         command: entry.command,
         cwd: entry.cwd,
         ...(entry.instanceId && { instanceId: entry.instanceId }),
@@ -32,7 +35,7 @@ export function createDirectCommands() {
     },
     clearForOwner(owner: ConnectionId): void {
       for (const [sessionId, entry] of entries) {
-        if (entry.owner === owner) entries.delete(sessionId)
+        if (entry.owner === owner && entries.delete(sessionId)) entry.abandon?.()
       }
     }
   }

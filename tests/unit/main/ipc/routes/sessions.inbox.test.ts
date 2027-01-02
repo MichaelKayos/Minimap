@@ -16,7 +16,7 @@ import { fakePage } from '@tests/fakes/connection'
 const resumeSession = vi.hoisted(() => vi.fn())
 vi.mock('@src/main/sessions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@src/main/sessions')>()),
-  resumeSession
+  sessionControl: { resume: resumeSession }
 }))
 
 const asking = { ...fakePage(1), isClosed: () => false, send: vi.fn() } as unknown as Page

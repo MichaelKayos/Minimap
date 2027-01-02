@@ -27,6 +27,7 @@ function setup(project = false) {
   const flow = appQuitFlow(fake.app, {
     quit: createQuit(leave),
     stop: {
+      stopTerminal: vi.fn(),
       scopeOf: scope.scopeOf,
       platform: { id: 'linux' },
       cli: { stop: vi.fn() },

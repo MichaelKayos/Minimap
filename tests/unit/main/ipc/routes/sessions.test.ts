@@ -15,7 +15,7 @@ import type { ConnectionId } from '@src/shared/brands'
 const resumeSession = vi.hoisted(() => vi.fn())
 vi.mock('@src/main/sessions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@src/main/sessions')>()),
-  resumeSession
+  sessionControl: { resume: resumeSession }
 }))
 
 const asking = { ...fakePage(1), isClosed: () => false } as unknown as Page
@@ -27,7 +27,14 @@ function setup(owner: Page | undefined, resuming: ConnectionId | undefined) {
   const registry = { environmentOf: () => environment, focusPage: vi.fn() }
   const terminals = { terminalOwner: vi.fn(() => owner), resumingWindow: () => resuming }
   const scopes = createConnectionScopes(vi.fn())
-  const dependencies = { resume: {}, list, registry, scopes, terminals } as unknown as SessionsDependencies
+  const dependencies = {
+    resume: {},
+    list,
+    registry,
+    scopes,
+    terminals,
+    quit: { askStop: async () => false }
+  } as unknown as SessionsDependencies
   const route = routeHarness<Page>((router) => routeSessions(router, dependencies))
   return { list, registry, environment, scopes, terminals, call: () => route.call(sessions.resume, 's1', asking) }
 }
@@ -66,7 +73,14 @@ describe('sessions.resume', () => {
         expect(resumeSession).not.toHaveBeenCalled()
         expect(list.schedulePush).not.toHaveBeenCalled()
       } else {
-        expect(resumeSession).toHaveBeenCalledExactlyOnceWith({}, '/a', 's1', asking)
+        expect(resumeSession).toHaveBeenCalledExactlyOnceWith(
+          'terminal',
+          {},
+          '/a',
+          's1',
+          asking,
+          expect.objectContaining({ window: asking })
+        )
         expect(list.schedulePush).toHaveBeenCalledOnce()
       }
     }
@@ -83,7 +97,14 @@ describe('sessions.resume', () => {
     resumeSession.mockResolvedValue({ outcome: 'resumed' } satisfies ResumeSessionResult)
     const { call, list, registry } = setup(undefined, undefined)
     expect(await call()).toEqual({ outcome: 'resumed' })
-    expect(resumeSession).toHaveBeenCalledWith({}, '/a', 's1', asking)
+    expect(resumeSession).toHaveBeenCalledWith(
+      'terminal',
+      {},
+      '/a',
+      's1',
+      asking,
+      expect.objectContaining({ window: asking })
+    )
     expect(list.schedulePush).toHaveBeenCalledOnce()
     expect(registry.focusPage).not.toHaveBeenCalled()
   })

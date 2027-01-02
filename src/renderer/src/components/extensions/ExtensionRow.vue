@@ -40,7 +40,7 @@ const name = computed(() => localized(props.entry.name, currentLanguage()))
  */
 const meta = computed(() =>
   [
-    props.entry.id,
+    props.entry.instance ?? props.entry.id,
     props.entry.version,
     props.entry.intercepts && t.value.intercepts,
     ...(props.entry.keysTaken ?? []).map((keys) => t.value.keyTaken(keys))
@@ -55,6 +55,8 @@ const meta = computed(() =>
  */
 const status = computed(() => [
   ...stateWord(props.entry.state).split(' · '),
+  ...(props.entry.mainState ? [t.value.mainState(t.value.state[props.entry.mainState])] : []),
+  ...(props.entry.rendererState ? [t.value.rendererState(t.value.state[props.entry.rendererState])] : []),
   // Endungen, die eine frühere schon zeigt (erweiterungen/24): ein weiterer Teil, der Zustand bleibt.
   ...(props.entry.endingsTaken ? [t.value.endingsTaken(props.entry.endingsTaken.join(', '))] : [])
 ])

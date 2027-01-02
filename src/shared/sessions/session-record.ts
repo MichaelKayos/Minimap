@@ -7,6 +7,7 @@
  * oder ein kaputter Wert macht sie unlesbar; was dann gilt, steht in `src/main/sessions/unread-records.ts`.
  */
 import * as v from 'valibot'
+import { starterIds } from '../agent-api/caller'
 import { sessionIdSchema } from '../brands'
 import { asObject } from '../util/as-object'
 import { cwd, identifier, sequence } from './native-values'
@@ -25,13 +26,21 @@ const sessionRecord = v.object({
   backend: v.object({
     provider: identifier,
     account: v.optional(identifier),
+    attachId: v.optional(identifier),
     catalogueId: v.optional(sessionIdSchema),
     handles: v.pipe(v.array(sessionIdSchema), v.nonEmpty()),
     terminalId: v.optional(identifier)
   }),
   place: v.object({ environment: cwd, cwd, worktree: v.optional(cwd) }),
   origin: v.object({
-    singleTurn: v.optional(v.picklist(['inbox', 'autopilot', 'assistant', 'thought', 'review', 'commit'])),
+    starter: v.optional(v.picklist(starterIds)),
+    starterRef: v.optional(v.pipe(v.string(), v.nonEmpty(), v.maxLength(4096))),
+    userWritten: v.optional(v.boolean()),
+    singleTurn: v.optional(v.picklist(['inbox', 'autopilot', 'assistant', 'thought', 'review', 'commit', 'routine'])),
+    /** Erst nach dem dauerhaften zweiten Beleg darf die Nachricht zum Anbieter. */
+    composer: v.optional(identifier),
+    composerRevision: v.optional(identifier),
+    firstTurn: v.optional(v.picklist(['prepared', 'sent'])),
     catalogStart: v.optional(v.boolean()),
     request: v.optional(identifier),
     startedFrom: v.optional(sessionIdSchema),

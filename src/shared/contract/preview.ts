@@ -1,4 +1,6 @@
 /** Vertrag für den Bereich Vorschau. */
+import { hash, textPreview, noPreview, reviewVersion, markdownVersion } from '../file-preview-schemas'
+export { unavailableReason } from '../file-preview-schemas'
 import { historyAction, historyReply } from '../markdown-history'
 import { FILE_REASONS } from '../file-problem'
 import { markdownPath, draftRead, draftWrite, draftWritten } from '../markdown-draft'
@@ -22,31 +24,11 @@ import { bytes, entry, filledEntry, filledPath, paneId } from './values'
  */
 const MAX_SAVE_TEXT = 2 * PREVIEW_TEXT_BYTES
 
-/** Das Kennzeichen eines Stands, wie es `FilePreview` mitbringt. */
-const hash = v.pipe(v.string(), v.maxLength(200))
-
 /** Das Feld, in dem eine Vorschau oder Canvas steht: seine ID (`shared/pane.ts`). */
 export const previewSlot = paneId
 
-/** Was nicht zu lesen ist; auch für eine Canvas. */
-export const unavailableReason = v.picklist(['missing', 'outside', 'unreadable'])
-
 export const filePreview = schemaOf<FilePreview>()(
-  v.variant('kind', [
-    v.object({
-      kind: v.literal('text'),
-      text: v.string(),
-      truncated: v.boolean(),
-      readOnly: v.exactOptional(v.boolean()),
-      markdownMode: v.exactOptional(v.picklist(['deferred', 'large'])),
-      hash: v.string(),
-      frameUrl: v.exactOptional(v.string()),
-      tooLargeToRender: v.exactOptional(v.boolean())
-    }),
-    v.object({ kind: v.literal('image'), url: v.string() }),
-    v.object({ kind: v.literal('none'), tooLarge: v.exactOptional(v.boolean()) }),
-    v.object({ kind: v.literal('unavailable'), reason: unavailableReason, movedTo: v.exactOptional(markdownPath) })
-  ])
+  v.variant('kind', [textPreview, v.object({ kind: v.literal('image'), url: v.string() }), ...noPreview])
 )
 
 const previewUpdate = schemaOf<PreviewUpdate>()(v.object({ slot: previewSlot, path: v.string(), preview: filePreview }))
@@ -68,10 +50,6 @@ const drawingPart = v.union([
   v.string(),
   v.object({ tag: v.string(), attributes: v.record(v.string(), v.string()) })
 ])
-const reviewVersion = v.strictObject({
-  path: v.pipe(markdownPath, v.brand('EntryPath')),
-  version: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/))
-})
 export const preview = {
   reviewSource: request('preview.review-source', { in: reviewVersion, out: v.nullable(v.string()), reads: true }),
   reviewCurrent: request('preview.review-current', {
@@ -80,7 +58,7 @@ export const preview = {
     reads: true
   }),
   markdownCurrent: request('preview.markdown-current', {
-    in: v.object({ path: v.pipe(markdownPath, v.brand('EntryPath')), expectedHash: hash }),
+    in: markdownVersion,
     out: v.boolean(),
     reads: true
   }),

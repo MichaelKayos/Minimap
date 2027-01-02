@@ -90,6 +90,14 @@ HANDLE Take(napi_env env, napi_callback_info info) {
   return job;
 }
 
+// Der Helfer muss den Job nach dem Signal bis zum letzten Prozess beobachten können.
+napi_value Signal(napi_env env, napi_callback_info info) {
+  uint32_t id;
+  if (!Argument(env, info, &id)) return Boolean(env, false);
+  auto found = jobs.find(id);
+  return Boolean(env, found != jobs.end() && TerminateJobObject(found->second, 1));
+}
+
 napi_value Terminate(napi_env env, napi_callback_info info) {
   HANDLE job = Take(env, info);
   if (!job) return Boolean(env, false);
@@ -190,6 +198,7 @@ napi_value Processes(napi_env env, napi_callback_info info) {
 napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor properties[] = {
       {"contain", nullptr, Contain, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
+      {"signal", nullptr, Signal, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
       {"terminate", nullptr, Terminate, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
       {"release", nullptr, Release, nullptr, nullptr, nullptr, napi_enumerable, nullptr},
       {"processes", nullptr, Processes, nullptr, nullptr, nullptr, napi_enumerable, nullptr},

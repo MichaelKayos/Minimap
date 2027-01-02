@@ -3,9 +3,9 @@
 // der Kern-Erweiterung `diagrams`. Tasten, Fokus und Texte der Ansicht prüft
 // tests/unit/renderer/src/components/diagrams/DiagramStoryView.test.ts, die Bilder tests/unit/shared/diagrams/.
 import { writeFile } from 'node:fs/promises'
-import { byRole, expect, find, test } from '../../support/harness.mjs'
+import { byRole, expect, find, inPage, test } from '../../support/harness.mjs'
 import { nordlicht } from '../../support/nordlicht.mjs'
-import { setSettings, writeSettingsFile } from '../../support/start-state.mjs'
+import { writeSettingsFile } from '../../support/start-state.mjs'
 import { editor, fileRow, inProject, showFiles, useStartState } from './ausgangslage.mjs'
 
 const fileName = 'nordlicht.diagrams.json'
@@ -74,7 +74,7 @@ nordlicht(({ openProject }) => {
   test.describe('Projektdateien lesen und ändern › Ein Diagramm als Story lesen', () => {
     const { make } = useStartState()
     test.afterEach(async () => {
-      await setSettings({ pluginSwitches: {} })
+      await inPage(() => window.minimap.app.switchPlugin({ id: 'diagrams', action: 'enable' }))
       await writeSettingsFile({ pluginSwitches: {} })
     })
 
@@ -140,7 +140,7 @@ nordlicht(({ openProject }) => {
         await settingsButton().click()
         await outlineEntry('Erweiterungen').click()
         await diagramsSwitch().click()
-        await expect(diagramsSwitch()).toHaveAccessibleDescription('an')
+        await expect(diagramsSwitch()).toHaveAccessibleDescription(/^an · Hauptteil (startbereit|aktiv)$/)
         await openStory()
         await expect(stepHeading('Wer Nordlicht nutzt')).toBeVisible()
         await expectPicture()

@@ -12,9 +12,10 @@ import type { Terminals } from '../../../terminal'
 interface Parts {
   terminals: Pick<Terminals, 'stopSession' | 'closeTerminal' | 'isTyping'>
   sessions(): Pick<Sessions, 'forgetLocation' | 'schedulePush' | 'pushNow'>
+  mayStop?: (id: SessionId) => boolean
 }
 
-export function takeOverFromTerminal({ terminals, sessions }: Parts) {
+export function takeOverFromTerminal({ terminals, sessions, mayStop }: Parts) {
   /** `true` nur, wenn `stop` lief und die Session angehalten hat; ein fremdes Beenden zählt nicht. */
   return async (id: SessionId, stop: () => Promise<unknown>): Promise<boolean> => {
     let stopped = false
@@ -22,7 +23,7 @@ export function takeOverFromTerminal({ terminals, sessions }: Parts) {
     await terminals.stopSession(id, async () => {
       await sessions().pushNow()
       // Unmittelbar vor dem Trennen, ohne Warten dazwischen: So geht kein eben begonnener Entwurf verloren.
-      if (terminals.isTyping(id)) return { ok: false, failure: busy() }
+      if (terminals.isTyping(id) || mayStop?.(id) === false) return { ok: false, failure: busy() }
       const failure = await terminals.closeTerminal(id)
       if (failure) return { ok: false, failure }
       stopped = (await stop()) === true

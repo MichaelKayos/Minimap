@@ -15,7 +15,7 @@ import type { Leave } from '../windows'
 import type { WindowConnection } from '../ports/connection'
 import type { QuitQuestionHost, QuitQuestions, QuitReply } from './quit-question'
 import { messages } from '../../shared/i18n/current'
-import { runningOf, stopRunning, type StopDependencies } from './stop'
+import { runningOf, type StopDependencies } from './stop'
 import type { Logger } from '../ports/logger'
 import type { QuitEffects } from '../ports/quit-effects'
 import { quitEffects } from './quit-effects'
@@ -124,7 +124,7 @@ async function stopAll(
         const target = deps.terminals.isDirectTerminal?.(session.id) ? session : await runningOf(deps, session.id)
         if (!target || !valid()) return
         started = target.id
-        const result = await stopRunning(deps, target.id, undefined, undefined, valid)
+        const result = await deps.stopTerminal(deps, target.id, undefined, undefined, valid)
         if (!result.ok) failed(result.failure)
         else if (result.stopped) effects.session(target.id, 'stopped')
       } catch (error) {
