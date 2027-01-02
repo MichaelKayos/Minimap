@@ -77,9 +77,17 @@ describe('Aufträge am Handy', () => {
 
   it('wartet auf den Start, wenn von selbst kein Auftrag mehr entsteht, außer die Inbox ist angehalten (504)', () => {
     const inbox = snapshot([message(1, { to: ['agent:architekt'], isNew: false })])
-    expect(orders({ inbox })).toMatchObject([{ id: uid(1), state: 'approval', actions: ['run'] }])
-    expect(orders({ inbox, delivery: paused })).toMatchObject([{ state: 'queued', why: 'paused', actions: [] }])
-    expect(orders({ inbox: { ...inbox, checkout: undefined } })).toMatchObject([{ state: 'queued', actions: [] }])
+    const unheard = [{ messageId: uid(1), recipients: ['architekt'] }]
+    expect(orders({ inbox, delivery: { unheard } })).toMatchObject([
+      { id: uid(1), state: 'approval', actions: ['run'] }
+    ])
+    expect(orders({ inbox, delivery: { ...paused, unheard } })).toMatchObject([
+      { state: 'queued', why: 'paused', actions: [] }
+    ])
+    const held = { unheard, pausedAgents: ['architekt'] }
+    expect(orders({ inbox, delivery: held })).toMatchObject([{ state: 'queued', why: 'agent-paused', actions: [] }])
+    // Was die Zustellung nicht nennt, kann auch niemand starten.
+    expect(orders({ inbox })).toMatchObject([{ state: 'queued', actions: [] }])
   })
 
   it('schweigt über eine Nachricht, die der Nutzer verwarf oder die erledigt ist', () => {

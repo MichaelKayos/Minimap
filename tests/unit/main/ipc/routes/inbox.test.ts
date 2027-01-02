@@ -258,18 +258,20 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
     const { routes, sender, delivery, snapshotData } = fx
     const send = vi.spyOn(delivery, 'send').mockReturnValue(undefined)
     const control = vi.spyOn(delivery, 'control').mockResolvedValue({ ok: true })
-    const thread = snapshotData.threads[0]!
-    delete thread.schemaVersion
-    snapshotData.profiles = [{ ...snapshotData.profiles[0]!, id: 'pruefer', provider: 'claude' }]
-    const old = { from: 'human:owner', to: ['agent:pruefer'], expectsResponse: true, isNew: false }
-    const last = Object.assign(thread.messages.at(-1)!, old)
-    delete last.schemaVersion
+    const last = Object.assign(snapshotData.threads[0]!.messages.at(-1)!, { isNew: false })
+    const unheard = [{ messageId: last.id, recipients: ['pruefer'] }]
+    const read = vi.spyOn(delivery, 'read').mockResolvedValue({ ...emptyDeliverySnapshot, unheard })
     const act = (id: string, action: 'run' | 'cancel') => routes.call(inbox.controlDelivery, { id, action }, sender)
     expect(await act(last.id, 'run')).toEqual({ ok: true })
     expect(send).toHaveBeenCalledExactlyOnceWith(root, last.id, root)
     expect(control).not.toHaveBeenCalled()
     await act(last.id, 'cancel')
     await act(uid(6), 'run')
+    expect(control).toHaveBeenCalledTimes(2)
+    // Der zweite Tipp, sobald die Zustellung sie hat: kein Fehler und kein neuer Versand.
+    read.mockResolvedValue(emptyDeliverySnapshot)
+    last.isNew = true
+    expect(await act(last.id, 'run')).toEqual({ ok: true })
     expect(control).toHaveBeenCalledTimes(2)
     expect(send).toHaveBeenCalledOnce()
   })

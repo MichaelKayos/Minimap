@@ -141,7 +141,12 @@ export const deliverySnapshotSchema = v.object({
   pausedThreads: v.array(inboxIdSchema),
   authStatus: providerAuthStatusSchema,
   journalAvailable: v.boolean(),
-  chains: v.optional(v.array(deliveryChainSchema))
+  chains: v.optional(v.array(deliveryChainSchema)),
+  /**
+   * Nachrichten des Nutzers, die liegen blieben (remote-control/504): Zu ihnen entsteht von selbst kein Auftrag mehr, ein
+   * Start ist aber möglich. Ob er das ist, weiß nur die Zustellung: Sie kennt Journal und Rechte.
+   */
+  unheard: v.optional(v.array(v.object({ messageId: inboxIdSchema, recipients: v.array(profileIdSchema) })))
 })
 
 export const deliveryControlSchema = v.object({
@@ -155,6 +160,7 @@ export const deliveryCommandResultSchema = schemaOf<DeliveryCommandResult>()(
   v.union([v.object({ ok: v.literal(true) }), v.object({ reason: deliveryCommandReason })])
 )
 
+export type UnheardMessage = NonNullable<v.InferOutput<typeof deliverySnapshotSchema>['unheard']>[number]
 export type Delivery = v.InferOutput<typeof deliverySchema>
 export type DeliveryStatus = Delivery['status']
 export type DeliveryReason = NonNullable<Delivery['reason']>

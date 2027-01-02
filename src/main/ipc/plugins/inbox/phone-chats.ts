@@ -221,7 +221,8 @@ export function phoneChats(parts: ChatParts): Chats {
     const row = deliveries.find(({ id, threadId }) => id === order && threadId === chat)
     const known = work.find((one) => one.message === order && one.chat === chat)
     if (!row && known) return controlShipped({ root, context }, known, action)
-    if (!row) return startUnheard(delivery, root, snapshot, { id: order, action }, context) ?? { reason: 'missing' }
+    if (!row)
+      return (await startUnheard(delivery, root, snapshot, { id: order, action }, context)) ?? { reason: 'missing' }
     if (!isOpenDelivery(row) || !deliveryActions(row).includes(action)) return { reason: 'changed' }
     return delivery.control(root, { id: order, action })
   }

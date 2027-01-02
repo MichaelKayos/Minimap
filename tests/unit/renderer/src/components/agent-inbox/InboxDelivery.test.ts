@@ -105,7 +105,8 @@ describe('Zustellungen in der Inbox', () => {
     })
     mounted = wrapper
     const store = useInboxDelivery(pinia)
-    store.snapshot = { ...snapshot, deliveries: [] }
+    const unheard = [{ messageId, recipients: ['reviewer'] }]
+    store.snapshot = { ...snapshot, deliveries: [], unheard }
     const profile = { id: 'reviewer', name: 'Prüfer', provider: 'claude' }
     const inbox = { checkout: 'main', threads: [{ ...thread, messages: [old] }], profiles: [profile] }
     useInboxStore(pinia).snapshot = { ...useInboxStore(pinia).snapshot, ...inbox } as never
@@ -118,7 +119,7 @@ describe('Zustellungen in der Inbox', () => {
     await flushPromises()
     expect(controlDelivery).toHaveBeenLastCalledWith({ id: messageId, action: 'run' })
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
-    store.snapshot = { ...snapshot, deliveries: [], settings: { ...defaultDeliverySettings, paused: true } }
+    store.snapshot = { ...snapshot, deliveries: [], unheard, settings: { ...defaultDeliverySettings, paused: true } }
     await flushPromises()
     expect(wrapper.find('button').exists()).toBe(false)
     store.snapshot = { ...snapshot, deliveries: [{ ...row, status: 'running' }] }

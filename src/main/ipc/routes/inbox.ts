@@ -278,7 +278,7 @@ export function routeInbox(
     controlDelivery: async (command, sender) => {
       const root = await (command.action === 'stop' ? stopRoot : followDelivery)(sender)
       if (!root || !delivery) return unavailable
-      return startUnheard(delivery, root, model.current(root), command) ?? delivery.control(root, command)
+      return (await startUnheard(delivery, root, model.current(root), command)) ?? delivery.control(root, command)
     },
     configureDelivery: async ({ settings }, sender) => {
       const root = await followDelivery(sender)
