@@ -1,11 +1,20 @@
-import type { SavedDraft } from '../../../shared/sessions/native-draft'
-import { isUnattended, narrowerAccess } from '../../../shared/sessions/native-values'
+import {
+  draftAccess,
+  draftRevision,
+  narrowerChoice,
+  savedOptions,
+  type DraftAccess,
+  type SavedDraft
+} from '../../../shared/sessions/native-draft'
+import { narrowerAccess } from '../../../shared/sessions/native-values'
 import type { Draft } from './native-queue'
 import { pendingPlanStart } from './native-plan'
 import { editedId, includeReplaced, manualStart, queueKeys } from './native-queue-edits'
 
 type Waiting = SavedDraft['items'][number]
 type LocalQueue = Draft['queue']['items']
+/** Der Inhalt einer Fassung; `access` steht auf der Platte in ihrer Kennung. */
+type Content = Omit<SavedDraft, 'revision'> & { access?: DraftAccess | undefined }
 
 /** Bei der Wahl kann die Gegenseite noch die Kennung von vor einer Wiederholung kennen.
  * Nur der ausdrückliche Wechsel der Kennung verbindet zwei Einträge, nie gleicher Text. */
@@ -213,12 +222,6 @@ export function emptyComposer(draft: Draft) {
     !draft.attachments.length
   )
 }
-/** Ein Profil ohne Einzelfreigabe überdauert das Schließen nicht: Der gespeicherte Entwurf liest dann nur. */
-function savedOptions({ model, effort, profile, shell }: NonNullable<Draft['options']>): SavedDraft['options'] {
-  if (isUnattended(profile)) return { model, effort, profile: 'read-only' }
-  return { model, effort, profile, ...(shell && { shell }) }
-}
-
 function copyPlan(plan: NonNullable<SavedDraft['plan']>): NonNullable<SavedDraft['plan']> {
   const phase = pendingPlanStart(plan) ? 'drafting' : plan.phase
   return { ...plan, phase, steps: plan.steps.map((step) => ({ ...step })) }
@@ -261,8 +264,19 @@ export function snapshotDraft(draft: Draft): Omit<SavedDraft, 'revision'> {
   }
 }
 
+/** Was gerade im Chatfeld steht, samt der Wahl des Nutzers. */
+export const currentContent = (draft: Draft): Content => ({
+  ...snapshotDraft(draft),
+  access: draft.options && draft.access
+})
+/** Die Fassung, die auf die Platte geht; `id` ist neu. */
+export const versionOf = (draft: Draft, id: string): SavedDraft => ({
+  ...snapshotDraft(draft),
+  revision: draftRevision(id, draft.access)
+})
+
 /** Der Entwurf ohne seine Auswahl: Nur sie macht aus zwei Entwürfen noch keinen Konflikt (`differs`). */
-function draftContent({ text, quote, references, items, plan, planning, review, mail }: Omit<SavedDraft, 'revision'>) {
+function draftContent({ text, quote, references, items, plan, planning, review, mail }: Content) {
   return JSON.stringify([
     text,
     quote,
@@ -275,26 +289,32 @@ function draftContent({ text, quote, references, items, plan, planning, review, 
   ])
 }
 /** Die Auswahl allein, zum Vergleichen. */
-export const savedChoice = ({ options }: Pick<SavedDraft, 'options'>) =>
-  options && JSON.stringify(optionValues(options))
+export const savedChoice = ({ options, access }: Pick<Content, 'options' | 'access'>) =>
+  options && JSON.stringify([...optionValues(options), access])
+/** Eine gespeicherte Fassung, mit dem gewählten Zugriff aus ihrer Kennung. */
+export const withAccess = (data: SavedDraft): Content => ({ ...data, access: draftAccess(data) })
 /** Was vom Entwurf zu sichern ist, samt der Auswahl (remote-control/545). */
-export const savedContent = (draft: Omit<SavedDraft, 'revision'>) =>
-  JSON.stringify([draftContent(draft), savedChoice(draft)])
+export const savedContent = (draft: Content) => JSON.stringify([draftContent(draft), savedChoice(draft)])
 
 /**
  * Die Auswahl beim Öffnen: die gespeicherte. Ist die hiesige noch nicht gesichert, ist offen, welche galt; dann
  * gilt der engere Zugriff.
  */
-function restoreChoice(draft: Draft, { options: stored }: SavedDraft) {
+function restoreChoice(draft: Draft, data: SavedDraft) {
+  const { options: stored } = data
   const { options: own, isChoiceUnsaved } = draft
   if (!stored) return
-  if (own && isChoiceUnsaved) keepNarrower(draft, stored)
-  else draft.options = { ...stored }
+  if (own && isChoiceUnsaved) return keepNarrower(draft, data)
+  draft.options = { ...stored }
+  draft.access = draftAccess(data)
 }
 /** Modell und Aufwand bleiben die hiesigen, der Zugriff ist der engere: Nach ihm fragt kein Dialog. */
-export function keepNarrower(draft: Draft, stored: SavedDraft['options']) {
+export function keepNarrower(draft: Draft, data: SavedDraft) {
   const { options: own } = draft
-  if (own && stored) draft.options = { model: own.model, effort: own.effort, ...narrowerAccess(own, stored) }
+  const { options: stored } = data
+  if (stored)
+    draft.options = own ? { model: own.model, effort: own.effort, ...narrowerAccess(own, stored) } : { ...stored }
+  draft.access = narrowerChoice(draft.access, draftAccess(data))
 }
 
 export function restoreComposer(
@@ -315,6 +335,7 @@ export function restoreComposer(
   draft.attachments = []
   draft.collisions = []
   if (mode === 'resume') return
+  if (data.options) draft.access = draftAccess(data)
   const options = data.options ?? draft.options
   if (options) draft.options = { model: options.model, effort: options.effort, profile: 'read-only' }
 }

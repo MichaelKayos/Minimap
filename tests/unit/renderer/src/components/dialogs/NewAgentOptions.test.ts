@@ -1,3 +1,5 @@
+import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
+import { sid } from '@tests/fakes/session-id'
 import { it, expect, vi } from 'vitest'
 import { conversation } from '@src/shared/contract/native'
 import { useNativeStartStore } from '@src/renderer/src/stores/native-start'
@@ -69,6 +71,21 @@ it.each([
   expect(start.mock.calls[0]?.[2]).toContain(instruction)
   expect(start.mock.calls[0]?.[2]).toMatch(/\n\nPrüfe den Release$/)
   expect(start.mock.calls[0]?.[3].profile).toBe('read-only')
+  wrapper.unmount()
+})
+it('ohne ersten Auftrag gilt die Wahl im Dialog für den Chat und ist noch zu sichern (remote-control/546)', async () => {
+  const { wrapper, pinia } = setup()
+  await flushPromises()
+  const sessionId = sid('027b2e9a-bffc-4d8c-89e2-10665685212b')
+  const snapshot = {
+    ...{ sessionId, providerId: targets.chat.instanceId, accountId: 'test', threadId: 'demo' },
+    ...{ phase: 'free', sequence: 0, lastRun: null }
+  }
+  const value = parse(conversation, { history: [], snapshot })
+  vi.spyOn(useNativeStartStore(pinia), 'open').mockResolvedValue({ value })
+  await wrapper.vm.start('', '')
+  const chosen = { access: { profile: 'read-only' }, isChoiceUnsaved: true }
+  expect(useNativeChatStore(pinia).draftFor(sessionId)).toMatchObject(chosen)
   wrapper.unmount()
 })
 it('hält die Modellwahl einer gültigen Vorlage fest', async () => {

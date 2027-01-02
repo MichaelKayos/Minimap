@@ -1,5 +1,5 @@
 /** Was im Chatfeld zuletzt gewählt ist, steht nach einem Neustart wieder da (remote-control/545). */
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { parse } from 'valibot'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -7,7 +7,7 @@ import NativeChat from '@src/renderer/src/components/sessions/NativeChat.vue'
 import NativeOptions from '@src/renderer/src/components/sessions/NativeOptions.vue'
 import { useNativeChatStore } from '@src/renderer/src/stores/native-chat'
 import { native, conversation } from '@src/shared/contract/native'
-import type { SavedDraft } from '@src/shared/sessions/native-draft'
+import { draftAccess, type SavedDraft } from '@src/shared/sessions/native-draft'
 import { sid } from '@tests/fakes/session-id'
 import { createFakeApi } from '@tests/unit/fake-api'
 import { mountWithApp, unmountLeftovers } from '@tests/unit/mount'
@@ -77,7 +77,10 @@ function computer(draft: SavedDraft | undefined) {
     await settle()
     const shown = () => wrapper.getComponent(NativeOptions).props('modelValue')
     async function choose(options: Options) {
-      wrapper.getComponent(NativeOptions).vm.$emit('update:modelValue', options)
+      // Den Zugriff über das Menü wie der Nutzer: Nur dort gilt er als gewählt (remote-control/546).
+      if (options.profile === shown().profile)
+        wrapper.getComponent(NativeOptions).vm.$emit('update:modelValue', options)
+      else await pick({ wrapper, settle }, options.profile)
       await settle()
     }
     return { wrapper, shown, choose, settle, api, pinia, draft: useNativeChatStore(pinia).draftFor(sessionId) }
@@ -154,6 +157,7 @@ it('ließ sich die Wahl nicht sichern, gilt beim nächsten Öffnen die engere', 
   breaks(false)
   expect((await start(before.pinia)).shown()).toEqual(reading)
   expect(saved()?.options).toEqual(reading)
+  expect(draftAccess(saved()!)).toEqual({ profile: 'read-only' })
 })
 
 it('ließ sich eine weitere Wahl nicht sichern, bleibt es bei der gesicherten engeren', async () => {
@@ -216,4 +220,89 @@ it('wer bei zwei Fassungen den eigenen Text behält, bekommt damit nicht mehr Zu
   expect(after.draft.text).toBe('Bitte')
   expect(after.shown()).toEqual(reading)
   expect(saved()?.options).toEqual(reading)
+  expect(draftAccess(saved()!)).toBe('unclear')
+})
+
+/** Wählt im Menü der Berechtigungen, wie der Nutzer. */
+async function pick({ wrapper, settle }: { wrapper: VueWrapper; settle: () => Promise<void> }, key: string) {
+  await wrapper.get('.native-options .access').trigger('click')
+  await wrapper.get('[data-option="' + key + '"]').trigger('click')
+  await settle()
+}
+
+it('„Arbeitsordner“ gewählt: Auf der Platte liest das Feld nur, die Wahl ist daran zu erkennen (546)', async () => {
+  const { start, saved } = computer(stored(files))
+  const before = await start()
+  await pick(before, 'workspace')
+  expect(saved()?.options?.profile).toBe('read-only')
+  expect(draftAccess(saved()!)).toEqual({ profile: 'workspace' })
+  before.wrapper.unmount()
+  // Der Neustart und weiterer Text ändern daran nichts; gewählt hat der Nutzer seitdem nicht.
+  const after = await start()
+  expect(after.shown()?.profile).toBe('read-only')
+  after.draft.text = 'Mehr'
+  await after.settle()
+  expect(saved()?.text).toBe('Mehr')
+  expect(draftAccess(saved()!)).toEqual({ profile: 'workspace' })
+  // Auch wenn „Nur lesen“ schon dasteht: Ausdrücklich gewählt gilt es.
+  await pick(after, 'read-only')
+  expect(draftAccess(saved()!)).toEqual({ profile: 'read-only' })
+})
+
+it('ein alter Entwurf mit „Nur lesen“ bleibt unklar, bis der Nutzer wählt (546)', async () => {
+  const { start, saved } = computer(stored(reading))
+  const chat = await start()
+  chat.draft.text = 'Mehr'
+  await chat.settle()
+  expect(saved()?.text).toBe('Mehr')
+  expect(draftAccess(saved()!)).toBe('unclear')
+  await pick(chat, 'read-only')
+  expect(draftAccess(saved()!)).toEqual({ profile: 'read-only' })
+})
+
+it('Text ohne eine Wahl hält fest, dass der Nutzer nichts gewählt hat (546)', async () => {
+  const { start, saved } = computer(undefined)
+  const chat = await start()
+  chat.draft.text = 'Hallo'
+  await chat.settle()
+  expect(saved()?.options).toBeDefined()
+  expect(draftAccess(saved()!)).toBeUndefined()
+})
+
+it('nach einem Auftrag mit „Arbeitsordner“ fällt das Feld von selbst zurück, gewählt bleibt es (546)', async () => {
+  const { start, saved } = computer(stored(files))
+  const chat = await start()
+  const sent = vi.fn()
+  chat.api.answer(native.start, (input) => {
+    sent(input.options.profile)
+    const config = { cwd: '/repo', ...input.options }
+    const snapshot = {
+      ...{ sessionId, providerId: 'codex', accountId: 'local', threadId: 'thread', sequence: 2, phase: 'free' },
+      lastRun: { runId: 'neu', config, result: { kind: 'completed' } }
+    }
+    return { value: parse(conversation, { snapshot, history: [] }) }
+  })
+  await pick(chat, 'workspace')
+  await chat.wrapper.get('textarea').trigger('keydown', { key: 'Enter' })
+  await chat.settle()
+  expect(sent).toHaveBeenCalledExactlyOnceWith('workspace')
+  expect(chat.shown()?.profile).toBe('read-only')
+  expect(saved()?.text).toBe('')
+  expect(draftAccess(saved()!)).toEqual({ profile: 'workspace' })
+})
+
+it('„Planen“ ist keine Wahl für danach (546)', async () => {
+  const { start, saved } = computer(stored(files))
+  const chat = await start()
+  await pick(chat, 'workspace')
+  await pick(chat, 'plan')
+  expect(saved()?.planning).toBe(true)
+  expect(draftAccess(saved()!)).toEqual({ profile: 'workspace' })
+})
+
+it('einen Entwurf mit festgehaltener Wahl nur zu öffnen, schreibt nichts (546)', async () => {
+  const { start, writes } = computer({ ...stored(reading), revision: 'workspace:r1' })
+  const chat = await start()
+  expect(chat.draft.access).toEqual({ profile: 'workspace' })
+  expect(writes).toEqual([])
 })

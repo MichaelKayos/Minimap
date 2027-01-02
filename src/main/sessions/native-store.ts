@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type * as v from 'valibot'
 import type { NativeDraft } from '../../shared/contract/native'
 import { applyNativeEvent, type NativeSnapshot, type NativeEvent } from '../../shared/sessions/native-session'
+import { draftAccess, type Access } from '../../shared/sessions/native-draft'
 import { narrowerAccess } from '../../shared/sessions/native-values'
 import type { parentLink } from '../../shared/sessions/native-team'
 import type { NativeEntry } from '../ports/native-history'
@@ -17,10 +18,20 @@ export function ownerOptions(entry: NativeEntry): NativeEntry['ownerOptions'] {
 
 /**
  * Ein Zugriff, höchstens so weit, wie der Besitzer ihn im Chatfeld gewählt hat: Kein Gerät und kein Workflow geht darüber
- * hinaus (remote-control/545, 546).
+ * hinaus (remote-control/545, 546). `isUnclear`: Ein alter Entwurf sagt nicht, ob sein „Nur lesen“ gewählt war. Dann
+ * gilt es, aber wer es nicht zeigen kann, fängt besser nicht an.
  */
-export const chosenAccess = ({ draft }: Pick<NativeEntry, 'draft'>, access: Parameters<typeof narrowerAccess>[0]) =>
-  narrowerAccess(access, draft?.options ?? access)
+export function chosenAccess(
+  { draft }: Pick<NativeEntry, 'draft'>,
+  access: Parameters<typeof narrowerAccess>[0]
+): { access: Access; isUnclear: boolean } {
+  const chosen = draft && draftAccess(draft)
+  const isUnclear = chosen === 'unclear' && access.profile !== 'read-only'
+  return {
+    access: narrowerAccess(access, chosen === 'unclear' ? { profile: 'read-only' } : (chosen ?? access)),
+    isUnclear
+  }
+}
 
 /** Das normale Journal behält alle Nachrichten. Nur die zusätzlichen Zeitreihen rollen aus.
  * Eine einmal aufbewahrte Messung bleibt bis zum Löschen der Session erhalten. */
