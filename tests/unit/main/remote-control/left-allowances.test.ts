@@ -103,3 +103,18 @@ it('weiß es nach einem Neustart noch, auch von einem Start mit „Alles erlaube
   if ('reason' in again) throw Error(again.reason)
   expect(again.value.grants()).toEqual([{ kind: 'all', by }])
 })
+
+it('steht bei dem, der zuletzt bestätigt: einem zweiten Gerät oder dem Rechner (398)', async () => {
+  const { allowAll, item, device, set, named } = await chat()
+  await allowAll()
+  expect(item.allowAll(true, 'zweites')).toEqual({ value: true })
+  expect(item.grants()).toEqual([{ kind: 'all', by: 'zweites' }])
+  // Das erste verliert sein Recht: Die Erlaubnis nennt das zweite, das es nicht gibt.
+  expect((await set({ control: false })).left).toEqual([named])
+  await set({ control: true })
+  await allowAll()
+  expect(item.grants()).toEqual([{ kind: 'all', by: device.id }])
+  item.allowAll(true)
+  expect(item.grants()).toEqual([{ kind: 'all' }])
+  expect((await set({ control: false })).left).toBeUndefined()
+})

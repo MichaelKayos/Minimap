@@ -42,6 +42,7 @@ interface Built {
   aroundUpdate: RouteDependencies['aroundUpdate']
   openProject: RouteDependencies['openProject']
   serveShare?: RouteDependencies['serveShare']
+  shareRefused?: RouteDependencies['shareRefused']
   agentBranches: RouteDependencies['agentBranches']
   agentWakes: RouteDependencies['agentWakes']
   askForPages: RouteDependencies['askForPages']
@@ -166,6 +167,7 @@ export function routeRequests(built: Built): void {
     aroundUpdate: built.aroundUpdate,
     openProject: built.openProject,
     serveShare: built.serveShare,
+    shareRefused: built.shareRefused,
     agentBranches: built.agentBranches,
     agentWakes: built.agentWakes,
     askForPages: built.askForPages,

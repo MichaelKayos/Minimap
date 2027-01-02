@@ -115,6 +115,8 @@ export interface RouteDependencies
   openProject: import('../../device-sessions').RemoteSources['openProject']
   /** Bei `minimap serve --remote`: nimmt entgegen, womit das Terminal die Freigabe bedient. */
   serveShare?: import('../../device-sessions').RemoteSources['serveShare']
+  /** `minimap serve --remote` wurde abgelehnt und endet gleich: Dann beginnt auch die Freigabe der Einstellung nicht. */
+  shareRefused?: boolean | undefined
   /** Was Remote Control mit dem stillen Update abspricht (remote-control/121). */
   aroundUpdate?:
     | Pick<import('../../device-sessions').RemoteSources, 'shared' | 'projectsOpened' | 'updateNews'>

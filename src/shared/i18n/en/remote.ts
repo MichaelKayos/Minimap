@@ -156,6 +156,13 @@ export const remote = {
   refused: 'Send not confirmed. Check the chat before retrying.',
   inputRefused: remoteRefused,
   working: 'Working',
+  steps: {
+    sending: 'Sending …',
+    offline: 'No connection, retrying …',
+    starting: 'Received, starting agent …',
+    thinking: 'Agent is thinking …',
+    received: 'Received'
+  },
   sending: 'Sending',
   images: remoteImages,
   waits: remoteLoading,
@@ -170,6 +177,7 @@ export const remote = {
   owners: remoteOwners,
   /** Unten kam etwas dazu, während man weiter oben liest. */
   newBelow: 'New message',
+  news: 'New',
   copyAnswer: 'Copy answer',
   copyText: 'Copy text',
   ending: remoteEnding,

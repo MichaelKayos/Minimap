@@ -41,6 +41,8 @@ interface AnswerContext {
   unanswered(run: string): void
   /** Was Minimap selbst einmal erlaubt: Dateien einer Idee (`native-idea.ts`) und lesende Befehle. */
   unasked: { concerns(request: Pending): boolean; allowed(request: Pending): Promise<boolean> }
+  /** Was trotz jeder Erlaubnis einzeln gefragt wird: Dateien mit Zugangsdaten (remote-control/370). */
+  singly: { concerns(request: Pending): boolean; needed(request: Pending): Promise<boolean> }
 }
 
 /**
@@ -58,7 +60,8 @@ export function nativeAnswers({
   provider,
   lasting,
   unanswered,
-  unasked
+  unasked,
+  singly
 }: AnswerContext) {
   const answering = new Map<string, Sent>()
   const asks = nativeAsks(current, (snapshot) => {
@@ -239,6 +242,10 @@ export function nativeAnswers({
       followed.add(requestId)
       const input = { sessionId, runId, requestId, actionId, subject }
       void (async () => {
+        // Hat der Nutzer sie schon selbst beantwortet und das Werkzeug läuft noch, bleibt es dabei.
+        if (singly.concerns(request) && (await singly.needed(request))) return answering.has(requestId)
+        // Während des Nachsehens kann der Nutzer die Erlaubnis zurückgenommen haben.
+        if (forAll && !granted(grants, request)) return false
         if (!forAll && !(await unasked.allowed(request))) return false
         // Ein Werkzeug ohne Namen kennt keine eigene Erlaubnis; „Alles erlauben“ gilt auch dafür.
         const decision = forAll && grantFor(request) ? 'approve-session' : 'approve'
@@ -258,7 +265,8 @@ export function nativeAnswers({
    */
   function allowAll(on: boolean, by?: string): NativeReply<true> {
     // Das Zurücknehmen speichert immer: Beim letzten Mal kann genau das gescheitert sein.
-    if (on && allowsAll(grants)) return { value: true }
+    // Bestätigt ein anderes Gerät oder der Rechner noch einmal, steht die Erlaubnis danach dort (remote-control/398).
+    if (on && allowsAll(grants) && lasting.by() === by) return { value: true }
     const saved = lasting.set(on, by)
     // Ungespeichert gälte es nach einem Neustart nicht mehr. Das Zurücknehmen gilt trotzdem sofort.
     if (on && 'reason' in saved) return saved

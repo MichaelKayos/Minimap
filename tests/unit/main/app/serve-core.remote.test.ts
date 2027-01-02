@@ -179,6 +179,17 @@ describe('Kern mit --remote (remote-control/85)', () => {
     expect(serveShare).not.toHaveBeenCalled()
   })
 
+  it('dann beginnt auch nicht die Freigabe, die die App mit dem Start einschaltet (398)', async () => {
+    mkdirSync(pathOf('a'))
+    writeFileSync(pathOf('settings.json'), JSON.stringify({ remoteControlAutoStart: true }))
+    const remote = vi.fn<RemoteControl>(async () => fakeRemoteShare())
+    const native = { ...parts(platform.id).native, remote }
+    const { quit } = served(['a'], { native }, { pair: false, refused: 'session-token' })
+    await vi.waitFor(() => expect(quit).toHaveBeenCalled())
+    await settle()
+    expect(remote).not.toHaveBeenCalled()
+  })
+
   it('bleibt die lokale Tür zu, beginnt keine Freigabe', async () => {
     mkdirSync(pathOf('a'))
     const serveShare = sharing()

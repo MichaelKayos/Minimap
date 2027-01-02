@@ -242,7 +242,7 @@ export function routeAll(
           clock: { now: Date.now, wait: (ms) => delay(ms) },
           screenChanges: createStateSource<[]>,
           profile: appFiles.file('remote-control'),
-          autoStart: settings.get('remoteControlAutoStart'),
+          autoStart: settings.get('remoteControlAutoStart') && !parts.shareRefused,
           ...parts.aroundUpdate,
           agentBranches: parts.agentBranches,
           agentWakes: parts.agentWakes,

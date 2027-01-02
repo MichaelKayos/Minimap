@@ -211,3 +211,32 @@ describe('Eigene Seite zum Ansehen (remote-control/144)', () => {
     expect(file).toHaveBeenCalledOnce()
   })
 })
+
+describe('ist der Ordner geschlossen (398)', () => {
+  it('geben auch Datei, Ticket und Chat nichts her', async () => {
+    const { pages, open, files, file } = computer()
+    open.length = 0
+    expect(await pages.file('entwurf', 3, 'index.html')).toBeUndefined()
+    expect(await pages.ticket('stand', 'shop/7')).toBeUndefined()
+    expect(await pages.ofChat({ path: root, name: 'shop' }, session)).toEqual([])
+    expect(file).not.toHaveBeenCalled()
+    expect(files.readText).not.toHaveBeenCalled()
+  })
+
+  it('auch nicht, wenn er während des Lesens schließt', async () => {
+    const { pages, open, list, file, files } = computer()
+    const closing = <T>(value: T) => {
+      open.length = 0
+      return Promise.resolve(value)
+    }
+    const again = () => void open.push({ name: 'shop', path: root })
+    file.mockImplementationOnce(() => closing({ value: { data: new Uint8Array([1]), type: 'text/css' } }))
+    expect(await pages.file('entwurf', 3, 'index.html')).toBeUndefined()
+    again()
+    files.readText.mockImplementationOnce(() => closing({ text: '# 07: Kasse', version: 'v' }))
+    expect(await pages.ticket('stand', 'shop/7')).toBeUndefined()
+    again()
+    list.mockImplementationOnce(() => closing({ value: { access: 'on', pages: [glance], gone: [] } }))
+    expect(await pages.ofChat({ path: root, name: 'shop' }, session)).toEqual([])
+  })
+})

@@ -79,6 +79,7 @@ export function composeWorkPhase(
       events,
       recentEnvironments: opener.recentEnvironments,
       openEnvironments: opener.openEnvironments,
+      chosenEnvironments: opener.chosenEnvironments,
       pluginSessions: contributions.ownSessions,
       nativeClaudeIds: () => late.get('nativeSessions').claudeIds(agentProvider.sessions.localId),
       onFocus: (listener) => shell.on('browser-window-focus', listener),

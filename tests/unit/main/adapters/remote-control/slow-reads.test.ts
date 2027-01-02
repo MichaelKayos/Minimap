@@ -53,3 +53,43 @@ it('zeigt beim Abholen nur, was das Gerät dann noch sehen darf', async () => {
   expect(answer.status).toBe(200)
   expect(answer.data).not.toContain('geheim')
 })
+
+it('gibt nach einem Entzug keine schon fertige Liste heraus, sondern liest neu (398)', async () => {
+  const chat = fakeRemoteChat()
+  const before = deferred<never>()
+  const row = (title: string) => [{ id: ID, title }] as never
+  chat.list = vi.fn<typeof chat.list>(async () => row('danach')).mockImplementationOnce(() => before.promise)
+  const phone = await pairedDevice(chat, cleanups, { control: true }, 20)
+  expect((await phone.call('/sessions')).status).toBe(202)
+  before.resolve(row('davor'))
+  await phone.grant({ control: false })
+  const answer = await phone.call('/sessions')
+  expect(answer.status).toBe(200)
+  expect(answer.data).toContain('danach')
+  expect(answer.data).not.toContain('davor')
+})
+
+it('verwirft, was beim Entzug gerade gelesen wird (398)', async () => {
+  const chat = fakeRemoteChat()
+  const [begun, rows] = [deferred<void>(), deferred<never>()]
+  chat.list = vi.fn<typeof chat.list>(() => (begun.resolve(), rows.promise))
+  const phone = await pairedDevice(chat, cleanups, { control: true }, 5_000)
+  const asked = phone.call('/sessions')
+  await begun.promise
+  await phone.grant({ control: false })
+  rows.resolve([{ id: ID, title: 'davor' }] as never)
+  expect(await asked).toMatchObject({ status: 202, data: '' })
+})
+
+it('gibt nach dem Schließen eines Projekts nichts schon Fertiges daraus heraus (398)', async () => {
+  const chat = fakeRemoteChat()
+  let projects = [{ id: ID, name: 'minimap' }]
+  chat.projects.list = () => projects as never
+  const before = deferred<never>()
+  chat.list = vi.fn<typeof chat.list>(async () => []).mockImplementationOnce(() => before.promise)
+  const phone = await pairedDevice(chat, cleanups, {}, 20)
+  expect((await phone.call('/sessions')).status).toBe(202)
+  before.resolve([{ id: ID, title: 'davor' }] as never)
+  projects = []
+  expect(await phone.call('/sessions')).toEqual({ status: 200, data: '[]' })
+})

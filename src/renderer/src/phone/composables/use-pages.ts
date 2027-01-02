@@ -21,7 +21,7 @@ function useReading<T extends object>(
   gone?: () => void
 ) {
   const { send, paired } = useConnection()
-  const { value, take, forget } = useRecent<T>(...of)
+  const { value, fresh, take, forget } = useRecent<T>(...of)
   /** Der letzte Versuch brachte nichts; Gelesenes bleibt stehen. */
   const failed = ref(false)
   const left = new AbortController()
@@ -45,12 +45,12 @@ function useReading<T extends object>(
     gone?.()
   }, refresh)
   onScopeDispose(() => left.abort())
-  return { value, failed, refresh }
+  return { value, fresh, failed, refresh }
 }
 
 export function usePageList() {
   const { send } = useConnection()
-  const { value: list, failed, refresh } = useReading<RemotePageList>(['pages'], listPages)
+  const { value: list, fresh, failed, refresh } = useReading<RemotePageList>(['pages'], listPages)
   const saving = ref(false)
   /** Woran das Erlauben oder Zurücknehmen zuletzt scheiterte. */
   const problem = ref<{ project: string; reason: PageProblem }>()
@@ -62,7 +62,7 @@ export function usePageList() {
     await refresh()
     saving.value = false
   }
-  return { list, failed, refresh, saving, problem, allow }
+  return { list, fresh, failed, refresh, saving, problem, allow }
 }
 
 export const usePage = (id: string, gone: () => void) =>

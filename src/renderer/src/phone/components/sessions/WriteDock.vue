@@ -9,13 +9,9 @@ import ComposeDock from './ComposeDock.vue'
 import WorkBar from './WorkBar.vue'
 
 const props = defineProps<{
-  /** Der nicht abgeschickte Text. */
-  modelValue: string
   /** Fehlt, bis der Chat geladen ist. */
   view: RemoteView | undefined
   running: boolean
-  /** Eine Nachricht ist unterwegs und steht schon im Verlauf. */
-  sending: boolean
   /** Der gezeigte Stand kommt vom Rechner. */
   fresh: boolean
   /** Der Chat lädt noch. */
@@ -26,15 +22,15 @@ const props = defineProps<{
   tree: ChatPlace
 }>()
 defineEmits<{
-  'update:modelValue': [text: string]
   send: []
   map: []
   end: []
   interrupt: []
   allowAll: [on: boolean]
 }>()
+/** Was im Eingabefeld steht. */
+const text = defineModel<string>({ required: true })
 const composer = computed(() => ({
-  text: props.sending ? '' : props.modelValue,
   writable: props.fresh && !!(props.view?.writable || props.view?.queues),
   queues: !!props.view?.queues,
   interruptible: props.fresh && !!props.view?.runId,
@@ -50,7 +46,7 @@ const pull = computed(() => {
 <template>
   <WorkBar v-if="work.open && work.available" :work="work" :locked="locked" />
   <ComposeDock
-    :model-value="composer.text"
+    v-model="text"
     :writable="composer.writable"
     :running="running"
     :queues="composer.queues"
@@ -66,7 +62,6 @@ const pull = computed(() => {
     @pull="work.toggle(!work.open)"
     @map="$emit('map')"
     @end="$emit('end')"
-    @update:model-value="$emit('update:modelValue', $event)"
     @interrupt="$emit('interrupt')"
     @allow-all="$emit('allowAll', $event)"
   />

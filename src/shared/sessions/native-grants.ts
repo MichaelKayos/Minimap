@@ -12,6 +12,7 @@ const by = v.optional(identifier)
  * Eintrag seines Servers (`serverEntry`, G35): Ändern sich Befehl, Argumente, Umgebung oder Adresse, erlischt sie.
  * `command` gilt für genau denselben Befehl, Zeichen für Zeichen (remote-control, Entscheidung 12). Fragen bleiben
  * einmalig (G3).
+ * Keine davon gilt für eine Datei mit Zugangsdaten: Danach fragt Minimap jedes Mal (`native-allowance.ts`, remote-control/370).
  * `all` erteilt der Nutzer mit „Alles erlauben“ (remote-control/27) und nimmt es mit „Wieder fragen“ zurück: Der Lauf
  * fragt dann vor Befehlen, Dateien und Werkzeugen nicht mehr, stellt aber weiter seine Fragen. Auch ob Ereignisse den
  * Chat wecken dürfen, fragt er einmal (remote-control/138). Allein gehalten und am Chat gespeichert (remote-control/57).

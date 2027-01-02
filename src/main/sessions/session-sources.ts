@@ -39,6 +39,8 @@ export interface SessionSources {
   recentEnvironments(): readonly { path: AbsolutePath }[]
   /** Jede offene Umgebung, auch ohne Fenster (agenten-zugriff/47); ohne Angabe nur die der Fenster. */
   openEnvironments?(): readonly AbsolutePath[]
+  /** Ebenso, ohne die, die nur ein Client-Token öffnete: Ein Gerät sieht sie nicht als offen. Ohne Angabe alle. */
+  chosenEnvironments?(): readonly AbsolutePath[]
   /**
    * Sessions, die Erweiterungen selbst führen (`ownSessions`, Inbox: ihre Turns), auch aus früheren Läufen. Die Liste
    * zeigt sie nicht (erweiterungen/08).

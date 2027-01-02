@@ -1,3 +1,7 @@
+---
+stage: verify
+---
+
 # 398: Kleinere Funde der Sicherheitsprüfung zu 368
 
 **What to build:** Ein Gerät sieht nur, was seine Projekte und Rechte jetzt erlauben, und die Geräteliste nennt jede gemerkte Erlaubnis.
@@ -14,14 +18,15 @@ Gemeldet von der Nachprüfung der Cloud auf `ecb54f3015`; von der Umsetzung noch
 
 ## Abnahmekriterien
 
-- [ ] Berichte aus einem geschlossenen Ordner sind für kein Gerät sichtbar (`pages.ts`). Dieser Punkt zuerst, er zeigt Inhalte.
+- [x] Berichte aus einem geschlossenen Ordner sind für kein Gerät sichtbar (`pages.ts`). Dieser Punkt zuerst, er zeigt Inhalte.
   - Prüfung: critical · Test mit geschlossenem Ordner, für App und Server · standard
-- [ ] Erlaubnisse aus der Zeit vor 368, die kein Gerät nennen, stehen einmal in der Geräteliste und lassen sich dort zurücknehmen.
-  - Prüfung: standard · Test · standard
-- [ ] Bestätigt ein zweites Gerät „Alles erlauben“, steht die Erlaubnis auch bei ihm.
-  - Prüfung: critical · Test mit zwei Geräten und Entzug bei jedem · standard
-- [ ] Nach einem Entzug gibt Minimap kein schon fertiges Ergebnis der Sessionliste mehr heraus, heute rund 3 s lang.
+  - Beleg: Der heutige Code sperrt sie schon, jetzt belegt für Liste, Seite, Datei, Ticket und Chat, auch wenn der Ordner während des Lesens schließt: `tests/unit/main/remote-control/pages.test.ts`. App und Server nutzen denselben Zusammenbau
+- [x] Bestätigt ein zweites Gerät „Alles erlauben“, steht die Erlaubnis bei ihm: Es zählt, wer zuletzt bestätigt hat.
+  - Prüfung: critical · Test mit zwei Geräten und Entzug · standard
+  - Beleg: `tests/unit/main/remote-control/left-allowances.test.ts`
+- [x] Nach einem Entzug gibt Minimap kein schon fertiges Ergebnis der Sessionliste mehr heraus, heute rund 3 s lang.
   - Prüfung: critical · Test mit Entzug direkt nach dem Lesen · standard
+  - Beleg: `tests/unit/main/adapters/remote-control/slow-reads.test.ts`, auch bei Entzug während des Lesens
 
 ## Comments
 
@@ -37,3 +42,6 @@ Gemeldet von der Nachprüfung der Cloud auf `ecb54f3015`; von der Umsetzung noch
   - `PageList.vue`: „Berichte erlauben“ ist nur ohne Verbindung gesperrt, nicht bis zur neuen Antwort.
   - `OpenPage.vue` und Berichtsliste: Scheitert das Neuladen, steht der alte Stand ohne Hinweis da.
 - 29.12.2026, Projektleitung: Aus der Prüfung der Cloud zu 373 hierher verschoben: Hat ein Pull Request mehr als 3000 Dateien, steht heute „nicht verfügbar“ da. Das klingt nach einer Störung; stattdessen den wahren Grund nennen.
+- 01.01.2027, Projektleitung und Umsetzung: Kriterium zu Erlaubnissen aus der Zeit vor 368 gestrichen. Sie nennen kein Gerät und sind von denen am Rechner nicht zu unterscheiden; zurücknehmen lassen sie sich im Chat. Beim zweiten Gerät zählt, wer zuletzt bestätigt hat, ohne neues Dateiformat.
+- 01.01.2027, Umsetzung: Aus den Kommentaren gebaut: Entzug mitten im Senden heißt am Handy „nicht erlaubt“; ein abgelehnter Serverstart beginnt keine Freigabe; Sessions in einem Ordner, den nur ein Client-Token öffnete, stehen am Handy; „Berichte erlauben“ ist bis zur neuen Antwort gesperrt, und ein alter Stand trägt einen Hinweis. Der liegen gebliebene Eintrag in `use-recent.ts` war schon behoben. Offen: der wahre Grund bei mehr als 3000 Dateien. Er braucht ein neues Feld am Pull Request und damit eine neue Fassung der Agenten-API.
+- 01.01.2027, Umsetzung: Unabhängige Sicherheitsprüfung ohne P0 und P1. Behoben: Auch nach dem Schließen eines Projekts ist nichts schon Fertiges daraus mehr abholbar; „Berichte erlauben“ bleibt gesperrt, wenn ein späteres Laden scheitert. Bekannt: Ist „Beim Start von Minimap aktivieren“ an und scheitert `minimap serve --remote` an einem verschwundenen Ordner oder der lokalen Tür, beginnt die eingestellte Freigabe, bis der Server endet.

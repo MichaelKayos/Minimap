@@ -10,6 +10,7 @@ import type { NativeReason } from '../../shared/sessions/native-reason'
 import { allowsAll } from '../../shared/sessions/native-grants'
 import { chatName } from '../../shared/sessions/native-name'
 import { nativeStatus, openRequests } from '../../shared/sessions/native-session'
+import { credentialsAsked, requestFiles } from '../../shared/sessions/request-files'
 import { archiveTree, startNative, type NativeSessions } from '../sessions'
 import type { DeviceMessage, DeviceOrder } from '../ports/device-orders'
 import type { ContextGate } from '../work-contexts'
@@ -21,7 +22,6 @@ import type { MessageQueue } from './message-queue'
 import { actsUnasked, mayOrder } from './order-right'
 import type { GoesOn } from './resting'
 import { optionsFor } from './run-options'
-import { requestFiles } from './request-files'
 import { startWaiting } from './waiting-start'
 import type { Mentioned, Mentions } from './mentions'
 import type { Wakes } from './wakes'
@@ -250,10 +250,9 @@ export function nativeAccess(
   async function withheld(request: Pending): Promise<{ subject: string; held: RemoteHeld } | undefined> {
     const asked = requestFiles(request)
     if (!asked) return undefined
-    const { names: subject, files } = asked
-    if (!files) return { subject, held: { reason: 'unclear-files', files: [] } }
-    const listed = await Promise.all(files.map(async ({ paths }) => Promise.all(paths.map(isCredential))))
-    const closed = files.filter((_file, index) => listed[index]!.includes(true)).map(({ name }) => name)
+    const { names: subject } = asked
+    const closed = await credentialsAsked(request, isCredential)
+    if (closed === 'unclear') return { subject, held: { reason: 'unclear-files', files: [] } }
     return closed.length > 0 ? { subject, held: { reason: 'credential-file', files: closed } } : undefined
   }
   async function requestsSeen(pending: Pending[], requests: RemoteRequest[]): Promise<RemoteRequest[]> {

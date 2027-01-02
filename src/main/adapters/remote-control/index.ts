@@ -127,14 +127,17 @@ async function respond(
   if (method === 'GET' && drawn) return readDraft(url, { cards, chat, devices, finish })
   if (method === 'GET' && assets(url, devices, finish, serving) !== false) return
   const token = tokenOf(headers)
+  // Ab hier sieht und ändert die Anfrage nur, was das Tor diesem Token erlaubt.
+  const gated = chat.withToken(token)
+  const open = () => gated.projects.list().flatMap(({ id, closed }) => (closed ? [] : [id]))
   return answer(request, response, {
     token,
-    // Ab hier sieht und ändert die Anfrage nur, was das Tor diesem Token erlaubt.
-    chat: chat.withToken(token),
+    chat: gated,
     devices,
     finish,
     patienceMs,
-    asked: token + ' ' + url,
+    asked: () => [token, devices.starts(token), devices.controls(token), url].join(' '),
+    open,
     unfetched,
     outcomes: kept,
     cards,

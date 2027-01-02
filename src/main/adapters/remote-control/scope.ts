@@ -10,15 +10,22 @@ export type Finish = (status: number, data?: string | Buffer, kind?: string) => 
  * Was nach einem 202 weiterläuft: Dieselbe Frage desselben Geräts holt es ab, statt von vorn zu lesen (remote-control/373).
  * Das Ergebnis ist eine Funktion: Was das Gerät davon sehen darf, zählt erst beim Abholen.
  */
-export type Unfetched = Map<string, Promise<() => unknown>>
+export type Unfetched = Map<string, Left>
+interface Left {
+  work: Promise<() => unknown>
+  /** Die Projekte, die zu Beginn offen waren. */
+  open: readonly string[]
+}
 export interface RequestScope {
   token: string
   chat: RemoteChat
   devices: Devices
   finish: Finish
   patienceMs: number
-  /** Zugang und Adresse dieser Anfrage, für `unfetched`. */
-  asked: string
+  /** Zugang, seine Rechte in diesem Moment und die Adresse, für `unfetched`: Nach einem Entzug passt Fertiges nicht mehr (remote-control/398). */
+  asked(): string
+  /** Die Projekte, die gerade offen sind. */
+  open(): readonly string[]
   unfetched: Unfetched
   outcomes: Outcomes
   cards: DraftCards
@@ -44,14 +51,22 @@ export async function soon<T>({ patienceMs }: RequestScope, work: Promise<T>): P
 const UNFETCHED_MS = 3_000
 
 /** Lässt `work` für die nächste gleiche Frage liegen. Was niemand abholt, verfällt; ein Fehler gilt nur dem, der ihn abholt. */
-export function leave({ unfetched, asked }: RequestScope, work: Promise<() => unknown>): void {
-  unfetched.set(asked, work)
+export function leave({ unfetched }: RequestScope, asked: string, left: Left): void {
+  unfetched.set(asked, left)
   const forget = () => {
     setTimeout(() => {
-      if (unfetched.get(asked) === work) unfetched.delete(asked)
+      if (unfetched.get(asked) === left) unfetched.delete(asked)
     }, UNFETCHED_MS).unref()
   }
-  void work.then(forget, forget)
+  void left.work.then(forget, forget)
+}
+
+/** Holt das Liegende ab, wenn seither kein Projekt zuging: Daraus könnte es stammen (remote-control/398). */
+export function pickUp({ unfetched, open }: RequestScope, asked: string): Left | undefined {
+  const left = unfetched.get(asked)
+  unfetched.delete(asked)
+  const now = open()
+  return left?.open.every((project) => now.includes(project)) ? left : undefined
 }
 
 /** Unterbrechen darf, wer Sessions starten oder laufende bedienen darf. */

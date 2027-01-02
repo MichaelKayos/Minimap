@@ -162,7 +162,9 @@ it('bietet bei Dateiänderungen „Für diese Session erlauben“ am Pfeil neben
   expect(wrapper.findAll('.actions button').map((button) => button.text())).toEqual(['Ablehnen', 'Einmal erlauben', ''])
   const { names, choose } = await wider(view)
   expect(names).toEqual(['Für diese Session erlauben', 'Alles erlauben'])
-  expect(wrapper.text()).toContain('„Für diese Session erlauben“ für alle Dateiänderungen')
+  expect(wrapper.text()).toContain(
+    '„Für diese Session erlauben“ für alle Dateiänderungen außer an Dateien mit Zugangsdaten'
+  )
   expect(wrapper.text()).not.toContain('gilt nur für die angezeigte Aktion.')
   await choose(0)
   await wrapper.get('button.primary').trigger('click')

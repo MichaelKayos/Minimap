@@ -8,7 +8,7 @@ import { MAX_FIND } from '../../../shared/remote/mentions'
 import { linkRef } from '../../../shared/sessions/chat-links'
 import type { RemoteChat } from '../../ports/remote-control'
 import { viewFor } from '../../../shared/remote/device-rights'
-import { leave, reply, soon, type RequestScope } from './scope'
+import { leave, pickUp, reply, soon, type RequestScope } from './scope'
 import { stream } from './stream'
 import { readAccess } from './checks'
 import { readGrants } from './grants'
@@ -74,13 +74,14 @@ function readProjects(scope: RequestScope) {
 
 /** Was lange dauern kann: Mit 202 fragt das Handy noch einmal und bekommt dann, was inzwischen gelesen ist. */
 async function readLater(scope: RequestScope, begin: () => Promise<() => unknown>) {
-  const { unfetched, asked } = scope
-  const work = unfetched.get(asked) ?? begin()
-  unfetched.delete(asked)
-  const answer = await soon(scope, work)
-  if (answer) return reply(scope, answer.value())
+  const asked = scope.asked()
+  const reading = pickUp(scope, asked) ?? { open: scope.open(), work: begin() }
+  const answer = await soon(scope, reading.work)
   if (!scope.allowed()) return scope.finish(401)
-  leave(scope, work)
+  // Ein Recht kam oder ging, während gelesen wurde: Das Gelesene gilt nicht mehr, das Handy fragt gleich neu.
+  if (scope.asked() !== asked) return scope.finish(202)
+  if (answer) return reply(scope, answer.value())
+  leave(scope, asked, reading)
   scope.finish(202)
 }
 

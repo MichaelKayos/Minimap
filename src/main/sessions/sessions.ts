@@ -56,6 +56,7 @@ export function createSessions({
   isStopping,
   recentEnvironments,
   openEnvironments = () => registry.environmentPages().map(({ environment }) => environment.path),
+  chosenEnvironments = openEnvironments,
   pluginSessions,
   enabled = () => true,
   nativeClaudeIds,
@@ -333,7 +334,10 @@ export function createSessions({
     if (!enabled() || !hasSubscribers()) return []
     const [read, hidden] = [await readings(), await hiddenSessionIds()]
     const known = recentEnvironments().map(({ path }) => path)
-    const found = await readElsewhere({ open: openFolders(), known, hiddenSessionIds: hidden }, ...read)
+    const found = await readElsewhere(
+      { open: chosenEnvironments().map(foldersOf), known, hiddenSessionIds: hidden },
+      ...read
+    )
     return enabled() ? found : []
   }
 

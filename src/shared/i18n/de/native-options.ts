@@ -74,7 +74,7 @@ export const nativeOptions = {
   resolved: 'Anfrage abgeschlossen',
   single: 'Diese Entscheidung gilt nur für die angezeigte Aktion.',
   sessionScope:
-    '„Einmal erlauben“ gilt nur für die angezeigte Aktion, „Für diese Session erlauben“ für alle Dateiänderungen, bis die Session schließt.',
+    '„Einmal erlauben“ gilt nur für die angezeigte Aktion, „Für diese Session erlauben“ für alle Dateiänderungen außer an Dateien mit Zugangsdaten, bis die Session schließt.',
   commandScope: '„Für diese Session erlauben“ gilt für genau diesen Befehl, bis die Session schließt.',
   toolScope: (name: string) =>
     `„Einmal erlauben“ gilt nur für die angezeigte Aktion, „Für diese Session erlauben“ für alle Aufrufe von ${name}, bis die Session schließt.`,

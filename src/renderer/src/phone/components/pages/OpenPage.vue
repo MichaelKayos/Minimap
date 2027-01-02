@@ -10,6 +10,7 @@ import ScreenContent from '../frame/ScreenContent.vue'
 import ScreenTop from '../frame/ScreenTop.vue'
 import ScreenView from '../frame/ScreenView.vue'
 import LoadingState from '../ui/LoadingState.vue'
+import StaleNotice from '../ui/StaleNotice.vue'
 import ViewEmpty from '../ui/ViewEmpty.vue'
 import PageDraft from './PageDraft.vue'
 import PageReport from './PageReport.vue'
@@ -40,8 +41,11 @@ provideReferences(computed(() => page.value?.links ?? {}))
     <PageDraft v-if="page?.draft" :address="page.draft" :title="row.title || t.reports.purpose[row.purpose]" />
     <ScreenContent v-else>
       <LoadingState v-if="!page" :text="t.waits.page" form="text" :failed="failed" @retry="refresh" />
-      <PageReport v-else-if="page.report" :report="page.report" />
-      <ViewEmpty v-else :icon="Monitor" :title="t.reports.onComputer" />
+      <template v-else>
+        <StaleNotice :stale="failed" @retry="refresh" />
+        <PageReport v-if="page.report" :report="page.report" />
+        <ViewEmpty v-else :icon="Monitor" :title="t.reports.onComputer" />
+      </template>
     </ScreenContent>
   </ScreenView>
 </template>

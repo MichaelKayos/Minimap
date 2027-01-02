@@ -239,7 +239,8 @@ export function composeSurface(
             updates,
             aroundUpdate,
             openProject,
-            ...(serve?.remote && { serveShare: (serveShare: ServeShare) => late.bind({ serveShare }) })
+            ...(serve?.remote && { serveShare: (serveShare: ServeShare) => late.bind({ serveShare }) }),
+            shareRefused: !!serve?.remote?.refused
           },
           agentBranches: (chatBranches) => late.bind({ chatBranches }),
           agentWakes: (chatWakes) => late.bind({ chatWakes }),

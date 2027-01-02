@@ -13,6 +13,7 @@ import ScreenTop from '../frame/ScreenTop.vue'
 import ScreenView from '../frame/ScreenView.vue'
 import GroupTitle from '../ui/GroupTitle.vue'
 import LoadingState from '../ui/LoadingState.vue'
+import StaleNotice from '../ui/StaleNotice.vue'
 import PageAccess from './PageAccess.vue'
 import PageRetention from './PageRetention.vue'
 import PageRow from './PageRow.vue'
@@ -20,7 +21,7 @@ import PageRow from './PageRow.vue'
 const t = useRemoteText()
 const { online, device } = useConnection()
 const { navigation } = usePhone()
-const { list, failed, refresh, saving, problem, allow } = usePageList()
+const { list, fresh, failed, refresh, saving, problem, allow } = usePageList()
 const chosen = useChosenProject(() => (list.value?.projects ?? []).map(({ name }) => name))
 const rows = computed(() =>
   (list.value?.rows ?? []).filter(
@@ -30,7 +31,7 @@ const rows = computed(() =>
 const projects = computed(() =>
   (list.value?.projects ?? []).filter(({ name }) => !chosen.value || name === chosen.value)
 )
-const locked = computed(() => saving.value || !online.value)
+const locked = computed(() => saving.value || !online.value || !fresh.value || failed.value)
 const problemOf = (project: string) => (problem.value?.project === project ? problem.value.reason : undefined)
 </script>
 
@@ -44,6 +45,7 @@ const problemOf = (project: string) => (problem.value?.project === project ? pro
     <ScreenContent>
       <LoadingState v-if="!list" :text="t.waits.pages" form="rows" :failed="failed" @retry="refresh" />
       <template v-else>
+        <StaleNotice :stale="failed" @retry="refresh" />
         <UEmpty v-if="!rows.length" :icon="FileText" :title="t.reports.empty" variant="naked" />
         <ul v-else class="-mx-2 my-0 list-none p-0">
           <li v-for="page in rows" :key="page.id">

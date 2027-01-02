@@ -131,3 +131,19 @@ it('eine Freigabe zählt ohne Fenster als Zuhörer, und nur solange sie läuft',
   expect(listAgents).toHaveBeenCalledTimes(asked)
   sessions.dispose()
 })
+
+it('nennt auch Sessions eines Ordners, den nur ein Client-Token öffnete: Am Handy gilt er nicht als offen (398)', async () => {
+  const { sessions, rows } = await elsewhere(
+    [
+      ['a', '/offen'],
+      ['b', '/shop']
+    ],
+    {
+      recent: [resolve('/shop'), resolve('/offen')],
+      openEnvironments: () => [at('/offen'), at('/shop')],
+      chosenEnvironments: () => [at('/offen')]
+    }
+  )
+  expect(rows).toEqual([[sid('b'), at('/shop')]])
+  sessions.dispose()
+})
