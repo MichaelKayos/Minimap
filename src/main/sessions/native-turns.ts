@@ -2,7 +2,7 @@ import type { HarnessRuntime } from '../ports/harness-runtime'
 import { randomUUID } from 'node:crypto'
 import { parse } from 'valibot'
 import type { NativeDraft } from '../../shared/contract/native'
-import { isUnattended, runId } from '../../shared/sessions/native-values'
+import { isUnattended, narrowerAccess, runId } from '../../shared/sessions/native-values'
 import type { NativeInterrupt } from '../../shared/sessions/native-provider'
 import type { NativeAgentProvider, NativeReply } from '../ports/native-agent-provider'
 import type { Disposable } from '../ports/disposable'
@@ -17,7 +17,7 @@ import {
   type FramedDraft
 } from './native-commands'
 import type { createReview } from './native-review'
-import { ownerOptions, type NativeEntry } from './native-store'
+import { chosenAccess, ownerOptions, type NativeEntry } from './native-store'
 import type { nativeWriter } from './native-writer'
 import type { nativeFirstMessage } from './native-first-message'
 import type { conversationAccess } from './native-access'
@@ -43,18 +43,19 @@ function turnOptions(
   return owner ?? { model: draft.options.model, effort: null, profile: 'read-only' }
 }
 
-/** Ein Gerät darf das Profil des Besitzers nur einengen: Unbeaufsichtigtes und ein selbst gewählter Lesemodus lesen nur. */
+/** Ein Gerät darf das Profil des Besitzers nur einengen: Unbeaufsichtigtes liest nur, sonst gilt der engere Zugriff. */
 function deliveryDraft(
+  entry: Pick<NativeEntry, 'draft'>,
   draft: FramedDraft,
   { model, effort, profile, shell }: NativeDraft['options'],
   source?: 'device' | 'preserve'
 ): FramedDraft {
   if (source !== 'device') return draft
-  const reads = isUnattended(profile) || draft.options.profile === 'read-only'
-  return {
-    ...draft,
-    options: { model, effort, profile: reads ? 'read-only' : profile, ...(shell && !reads && { shell }) }
-  }
+  const access = isUnattended(profile)
+    ? { profile: 'read-only' as const }
+    : narrowerAccess({ profile, shell }, draft.options)
+  // Was der Besitzer im Chatfeld wählte, zählt noch hier: Bis zum Start kann er enger gewählt haben (remote-control/545).
+  return { ...draft, options: { model, effort, ...chosenAccess(entry, access).access } }
 }
 
 interface Parts extends ReturnType<typeof conversationAccess> {
@@ -151,7 +152,7 @@ export function nativeTurns({
       if (repeated) return repeated
       if (!ready()) return { reason: 'busy' }
       const owner = turnOptions(entry, draft, by, profileSource)
-      const delivery = deliveryDraft(draft, owner, profileSource)
+      const delivery = deliveryDraft(entry, draft, owner, profileSource)
       return await dispatch(
         delivery,
         { fence: turn.fence, owner },

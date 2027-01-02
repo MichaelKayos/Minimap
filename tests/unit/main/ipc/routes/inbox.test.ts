@@ -242,6 +242,19 @@ describe('Inbox-Routen am bestätigten Stamm', () => {
   })
 
   it.each([
+    { format: 1, did: 'eine Nachricht', entry: inbox.sendMessage },
+    { format: 2, did: 'eine Nachricht', entry: inbox.sendMessage },
+    { format: 2, did: 'eine Antwort', entry: inbox.answerQuestion }
+  ])('sucht im Format $format $did aus dem Fenster selbst, damit sie nicht als Bestand gilt', async (given) => {
+    const { routes, sender, read, snapshotData } = fx
+    if (given.format === 1) delete snapshotData.threads[0]!.schemaVersion
+    const input = given.entry === inbox.sendMessage ? { ...chat, threadId: question.threadId } : answer
+    const done = await routes.call(given.entry as typeof inbox.sendMessage, input as never, sender)
+    expect(done).toMatchObject({ ok: true })
+    expect(read).toHaveBeenLastCalledWith('id' in done ? done.id : undefined)
+  })
+
+  it.each([
     { name: '„Stoppen“', entry: inbox.controlDelivery, command: { id: uid(6), action: 'stop' as const } },
     { name: 'das Ende einer Kette', entry: inbox.manageChain, command: { action: 'end' as const, correlationId: id } }
   ])('gibt $name ab dem Klick weiter, ohne auf den Stamm zu warten', async ({ entry, command }) => {

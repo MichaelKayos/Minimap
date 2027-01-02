@@ -148,7 +148,7 @@ export function useNativeChat(sessionId: SessionId, pane?: PaneId) {
         return
       }
       capabilities.value = result.value
-      draft.options = options
+      feed.persisted.preset(options)
     } catch {
       refused.value = true
     }

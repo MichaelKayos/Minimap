@@ -3,6 +3,7 @@ import { computed, type Ref } from 'vue'
 import type { Draft } from '../sessions/native-queue'
 import type { NativeDraft } from '../../../shared/contract/native'
 import type { SessionId } from '../../../shared/brands'
+import type { Access } from '../../../shared/sessions/native-draft'
 import { permittedNativeProfiles, type NativeCapabilities } from '../../../shared/sessions/native-provider'
 import { targets } from '../../../shared/provider-settings'
 import {
@@ -131,15 +132,21 @@ export function useNativeOptions(props: Source, options: Ref<Options>) {
   }
   function applyAccess(key: string) {
     const { model, effort } = options.value
+    // Nur hier wählt der Nutzer den Zugriff, auch wenn derselbe schon dasteht (remote-control/546).
+    const choice = (access: Access) => {
+      props.draft.access = access
+      options.value = { model, effort, ...access }
+    }
     if (key === 'plan') {
       if (!planAvailable.value) return
       props.draft.planning = true
+      // Nur für den Plan: Danach gilt wieder, was der Nutzer zuvor gewählt hat.
       options.value = { model, effort, profile: 'read-only' }
       return
     }
     props.draft.planning = false
-    if (key === 'shell' && commands.value) options.value = { model, effort, profile: 'approval', shell: true }
-    else if (selectable(key)) options.value = { model, effort, profile: key }
+    if (key === 'shell' && commands.value) choice({ profile: 'approval', shell: true })
+    else if (selectable(key)) choice({ profile: key })
   }
   function choose(kind: OptionKind, key: string) {
     if (props.busy) return

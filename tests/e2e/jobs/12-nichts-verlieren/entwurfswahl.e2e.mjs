@@ -9,6 +9,7 @@ import { openProjectWindow, showSessions } from '../../support/session-tree.mjs'
 
 const profile = join(e2eRoot, 'profile')
 const env = { MINIMAP_E2E_MAIL: '1' }
+const approving = { ...env, MINIMAP_E2E_APPROVAL: '1' }
 const title = 'Entwurfswahl'
 const original = { revision: 'entwurf-a', text: 'A', quote: '', references: [], items: [] }
 const item = {
@@ -144,6 +145,64 @@ nordlicht(() => {
         await expect(
           byRole('heading', 'Was soll der Agent in diesem Ordner tun?', byRole('region', 'Gespräch'))
         ).toBeVisible()
+      })
+    })
+
+    // Ersatzkonto wie oben, mit Freigaben (remote-control/545).
+    // 1. Den Chat mit gesichertem Text und „Mit Dateifreigabe“ öffnen → der Knopf nennt „Mit Dateifreigabe“.
+    // 2. „Nur lesen“ wählen → der Knopf nennt es.
+    // 3. Minimap regulär beenden → „Nur lesen“ steht beim unveränderten Text auf der Platte.
+    // 4. Neu starten und den Chat öffnen → Text und „Nur lesen“ stehen wieder da.
+    // 5. Absenden → der Auftrag geht mit „Nur lesen“ hinaus.
+    test('„Nur lesen“ nach gesichertem Text gilt nach dem Neustart weiter', async () => {
+      const access = (name) => byRole('button', 'Berechtigungen · ' + name)
+      const options = { model: 'm', effort: 'low', profile: 'approval' }
+      const sessionId = await test.step('Den Chat mit „Mit Dateifreigabe“ öffnen', async () => {
+        await restartApp({ env: approving })
+        await openProjectWindow()
+        const opened = await inPage(() => window.minimap.native.open('codex'))
+        const id = opened.value?.snapshot.sessionId
+        await inPage(({ id, title }) => window.minimap.native.rename({ sessionId: id, name: title }), { id, title })
+        const draft = { ...original, options }
+        const saved = await inPage((input) => window.minimap.native.saveDraft(input), {
+          sessionId: id,
+          previous: null,
+          draft
+        })
+        expect(saved).toEqual({ value: true })
+        await openChat()
+        await expect(access('Mit Dateifreigabe')).toBeVisible()
+        return id
+      })
+
+      await test.step('„Nur lesen“ wählen', async () => {
+        await access('Mit Dateifreigabe').click()
+        await byRole('menuitemradio', /^Nur lesen/).click()
+        await expect(access('Nur lesen')).toBeVisible()
+      })
+
+      const kept = { draft: { text: original.text, options: { ...options, profile: 'read-only' } }, history: [] }
+      await test.step('Minimap beenden: „Nur lesen“ steht auf der Platte', async () => {
+        await host.quit()
+        await restartApp({
+          env: approving,
+          afterExit: 'clean',
+          whileClosed: async () => expect(await onDisk(sessionId)).toMatchObject(kept)
+        })
+      })
+
+      await test.step('Nach dem Neustart stehen Text und „Nur lesen“ wieder da', async () => {
+        await openProjectWindow()
+        await openChat()
+        await expect(composer()).toHaveValue(original.text)
+        await expect(access('Nur lesen')).toBeVisible()
+      })
+
+      await test.step('Absenden: Der Auftrag geht mit „Nur lesen“ hinaus', async () => {
+        await composer().press('Enter')
+        const started = async () =>
+          (await onDisk(sessionId)).history?.[0]?.events.find(({ kind }) => kind === 'started')?.config.profile
+        await expect.poll(started).toBe('read-only')
       })
     })
   })

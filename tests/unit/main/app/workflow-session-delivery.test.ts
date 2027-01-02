@@ -10,7 +10,6 @@ import { sid } from '@tests/fakes/session-id'
 import type { AccountHold } from '@src/main/ports/unattended-account'
 import { workflowAccounts } from '@src/main/app/workflow-account'
 import { nativePrompts, type NativePrompts } from '@src/main/app/workflow-native-delivery'
-import { chat } from '../sessions/device-chat'
 import { setup as setupNative } from '../sessions/native-session-setup'
 import { createPromptPort } from '@src/main/app/workflow-session-delivery'
 
@@ -352,33 +351,4 @@ it('prüft vor der Wiederverwendung das Modell des Besitzers, auch nach einem fr
   })
   expect(permitted).toHaveBeenCalledWith(environment, environment, expect.objectContaining({ model: 'privat' }))
   expect(start).toHaveBeenCalledOnce()
-})
-
-it('übernimmt für den bestätigten Workflow die Wahl am Rechner auch nach der Begrenzung am Gerät', async () => {
-  const { begin, finish, registry, item, start, phone, sessionId } = await chat()
-  await begin('workspace')
-  finish()
-  expect(await phone.send('Lies', (await phone.read())!.sequence)).toEqual({ value: true })
-  expect(start.mock.calls[1]![0].config.profile).toBe('read-only')
-  finish()
-  const request = {
-    environment: item.entry.environment,
-    page: fakePage(1),
-    prompt: 'Weiter',
-    target: 'selected:' + sessionId,
-    readOnly: false,
-    reuse: { level: 'full' as const, nodeId: 'task', runId: 'run', invocationId: 1 },
-    stillAllowed: async () => true
-  }
-  const workflow = nativePrompts(registry, 'posix')
-  expect(
-    await workflow.reuse(
-      item,
-      request,
-      request.prompt,
-      () => true,
-      async () => true
-    )
-  ).toEqual({ sessionId })
-  expect(start.mock.calls[2]![0].config.profile).toBe('workspace')
 })

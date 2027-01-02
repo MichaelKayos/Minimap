@@ -16,14 +16,18 @@ import { replaceAttempt } from '../sessions/native-queue'
 import { directEdit, editedId, includeReplaced, manualStart, savingEdits } from '../sessions/native-queue-edits'
 import {
   currentAttempts,
-  draftContent,
+  currentContent,
+  keepNarrower,
   localOrder,
   mergeWaiting,
   separateRecovery,
   restoreDraft,
   restoreComposer,
   restorePlan,
-  snapshotDraft,
+  savedChoice,
+  savedContent,
+  versionOf,
+  withAccess,
   type QueueNotice
 } from '../sessions/native-draft'
 import { readInTime } from '../util/timer'
@@ -42,10 +46,13 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
   const readingConflict = ref(false)
   const editing = useEditingStore()
   let discarded: string | undefined
-  const content = () => draftContent(snapshotDraft(draft))
+  const content = () => savedContent(currentContent(draft))
   // Ein aus Markdown vorbereiteter Auftrag liegt bereits vor dem Mounten im Store,
   // ist aber erst nach der ersten bestätigten Sicherung dauerhaft.
-  let saved = draft.review ? undefined : draftContent(snapshotDraft(draft))
+  // Ebenso, was beim letzten Mal nicht auf die Platte kam (remote-control/545).
+  let saved = draft.review || draft.isChoiceUnsaved ? undefined : content()
+  const choice = () => savedChoice(currentContent(draft))
+  let confirmedChoice = draft.isChoiceUnsaved ? undefined : choice()
   let ready = false
   let dirty = false
   let rejected = false
@@ -128,8 +135,8 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
   async function writeDraft() {
     clearTimeout(timer)
     dirty = false
-    const data = { ...snapshotDraft(draft), revision: crypto.randomUUID() }
-    writing = draftContent(data)
+    const data = versionOf(draft, crypto.randomUUID())
+    writing = savedContent(withAccess(data))
     const visible = data.items.slice(draft.queue.unconfirmed?.length ?? 0)
     const changes = savingEdits(draft.queue.items, previous, visible)
     try {
@@ -150,8 +157,10 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
       if ((draft.queue.confirmed?.revision ?? null) === revision) rememberQueue(data)
       revision = data.revision
       previous = data.items
-      saved = draftContent(data)
+      saved = savedContent(withAccess(data))
       writing = saved
+      confirmedChoice = savedChoice(withAccess(data))
+      draft.isChoiceUnsaved = choice() !== confirmedChoice
       for (const { item, old, id } of changes) {
         if (item.id !== old) continue
         replaceAttempt(draft.queue, old, id)
@@ -230,7 +239,10 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     // „Verwerfen“ gewählt wurde und gerade diese Entfernung noch zu sichern ist.
     const { items, recovery, unconfirmed } = separateRecovery(draft.queue, data.items, sent.value, turns)
     const remaining = items.filter((item) => !sent.value.has(item.id))
-    saved = draftContent({ ...data, items: [...unconfirmed, ...remaining, ...recovery] })
+    // Ohne gespeicherte Auswahl ist die hiesige nur eine Vorgabe.
+    const { options, access } = data.options ? withAccess(data) : draft.isChoiceUnsaved ? {} : currentContent(draft)
+    confirmedChoice = savedChoice({ options, access })
+    saved = savedContent({ ...data, options, access, items: [...unconfirmed, ...remaining, ...recovery] })
   }
   function restore(data: SavedDraft | undefined, current: Conversation) {
     if (ready || disposed) return
@@ -267,7 +279,7 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     if (useStored) {
       delete draft.review
       restoreComposer(draft, stored, accepted, 'conflict')
-    }
+    } else keepNarrower(draft, stored)
     if (useStored || (stored.plan && !draft.plan && !draft.planning && !draft.review && !draft.mail)) {
       restorePlan(draft, stored)
       resetPlan(planHistory)
@@ -306,6 +318,14 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
 
   onScopeDispose(editing.onStay(() => (discarded = undefined)))
 
+  /** Vorgaben des Anbieters sind keine Wahl des Nutzers: Sie allein ergeben keine neue Fassung. */
+  function preset(options: NonNullable<typeof draft.options>) {
+    const isSaved = content() === saved
+    const isConfirmed = choice() === confirmedChoice
+    draft.options = options
+    if (isSaved) saved = content()
+    if (isConfirmed) confirmedChoice = choice()
+  }
   function schedule() {
     discarded = undefined
     // Auch nach der Lesefrist darf eine späte Startantwort die abgewiesene
@@ -313,11 +333,12 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
     if (rejected) return
     // Zwei Schließversuche während derselben Sicherung schreiben diese nur einmal.
     dirty = content() !== (writing ?? saved)
+    draft.isChoiceUnsaved = choice() !== confirmedChoice
     if (!dirty && !saving && !conflict.value) unsaved.value = false
     clearTimeout(timer)
     if (dirty && ready && !conflict.value) timer = setTimeout(() => void flush(), 180)
   }
-  watch(() => snapshotDraft(draft), schedule)
+  watch(() => currentContent(draft), schedule)
   function leave() {
     if (discarded === content()) {
       if (disposed) store.discardDraft(sessionId)
@@ -347,6 +368,7 @@ export function useNativeDraft(sessionId: SessionId, pane: PaneId | undefined, r
   }
   return {
     restore,
+    preset,
     refused,
     prepareStart,
     remember,

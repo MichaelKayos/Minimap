@@ -50,6 +50,12 @@ export const mailProvider: AppParts['native']['codex'] = () => {
         read.value.features.interactions = 'unconfirmed'
         read.value.features.references = 'confirmed'
       }
+      // Mit `MINIMAP_E2E_APPROVAL=1` (Job 12 Use Case 13) kann der Chat auch „Mit Dateifreigabe“.
+      if ('value' in read && process.env['MINIMAP_E2E_APPROVAL'] === '1') {
+        read.value.profiles = ['read-only', 'approval']
+        read.value.features['file-approval'] = 'confirmed'
+        read.value.features['command-approval'] = 'unsupported'
+      }
       return read
     },
     supportsMail: () => true,
