@@ -49,7 +49,7 @@ const watchSending = (page, text) =>
         const answers = placesOf([reply])
         watched.answered = answers.length > 1
         if (watched.answered) return
-        const lines = placesOf(['Wird gesendet', 'Arbeitet'])
+        const lines = placesOf(['Wird gesendet …', 'Angekommen, Agent startet …', 'Agent denkt nach …', 'Arbeitet'])
         if (own.length) seen.push({ lines: lines.length, places: [...answers, ...own, ...lines].join(' | ') })
         requestAnimationFrame(look)
       }

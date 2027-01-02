@@ -237,3 +237,22 @@ Was darunter liegt: Verknüpfen über CLI und MCP mit jeder Ablehnung (`tests/un
 3. Aufklappen → 70 Tickets, offene zuerst; eines antippen → sein Text; „Zurück“ → dieselbe Stelle der offenen Liste.
 4. Ein Agent erledigt ein Ticket in der Datei → „25 von 70 gebaut“, ohne Neuladen.
 5. Ein Ticket lösen → „25 von 69 gebaut“, in der Akte fehlt es; das Fenster am Rechner nennt dieselbe Zahl.
+
+## 13. Nach einer Pause weiterlesen, ohne die Stelle zu verlieren
+
+Datei: `nach-einer-pause-weiterlesen.e2e.mjs`
+
+- **Auslöser:** Der Nutzer öffnet einen Chat wieder oder entsperrt das Handy, und inzwischen hat der Agent geantwortet.
+- **Ergebnis:** Das Gelesene bleibt stehen, das Neue beginnt unter „Neu“ mit seinem Anfang im Bild.
+- **Grenzen:** Gebaute Handyseite, HTTPS, echter Server. Was dazukommt, setzt der Test in die Antwort des Servers ein.
+
+Was darunter liegt: die Worte je Lage (`tests/unit/renderer/src/phone/ChatLoads.test.ts`, `StatusLine.test.ts`), die Quittung des Rechners (`tests/unit/main/adapters/remote-control/outcomes.test.ts`).
+
+### Journey: Was dazukam, beginnt unter „Neu“, und das Gelesene springt nicht
+
+1. Chat öffnen, bis zum Ende lesen, zur Liste zurück.
+2. Wieder öffnen → der frühere Verlauf steht sofort da, darunter „Neue Nachrichten werden geladen …“.
+3. Eine lange Antwort kam → „Neu“ steht oben im Bild, ohne dass das Frühere dabei sprang.
+4. Ohne Neues → nichts bewegt sich, keine Marke. Eine kurze Antwort → das Ende steht da.
+5. Weiter oben gelesen, Handy gesperrt und entsperrt → die Stelle bleibt, unten wartet „Neue Nachricht“.
+6. Die letzte Antwort wuchs weiter → ihr Anfang bleibt, wo er war.

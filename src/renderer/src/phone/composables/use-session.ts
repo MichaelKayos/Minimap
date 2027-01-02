@@ -18,6 +18,7 @@ import { requestKeyOf, useAnswers } from './use-answers'
 import { useConnection } from './use-connection'
 import { useHistory } from './use-history'
 import { useLive } from './use-live'
+import { useNews } from './use-news'
 import { useNotifications } from './use-notifications'
 import { useOpenProjects } from './use-projects'
 import { useSeen } from './use-seen'
@@ -36,6 +37,7 @@ export function useSession(id: string, gone: () => void, following: () => boolea
   /** Der Rechner antwortete, aber nicht mit einem Stand. */
   const failed = ref(false)
   const { history, loading, receive, loadEarlier } = useHistory(id, following, last?.history)
+  const { news, swaps, reading } = useNews(() => history.value)
   /** Ein Auftrag ist unterwegs; bis der neue Stand da ist, geht kein zweiter. */
   const busy = ref(false)
   /** Warum der letzte Auftrag nicht sicher ankam. */
@@ -45,6 +47,8 @@ export function useSession(id: string, gone: () => void, following: () => boolea
   const decided = ref(false)
   /** Die eigene Nachricht: Sie steht sofort im Verlauf, bis der Rechner sie dort oder als wartend zeigt. */
   const underway = shallowRef<Message>()
+  /** Sie ist am Rechner und geht nicht mehr verloren; ihr Agent startet (remote-control/358). */
+  const received = ref(false)
   /** Das Senden läuft noch; so lange ist das Eingabefeld leer. */
   const handing = ref(false)
   /** Der Rechner hat sie angenommen; sein nächster Stand gilt. */
@@ -73,6 +77,7 @@ export function useSession(id: string, gone: () => void, following: () => boolea
   let readings = 0
   const { refresh } = useLive(id, async () => {
     const settles = handed
+    const caughtUp = reading()
     const compare = answers.reading()
     const read = await readSession(send, id)
     failed.value = 'reason' in read && read.reason === 'failed'
@@ -82,7 +87,7 @@ export function useSession(id: string, gone: () => void, following: () => boolea
     }
     found()
     readings++
-    if (read.history) await receive(read.history)
+    if (read.history) await receive(read.history, caughtUp)
     view.value = read
     compare(read)
     if (settles) underway.value = undefined
@@ -94,6 +99,12 @@ export function useSession(id: string, gone: () => void, following: () => boolea
 
   // Geht sein Projekt gerade auf, ist er danach ohne Zutun bedienbar.
   useOpenProjects()?.follow(refresh)
+
+  /** Auf Wunsch noch einmal: So lange lädt es wieder. */
+  function retry(): Promise<void> {
+    failed.value = false
+    return refresh()
+  }
 
   /** Auch das Ältere steht beim Wiederkommen noch da, sonst passte die Leseposition nicht mehr. */
   async function earlier(): Promise<void> {
@@ -131,10 +142,13 @@ export function useSession(id: string, gone: () => void, following: () => boolea
   async function hand(message: Message, lost?: Lost): Promise<boolean> {
     decided.value = false
     handed = false
+    received.value = false
     underway.value = message
     const sent = await deliver(async (target) => {
-      const result = await sendPrompt(send, target, message, lost)
+      const result = await sendPrompt(send, target, message, { lost, received: () => (received.value = true) })
       handed = result === 'done'
+      // Die schnelle Zusage kommt ohne Quittung davor.
+      received.value ||= handed
       return result
     })
     if (!sent) underway.value = undefined
@@ -229,6 +243,7 @@ export function useSession(id: string, gone: () => void, following: () => boolea
     fresh,
     failed,
     refresh,
+    retry,
     archive,
     history,
     loading,
@@ -236,6 +251,9 @@ export function useSession(id: string, gone: () => void, following: () => boolea
     busy,
     refused,
     sending,
+    received,
+    news,
+    swaps,
     awaited,
     handing,
     decided,

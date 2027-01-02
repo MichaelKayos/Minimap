@@ -96,6 +96,14 @@ export interface Message extends Attached {
 /** So oft fragt das Handy nach einem Abriss nach, ob eine Nachricht ankam. */
 const LOST_TRIES = 4
 
+/** Was der Absender unterwegs erfährt. */
+interface Heard {
+  /** Welche angehängten Einträge es nicht mehr gibt. */
+  lost?: ((missing: readonly RemoteMentionRef[]) => void) | undefined
+  /** Die Nachricht ist am Rechner und geht nicht mehr verloren (remote-control/358). */
+  received?: () => void
+}
+
 /**
  * `sequence`: der gezeigte Stand. In einem Terminal muss er noch gelten; in einem Chat entscheidet er nur, ob die Nachricht in
  * den laufenden Auftrag gehört. `lost` erfährt, welche Einträge es nicht mehr gibt.
@@ -104,7 +112,7 @@ export async function sendPrompt(
   send: Send,
   target: { id: string; sequence: number },
   { request, text, images, files, mentions }: Message,
-  lost?: (missing: readonly RemoteMentionRef[]) => void
+  { lost, received }: Heard = {}
 ): Promise<Delivery> {
   const order = {
     ...{ ...target, request, prompt: text },
@@ -112,7 +120,7 @@ export async function sendPrompt(
     ...(files.length && { files }),
     ...(mentions.length && { mentions: mentions.map(refOf) })
   }
-  const answer = await settled(send, remotePaths.prompt, order, { tries: LOST_TRIES })
+  const answer = await settled(send, remotePaths.prompt, order, { tries: LOST_TRIES, onReceived: received })
   const missing = 'text' in answer && answer.status === 409 ? refusalIn(answer.text)?.missing : undefined
   if (missing) lost?.(missing)
   const result = delivered(answer)

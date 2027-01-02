@@ -7,13 +7,21 @@ import UButton from '@nuxt/ui/components/Button.vue'
 import { Undo2 } from '@lucide/vue'
 import { computed } from 'vue'
 import type { RemoteQueued } from '../../../../../shared/remote'
+import { useConnection } from '../../composables/use-connection'
 import { useRemoteText } from '../../composables/use-remote-text'
 import type { Message } from '../../api/sessions'
 import ChatMessage from './ChatMessage.vue'
 
-const props = defineProps<{ waiting: RemoteQueued | undefined; sending: Message | undefined; locked: boolean }>()
+const props = defineProps<{
+  waiting: RemoteQueued | undefined
+  sending: Message | undefined
+  /** Die eigene, die noch unterwegs ist, hat der Rechner schon. */
+  received: boolean
+  locked: boolean
+}>()
 defineEmits<{ withdraw: [message: RemoteQueued['messages'][number]] }>()
 const t = useRemoteText()
+const { online } = useConnection()
 const state = computed(() => {
   const { paused, folder, queued } = t.value.waiting
   if (props.waiting?.paused) return paused
@@ -54,7 +62,11 @@ const state = computed(() => {
         :mentions="sending.mentions"
         pending
         waits
-        ><template #state><span class="px-2 text-xs text-muted">{{ t.sending }}</span></template></ChatMessage
+        ><template #state
+          ><span class="px-2 text-xs text-muted">{{
+            received ? t.steps.received : online ? t.steps.sending : t.steps.offline
+          }}</span></template
+        ></ChatMessage
       >
     </div>
   </section>

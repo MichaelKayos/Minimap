@@ -2,6 +2,12 @@
 export const remoteLoading = {
   chats: 'Chats kommen vom Rechner',
   messages: 'Nachrichten kommen vom Rechner',
+  /** Am Ende eines Chats, der gerade aufgeht (remote-control/339). */
+  chat: {
+    project: 'Projekt wird geöffnet …',
+    history: 'Verlauf wird geladen …',
+    messages: 'Neue Nachrichten werden geladen …'
+  },
   earlier: 'Ältere Nachrichten kommen vom Rechner',
   details: 'Angaben kommen vom Rechner',
   picture: 'Bild kommt vom Rechner',
