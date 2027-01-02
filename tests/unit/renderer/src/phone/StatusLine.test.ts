@@ -181,6 +181,23 @@ it('holt den Text zurück und nennt den Grund, wenn der Rechner sie nach dem Ein
   expect(page.find('[role="alert"]').exists()).toBe(true)
 })
 
+it('behält nach einer Ablehnung beides: die Nachricht und was inzwischen getippt wurde (358)', async () => {
+  const { page, done } = await received()
+  await page.get('textarea').setValue('Und')
+  await settle(BRIEF_MS)
+  expect(page.get('textarea').element.value).toBe('Und')
+  await page.get('textarea').setValue('Und noch etwas')
+  await done(409)
+  expect(page.get('textarea').element.value).toBe('Weiter\n\nUnd noch etwas')
+})
+
+it('lässt stehen, was inzwischen getippt wurde, wenn die Nachricht ankommt (358)', async () => {
+  const { page, done } = await received()
+  await page.get('textarea').setValue('Und noch etwas')
+  await done(204)
+  expect(page.get('textarea').element.value).toBe('Und noch etwas')
+})
+
 it('sagt, dass die Verbindung fehlt und es weitergeht (358)', async () => {
   const { page } = await sent()
   vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Failed to fetch')))

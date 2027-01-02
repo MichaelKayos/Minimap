@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue'
 import type { RemoteRow } from '../../../../shared/remote'
 import { takesMessage, targetLine } from '../sessions/target-line'
 import { useConnection } from './use-connection'
+import { useSentDraft } from './use-drafts'
 import { useImages } from './use-images'
 import { usePhone } from './use-phone'
 import { useRefusal } from './use-refusal'
@@ -35,11 +36,8 @@ export function useTargetMessage({ id, kind }: Pick<RemoteRow, 'id' | 'kind'>, r
     )
   )
   const takes = computed(() => fresh.value && !gone.value && !!view.value && takesMessage(kind, view.value))
-  /** Unterwegs ist das Feld leer; schlägt es fehl, steht der Text wieder da. */
-  const text = computed({
-    get: () => (handing.value ? '' : sessions.draftOf(id)),
-    set: (value) => sessions.drafts.set(id, value)
-  })
+  const draft = computed({ get: () => sessions.draftOf(id), set: (value) => sessions.drafts.set(id, value) })
+  const { field: text, leaves } = useSentDraft(draft, () => handing.value)
   const written = computed(() => online.value && !!text.value.trim())
   const running = computed(() => view.value?.status === 'running')
   const images = useImages(
@@ -51,6 +49,7 @@ export function useTargetMessage({ id, kind }: Pick<RemoteRow, 'id' | 'kind'>, r
   /** `true`, sobald der Rechner sie angenommen hat. */
   async function submit(): Promise<boolean> {
     const sent = sessions.draftOf(id)
+    leaves(sent)
     const done = await images.handOver((attached, lost) => prompt(sent, attached, lost))
     if (done) sessions.clearDraft(id, sent)
     return done

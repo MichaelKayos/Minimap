@@ -18,6 +18,7 @@ import { useRemoteText } from '../../composables/use-remote-text'
 import { useRegain } from '../../composables/use-agent-draft'
 import { useHalt } from '../../composables/use-halt'
 import { useAllowAll } from '../../composables/use-allow-all'
+import { useSentDraft } from '../../composables/use-drafts'
 import { useImages } from '../../composables/use-images'
 import type { ChatPlace } from '../../composables/use-branches'
 import { useWork, type LinkedPull } from '../../composables/use-work'
@@ -111,6 +112,7 @@ const images = useImages(
   () => ({ session: props.session.id })
 )
 const regain = useRegain(draft, images.mentions)
+const { field, leaves } = useSentDraft(draft, () => props.sending)
 const toRequest = computed(() => (props.request?.kind === 'question' ? t.value.reply : t.value.toRequest))
 /** Die gewählte Antwort und der eigene Text gehen zusammen ab. */
 const answer = computed(() => [props.choice, reply.value.trim()].filter(Boolean).join('\n\n'))
@@ -147,6 +149,7 @@ async function sendReply(): Promise<void> {
 }
 async function sendDraft(send: (text: string) => Promise<boolean>): Promise<void> {
   const text = draft.value
+  leaves(text)
   if (!(await send(text))) return
   props.delivered(props.session.id, text)
   showsDraft.value = false
@@ -202,10 +205,9 @@ async function sendDraft(send: (text: string) => Promise<boolean>): Promise<void
   />
   <WriteDock
     v-else-if="composes"
-    :model-value="draft"
+    v-model="field"
     :view="view"
     :running="status === 'running'"
-    :sending="sending"
     :fresh="fresh"
     :loads="!fresh && !failed"
     :locked="locked"
@@ -215,7 +217,6 @@ async function sendDraft(send: (text: string) => Promise<boolean>): Promise<void
     @send="submit"
     @map="$emit('map')"
     @end="$emit('spot', undefined)"
-    @update:model-value="draft = $event"
     @interrupt="halt"
     @allow-all="setAllowAll"
   />
